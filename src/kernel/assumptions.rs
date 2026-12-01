@@ -7631,41 +7631,53 @@ impl PureFactContext {
             })
     }
 
+    /// Select the written address premise before projecting an undirected alias.
+    /// Equal numeric operands can carry different declarations in each orientation.
+    pub(in crate::kernel) fn consult_address_equality_premise(
+        &self,
+        proposition: &Proposition,
+    ) -> Option<Proposition> {
+        let Proposition::ConditionIs(stored, truth) = proposition else {
+            return None;
+        };
+        let view = stored.operand_view();
+        if view.pointer_addresses().is_none() && view.pointer_offsets().is_none() {
+            return None;
+        }
+        let premise = self
+            .condition_facts
+            .stored_premise(stored, *truth)
+            .or_else(|| {
+                // A true full-pointer premise can supply its numeric equality.
+                let sources = &self.equality_graph.admitted.pointer_address_sources;
+                if !truth || sources.is_empty() {
+                    return None;
+                }
+                let source = sources
+                    .get(stored)
+                    .or_else(|| {
+                        let mirrored = view.stored_field().pointer_equality()?.mirrored();
+                        sources.get(&mirrored)
+                    })?
+                    .iter()
+                    .next()?;
+                Some(Proposition::condition_is(source.clone(), true))
+            })?;
+        record_implicit_consulted_premises(self, &premise);
+        Some(premise)
+    }
+
     fn proves_exact_unresolved(&self, proposition: &Proposition) -> bool {
         if solve_builtin_prop(proposition) {
             return true;
         }
-        // An exact full-pointer premise directly supplies its numeric
-        // equality. Retain the actual source premise for proof reconstruction; this
-        // projection never runs in the reverse direction.
-        if let Proposition::ConditionIs(stored, true) = proposition
-            && !self
-                .equality_graph
-                .admitted
-                .pointer_address_sources
-                .is_empty()
-            && {
-                let view = stored.operand_view();
-                view.pointer_addresses().is_some() || view.pointer_offsets().is_some()
-            }
-            && let condition = stored.old_form()
-            && let Some(source) = self
-                .equality_graph
-                .admitted
-                .pointer_address_sources
-                .get(stored)
-                .or_else(|| {
-                    self.equality_graph
-                        .admitted
-                        .pointer_address_sources
-                        .get(&StoredConditionTerm::from_native_input(condition.flipped()))
-                })
-                .and_then(|sources| sources.iter().next())
+        if !self
+            .equality_graph
+            .admitted
+            .pointer_address_sources
+            .is_empty()
+            && self.consult_address_equality_premise(proposition).is_some()
         {
-            record_implicit_consulted_premises(
-                self,
-                &Proposition::condition_is(source.clone(), true),
-            );
             return true;
         }
         if self.contains_assumed_exact(proposition) {

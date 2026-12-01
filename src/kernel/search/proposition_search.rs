@@ -622,8 +622,16 @@ impl super::ProofSearch<PureFactContext> {
     ) -> Option<(PureFactContext, u64, AtomicPropositionDerivationEvidence)> {
         #[cfg(test)]
         crate::kernel::search::record_discovery("atomic_derivation_premises");
-        if !exclude_exact_goal && context.proves_exact(proposition) {
-            let exact = PureFactContext::new().assume_proposition(proposition.clone());
+        if !exclude_exact_goal
+            && let Some(premise) = context
+                .consult_address_equality_premise(proposition)
+                .or_else(|| {
+                    context
+                        .proves_exact(proposition)
+                        .then(|| proposition.clone())
+                })
+        {
+            let exact = PureFactContext::new().assume_proposition(premise);
             let (evidence, premises_id) =
                 crate::kernel::SelectedFacts::for_search(&exact, SearchPermission::new())
                     .proves_atomic_for_derivation_with_id(proposition, extended_rules);
