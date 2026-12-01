@@ -7975,6 +7975,11 @@ impl PureFactContext {
                     {
                         self.equality_graph
                             .knows_integer_comparison(op, operands.each_ref(), value)
+                    } else if let Some((format, relation, operands)) =
+                        equivalent.written_comparison_operands()
+                    {
+                        self.equality_graph
+                            .knows_written_machine_comparison(format, relation, operands, value)
                     } else if let Some(written) = equivalent.try_old_form() {
                         self.equality_graph.knows_condition(written, value)
                     } else {
@@ -8005,29 +8010,32 @@ impl PureFactContext {
                             && self.contains_known(&Proposition::condition_is(read, truth))
                     });
         }
-        let Some(condition) = field.try_old_form() else {
-            return self
-                .equality_graph
-                .knows_bool_value(field.producer_view(), value);
-        };
-        if let Some(source) = self.observation_comparisons.source(condition, value) {
-            record_implicit_consulted_premises(self, source);
-            return true;
+        if let Some((format, relation, [a, b])) = field.written_comparison_operands() {
+            if let Some(source) =
+                self.observation_comparisons
+                    .written_machine_source(format, relation, [a, b], value)
+            {
+                record_implicit_consulted_premises(self, source);
+                return true;
+            }
+            let known = |relation, operands| {
+                self.equality_graph
+                    .knows_written_machine_comparison(format, relation, operands, value)
+            };
+            return known(relation, [a, b])
+                // An order fact over a widening may be indexed in the opposite direction.
+                || (matches!(format, MachineIntegerType::Int32 | MachineIntegerType::UInt32)
+                    && relation != CompareRelation::Equal
+                    && known(relation.mirrored(), [b, a]))
+                || sign_bit_known(self.sign_bit_equivalent_conditions(view))
+                || (!value && self.numeric_addresses_separated(format, relation, [a, b]));
         }
-        self.equality_graph.knows_condition(condition, value)
-            // A 32-bit order claim in its mirrored direction (`255 >= x` for
-            // `x <= 255`): the graph keeps each order condition in the
-            // direction it was stated, and a widening's class holds its
-            // operand (rule K8, a relation), so the stated direction over
-            // the operand answers the mirrored one over the widening. One
-            // more lookup.
-            || mirrored_order32(condition)
-                .is_some_and(|mirrored| self.equality_graph.knows_condition(&mirrored, value))
-            // A signedness conversion's sign test is known when its
-            // operand's half-range test is, and the reverse
-            // (`condition_reasoning::sign_bit`).
-            || sign_bit_known(self.sign_bit_equivalent_conditions(condition))
-            || (!value && self.addresses_separated_by_class(condition))
+        if let Some(condition) = field.try_old_form() {
+            self.equality_graph.knows_condition(condition, value)
+                || (!value && self.addresses_separated_by_class(condition))
+        } else {
+            self.equality_graph.knows_bool_value(view, value)
+        }
     }
 
     pub(in crate::kernel) fn addresses_separated_by_class(
@@ -8039,7 +8047,32 @@ impl PureFactContext {
         if self.stated_pointer_disequality(condition) == Some(false) {
             return true;
         }
-        let Some(source) = self.equality_graph.address_separation_source(condition) else {
+        if let OldConditionTerm::AddressEqual(a, b) = condition {
+            return self.separated_address_classes(a, b);
+        }
+        let Some((BitvectorComparisonOp::Compare(format, relation), a, b)) =
+            condition.as_bitvector_comparison()
+        else {
+            return false;
+        };
+        self.numeric_addresses_separated(format, relation, [a, b])
+    }
+
+    fn numeric_addresses_separated(
+        &self,
+        format: MachineIntegerType,
+        relation: CompareRelation,
+        [a, b]: [&OldMachineTerm; 2],
+    ) -> bool {
+        format == MachineIntegerType::Int64
+            && relation == CompareRelation::Equal
+            && a.address_pointer()
+                .zip(b.address_pointer())
+                .is_some_and(|(a, b)| self.separated_address_classes(a, b))
+    }
+
+    fn separated_address_classes(&self, a: &Address, b: &Address) -> bool {
+        let Some(source) = self.equality_graph.address_separation_source(a, b) else {
             return false;
         };
         record_implicit_consulted_premises(self, &source);
@@ -14826,37 +14859,48 @@ mod condition_bucket_scaling_tests {
     include!("../scaling_tests/kernel/assumptions/condition_buckets.rs");
 }
 
-/// A 32-bit order comparison stated in the other direction: `b > a` for
-/// `a < b`, `b >= a` for `a <= b`, and back. One match on the root.
-fn mirrored_order32(condition: &OldConditionTerm) -> Option<OldConditionTerm> {
-    let OldConditionTerm::Compare {
-        format: format @ (MachineIntegerType::Int32 | MachineIntegerType::UInt32),
-        relation,
-        left,
-        right,
-    } = condition
-    else {
-        return None;
-    };
-    let relation = match relation {
-        CompareRelation::LessThan => CompareRelation::GreaterThan,
-        CompareRelation::LessEqual => CompareRelation::GreaterEqual,
-        CompareRelation::GreaterThan => CompareRelation::LessThan,
-        CompareRelation::GreaterEqual => CompareRelation::LessEqual,
-        CompareRelation::Equal => return None,
-    };
-    Some(OldConditionTerm::Compare {
-        format: *format,
-        relation,
-        left: right.clone(),
-        right: left.clone(),
-    })
-}
-
 #[cfg(test)]
 mod shared_load_atom_comparison_tests {
     use super::*;
     use crate::kernel::{KernelTerm, KernelTermExport, KernelType, MachineBinaryOp};
+
+    #[test]
+    fn stored_numeric_address_disequality_cites_the_separation_in_both_directions() {
+        let _session = crate::kernel::VerificationSession::enter();
+        let [a, b, alias] = [998_627, 998_628, 998_629].map(|id| Address::symbolic(Variable(id)));
+        let range = |address: &Address| {
+            Box::new(Resource::Memory(MemoryRange::new_with_element_width(
+                address.clone(),
+                0u32.into(),
+                1u32.into(),
+                8,
+            )))
+        };
+        let separation = Proposition::ResourceSeparate {
+            left: range(&a),
+            right: range(&b),
+        };
+        let context = PureFactContext::new().assume_proposition(separation.clone());
+        context.equality_graph.add_checked_read_equality(&alias, &b);
+        for (left, right) in [(&a, &alias), (&alias, &a)] {
+            let operands =
+                [left, right].map(|address| OldMachineTerm::integer_address(address.clone()));
+            let claim = StoredConditionTerm::from_written_machine_comparison(
+                MachineIntegerType::Int64,
+                CompareRelation::Equal,
+                operands.each_ref(),
+            );
+            let (known, sources) = collect_consulted_premises(|| {
+                capture_implicit_consulted_premises(|| {
+                    context.knows_condition_or_stated_separation(&claim, false)
+                })
+            });
+            assert!(known);
+            assert!(sources.contains(&separation));
+            assert!(!context.knows_condition_or_stated_separation(&claim, true));
+            assert!(claim.root().unwrap().cached_condition_output().is_none());
+        }
+    }
 
     #[test]
     fn null_offset_index_reads_only_exact_null_comparisons() {
