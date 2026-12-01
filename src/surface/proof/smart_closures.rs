@@ -8,8 +8,8 @@ mod quotient_shifts;
 mod signed_intervals;
 mod signed_order;
 mod specialized;
-use crate::kernel::MachineCastSpelling;
 use crate::kernel::binary_term;
+use crate::kernel::{MachineCastSpelling, StoredConditionTerm};
 use crate::kernel::{bits32_constant, constant_u32, int64_constant, uint64_constant};
 use crate::surface::planning::solve::{SolveEvidence, plan_solve_certificate};
 
@@ -5325,7 +5325,7 @@ fn mirrored_order_goal(goal: &Proposition) -> Option<Proposition> {
             truth,
         ));
     }
-    let (_, relation, _) = condition.producer_view().comparison()?;
+    let (format, relation, [left, right]) = condition.producer_view().comparison()?;
     let reversed = match relation {
         CompareRelation::LessThan => CompareRelation::GreaterThan,
         CompareRelation::LessEqual => CompareRelation::GreaterEqual,
@@ -5333,22 +5333,8 @@ fn mirrored_order_goal(goal: &Proposition) -> Option<Proposition> {
         CompareRelation::GreaterEqual => CompareRelation::LessEqual,
         CompareRelation::Equal => return None,
     };
-    let OldConditionTerm::Compare {
-        format,
-        left,
-        right,
-        ..
-    } = condition.old_form()
-    else {
-        return None;
-    };
     Some(Proposition::condition_is(
-        OldConditionTerm::Compare {
-            format: *format,
-            relation: reversed,
-            left: right.clone(),
-            right: left.clone(),
-        },
+        StoredConditionTerm::written_machine_comparison(format, reversed, [right, left]),
         *value,
     ))
 }
@@ -5357,31 +5343,28 @@ fn mirrored_order_goal(goal: &Proposition) -> Option<Proposition> {
 fn swapped_bitvector_equality(fact: &Proposition) -> Option<Proposition> {
     // A 32-bit equality swaps at `int32` (rule K6); an 8- or 16-bit one at
     // its own format.
-    let Some((
-        OldConditionTerm::Compare {
-            format:
-                format @ (MachineIntegerType::Int32
-                | MachineIntegerType::UInt32
-                | MachineIntegerType::Int8
-                | MachineIntegerType::UInt8
-                | MachineIntegerType::Int16
-                | MachineIntegerType::UInt16),
-            relation: CompareRelation::Equal,
-            left,
-            right,
-        },
-        value,
-    )) = fact.old_condition()
+    let Proposition::ConditionIs(condition, value) = fact else {
+        return None;
+    };
+    let (
+        format @ (MachineIntegerType::Int32
+        | MachineIntegerType::UInt32
+        | MachineIntegerType::Int8
+        | MachineIntegerType::UInt8
+        | MachineIntegerType::Int16
+        | MachineIntegerType::UInt16),
+        CompareRelation::Equal,
+        [left, right],
+    ) = condition.producer_view().comparison()?
     else {
         return None;
     };
     Some(Proposition::condition_is(
-        OldConditionTerm::Compare {
-            format: CompareRelation::Equal.fact_format(*format),
-            relation: CompareRelation::Equal,
-            left: right.clone(),
-            right: left.clone(),
-        },
+        StoredConditionTerm::written_machine_comparison(
+            CompareRelation::Equal.fact_format(format),
+            CompareRelation::Equal,
+            [right, left],
+        ),
         *value,
     ))
 }
@@ -5406,6 +5389,52 @@ fn selected_premise_contains_goal(premise: &Proposition, goal: &Proposition) -> 
 #[cfg(test)]
 mod synthesized_literal_tests {
     use super::*;
+
+    #[test]
+    fn mirrored_machine_candidates_keep_the_written_operands_and_polarity() {
+        use crate::kernel::MachineOperandView;
+        let _session = crate::kernel::VerificationSession::enter();
+        let a = OldMachineTerm::Variable(Variable(71233));
+        let b = OldMachineTerm::Variable(Variable(71234));
+        for format in [MachineIntegerType::UInt16, MachineIntegerType::UInt32] {
+            for (relation, reversed, candidate_format) in [
+                (
+                    CompareRelation::GreaterThan,
+                    CompareRelation::LessThan,
+                    format,
+                ),
+                (
+                    CompareRelation::Equal,
+                    CompareRelation::Equal,
+                    CompareRelation::Equal.fact_format(format),
+                ),
+            ] {
+                let condition = StoredConditionTerm::written_machine_comparison(
+                    format,
+                    relation,
+                    [&a, &b].map(MachineOperandView::Old),
+                );
+                let fact = Proposition::condition_is(condition.clone(), false);
+                let candidate = if relation == CompareRelation::Equal {
+                    swapped_bitvector_equality(&fact)
+                } else {
+                    mirrored_order_goal(&fact)
+                }
+                .unwrap();
+                assert_eq!(
+                    candidate.written_machine_comparison(),
+                    Some((candidate_format, reversed, [&b, &a], false))
+                );
+                assert!(
+                    condition
+                        .root()
+                        .unwrap()
+                        .cached_condition_output()
+                        .is_none()
+                );
+            }
+        }
+    }
 
     #[test]
     fn native_comparison_observation_preserves_synthesized_integer_alias() {
@@ -5761,19 +5790,8 @@ enum UnsignedOrder {
 fn unsigned_order_parts(
     proposition: &Proposition,
 ) -> Option<(UnsignedOrder, OldMachineTerm, OldMachineTerm)> {
-    let Some((
-        OldConditionTerm::Compare {
-            format: MachineIntegerType::UInt32,
-            relation:
-                relation @ (crate::kernel::CompareRelation::LessThan
-                | crate::kernel::CompareRelation::LessEqual
-                | crate::kernel::CompareRelation::GreaterThan
-                | crate::kernel::CompareRelation::GreaterEqual),
-            left,
-            right,
-        },
-        true,
-    )) = proposition.written_numeric_condition()
+    let (MachineIntegerType::UInt32, relation, [left, right], true) =
+        proposition.written_machine_comparison()?
     else {
         return None;
     };
@@ -5784,7 +5802,7 @@ fn unsigned_order_parts(
         CompareRelation::GreaterEqual => UnsignedOrder::GreaterEqual,
         CompareRelation::Equal => return None,
     };
-    Some((order, left.as_ref().clone(), right.as_ref().clone()))
+    Some((order, left.clone(), right.clone()))
 }
 
 /// A step requirement spelled in Surface syntax.
@@ -5820,29 +5838,17 @@ mod scaling_tests {
 /// a 32- or 64-bit equality, or an 8- or 16-bit one, which is the same fact
 /// as the `int32` equality of its widenings (rule K8).
 fn rewrite_equality_sides(equality: &Proposition) -> Option<(&OldMachineTerm, &OldMachineTerm)> {
-    match equality {
-        condition_source_0 @ Proposition::ConditionIs(_, true)
-            if let Some((
-                OldConditionTerm::Compare {
-                    format,
-                    relation: CompareRelation::Equal,
-                    left,
-                    right,
-                },
-                _,
-            )) = condition_source_0.old_condition()
-                && (format.format().bits() < 32
-                    || matches!(
-                        format,
-                        MachineIntegerType::Int32
-                            | MachineIntegerType::UInt32
-                            | MachineIntegerType::Int64
-                    )) =>
-        {
-            Some((left, right))
-        }
-        _ => None,
-    }
+    let (format, CompareRelation::Equal, [left, right], true) =
+        equality.written_machine_comparison()?
+    else {
+        return None;
+    };
+    (format.format().bits() < 32
+        || matches!(
+            format,
+            MachineIntegerType::Int32 | MachineIntegerType::UInt32 | MachineIntegerType::Int64
+        ))
+    .then_some((left, right))
 }
 
 /// A machine literal: a smart `rewrite` reduces operands to literals and

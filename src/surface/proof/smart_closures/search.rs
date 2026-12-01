@@ -1,7 +1,7 @@
 //! Discovery over Surface proof presentations; semantic state remains in ProofObject.
 use super::*;
 use crate::kernel::IntegerComparisonOperator as Op;
-use crate::kernel::StoredConditionTerm;
+use crate::kernel::{MachineOperandView, StoredConditionTerm};
 use crate::kernel::{OffsetTree, OffsetView};
 
 thread_local! {
@@ -1549,7 +1549,7 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
     ) -> bool {
         #[cfg(test)]
         crate::kernel::search::record_discovery("scalar_offset_goal_is_refuted");
-        let Some(goal @ Proposition::ConditionIs(condition, wanted)) = search_input.goal() else {
+        let Some(goal @ Proposition::ConditionIs(_, wanted)) = search_input.goal() else {
             return false;
         };
         let assumptions = search_input.facts().assumptions();
@@ -1630,77 +1630,46 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
             let _scope = crate::kernel::assumptions::PureFactContextIdScope::enter(assumptions);
             return !assumptions.is_inconsistent();
         }
-        if goal.machine_comparison_kind().is_none() {
+        let Some((
+            MachineIntegerType::Int32 | MachineIntegerType::UInt32,
+            CompareRelation::Equal,
+            [left, right],
+            true,
+        )) = goal.written_machine_comparison()
+        else {
             return false;
+        };
+
+        // Adding or subtracting a nonzero word has no fixed point,
+        // including at unsigned wraparound. A retained equality names
+        // the same base without spelling unrelated historical premises.
+        fn offset_base(term: &OldMachineTerm) -> Option<&OldMachineTerm> {
+            match term {
+                binary_term!(Int32, Add, base, delta)
+                | binary_term!(Int32, Subtract, base, delta)
+                    if matches!(delta.as_ref(), bits32_constant!(value) if constant_u32(*value) != 0) =>
+                {
+                    Some(base)
+                }
+                _ => None,
+            }
         }
-        let Some(numeric) = condition.written_numeric_comparison() else {
-            return false;
+        let held_equality = |left: &OldMachineTerm, right: &OldMachineTerm| {
+            search_input.facts().contains(&Proposition::condition_is(
+                StoredConditionTerm::written_machine_comparison(
+                    MachineIntegerType::Int32,
+                    CompareRelation::Equal,
+                    [left, right].map(MachineOperandView::Old),
+                ),
+                true,
+            ))
         };
-        let (left, right) = match numeric {
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32 | MachineIntegerType::UInt32,
-                relation: CompareRelation::Equal,
-                left,
-                right,
-            }
-            | OldConditionTerm::Compare {
-                format: MachineIntegerType::Int64,
-                relation: CompareRelation::Equal,
-                left,
-                right,
-            } => (left, right),
-            _ => return false,
-        };
-        if *wanted
-            && matches!(
-                numeric,
-                OldConditionTerm::Compare {
-                    format: MachineIntegerType::Int32 | MachineIntegerType::UInt32,
-                    relation: CompareRelation::Equal,
-                    ..
-                }
-            )
+        let same_value =
+            |left, right| left == right || held_equality(left, right) || held_equality(right, left);
+        if offset_base(right).is_some_and(|base| same_value(left, base))
+            || offset_base(left).is_some_and(|base| same_value(right, base))
         {
-            // Adding or subtracting a nonzero word has no fixed point,
-            // including at unsigned wraparound. A retained equality names
-            // the same base without spelling unrelated historical premises.
-            fn offset_base(term: &OldMachineTerm) -> Option<&OldMachineTerm> {
-                match term {
-                    binary_term!(Int32, Add, base, delta)
-                    | binary_term!(Int32, Subtract, base, delta)
-                        if matches!(delta.as_ref(), bits32_constant!(value) if constant_u32(*value) != 0) =>
-                    {
-                        Some(base)
-                    }
-                    _ => None,
-                }
-            }
-            let same_value = |left: &OldMachineTerm, right: &OldMachineTerm| {
-                left == right
-                    || search_input.facts().contains(&Proposition::condition_is(
-                        OldConditionTerm::Compare {
-                            format: MachineIntegerType::Int32,
-                            relation: CompareRelation::Equal,
-                            left: Box::new(left.clone()),
-                            right: Box::new(right.clone()),
-                        },
-                        true,
-                    ))
-                    || search_input.facts().contains(&Proposition::condition_is(
-                        OldConditionTerm::Compare {
-                            format: MachineIntegerType::Int32,
-                            relation: CompareRelation::Equal,
-                            left: Box::new(right.clone()),
-                            right: Box::new(left.clone()),
-                        },
-                        true,
-                    ))
-            };
-            if offset_base(right).is_some_and(|base| same_value(left, base))
-                || offset_base(left).is_some_and(|base| same_value(right, base))
-            {
-                return !assumptions.is_inconsistent();
-            }
+            return !assumptions.is_inconsistent();
         }
         false
     }
@@ -1716,23 +1685,13 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
         let Some(Proposition::ConditionIs(condition, wanted)) = search_input.goal() else {
             return false;
         };
-        let Some(numeric) = condition.written_numeric_comparison() else {
+        let Some((
+            MachineIntegerType::Int32 | MachineIntegerType::UInt32 | MachineIntegerType::Int64,
+            CompareRelation::Equal,
+            [left, right],
+        )) = condition.written_comparison_operands()
+        else {
             return false;
-        };
-        let (left, right) = match numeric {
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32 | MachineIntegerType::UInt32,
-                relation: CompareRelation::Equal,
-                left,
-                right,
-            }
-            | OldConditionTerm::Compare {
-                format: MachineIntegerType::Int64,
-                relation: CompareRelation::Equal,
-                left,
-                right,
-            } => (left, right),
-            _ => return false,
         };
         let assumptions = search_input.facts().assumptions();
         let literal =
@@ -1750,7 +1709,7 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
         }
         !assumptions.is_inconsistent()
             && assumptions
-                .decide(numeric)
+                .decide_boolean_operand(condition.producer_view())
                 .is_some_and(|known| known != *wanted)
     }
 
@@ -3641,18 +3600,17 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
         #[cfg(test)]
         crate::kernel::search::record_discovery("try_restated_constant_upper_bound");
         let Some((
-            OldConditionTerm::Compare {
-                format: format @ (MachineIntegerType::Int32 | MachineIntegerType::UInt32),
-                relation: CompareRelation::LessEqual,
-                left: _,
-                right: bound,
-            },
+            format @ (MachineIntegerType::Int32 | MachineIntegerType::UInt32),
+            CompareRelation::LessEqual,
+            [_, bound],
             true,
-        )) = search_input.goal().and_then(Proposition::old_condition)
+        )) = search_input
+            .goal()
+            .and_then(Proposition::written_machine_comparison)
         else {
             return Ok(None);
         };
-        let unsigned = *format == MachineIntegerType::UInt32;
+        let unsigned = format == MachineIntegerType::UInt32;
         // `c + 1` must not wrap in the order the comparison is made in.
         let Some(bound) = bound.as_const().filter(|bound| {
             if unsigned {
@@ -3718,26 +3676,20 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
     ) -> Result<Option<Proof<'a>>, ClickError> {
         #[cfg(test)]
         crate::kernel::search::record_discovery("try_distinct_constant_exclusion");
+        let Proposition::ConditionIs(left_equality, false) = left else {
+            return Ok(None);
+        };
         let (
             Some((
-                left_equality @ OldConditionTerm::Compare {
-                    format: format @ (MachineIntegerType::Int32 | MachineIntegerType::Int64),
-                    relation: CompareRelation::Equal,
-                    left: left_word,
-                    right: left_literal,
-                },
-                false,
+                format @ (MachineIntegerType::Int32 | MachineIntegerType::Int64),
+                CompareRelation::Equal,
+                [left_word, left_literal],
             )),
-            Some((
-                OldConditionTerm::Compare {
-                    format: right_format,
-                    relation: CompareRelation::Equal,
-                    left: right_word,
-                    right: right_literal,
-                },
-                false,
-            )),
-        ) = (left.old_condition(), right.old_condition())
+            Some((right_format, CompareRelation::Equal, [right_word, right_literal], false)),
+        ) = (
+            left_equality.written_comparison_operands(),
+            right.written_machine_comparison(),
+        )
         else {
             return Ok(None);
         };
@@ -5030,14 +4982,11 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
                 right: written_right,
             } = surface_goal
                 && let Some((
-                    OldConditionTerm::Compare {
-                        format: MachineIntegerType::Int64 | MachineIntegerType::UInt64,
-                        relation: CompareRelation::Equal,
-                        left,
-                        right,
-                    },
+                    MachineIntegerType::Int64 | MachineIntegerType::UInt64,
+                    CompareRelation::Equal,
+                    [left, right],
                     false,
-                )) = goal.old_condition()
+                )) = goal.written_machine_comparison()
                 && [left, right]
                     .iter()
                     .any(|operand| operand.bitvector64_as_const() == Some(0))
@@ -5735,18 +5684,25 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
                     .special_candidates_mentioning(goal)
                     .into_iter()
                     .filter(|premise| {
-                        matches!(&premise, condition_source_0 @ Proposition::ConditionIs(
-                                _,
-                                true
-                            ) if matches!(condition_source_0.old_condition(), Some((OldConditionTerm::Compare {
-                                    format: MachineIntegerType::Int64,
-                                    relation: CompareRelation::Equal,
-                                    ..
-                                } | OldConditionTerm::PointerEqual(..)
+                        if let Some(kind) = premise.machine_comparison_kind() {
+                            return kind
+                                == (MachineIntegerType::Int64, CompareRelation::Equal, true);
+                        }
+                        matches!(
+                            premise.old_condition(),
+                            Some((
+                                OldConditionTerm::PointerEqual(..)
                                     | OldConditionTerm::AddressEqual(..)
                                     | OldConditionTerm::AddressOffsetEqual(..)
-                                    | OldConditionTerm::Float32(FloatCondition::Classification { .. })
-                                    | OldConditionTerm::Float64(FloatCondition::Classification { .. }), _))))
+                                    | OldConditionTerm::Float32(
+                                        FloatCondition::Classification { .. }
+                                    )
+                                    | OldConditionTerm::Float64(
+                                        FloatCondition::Classification { .. }
+                                    ),
+                                true
+                            ))
+                        )
                     })
                     .chain(crate::kernel::search::ProofSearch::select_arithmetic_bound(
                         search_input.facts().assumptions(),
@@ -5914,42 +5870,25 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
         // fact states and the step's own range reasoning supplies.
         let zero =
             |term: &OldMachineTerm| term.as_const() == Some(0) || term.uint64_as_const() == Some(0);
-        let pairs = match search_input.goal()? {
-            condition_source_0 @ Proposition::ConditionIs(_, true)
-                if let Some((
-                    OldConditionTerm::Compare {
-                        format: MachineIntegerType::Int32 | MachineIntegerType::UInt32,
-                        relation: CompareRelation::Equal,
-                        left,
-                        right,
-                    },
-                    _,
-                )) = condition_source_0.old_condition() =>
-            {
-                let (left, right) = (left.as_ref().clone(), right.as_ref().clone());
+        let pairs = match search_input.goal()?.written_machine_comparison()? {
+            (
+                MachineIntegerType::Int32 | MachineIntegerType::UInt32,
+                CompareRelation::Equal,
+                [left, right],
+                true,
+            ) => {
                 vec![(
                     (
                         StoredConditionTerm::unsigned_less_equal(left.clone(), right.clone()),
-                        zero(&left),
+                        zero(left),
                     ),
                     (
                         StoredConditionTerm::unsigned_less_equal(right.clone(), left.clone()),
-                        zero(&right),
+                        zero(right),
                     ),
                 )]
             }
-            condition_source_0 @ Proposition::ConditionIs(_, true)
-                if let Some((
-                    OldConditionTerm::Compare {
-                        format: MachineIntegerType::Int64,
-                        relation: CompareRelation::Equal,
-                        left,
-                        right,
-                    },
-                    _,
-                )) = condition_source_0.old_condition() =>
-            {
-                let (left, right) = (left.as_ref().clone(), right.as_ref().clone());
+            (MachineIntegerType::Int64, CompareRelation::Equal, [left, right], true) => {
                 vec![
                     (
                         (
@@ -5970,11 +5909,11 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
                     (
                         (
                             StoredConditionTerm::uint64_less_equal(left.clone(), right.clone()),
-                            zero(&left),
+                            zero(left),
                         ),
                         (
                             StoredConditionTerm::uint64_less_equal(right.clone(), left.clone()),
-                            zero(&right),
+                            zero(right),
                         ),
                     ),
                 ]
@@ -6112,16 +6051,15 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
                 } else {
                     (other, endpoint)
                 };
-                let condition = OldConditionTerm::Compare {
+                let condition = StoredConditionTerm::written_machine_comparison(
                     format,
-                    relation: if strict {
+                    if strict {
                         CompareRelation::LessThan
                     } else {
                         CompareRelation::LessEqual
                     },
-                    left: Box::new(left),
-                    right: Box::new(right),
-                };
+                    [&left, &right].map(MachineOperandView::Old),
+                );
                 let fact = Proposition::condition_is(condition, true);
                 let mut found = false;
                 for form in std::iter::once(fact.clone()).chain(condition_polarity_forms(&fact)) {
@@ -7148,21 +7086,15 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
                     } else {
                         (other, endpoint)
                     };
-                    let condition = if strict {
-                        OldConditionTerm::Compare {
-                            format: MachineIntegerType::Int32,
-                            relation: CompareRelation::LessThan,
-                            left: Box::new(left),
-                            right: Box::new(right),
-                        }
-                    } else {
-                        OldConditionTerm::Compare {
-                            format: MachineIntegerType::Int32,
-                            relation: CompareRelation::LessEqual,
-                            left: Box::new(left),
-                            right: Box::new(right),
-                        }
-                    };
+                    let condition = StoredConditionTerm::written_machine_comparison(
+                        MachineIntegerType::Int32,
+                        if strict {
+                            CompareRelation::LessThan
+                        } else {
+                            CompareRelation::LessEqual
+                        },
+                        [&left, &right].map(MachineOperandView::Old),
+                    );
                     let fact = Proposition::condition_is(condition, true);
                     for bound in
                         std::iter::once(fact.clone()).chain(condition_polarity_forms(&fact))
@@ -10493,23 +10425,16 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
             {
                 continue;
             }
-            let (left, right) = (Box::new(endpoint), Box::new(other));
             let fact = Proposition::condition_is(
-                if strict {
-                    OldConditionTerm::Compare {
-                        format: MachineIntegerType::Int32,
-                        relation: CompareRelation::LessThan,
-                        left,
-                        right,
-                    }
-                } else {
-                    OldConditionTerm::Compare {
-                        format: MachineIntegerType::Int32,
-                        relation: CompareRelation::LessEqual,
-                        left,
-                        right,
-                    }
-                },
+                StoredConditionTerm::written_machine_comparison(
+                    MachineIntegerType::Int32,
+                    if strict {
+                        CompareRelation::LessThan
+                    } else {
+                        CompareRelation::LessEqual
+                    },
+                    [&endpoint, &other].map(MachineOperandView::Old),
+                ),
                 true,
             );
             if !search_input.facts().contains(&fact) {
@@ -11258,54 +11183,32 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
         else {
             return None;
         };
-        let condition_source = search_input.goal()?;
-        let Some((
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::LessThan,
-                left,
-                right,
-            }
-            | OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::LessEqual,
-                left,
-                right,
-            }
-            | OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::GreaterThan,
-                left,
-                right,
-            }
-            | OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::GreaterEqual,
-                left,
-                right,
-            },
+        let (
+            MachineIntegerType::Int32,
+            CompareRelation::LessThan
+            | CompareRelation::LessEqual
+            | CompareRelation::GreaterThan
+            | CompareRelation::GreaterEqual,
+            [left, right],
             true,
-        )) = condition_source.old_condition()
+        ) = search_input.goal()?.written_machine_comparison()?
         else {
             return None;
         };
         let Some((
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32 | MachineIntegerType::UInt32,
-                relation: CompareRelation::Equal,
-                left: a,
-                right: b,
-            },
+            MachineIntegerType::Int32 | MachineIntegerType::UInt32,
+            CompareRelation::Equal,
+            [a, b],
             true,
-        )) = equality.old_condition()
+        )) = equality.written_machine_comparison()
         else {
             return None;
         };
-        for (operand, source) in [(left.as_ref(), source_left), (right.as_ref(), source_right)] {
-            let literal = if a.as_ref() == operand {
-                b.as_ref()
-            } else if b.as_ref() == operand {
-                a.as_ref()
+        for (operand, source) in [(left, source_left), (right, source_right)] {
+            let literal = if a == operand {
+                b
+            } else if b == operand {
+                a
             } else {
                 continue;
             };
@@ -11593,36 +11496,17 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
         #[cfg(test)]
         crate::kernel::search::record_discovery("try_selected_constant_bound_weakening");
         let surface_goal = search_input.surface_goal()?.clone();
-        let (goal_value, goal_bound, lower_bound) = match goal {
-            condition_source_0 @ Proposition::ConditionIs(_, true)
-                if let Some((
-                    OldConditionTerm::Compare {
-                        format: MachineIntegerType::Int32,
-                        relation: CompareRelation::GreaterEqual,
-                        left: value,
-                        right: bound,
-                    },
-                    _,
-                )) = condition_source_0.old_condition() =>
-            {
-                (value, bound, true)
-            }
-            condition_source_0 @ Proposition::ConditionIs(_, true)
-                if let Some((
-                    OldConditionTerm::Compare {
-                        format: MachineIntegerType::Int32,
-                        relation: CompareRelation::LessEqual,
-                        left: value,
-                        right: bound,
-                    },
-                    _,
-                )) = condition_source_0.old_condition() =>
-            {
-                (value, bound, false)
-            }
+        let (MachineIntegerType::Int32, relation, [goal_value, goal_bound], true) =
+            goal.written_machine_comparison()?
+        else {
+            return None;
+        };
+        let lower_bound = match relation {
+            CompareRelation::GreaterEqual => true,
+            CompareRelation::LessEqual => false,
             _ => return None,
         };
-        let bits32_constant!(goal_bits) = goal_bound.as_ref() else {
+        let bits32_constant!(goal_bits) = goal_bound else {
             return None;
         };
         let goal_constant = constant_u32(*goal_bits) as i32;
@@ -11634,56 +11518,23 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
         };
         let mut candidates = Vec::new();
         for premise in derivation.context_premises().iter() {
-            let Proposition::ConditionIs(term, polarity) = premise else {
+            let Some((MachineIntegerType::Int32, relation, [value, bound], polarity)) =
+                premise.written_machine_comparison()
+            else {
                 continue;
             };
-            let Some(comparison) = term.written_numeric_comparison() else {
+            if value != goal_value
+                || !matches!(
+                    (relation, polarity, lower_bound),
+                    (CompareRelation::GreaterEqual, true, true)
+                        | (CompareRelation::LessThan, false, true)
+                        | (CompareRelation::LessEqual, true, false)
+                        | (CompareRelation::GreaterThan, false, false)
+                )
+            {
                 continue;
-            };
-            let bound = match (comparison, polarity, lower_bound) {
-                (
-                    OldConditionTerm::Compare {
-                        format: MachineIntegerType::Int32,
-                        relation: CompareRelation::GreaterEqual,
-                        left: value,
-                        right: bound,
-                    },
-                    true,
-                    true,
-                )
-                | (
-                    OldConditionTerm::Compare {
-                        format: MachineIntegerType::Int32,
-                        relation: CompareRelation::LessThan,
-                        left: value,
-                        right: bound,
-                    },
-                    false,
-                    true,
-                )
-                | (
-                    OldConditionTerm::Compare {
-                        format: MachineIntegerType::Int32,
-                        relation: CompareRelation::LessEqual,
-                        left: value,
-                        right: bound,
-                    },
-                    true,
-                    false,
-                )
-                | (
-                    OldConditionTerm::Compare {
-                        format: MachineIntegerType::Int32,
-                        relation: CompareRelation::GreaterThan,
-                        left: value,
-                        right: bound,
-                    },
-                    false,
-                    false,
-                ) if value == goal_value => bound,
-                _ => continue,
-            };
-            let bits32_constant!(bits) = bound.as_ref() else {
+            }
+            let bits32_constant!(bits) = bound else {
                 continue;
             };
             let constant = constant_u32(*bits) as i32;
@@ -11993,30 +11844,26 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
             return None;
         }
         let Some((
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::LessEqual,
-                left: predecessor,
-                right: goal_upper,
-            },
+            MachineIntegerType::Int32,
+            CompareRelation::LessEqual,
+            [predecessor, goal_upper],
             true,
-        )) = goal.old_condition()
+        )) = goal.written_machine_comparison()
         else {
             return None;
         };
-        let binary_term!(Int32, Subtract, value, amount) = predecessor.as_ref() else {
+        let binary_term!(Int32, Subtract, value, amount) = predecessor else {
             return None;
         };
         if amount.as_ref() != &OldMachineTerm::constant(1) {
             return None;
         }
         let upper_kernel = Proposition::condition_is(
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::LessEqual,
-                left: value.clone(),
-                right: goal_upper.clone(),
-            },
+            StoredConditionTerm::written_machine_comparison(
+                MachineIntegerType::Int32,
+                CompareRelation::LessEqual,
+                [value.as_ref(), goal_upper].map(MachineOperandView::Old),
+            ),
             true,
         );
         let (_, upper_surface) = premise_pairs
@@ -12030,21 +11877,18 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
         };
         for (kernel, surface) in premise_pairs {
             let Some((
-                OldConditionTerm::Compare {
-                    format: MachineIntegerType::Int32 | MachineIntegerType::UInt32,
-                    relation: CompareRelation::Equal,
-                    left,
-                    right,
-                },
+                MachineIntegerType::Int32 | MachineIntegerType::UInt32,
+                CompareRelation::Equal,
+                [left, right],
                 true,
-            )) = kernel.old_condition()
+            )) = kernel.written_machine_comparison()
             else {
                 continue;
             };
-            let selected_constant = if left.as_ref() == value.as_ref() {
-                right.as_ref()
-            } else if right.as_ref() == value.as_ref() {
-                left.as_ref()
+            let selected_constant = if left == value.as_ref() {
+                right
+            } else if right == value.as_ref() {
+                left
             } else {
                 continue;
             };

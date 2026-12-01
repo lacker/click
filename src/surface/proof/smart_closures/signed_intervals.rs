@@ -428,14 +428,8 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
         // State the two original observations at their own types first.
         let observed = if bounded_observation_shape(goal).is_none()
             && matches!(
-                goal.old_condition(),
-                Some((
-                    OldConditionTerm::Compare {
-                        relation: crate::kernel::CompareRelation::Equal,
-                        ..
-                    },
-                    true
-                ))
+                goal.machine_comparison_kind(),
+                Some((_, crate::kernel::CompareRelation::Equal, true))
             ) {
             left = to_integer(&left);
             right = to_integer(&right);
@@ -531,14 +525,8 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
                 && format.bits() < 32
                 && matches!(exact.as_ref(), IntegerTerm::Machine(value) if value.ty() == MachineIntegerType::UInt32)
                 && matches!(
-                    goal.old_condition(),
-                    Some((
-                        OldConditionTerm::Compare {
-                            format: MachineIntegerType::UInt32,
-                            ..
-                        },
-                        true
-                    ))
+                    goal.machine_comparison_kind(),
+                    Some((MachineIntegerType::UInt32, _, true))
                 )
             {
                 let Some(native) = integer_composition::observed_argument(&result) else {
