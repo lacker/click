@@ -605,6 +605,17 @@ fn retained_common_base_store_hop_uses_a_stated_endpoint_order() {
             hop.justification
         );
     };
+    let reversed_equality = StoredConditionTerm::from_written_machine_comparison(
+        crate::kernel::MachineIntegerType::Int32,
+        crate::kernel::CompareRelation::Equal,
+        [&read_index, &write_index],
+    );
+    let mismatched = MemoryDagHopJustification::StoreCommonBaseSignedOrder {
+        condition: reversed_equality,
+        path: path.clone(),
+        reversed: false,
+    };
+    assert!(!mismatched.checks(hop.derivation.as_ref(), &read, 4, &assumptions));
     assert_eq!(
         condition,
         &StoredConditionTerm::int32_equal(write_index, read_index)

@@ -48,6 +48,18 @@ impl StoredConditionTerm {
         Some((format, relation, operands))
     }
 
+    pub(in crate::kernel) fn written_word32_equality_operands(
+        &self,
+    ) -> Option<[&OldMachineTerm; 2]> {
+        let (MachineIntegerType::Int32 | MachineIntegerType::UInt32, CompareRelation::Equal, _) =
+            self.producer_view().comparison()?
+        else {
+            return None;
+        };
+        self.written_comparison_operands()
+            .map(|(_, _, operands)| operands)
+    }
+
     /// Borrow the written operands for worklists over native machine terms.
     /// A cold shared predicate retains only its operand pair.
     pub(crate) fn written_machine_predicate_operands(

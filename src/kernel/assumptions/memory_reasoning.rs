@@ -944,12 +944,14 @@ impl PureFactContext {
             let left = self.simplify_bitvector_under_assumptions(left);
             let right = self.simplify_bitvector_under_assumptions(right);
             left == right
-                || self.decide(&OldConditionTerm::Compare {
-                    format: MachineIntegerType::Int32,
-                    relation: CompareRelation::Equal,
-                    left: Box::new(left.clone()),
-                    right: Box::new(right.clone()),
-                }) == Some(true)
+                || self.decide_boolean_operand(
+                    StoredConditionTerm::from_written_machine_comparison(
+                        MachineIntegerType::Int32,
+                        CompareRelation::Equal,
+                        [&left, &right],
+                    )
+                    .producer_view(),
+                ) == Some(true)
                 || crate::kernel::reasoning::bitvector_terms_proven_equal_for_memory_resolution(
                     &left, &right, self,
                 )

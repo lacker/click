@@ -5317,12 +5317,14 @@ pub(crate) fn narrow_read_has_recorded_value(
             (None, _) => (word, MachineIntegerType::Int32),
         };
         &word == other
-            || assumptions.decide(&OldConditionTerm::Compare {
-                format,
-                relation: CompareRelation::Equal,
-                left: Box::new(word),
-                right: Box::new(other.clone()),
-            }) == Some(true)
+            || assumptions.decide_boolean_operand(
+                StoredConditionTerm::from_written_machine_comparison(
+                    format,
+                    CompareRelation::Equal,
+                    [&word, other],
+                )
+                .producer_view(),
+            ) == Some(true)
     };
     stored_value_matches(left, right) || stored_value_matches(right, left)
 }

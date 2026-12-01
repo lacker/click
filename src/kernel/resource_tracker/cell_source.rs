@@ -648,29 +648,16 @@ impl MemoryDagHopJustification {
                 else {
                     return false;
                 };
-                let Some(OldConditionTerm::Compare {
-                    format: MachineIntegerType::Int32 | MachineIntegerType::UInt32,
-                    relation: CompareRelation::Equal,
-                    left,
-                    right,
-                }) = rebuilt.try_old_form()
-                else {
+                let Some([left, right]) = rebuilt.written_word32_equality_operands() else {
                     return false;
                 };
-                if condition.try_old_form()
-                    != Some(&OldConditionTerm::Compare {
-                        format: MachineIntegerType::Int32,
-                        relation: CompareRelation::Equal,
-                        left: left.clone(),
-                        right: right.clone(),
-                    })
-                {
+                if !condition.matches_written_field(&rebuilt) {
                     return false;
                 }
                 let (lower, upper) = if *reversed {
-                    (right.as_ref(), left.as_ref())
+                    (right, left)
                 } else {
-                    (left.as_ref(), right.as_ref())
+                    (left, right)
                 };
                 assumptions.checks_exact_signed_order_source_path(
                     path,
