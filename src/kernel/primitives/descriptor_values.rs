@@ -666,7 +666,10 @@ impl StoredConditionTerm {
         };
         lookup(left, right).or_else(|| {
             if relation == CompareRelation::Equal
-                && matches!(format, MachineIntegerType::Int32 | MachineIntegerType::Int64)
+                && matches!(
+                    format,
+                    MachineIntegerType::Int32 | MachineIntegerType::Int64
+                )
             {
                 lookup(right, left)
             } else {
