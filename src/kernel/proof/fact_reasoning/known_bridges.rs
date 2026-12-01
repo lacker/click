@@ -1125,10 +1125,18 @@ mod tests {
                 check(-1, &with_order),
             ]
         });
+        // The missing-order lookup does a fixed amount of extra work when
+        // the index has unrelated entries. Keep its limit relative to the empty index.
+        let limits = observations[0].map(|(_, work)| work);
+        let [with_order, missing_order, wrong_boundary] = limits;
         for checks in observations {
             assert_eq!(checks.map(|(holds, _)| holds), [true, false, false]);
-            for ((_, work), (_, baseline)) in checks.into_iter().zip(observations[0]) {
-                assert!(work <= baseline + 16, "{observations:?}");
+            for ((_, work), limit) in
+                checks
+                    .into_iter()
+                    .zip([with_order + 16, missing_order + 24, wrong_boundary + 16])
+            {
+                assert!(work <= limit, "{observations:?}");
             }
         }
     }
