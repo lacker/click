@@ -303,7 +303,7 @@ impl MemoryStateLabels {
     fn legend_kept_frame(
         &mut self,
         ranges: &crate::kernel::ResourceContext,
-        premises: &[(OldConditionTerm, bool)],
+        premises: &[(impl Clone + Into<StoredConditionTerm>, bool)],
     ) -> String {
         const LIMIT: usize = 128;
         let (count, facts) = ranges.diagnostic_facts(LIMIT);
@@ -852,13 +852,13 @@ mod tests {
                     ),
                 ))
             }));
-        let condition = OldConditionTerm::Compare {
-            format: MachineIntegerType::Int32,
-            relation: CompareRelation::Equal,
-            left: Box::new(OldMachineTerm::constant(7)),
-            right: Box::new(OldMachineTerm::constant(7)),
-        };
-        let premises = vec![(condition.clone(), true)];
+        let condition = StoredConditionTerm::written_machine_comparison(
+            MachineIntegerType::Int32,
+            CompareRelation::Equal,
+            [&OldMachineTerm::constant(7), &OldMachineTerm::constant(7)]
+                .map(MachineOperandView::Old),
+        );
+        let premises = [(condition.clone(), true)];
         let mut labels = MemoryStateLabels::default();
         labels.immutable_pointer_name(&pointer, "node");
         let expected =

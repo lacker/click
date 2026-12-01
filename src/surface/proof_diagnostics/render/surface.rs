@@ -867,15 +867,8 @@ impl Printer<'_> {
                 operand(right, SHIFT)
             )));
         }
-        use crate::kernel::{BitvectorComparisonOp, BooleanOperandView, MachineOperandView};
-        // Nested predicates can carry a producer spelling alongside the shared root.
-        let view = match view {
-            BooleanOperandView::Shared(root) => root
-                .cached_condition_output()
-                .map(BooleanOperandView::Native)
-                .unwrap_or(view),
-            other => other,
-        };
+        use crate::kernel::{BitvectorComparisonOp, MachineOperandView};
+        let view = crate::surface::diagnostics::written_predicate_view(view);
         if let Some((format, relation, operands)) = view.comparison() {
             let [left, right] = operands.map(MachineOperandView::written_predicate_operand);
             let operator = BitvectorComparisonOp::Compare(format, relation);
@@ -3484,12 +3477,11 @@ mod tests {
 
     fn equality(value: OldMachineTerm) -> Proposition {
         Proposition::condition_is(
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::Equal,
-                left: Box::new(value),
-                right: Box::new(OldMachineTerm::constant(0)),
-            },
+            StoredConditionTerm::written_machine_comparison(
+                MachineIntegerType::Int32,
+                CompareRelation::Equal,
+                [&value, &OldMachineTerm::constant(0)].map(MachineOperandView::Old),
+            ),
             true,
         )
     }
@@ -3576,12 +3568,15 @@ mod tests {
             "(f * float32_from_bits(0x40000000)) as double < float64_from_bits(0x4030000000000000u64)"
         );
         let integer = Proposition::condition_is(
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int64,
-                relation: CompareRelation::Equal,
-                left: Box::new(OldMachineTerm::uint64_constant(1.5_f64.to_bits())),
-                right: Box::new(OldMachineTerm::Variable(Variable(9))),
-            },
+            StoredConditionTerm::written_machine_comparison(
+                MachineIntegerType::Int64,
+                CompareRelation::Equal,
+                [
+                    &OldMachineTerm::uint64_constant(1.5_f64.to_bits()),
+                    &OldMachineTerm::Variable(Variable(9)),
+                ]
+                .map(MachineOperandView::Old),
+            ),
             true,
         );
         assert!(source(&integer, &mut labels).contains("4609434218613702656u64"));
@@ -3755,12 +3750,11 @@ mod tests {
             Box::new(OldMachineTerm::Variable(Variable(94))),
         );
         let fact = Proposition::condition_is(
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::LessThan,
-                left: Box::new(value),
-                right: Box::new(OldMachineTerm::constant(0)),
-            },
+            StoredConditionTerm::written_machine_comparison(
+                MachineIntegerType::Int32,
+                CompareRelation::LessThan,
+                [&value, &OldMachineTerm::constant(0)].map(MachineOperandView::Old),
+            ),
             true,
         );
         assert_eq!(
@@ -3777,33 +3771,42 @@ mod tests {
         labels.source_name(Variable(8), "u".into());
         labels.source_types.insert(Variable(8), ProgramType::UInt32);
         let signed = Proposition::condition_is(
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::Equal,
-                left: Box::new(OldMachineTerm::Variable(Variable(7))),
-                right: Box::new(OldMachineTerm::constant((-56i32) as u32)),
-            },
+            StoredConditionTerm::written_machine_comparison(
+                MachineIntegerType::Int32,
+                CompareRelation::Equal,
+                [
+                    &OldMachineTerm::Variable(Variable(7)),
+                    &OldMachineTerm::constant((-56i32) as u32),
+                ]
+                .map(MachineOperandView::Old),
+            ),
             true,
         );
         assert_eq!(source(&signed, &mut labels), "a == -56");
         let unsigned = Proposition::condition_is(
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::Equal,
-                left: Box::new(OldMachineTerm::Variable(Variable(8))),
-                right: Box::new(OldMachineTerm::constant((-56i32) as u32)),
-            },
+            StoredConditionTerm::written_machine_comparison(
+                MachineIntegerType::Int32,
+                CompareRelation::Equal,
+                [
+                    &OldMachineTerm::Variable(Variable(8)),
+                    &OldMachineTerm::constant((-56i32) as u32),
+                ]
+                .map(MachineOperandView::Old),
+            ),
             false,
         );
         assert_eq!(source(&unsigned, &mut labels), "u != 4294967240u32");
         // An unsigned order over an `int32` value converts it.
         let order = Proposition::condition_is(
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::UInt32,
-                relation: CompareRelation::LessEqual,
-                left: Box::new(OldMachineTerm::Variable(Variable(7))),
-                right: Box::new(OldMachineTerm::constant(1073741823)),
-            },
+            StoredConditionTerm::written_machine_comparison(
+                MachineIntegerType::UInt32,
+                CompareRelation::LessEqual,
+                [
+                    &OldMachineTerm::Variable(Variable(7)),
+                    &OldMachineTerm::constant(1073741823),
+                ]
+                .map(MachineOperandView::Old),
+            ),
             true,
         );
         assert_eq!(source(&order, &mut labels), "a as uint32 <= 1073741823u32");
@@ -3864,12 +3867,11 @@ mod tests {
                     right: Box::new(OldMachineTerm::Variable(Variable(8))),
                 };
                 let fact = Proposition::condition_is(
-                    OldConditionTerm::Compare {
+                    StoredConditionTerm::written_machine_comparison(
                         format,
-                        relation: CompareRelation::LessThan,
-                        left: Box::new(arithmetic.clone()),
-                        right: Box::new(arithmetic),
-                    },
+                        CompareRelation::LessThan,
+                        [&arithmetic, &arithmetic].map(MachineOperandView::Old),
+                    ),
                     false,
                 );
                 let expected = format!("to_integer(a {symbol} b) >= to_integer(a {symbol} b)");
@@ -3895,21 +3897,23 @@ mod tests {
             Box::new(binary_node!(Int32, Subtract, a(), b())),
         );
         let less = Proposition::condition_is(
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::LessThan,
-                left: Box::new(product),
-                right: a(),
-            },
+            StoredConditionTerm::written_machine_comparison(
+                MachineIntegerType::Int32,
+                CompareRelation::LessThan,
+                [&product, &a()].map(MachineOperandView::Old),
+            ),
             false,
         );
         let masked = Proposition::condition_is(
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::Equal,
-                left: Box::new(binary_node!(Int32, BitwiseAnd, a(), b())),
-                right: Box::new(OldMachineTerm::constant(0)),
-            },
+            StoredConditionTerm::written_machine_comparison(
+                MachineIntegerType::Int32,
+                CompareRelation::Equal,
+                [
+                    &binary_node!(Int32, BitwiseAnd, a(), b()),
+                    &OldMachineTerm::constant(0),
+                ]
+                .map(MachineOperandView::Old),
+            ),
             true,
         );
         let fact = Proposition::Implies(

@@ -1,6 +1,8 @@
 use super::*;
 use crate::kernel::MachineBinaryOp;
-use crate::kernel::{CompareRelation, MachineIntegerType, OverflowOperation};
+use crate::kernel::{
+    BooleanOperandView, CompareRelation, MachineIntegerType, MachineOperandView, OverflowOperation,
+};
 use crate::kernel::{MachineCastSpelling, cast_term};
 use crate::kernel::{OffsetTree as _, OffsetView};
 use crate::kernel::{binary_term, unary_term};
@@ -870,9 +872,6 @@ pub(super) fn condition_kind(view: crate::kernel::BooleanOperandView<'_>) -> &'s
     match view.native().as_ref() {
         OldConditionTerm::PointerEqual(_, _) => "pointer value equality",
         OldConditionTerm::AlgebraicEqual(_, _) => "algebraic equality",
-        OldConditionTerm::Compare { .. } => {
-            unreachable!("machine predicates are classified above")
-        }
         OldConditionTerm::Float32(FloatCondition::Comparison { .. }) => "float32 comparison",
         OldConditionTerm::Float32(FloatCondition::Classification { .. }) => {
             "float32 classification"
@@ -883,6 +882,7 @@ pub(super) fn condition_kind(view: crate::kernel::BooleanOperandView<'_>) -> &'s
         }
         OldConditionTerm::AddressOffsetEqual(_, _) => "pointer-offset equality",
         OldConditionTerm::AddressEqual(_, _) => "pointer equality",
+        _ => unreachable!("machine predicates are classified above"),
     }
 }
 
@@ -8624,9 +8624,7 @@ pub(super) fn describe_bitvector_with_context(
             else_term,
         } => format!(
             "(if {} {{ {} }} else {{ {} }})",
-            describe_logical_condition(condition.producer_view()).unwrap_or_else(|| {
-                describe_condition_with_context(condition.old_form(), parameter_binding)
-            }),
+            describe_condition_with_context(condition.producer_view(), parameter_binding),
             describe_bitvector_with_context(then_term, parameter_binding),
             describe_bitvector_with_context(else_term, parameter_binding)
         ),
@@ -8690,9 +8688,7 @@ pub(super) fn describe_bitvector_with_context(
         // which reads as the `Bool` itself; any other format is the cast.
         OldMachineTerm::BoolCast { to, value } => {
             let condition =
-                describe_logical_condition(value.producer_view()).unwrap_or_else(|| {
-                    describe_condition_with_context(value.old_form(), parameter_binding)
-                });
+                describe_condition_with_context(value.producer_view(), parameter_binding);
             if *to == crate::kernel::MachineIntegerType::UInt8 {
                 condition
             } else {
@@ -8956,14 +8952,57 @@ fn describe_pointer_value(value: &crate::kernel::Pointer) -> String {
     }
 }
 
-pub(super) fn describe_condition(condition: &OldConditionTerm) -> String {
-    if let Some(unsigned) = describe_unsigned_comparison(condition, ParameterBinding::default()) {
-        return unsigned;
+/// Nested shared predicates may carry a producer's selected operand spelling.
+pub(super) fn written_predicate_view(view: BooleanOperandView<'_>) -> BooleanOperandView<'_> {
+    match view {
+        BooleanOperandView::Shared(root) => root
+            .cached_condition_output()
+            .map(BooleanOperandView::Native)
+            .unwrap_or(view),
+        other => other,
     }
-    if let Some((operator, left, right)) = condition.as_bitvector_comparison() {
-        return describe_binary_condition(left, operator.program_symbol(), right);
+}
+
+fn describe_condition_with_context(
+    view: BooleanOperandView<'_>,
+    parameter_binding: ParameterBinding<'_>,
+) -> String {
+    if let Some(logical) = describe_logical_condition(view) {
+        return logical;
     }
-    match condition {
+    let view = written_predicate_view(view);
+    if let Some((format, relation, operands)) = view.comparison() {
+        let [left, right] = operands.map(MachineOperandView::written_predicate_operand);
+        let symbol = relation.program_symbol();
+        if format == MachineIntegerType::UInt32 && relation != CompareRelation::Equal {
+            let operand = |term: &OldMachineTerm| match term.as_const() {
+                Some(value) => value.to_string(),
+                None => describe_bitvector_with_context(term, parameter_binding),
+            };
+            return format!("{} {symbol} {} (unsigned)", operand(&left), operand(&right));
+        }
+        // These are the word comparisons whose operands are spelled through C parameters.
+        let binding = match (format, relation) {
+            (
+                MachineIntegerType::Int32 | MachineIntegerType::UInt32 | MachineIntegerType::Int64,
+                _,
+            )
+            | (
+                MachineIntegerType::UInt64,
+                CompareRelation::LessThan
+                | CompareRelation::LessEqual
+                | CompareRelation::GreaterThan
+                | CompareRelation::GreaterEqual,
+            ) => parameter_binding,
+            _ => ParameterBinding::default(),
+        };
+        return format!(
+            "{} {symbol} {}",
+            describe_bitvector_with_context(&left, binding),
+            describe_bitvector_with_context(&right, binding)
+        );
+    }
+    match view.native().as_ref() {
         OldConditionTerm::PointerEqual(left, right) => format!(
             "{} == {}",
             describe_pointer_value(left),
@@ -8979,16 +9018,12 @@ pub(super) fn describe_condition(condition: &OldConditionTerm) -> String {
             describe_pointer_offset(left),
             describe_pointer_offset(right)
         ),
-        OldConditionTerm::AddressEqual(left, right) => {
-            format!(
-                "{} == {}",
-                describe_pointer(left, ParameterBinding::default()),
-                describe_pointer(right, ParameterBinding::default())
-            )
-        }
-        crate::kernel::OldConditionTerm::Compare { .. } => {
-            unreachable!("bitvector comparisons are described above")
-        }
+        OldConditionTerm::AddressEqual(left, right) => format!(
+            "{} == {}",
+            describe_pointer(left, parameter_binding),
+            describe_pointer(right, parameter_binding)
+        ),
+        _ => unreachable!("machine comparisons are described above"),
     }
 }
 
@@ -9020,8 +9055,7 @@ fn describe_logical_condition(view: crate::kernel::BooleanOperandView<'_>) -> Op
         return Some(overflow);
     }
     let child = |operand: crate::kernel::BooleanOperandView<'_>| {
-        describe_logical_condition(operand)
-            .unwrap_or_else(|| describe_condition(operand.native().as_ref()))
+        describe_condition_with_context(operand, ParameterBinding::default())
     };
     if let Some([guard, yes, no]) = view.conditional() {
         return Some(format!(
@@ -9052,163 +9086,6 @@ pub(super) fn describe_stated_fact(
     parameter_binding: ParameterBinding<'_>,
 ) -> String {
     describe_pure_fact(fact, parameter_binding)
-}
-
-/// [`describe_condition`] with machine operands spelled through the C
-/// parameter names; shapes with no parameter-named operands fall back to
-/// the context-free rendering.
-pub(super) fn describe_condition_with_context(
-    condition: &OldConditionTerm,
-    parameter_binding: ParameterBinding<'_>,
-) -> String {
-    let binary = |left: &OldMachineTerm, operator: &str, right: &OldMachineTerm| {
-        format!(
-            "{} {operator} {}",
-            describe_bitvector_with_context(left, parameter_binding),
-            describe_bitvector_with_context(right, parameter_binding)
-        )
-    };
-    if let Some(unsigned) = describe_unsigned_comparison(condition, parameter_binding) {
-        return unsigned;
-    }
-    match condition {
-        OldConditionTerm::Compare {
-            format: MachineIntegerType::Int32 | MachineIntegerType::UInt32,
-            relation: CompareRelation::Equal,
-            left,
-            right,
-        }
-        | OldConditionTerm::Compare {
-            format: MachineIntegerType::Int64,
-            relation: CompareRelation::Equal,
-            left,
-            right,
-        } => binary(left, "==", right),
-        OldConditionTerm::Compare {
-            format: MachineIntegerType::Int32,
-            relation: CompareRelation::LessThan,
-            left,
-            right,
-        }
-        | OldConditionTerm::Compare {
-            format: MachineIntegerType::Int64,
-            relation: CompareRelation::LessThan,
-            left,
-            right,
-        }
-        | OldConditionTerm::Compare {
-            format: MachineIntegerType::UInt64,
-            relation: CompareRelation::LessThan,
-            left,
-            right,
-        } => binary(left, "<", right),
-        OldConditionTerm::Compare {
-            format: MachineIntegerType::Int32,
-            relation: CompareRelation::LessEqual,
-            left,
-            right,
-        }
-        | OldConditionTerm::Compare {
-            format: MachineIntegerType::Int64,
-            relation: CompareRelation::LessEqual,
-            left,
-            right,
-        }
-        | OldConditionTerm::Compare {
-            format: MachineIntegerType::UInt64,
-            relation: CompareRelation::LessEqual,
-            left,
-            right,
-        } => binary(left, "<=", right),
-        OldConditionTerm::Compare {
-            format: MachineIntegerType::Int32,
-            relation: CompareRelation::GreaterThan,
-            left,
-            right,
-        }
-        | OldConditionTerm::Compare {
-            format: MachineIntegerType::Int64,
-            relation: CompareRelation::GreaterThan,
-            left,
-            right,
-        }
-        | OldConditionTerm::Compare {
-            format: MachineIntegerType::UInt64,
-            relation: CompareRelation::GreaterThan,
-            left,
-            right,
-        } => binary(left, ">", right),
-        OldConditionTerm::Compare {
-            format: MachineIntegerType::Int32,
-            relation: CompareRelation::GreaterEqual,
-            left,
-            right,
-        }
-        | OldConditionTerm::Compare {
-            format: MachineIntegerType::Int64,
-            relation: CompareRelation::GreaterEqual,
-            left,
-            right,
-        }
-        | OldConditionTerm::Compare {
-            format: MachineIntegerType::UInt64,
-            relation: CompareRelation::GreaterEqual,
-            left,
-            right,
-        } => binary(left, ">=", right),
-        OldConditionTerm::AddressEqual(left, right) => format!(
-            "{} == {}",
-            describe_pointer(left, parameter_binding),
-            describe_pointer(right, parameter_binding)
-        ),
-        other => describe_condition(other),
-    }
-}
-
-/// A `uint32` order, spelled with its operands read as `uint32` values and
-/// marked `(unsigned)`, so it never reads as the signed comparison of the
-/// same operands.
-fn describe_unsigned_comparison(
-    condition: &OldConditionTerm,
-    parameter_binding: ParameterBinding<'_>,
-) -> Option<String> {
-    let OldConditionTerm::Compare {
-        format: MachineIntegerType::UInt32,
-        relation:
-            relation @ (crate::kernel::CompareRelation::LessThan
-            | crate::kernel::CompareRelation::LessEqual
-            | crate::kernel::CompareRelation::GreaterThan
-            | crate::kernel::CompareRelation::GreaterEqual),
-        left,
-        right,
-    } = condition
-    else {
-        return None;
-    };
-    let operator = match relation {
-        CompareRelation::LessThan => "<",
-        CompareRelation::LessEqual => "<=",
-        CompareRelation::GreaterThan => ">",
-        CompareRelation::GreaterEqual => ">=",
-        // A `uint32` equality spells a constant operand in its own type
-        // (rule K6).
-        CompareRelation::Equal => {
-            let operand = |term: &OldMachineTerm| match term.as_const() {
-                Some(value) => format!("{value}u32"),
-                None => describe_bitvector_with_context(term, parameter_binding),
-            };
-            return Some(format!("{} == {}", operand(left), operand(right)));
-        }
-    };
-    let operand = |term: &OldMachineTerm| match term.as_const() {
-        Some(value) => value.to_string(),
-        None => describe_bitvector_with_context(term, parameter_binding),
-    };
-    Some(format!(
-        "{} {operator} {} (unsigned)",
-        operand(left),
-        operand(right)
-    ))
 }
 
 pub(super) fn describe_binary_condition(
@@ -9334,20 +9211,26 @@ mod wide_pointer_description_tests {
             .with_element_count(OldMachineTerm::Variable(Variable(length)))
         };
         let (s, t) = (slice(985_500, 985_501), slice(985_502, 985_503));
-        let described = describe_condition(&OldConditionTerm::PointerEqual(
-            Box::new(s.clone()),
-            Box::new(t.clone()),
-        ));
+        let described = describe_condition_with_context(
+            BooleanOperandView::Native(&OldConditionTerm::PointerEqual(
+                Box::new(s.clone()),
+                Box::new(t.clone()),
+            )),
+            ParameterBinding::default(),
+        );
         assert_eq!(
             described.matches("slice::from_raw_parts(").count(),
             2,
             "{described}"
         );
         assert!(described.contains(" == "), "{described}");
-        let thin = describe_condition(&OldConditionTerm::PointerEqual(
-            Box::new(s.as_ptr()),
-            Box::new(t.as_ptr()),
-        ));
+        let thin = describe_condition_with_context(
+            BooleanOperandView::Native(&OldConditionTerm::PointerEqual(
+                Box::new(s.as_ptr()),
+                Box::new(t.as_ptr()),
+            )),
+            ParameterBinding::default(),
+        );
         assert!(!thin.contains("from_raw_parts"), "{thin}");
         let refusal =
             crate::kernel::RuntimeError::thin_pointer_required_message("pointer arithmetic");

@@ -15,7 +15,10 @@ use crate::kernel::{
     OldMachineTerm, ProgramValue, Proposition, PureFunctionArgument, Resource, Sort,
     SpecCaptureRefusal, SymbolicMemory, Term, Variable,
 };
-use crate::kernel::{BooleanOperandView, MachineCastSpelling, MachineOperandView};
+use crate::kernel::{
+    BitvectorComparisonOp, BooleanOperandView, MachineCastSpelling, MachineOperandView,
+    StoredConditionTerm,
+};
 use crate::kernel::{CompareRelation, MachineIntegerType};
 use crate::kernel::{OffsetTree as _, OffsetView};
 use crate::kernel::{
@@ -992,8 +995,13 @@ fn distinct_pointers_at_one_address(
 }
 
 pub(super) fn pointer_comparison_needs_source(proposition: &Proposition) -> bool {
-    matches!(proposition.old_condition(), Some((OldConditionTerm::PointerEqual(left, right), _))
-        if distinct_pointers_at_one_address(left, right))
+    let Proposition::ConditionIs(condition, _) = proposition else {
+        return false;
+    };
+    let Some([left, right]) = condition.producer_view().pointer_values() else {
+        return false;
+    };
+    matches!((left.export(), right.export()), (Ok(left), Ok(right)) if distinct_pointers_at_one_address(&left, &right))
 }
 
 fn describe_pointer_comparison(address: &str, equality: bool) -> String {
@@ -1050,12 +1058,14 @@ pub(crate) fn render_read_resolution(
     let _typed = TypedNotationScope::enter();
     let query = render_proposition_labeled(
         &Proposition::condition_is(
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int64,
-                relation: CompareRelation::Equal,
-                left: Box::new(resolution.read.clone()),
-                right: Box::new(resolution.expected.clone()),
-            },
+            StoredConditionTerm::written_machine_comparison(
+                MachineIntegerType::Int64,
+                CompareRelation::Equal,
+                [
+                    MachineOperandView::Old(&resolution.read),
+                    MachineOperandView::Old(&resolution.expected),
+                ],
+            ),
             true,
         ),
         labels,
@@ -2287,15 +2297,19 @@ impl Renderer<'_> {
             self.overflow_condition_bv(&a, &b, format.name(), operation.program_symbol());
             return;
         }
-        let written = view.native();
-        let c = written.as_ref();
-        if let Some((operator, a, b)) = c.as_bitvector_comparison() {
-            let symbol = operator.program_symbol();
-            let symbol = if symbol == "==" { "=" } else { symbol };
-            self.binary_condition_bv(a, b, &format!("{} {symbol}", operator.operand_type()));
+        let view = crate::surface::diagnostics::written_predicate_view(view);
+        if let Some((format, relation, operands)) = view.comparison() {
+            let [a, b] = operands.map(MachineOperandView::written_predicate_operand);
+            let operator = BitvectorComparisonOp::Compare(format, relation);
+            let symbol = if relation == CompareRelation::Equal {
+                "="
+            } else {
+                relation.program_symbol()
+            };
+            self.binary_condition_bv(&a, &b, &format!("{} {symbol}", operator.operand_type()));
             return;
         }
-        match c {
+        match view.native().as_ref() {
             OldConditionTerm::AlgebraicEqual(a, b) => {
                 self.algebraic(a);
                 self.push(" = ");
@@ -3244,6 +3258,71 @@ mod tests {
     }
 
     #[test]
+    fn cold_machine_comparisons_render_each_selected_declaration_in_written_order() {
+        use crate::kernel::{
+            AddressBase, AddressObjectClass, LocalBindingId, LocalFunctionId, LocalStorageInstance,
+        };
+        let _session = crate::kernel::VerificationSession::enter();
+        let address = |name: &str| {
+            let owner = LocalFunctionId::new(None, "comparison_names".into());
+            owner.record_declaration_spelling(name, false);
+            let binding = LocalBindingId::new(owner, false, 0, Some(name.into()));
+            let address = Address::new(
+                AddressBase::AutomaticLocal {
+                    binding,
+                    instance: LocalStorageInstance::Implicit,
+                },
+                AddressOffset::constant(0),
+            );
+            OldMachineTerm::IntegerAddress(Box::new(address), AddressObjectClass::NONE)
+        };
+        let first = address("first_local");
+        let second = address("second_local");
+        assert_eq!(first, second);
+        for (left, right, a, b) in [
+            (&first, &second, "first_local", "second_local"),
+            (&second, &first, "second_local", "first_local"),
+        ] {
+            let condition = StoredConditionTerm::written_machine_comparison(
+                MachineIntegerType::UInt64,
+                CompareRelation::GreaterThan,
+                [left, right].map(MachineOperandView::Old),
+            );
+            let root = condition.root().unwrap().clone();
+            assert!(root.cached_condition_output().is_none());
+            let fact = Proposition::condition_is(condition.clone(), false);
+            assert!(!pointer_comparison_needs_source(&fact));
+            let internal =
+                render_internal_proposition_labeled(&fact, &mut MemoryStateLabels::default());
+            assert!(internal.contains("uint64 >("), "{internal}");
+            let cast = OldMachineTerm::BoolCast {
+                to: MachineIntegerType::UInt8,
+                value: condition,
+            };
+            let described = crate::surface::diagnostics::describe_bitvector(&cast);
+            // The context-free address spelling uses the declaration's storage slot.
+            assert_eq!(
+                described,
+                format!(
+                    "{} > {}",
+                    crate::surface::diagnostics::describe_bitvector(left),
+                    crate::surface::diagnostics::describe_bitvector(right)
+                )
+            );
+            let source = surface::source(
+                &fact,
+                &mut MemoryStateLabels::naming(ParameterBinding::default()),
+            );
+            assert!(source.contains(" <= "), "{source}");
+            for text in [internal, source] {
+                let (before, after) = text.split_once(a).unwrap_or_else(|| panic!("{text}"));
+                assert!(!before.contains(b) && after.contains(b), "{text}");
+            }
+            assert!(root.cached_condition_output().is_none());
+        }
+    }
+
+    #[test]
     fn rendering_stored_boolean_calls_preserves_spelling_and_leaves_outputs_cold() {
         use crate::kernel::{KernelTerm, KernelType, StoredConditionTerm};
         let _session = crate::kernel::VerificationSession::enter();
@@ -3350,17 +3429,20 @@ mod tests {
             );
         }
         let fact = Proposition::condition_is(
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::Equal,
-                left: Box::new(OldMachineTerm::Variable(Variable(988002))),
-                right: Box::new(binary_node!(
-                    Int32,
-                    Add,
-                    Box::new(OldMachineTerm::Variable(Variable(988001))),
-                    Box::new(OldMachineTerm::constant(1)),
-                )),
-            },
+            StoredConditionTerm::written_machine_comparison(
+                MachineIntegerType::Int32,
+                CompareRelation::Equal,
+                [
+                    &OldMachineTerm::Variable(Variable(988002)),
+                    &binary_node!(
+                        Int32,
+                        Add,
+                        Box::new(OldMachineTerm::Variable(Variable(988001))),
+                        Box::new(OldMachineTerm::constant(1)),
+                    ),
+                ]
+                .map(MachineOperandView::Old),
+            ),
             true,
         );
         let ordinary = super::render_proposition_labeled(&fact, &mut MemoryStateLabels::default());
@@ -3432,12 +3514,15 @@ mod tests {
         let mut labels = MemoryStateLabels::default();
         labels.source_name(Variable(7), "cur".into());
         let proposition = Proposition::condition_is(
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::Equal,
-                left: Box::new(OldMachineTerm::Variable(Variable(7))),
-                right: Box::new(OldMachineTerm::Variable(Variable(8))),
-            },
+            StoredConditionTerm::written_machine_comparison(
+                MachineIntegerType::Int32,
+                CompareRelation::Equal,
+                [
+                    &OldMachineTerm::Variable(Variable(7)),
+                    &OldMachineTerm::Variable(Variable(8)),
+                ]
+                .map(MachineOperandView::Old),
+            ),
             true,
         );
         let first = render_proposition_labeled(&proposition, &mut labels);
@@ -3477,12 +3562,15 @@ mod tests {
         labels.source_name(Variable(7), "r".into());
         let equality = |variable| {
             Proposition::condition_is(
-                OldConditionTerm::Compare {
-                    format: MachineIntegerType::Int32,
-                    relation: CompareRelation::Equal,
-                    left: Box::new(OldMachineTerm::Variable(variable)),
-                    right: Box::new(OldMachineTerm::constant(0)),
-                },
+                StoredConditionTerm::written_machine_comparison(
+                    MachineIntegerType::Int32,
+                    CompareRelation::Equal,
+                    [
+                        &OldMachineTerm::Variable(variable),
+                        &OldMachineTerm::constant(0),
+                    ]
+                    .map(MachineOperandView::Old),
+                ),
                 false,
             )
         };
