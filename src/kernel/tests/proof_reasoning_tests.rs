@@ -1195,12 +1195,11 @@ fn int32_le_antisymmetric_axiom_has_the_exact_implications() {
         true,
     );
     let conclusion = Proposition::condition_is(
-        OldConditionTerm::Compare {
-            format: MachineIntegerType::Int32,
-            relation: CompareRelation::Equal,
-            left: Box::new(left),
-            right: Box::new(right),
-        },
+        StoredConditionTerm::from_written_machine_comparison(
+            MachineIntegerType::Int32,
+            CompareRelation::Equal,
+            [&left, &right],
+        ),
         true,
     );
 
@@ -5790,12 +5789,11 @@ fn common_base_offset_distinctness_compares_bare_offsets_of_one_block() {
     let i = OldMachineTerm::Variable(Variable(93_201));
     let j = OldMachineTerm::Variable(Variable(93_202));
     let ordered = PureFactContext::new().assume_proposition(Proposition::condition_is(
-        OldConditionTerm::Compare {
-            format: MachineIntegerType::Int32,
-            relation: CompareRelation::LessThan,
-            left: Box::new(i.clone()),
-            right: Box::new(j.clone()),
-        },
+        StoredConditionTerm::from_written_machine_comparison(
+            MachineIntegerType::Int32,
+            CompareRelation::LessThan,
+            [&i, &j],
+        ),
         true,
     ));
 
