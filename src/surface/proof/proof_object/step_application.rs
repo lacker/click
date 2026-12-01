@@ -1,8 +1,8 @@
 //! Simple-step dispatch (`apply_step`) and checked frame application.
 
 use super::*;
-use crate::kernel::LoweringIntroduction;
 use crate::kernel::{CompareRelation, MachineIntegerType};
+use crate::kernel::{LoweringIntroduction, MachineOperandView, StoredConditionTerm};
 use crate::kernel::{binary_term, unary_term};
 use crate::kernel::{
     bits32_constant, constant_i64, constant_u32, constant_u64, int32_constant, int64_constant,
@@ -11,18 +11,15 @@ use crate::kernel::{
 
 fn is_positive_predecessor_goal(proposition: &crate::kernel::Proposition) -> bool {
     let Some((
-        crate::kernel::OldConditionTerm::Compare {
-            format: crate::kernel::MachineIntegerType::Int32,
-            relation: crate::kernel::CompareRelation::LessThan,
-            left,
-            right,
-        },
+        crate::kernel::MachineIntegerType::Int32,
+        crate::kernel::CompareRelation::LessThan,
+        [left, right],
         true,
-    )) = proposition.old_condition()
+    )) = proposition.written_machine_comparison()
     else {
         return false;
     };
-    let binary_term!(Int32, Subtract, value, amount) = left.as_ref() else {
+    let binary_term!(Int32, Subtract, value, amount) = left else {
         return false;
     };
     signed_atom_matches(value, right) && matches!(amount.as_ref(), bits32_constant!(1))
@@ -189,88 +186,15 @@ fn describe_integer_premise_reading(
 /// unsupported nonlinear products and for goals whose machine operations lack
 /// enough definedness evidence.
 fn signed_goal_shape_flags(goal: &crate::kernel::Proposition) -> Option<(bool, bool)> {
-    let (condition, value) = match goal {
-        crate::kernel::Proposition::ConditionIs(condition, value) => (condition, *value),
-        crate::kernel::Proposition::Not(body) => match body.as_ref() {
-            crate::kernel::Proposition::ConditionIs(condition, value) => (condition, !*value),
-            _ => return None,
-        },
-        _ => return None,
+    // Both polarities have the same operand shape.
+    let inner = match goal {
+        Proposition::Not(body) => body.as_ref(),
+        other => other,
     };
-    let (left, right) = match condition.written_numeric_comparison()? {
-        crate::kernel::OldConditionTerm::Compare {
-            format: crate::kernel::MachineIntegerType::Int32,
-            relation: crate::kernel::CompareRelation::LessThan,
-            left,
-            right,
-        }
-        | crate::kernel::OldConditionTerm::Compare {
-            format: crate::kernel::MachineIntegerType::Int32,
-            relation: crate::kernel::CompareRelation::LessEqual,
-            left,
-            right,
-        }
-        | crate::kernel::OldConditionTerm::Compare {
-            format: crate::kernel::MachineIntegerType::Int32,
-            relation: crate::kernel::CompareRelation::GreaterThan,
-            left,
-            right,
-        }
-        | crate::kernel::OldConditionTerm::Compare {
-            format: crate::kernel::MachineIntegerType::Int32,
-            relation: crate::kernel::CompareRelation::GreaterEqual,
-            left,
-            right,
-        }
-        | crate::kernel::OldConditionTerm::Compare {
-            format:
-                crate::kernel::MachineIntegerType::Int32 | crate::kernel::MachineIntegerType::UInt32,
-            relation: crate::kernel::CompareRelation::Equal,
-            left,
-            right,
-        } if value => (left.as_ref(), right.as_ref()),
-        crate::kernel::OldConditionTerm::Compare {
-            format: crate::kernel::MachineIntegerType::Int32,
-            relation: crate::kernel::CompareRelation::LessThan,
-            left,
-            right,
-        }
-        | crate::kernel::OldConditionTerm::Compare {
-            format: crate::kernel::MachineIntegerType::Int32,
-            relation: crate::kernel::CompareRelation::LessEqual,
-            left,
-            right,
-        }
-        | crate::kernel::OldConditionTerm::Compare {
-            format: crate::kernel::MachineIntegerType::Int32,
-            relation: crate::kernel::CompareRelation::GreaterThan,
-            left,
-            right,
-        }
-        | crate::kernel::OldConditionTerm::Compare {
-            format: crate::kernel::MachineIntegerType::Int32,
-            relation: crate::kernel::CompareRelation::GreaterEqual,
-            left,
-            right,
-        }
-        | crate::kernel::OldConditionTerm::Compare {
-            format:
-                crate::kernel::MachineIntegerType::Int32 | crate::kernel::MachineIntegerType::UInt32,
-            relation: crate::kernel::CompareRelation::Equal,
-            left,
-            right,
-        } => (left.as_ref(), right.as_ref()),
-        crate::kernel::OldConditionTerm::Compare {
-            format: crate::kernel::MachineIntegerType::UInt32,
-            relation:
-                relation @ (crate::kernel::CompareRelation::LessThan
-                | crate::kernel::CompareRelation::LessEqual
-                | crate::kernel::CompareRelation::GreaterThan
-                | crate::kernel::CompareRelation::GreaterEqual),
-            left,
-            right,
-        } if *relation != crate::kernel::CompareRelation::Equal => (left.as_ref(), right.as_ref()),
-        _ => return None,
+    let (MachineIntegerType::Int32 | MachineIntegerType::UInt32, _, [left, right], _) =
+        inner.written_machine_comparison()?
+    else {
+        return None;
     };
     let mut machine_operation = false;
     let mut nonlinear = false;
@@ -318,19 +242,8 @@ fn signed_goal_shape_flags(goal: &crate::kernel::Proposition) -> Option<(bool, b
 
 /// Whether a held `uint32` order goal has a plain variable as an operand.
 fn unsigned_order_names_a_variable(goal: &crate::kernel::Proposition) -> bool {
-    matches!(&goal, condition_source_0 @ crate::kernel::Proposition::ConditionIs(
-            _,
-            true,
-        ) if matches!(condition_source_0.old_condition(), Some((crate::kernel::OldConditionTerm::Compare {
-                format: crate::kernel::MachineIntegerType::UInt32,
-                relation: crate::kernel::CompareRelation::LessThan
-                    | crate::kernel::CompareRelation::LessEqual
-                    | crate::kernel::CompareRelation::GreaterThan
-                    | crate::kernel::CompareRelation::GreaterEqual,
-                left,
-                right,
-            }, _)) if (matches!(left.as_ref(), crate::kernel::OldMachineTerm::Variable(_))
-            || matches!(right.as_ref(), crate::kernel::OldMachineTerm::Variable(_)))))
+    matches!(goal.written_machine_comparison(), Some((MachineIntegerType::UInt32, relation, operands, true)) if
+        relation != CompareRelation::Equal && operands.iter().any(|operand| matches!(operand, OldMachineTerm::Variable(_))))
 }
 
 /// The step as `click expand` writes it, for a step with a `using` list,
@@ -1504,12 +1417,11 @@ impl<'a> Proof<'a> {
         match context.theorem_context.values.get(parameter) {
             Some(ProgramValue::Int32(current)) => {
                 let nonnegative = Proposition::condition_is(
-                    OldConditionTerm::Compare {
-                        format: MachineIntegerType::Int32,
-                        relation: CompareRelation::GreaterEqual,
-                        left: Box::new(current.clone()),
-                        right: Box::new(OldMachineTerm::constant(0)),
-                    },
+                    StoredConditionTerm::written_machine_comparison(
+                        MachineIntegerType::Int32,
+                        CompareRelation::GreaterEqual,
+                        [current, &OldMachineTerm::constant(0)].map(MachineOperandView::Old),
+                    ),
                     true,
                 );
                 if !self.facts().contains(&nonnegative)

@@ -1610,45 +1610,23 @@ pub(in crate::surface::proof) fn reverse_kernel_equality(
                 true,
             ))
         }
-        ref condition_source_0 @ Proposition::ConditionIs(_, true)
-            if let Some((
-                OldConditionTerm::Compare {
-                    format: format @ (MachineIntegerType::Int32 | MachineIntegerType::UInt32),
-                    relation: CompareRelation::Equal,
-                    left,
-                    right,
-                },
-                _,
-            )) = condition_source_0.old_condition() =>
+        Proposition::ConditionIs(ref condition, true)
+            if let Some((format, relation, operands)) = condition.producer_view().comparison() =>
         {
+            if !matches!(
+                format,
+                MachineIntegerType::Int32 | MachineIntegerType::UInt32 | MachineIntegerType::Int64
+            ) || relation != CompareRelation::Equal
+            {
+                return None;
+            }
+            let [left, right] = operands;
             Some(Proposition::condition_is(
-                OldConditionTerm::Compare {
-                    format: *format,
-                    relation: CompareRelation::Equal,
-                    left: right.clone(),
-                    right: left.clone(),
-                },
-                true,
-            ))
-        }
-        ref condition_source_0 @ Proposition::ConditionIs(_, true)
-            if let Some((
-                OldConditionTerm::Compare {
-                    format: MachineIntegerType::Int64,
-                    relation: CompareRelation::Equal,
-                    left,
-                    right,
-                },
-                _,
-            )) = condition_source_0.old_condition() =>
-        {
-            Some(Proposition::condition_is(
-                OldConditionTerm::Compare {
-                    format: MachineIntegerType::Int64,
-                    relation: CompareRelation::Equal,
-                    left: right.clone(),
-                    right: left.clone(),
-                },
+                crate::kernel::StoredConditionTerm::written_machine_comparison(
+                    format,
+                    relation,
+                    [right, left],
+                ),
                 true,
             ))
         }

@@ -1046,16 +1046,9 @@ impl<'a> Proof<'a> {
         // and validate it against the producer's exact obligation.
         if let SyntaxProposition::Loadable { segment } = &body_surface
             && let Some((_, start, end)) = segment.surface_range()
-            && let Some((
-                OldConditionTerm::Compare {
-                    format: MachineIntegerType::UInt64,
-                    relation: CompareRelation::LessEqual,
-                    left: _,
-                    right: limit,
-                },
-                true,
-            )) = (kernel).old_condition()
-            && let uint64_constant!(limit) = limit.as_ref()
+            && let Some((MachineIntegerType::UInt64, CompareRelation::LessEqual, [_, limit], true)) =
+                kernel.written_machine_comparison()
+            && let uint64_constant!(limit) = limit
         {
             // A zero-based span is stored as its end. Its spelling must
             // name that term, rather than introduce a new subtraction node.

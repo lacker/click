@@ -552,19 +552,12 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
         #[cfg(test)]
         crate::kernel::search::record_discovery("try_equality_by_bounds_early");
         if let (
-            Some((
-                OldConditionTerm::Compare {
-                    format: MachineIntegerType::Int64,
-                    relation: CompareRelation::Equal,
-                    ..
-                },
-                true,
-            )),
+            Some((MachineIntegerType::Int64, CompareRelation::Equal, true)),
             Some(SyntaxProposition::Comparison { left, right, .. }),
         ) = (
             search_input
                 .goal()
-                .and_then(Proposition::written_numeric_condition),
+                .and_then(Proposition::machine_comparison_kind),
             search_input.surface_goal(),
         ) && !writes_sum_or_difference(left, right)
         {

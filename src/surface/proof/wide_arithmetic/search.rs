@@ -45,14 +45,8 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
         // the two share one equality. A listed order premise does, and so
         // does a typed literal; with neither, the unsigned reading is
         // tried and then the signed one.
-        if !matches!(&goal, Some(condition_source_0 @ Proposition::ConditionIs(
-                _,
-                true
-            )) if matches!(condition_source_0.old_condition(), Some((OldConditionTerm::Compare {
-                    format: MachineIntegerType::Int64,
-                    relation: CompareRelation::Equal,
-                    ..
-                }, _))))
+        if goal.and_then(Proposition::machine_comparison_kind)
+            != Some((MachineIntegerType::Int64, CompareRelation::Equal, true))
         {
             return Err(None);
         }
@@ -170,14 +164,8 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
                         error.raw_summary()
                     ))
                 })?;
-            let equality = matches!(&kernel, condition_source_0 @ Proposition::ConditionIs(
-                    _,
-                    true
-                ) if matches!(condition_source_0.old_condition(), Some((OldConditionTerm::Compare {
-                        format: MachineIntegerType::Int64,
-                        relation: CompareRelation::Equal,
-                        ..
-                    }, _))));
+            let equality = kernel.machine_comparison_kind()
+                == Some((MachineIntegerType::Int64, CompareRelation::Equal, true));
             // An equality the kernel already holds by identity: a local
             // whose value is the other side, `next == i + 1u64` after
             // `next = i + 1`. It needs no bridge, since both observations

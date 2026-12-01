@@ -2,8 +2,8 @@ use super::*;
 use crate::kernel::AlgebraicValueType;
 use crate::kernel::CompareRelation;
 use crate::kernel::MachineIntegerType;
-use crate::kernel::StoredConditionTerm;
 use crate::kernel::check_program_function_contract_refinement_obligations;
+use crate::kernel::{MachineOperandView, StoredConditionTerm};
 
 mod execution_theorems;
 use execution_theorems::verify_execution_theorem;
@@ -562,25 +562,22 @@ pub(super) fn pure_induction_hypothesis(
                 OldMachineTerm::Variable(*current_variable),
             )
         } else {
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::LessThan,
-                left: Box::new(value.clone()),
-                right: Box::new(OldMachineTerm::Variable(*current_variable)),
-            }
-            .into()
+            StoredConditionTerm::written_machine_comparison(
+                MachineIntegerType::Int32,
+                CompareRelation::LessThan,
+                [&value, &OldMachineTerm::Variable(*current_variable)].map(MachineOperandView::Old),
+            )
         },
         true,
     );
     body = Proposition::Implies(Box::new(smaller), Box::new(body));
     if !unsigned {
         let nonnegative = Proposition::condition_is(
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::GreaterEqual,
-                left: Box::new(value),
-                right: Box::new(OldMachineTerm::constant(0)),
-            },
+            StoredConditionTerm::written_machine_comparison(
+                MachineIntegerType::Int32,
+                CompareRelation::GreaterEqual,
+                [&value, &OldMachineTerm::constant(0)].map(MachineOperandView::Old),
+            ),
             true,
         );
         body = Proposition::Implies(Box::new(nonnegative), Box::new(body));

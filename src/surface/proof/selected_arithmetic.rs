@@ -263,17 +263,32 @@ fn is_rewrite_equality(kernel: &Proposition) -> bool {
             )
             .is_some_and(|view| view.format.format().bits() <= 64);
     }
-    matches!(&kernel, condition_source @ Proposition::ConditionIs(_, true)
-        if matches!(condition_source.old_condition(), Some((OldConditionTerm::Compare {
-            // An 8- or 16-bit equality rewrites at its own width.
-            format: MachineIntegerType::Int32 | MachineIntegerType::UInt32 | MachineIntegerType::Int64
-                | MachineIntegerType::Int8 | MachineIntegerType::UInt8 | MachineIntegerType::Int16 | MachineIntegerType::UInt16,
-            relation: CompareRelation::Equal, ..
-        } | OldConditionTerm::AddressEqual(_, _) | OldConditionTerm::PointerEqual(_, _) | OldConditionTerm::AddressOffsetEqual(_, _), _))))
-        || matches!(
-            kernel,
-            Proposition::Equal(Term::Algebraic(_), Term::Algebraic(_))
-        )
+    if let Some((format, relation, truth)) = kernel.machine_comparison_kind() {
+        return truth
+            && relation == CompareRelation::Equal
+            && matches!(
+                format,
+                MachineIntegerType::Int8
+                    | MachineIntegerType::UInt8
+                    | MachineIntegerType::Int16
+                    | MachineIntegerType::UInt16
+                    | MachineIntegerType::Int32
+                    | MachineIntegerType::UInt32
+                    | MachineIntegerType::Int64
+            );
+    }
+    matches!(
+        kernel.old_condition(),
+        Some((
+            OldConditionTerm::AddressEqual(..)
+                | OldConditionTerm::PointerEqual(..)
+                | OldConditionTerm::AddressOffsetEqual(..),
+            true
+        ))
+    ) || matches!(
+        kernel,
+        Proposition::Equal(Term::Algebraic(_), Term::Algebraic(_))
+    )
 }
 
 /// An equality in both directions, each with its kernel form.
@@ -333,9 +348,7 @@ fn explicit_native_rewrite_equality(
     kernel: &Proposition,
     surface: &SyntaxProposition,
 ) -> Option<SyntaxProposition> {
-    let Some((OldConditionTerm::Compare { format, .. }, _)) = kernel.old_condition() else {
-        return None;
-    };
+    let (format, _, _) = kernel.machine_comparison_kind()?;
     fn cast(operand: &SyntaxTerm, format: crate::kernel::MachineIntegerType) -> SyntaxTerm {
         SyntaxTerm::CUnary {
             operand: Box::new(operand.clone()),
@@ -357,9 +370,9 @@ fn explicit_native_rewrite_equality(
             operator,
             right,
         } => Some(SyntaxProposition::Comparison {
-            left: cast(left, *format),
+            left: cast(left, format),
             operator: *operator,
-            right: cast(right, *format),
+            right: cast(right, format),
         }),
         SyntaxProposition::At {
             selector,

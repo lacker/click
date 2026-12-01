@@ -7,7 +7,7 @@ mod scaling_tests {
 use crate::kernel::ExecutionFactSource;
 use crate::kernel::ResourceInstance;
 use crate::kernel::proof::fact_reasoning::holds_by_lookup_or_decision;
-use crate::kernel::{CompareRelation, MachineIntegerType};
+use crate::kernel::{CompareRelation, MachineIntegerType, MachineOperandView, StoredConditionTerm};
 use crate::kernel::{
     bits32_constant, constant_u32, int32_constant, int64_constant, uint64_constant,
 };
@@ -28,6 +28,17 @@ pub(super) enum ResourceBodyClosure {
     CloseOpen { preserve_exposed_body: bool },
 }
 
+fn quantity_compared_to_zero(quantity: &OldMachineTerm, relation: CompareRelation) -> Proposition {
+    Proposition::condition_is(
+        StoredConditionTerm::written_machine_comparison(
+            MachineIntegerType::Int32,
+            relation,
+            [quantity, &OldMachineTerm::constant(0)].map(MachineOperandView::Old),
+        ),
+        true,
+    )
+}
+
 /// Literal resource counts are signed int32 values. Classify them without
 /// asking whether unrelated assumptions imply a contradictory arithmetic fact.
 /// Symbolic counts still require the existing checked proof queries.
@@ -40,27 +51,11 @@ fn fold_resource_quantity_activity(
     }
     let zero = holds_by_lookup_or_decision(
         assumptions,
-        &Proposition::condition_is(
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::Equal,
-                left: Box::new(quantity.clone()),
-                right: Box::new(OldMachineTerm::constant(0)),
-            },
-            true,
-        ),
+        &quantity_compared_to_zero(quantity, CompareRelation::Equal),
     );
     let positive = holds_by_lookup_or_decision(
         assumptions,
-        &Proposition::condition_is(
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::GreaterThan,
-                left: Box::new(quantity.clone()),
-                right: Box::new(OldMachineTerm::constant(0)),
-            },
-            true,
-        ),
+        &quantity_compared_to_zero(quantity, CompareRelation::GreaterThan),
     );
     (zero, positive)
 }
@@ -1792,15 +1787,7 @@ fn observe_composite_resource_with_facts<F: ResourcePureFacts>(
         let positive = quantity.as_const().is_some_and(|value| value > 0)
             || holds_by_lookup_or_decision(
                 &assumptions,
-                &Proposition::condition_is(
-                    OldConditionTerm::Compare {
-                        format: MachineIntegerType::Int32,
-                        relation: CompareRelation::GreaterThan,
-                        left: Box::new(quantity.clone()),
-                        right: Box::new(OldMachineTerm::constant(0)),
-                    },
-                    true,
-                ),
+                &quantity_compared_to_zero(quantity, CompareRelation::GreaterThan),
             );
         if !positive {
             // The count lower bound remains valid for zero or an undecided
@@ -2284,15 +2271,7 @@ fn owned_quantity_is_positive(quantity: &OldMachineTerm, assumptions: &PureFactC
     quantity.as_const().is_some_and(|value| (value as i32) > 0)
         || holds_by_lookup_or_decision(
             assumptions,
-            &Proposition::condition_is(
-                OldConditionTerm::Compare {
-                    format: MachineIntegerType::Int32,
-                    relation: CompareRelation::GreaterThan,
-                    left: Box::new(quantity.clone()),
-                    right: Box::new(OldMachineTerm::constant(0)),
-                },
-                true,
-            ),
+            &quantity_compared_to_zero(quantity, CompareRelation::GreaterThan),
         )
 }
 
@@ -3430,12 +3409,11 @@ fn unfold_composite_resource_with_facts<F: ResourcePureFacts>(
         // own; only a symbolic one needs a fact about it.
         let final_by_constant = quantity.as_const() == Some(1);
         let final_unit = Proposition::condition_is(
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::Equal,
-                left: Box::new(count),
-                right: Box::new(quantity),
-            },
+            StoredConditionTerm::written_machine_comparison(
+                MachineIntegerType::Int32,
+                CompareRelation::Equal,
+                [&count, &quantity].map(MachineOperandView::Old),
+            ),
             true,
         );
         if !final_by_constant && !holds_by_lookup_or_decision(&assumptions, &final_unit) {

@@ -9,93 +9,59 @@ pub(in crate::surface::proof) fn path_condition_equivalent(
     left: &Proposition,
     right: &Proposition,
 ) -> bool {
-    fn signed_order_equivalent(left: &Proposition, right: &Proposition) -> bool {
-        let (
-            Proposition::ConditionIs(left_condition, left_value),
-            Proposition::ConditionIs(right_condition, right_value),
-        ) = (left, right)
-        else {
-            return false;
-        };
-        use CompareRelation::{
-            GreaterEqual as Ge, GreaterThan as Gt, LessEqual as Le, LessThan as Lt,
-        };
-        let (
-            OldConditionTerm::Compare {
-                format: left_format @ (MachineIntegerType::Int32 | MachineIntegerType::UInt32),
-                relation: left_relation,
-                left,
-                right,
-            },
-            OldConditionTerm::Compare {
-                format: right_format,
-                relation: right_relation,
-                left: other_left,
-                right: other_right,
-            },
-        ) = (left_condition.old_form(), right_condition.old_form())
-        else {
-            return false;
-        };
-        // An order compares in one signedness: a `uint32` order is never a
-        // signed one.
-        if left_format != right_format {
-            return false;
-        }
-        match (left_relation, right_relation) {
-            (Lt, Ge) | (Ge, Lt) | (Le, Gt) | (Gt, Le) => {
-                left == other_left && right == other_right && left_value != right_value
-            }
-            (Lt, Gt) | (Gt, Lt) | (Le, Ge) | (Ge, Le) => {
-                left == other_right && right == other_left && left_value == right_value
-            }
-            _ => false,
-        }
-    }
+    use CompareRelation::{
+        Equal, GreaterEqual as Ge, GreaterThan as Gt, LessEqual as Le, LessThan as Lt,
+    };
+    use MachineIntegerType::{Int32, UInt32};
 
-    fn symmetric_equality_equivalent(left: &Proposition, right: &Proposition) -> bool {
-        let (
-            Proposition::ConditionIs(left_condition, left_value),
-            Proposition::ConditionIs(right_condition, right_value),
-        ) = (left, right)
-        else {
-            return false;
-        };
-        if left_value != right_value {
-            return false;
-        }
-        match (left_condition.old_form(), right_condition.old_form()) {
-            (
-                OldConditionTerm::Compare {
-                    format: MachineIntegerType::Int32 | MachineIntegerType::UInt32,
-                    relation: CompareRelation::Equal,
-                    left,
-                    right,
-                },
-                OldConditionTerm::Compare {
-                    format: MachineIntegerType::Int32 | MachineIntegerType::UInt32,
-                    relation: CompareRelation::Equal,
-                    left: other_left,
-                    right: other_right,
-                },
-            ) => left == other_right && right == other_left,
-            (
-                OldConditionTerm::AddressOffsetEqual(left, right),
-                OldConditionTerm::AddressOffsetEqual(other_left, other_right),
-            ) => left == other_right && right == other_left,
-            (
-                OldConditionTerm::AddressEqual(left, right),
-                OldConditionTerm::AddressEqual(other_left, other_right),
-            ) => left == other_right && right == other_left,
-            _ => false,
-        }
-    }
-
-    if condition_polarity_equivalent(left, right)
-        || signed_order_equivalent(left, right)
-        || symmetric_equality_equivalent(left, right)
-    {
+    if condition_polarity_equivalent(left, right) {
         return true;
     }
-    false
+    let (
+        Proposition::ConditionIs(left_condition, left_value),
+        Proposition::ConditionIs(right_condition, right_value),
+    ) = (left, right)
+    else {
+        return false;
+    };
+
+    match (
+        left_condition.written_comparison_operands(),
+        right_condition.written_comparison_operands(),
+    ) {
+        (
+            Some((left_format @ (Int32 | UInt32), left_relation, [a, b])),
+            Some((right_format @ (Int32 | UInt32), right_relation, [c, d])),
+        ) => {
+            return match (left_relation, right_relation) {
+                (Equal, Equal) => a == d && b == c && left_value == right_value,
+                // A complemented or reversed order must keep its signedness.
+                _ if left_format != right_format => false,
+                (Lt, Ge) | (Ge, Lt) | (Le, Gt) | (Gt, Le) => {
+                    a == c && b == d && left_value != right_value
+                }
+                (Lt, Gt) | (Gt, Lt) | (Le, Ge) | (Ge, Le) => {
+                    a == d && b == c && left_value == right_value
+                }
+                _ => false,
+            };
+        }
+        (None, None) if left_value == right_value => {}
+        _ => return false,
+    }
+
+    match (
+        left_condition.try_old_form(),
+        right_condition.try_old_form(),
+    ) {
+        (
+            Some(OldConditionTerm::AddressOffsetEqual(a, b)),
+            Some(OldConditionTerm::AddressOffsetEqual(c, d)),
+        ) => a == d && b == c,
+        (
+            Some(OldConditionTerm::AddressEqual(a, b)),
+            Some(OldConditionTerm::AddressEqual(c, d)),
+        ) => a == d && b == c,
+        _ => false,
+    }
 }

@@ -330,8 +330,8 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
             let _recorded = super::super::surface_synthesis::SynthesisRecordedPointsScope::enter(
                 view.fixed_state.recorded_states,
             );
-            let query = crate::kernel::machine_integer::comparison::comparison_view(
-                condition.old_form(),
+            let query = crate::kernel::machine_integer::comparison::comparison_field_view(
+                condition.producer_view(),
                 true,
             )
             .expect("recognized widened sum comparison");

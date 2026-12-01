@@ -1,10 +1,7 @@
 use super::*;
 use crate::kernel::MachineBinaryOp;
 use crate::kernel::binary_node;
-use crate::kernel::{
-    BitvectorComparisonOp, CompareRelation, MachineIntegerType, MachineOperandView,
-    OverflowOperation,
-};
+use crate::kernel::{CompareRelation, MachineIntegerType, MachineOperandView, OverflowOperation};
 use crate::kernel::{MachineCastSpelling, cast_term};
 use crate::kernel::{OffsetTree as _, OffsetView};
 use crate::kernel::{binary_term, unary_term};
@@ -2736,23 +2733,7 @@ fn synthesize_surface_atomic_proposition(
             bound_variables,
         );
     }
-    let machine_comparison = (|| {
-        let Proposition::ConditionIs(condition, value) = proposition else {
-            return None;
-        };
-        // A producer-supplied legacy spelling takes priority over a
-        // previously cached projection of the shared operand roots.
-        let (op, operands) = match condition.producer_view().native_leaf() {
-            Some(written) => written
-                .as_bitvector_comparison()
-                .map(|(op, left, right)| (op, [left, right])),
-            None => condition.written_machine_predicate_operands(),
-        }?;
-        let BitvectorComparisonOp::Compare(format, relation) = op else {
-            return None;
-        };
-        Some((format, relation, operands, *value))
-    })();
+    let machine_comparison = proposition.written_machine_comparison();
     // A `bool` local's truth, C's test `w != 0` at `uint8` of its carrier:
     // the claim on the local, `w` or `not w`, which is what a claim on it
     // lowers to. Compared with an integer, as `w != 0`, it would not lower.
@@ -3657,10 +3638,7 @@ fn machine_spelling_lowers_to_integer(
     }
     let condition = comparison::logical_condition_for_operand_views(format, relation, operands);
     condition.producer_view().constant().is_none()
-        && !matches!(
-            condition.try_old_form(),
-            Some(OldConditionTerm::Compare { .. })
-        )
+        && condition.producer_view().comparison().is_none()
 }
 
 fn raise_integer_comparison(

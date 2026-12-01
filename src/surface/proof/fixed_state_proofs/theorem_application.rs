@@ -84,19 +84,14 @@ pub(in crate::surface::proof) fn check_fixed_state_theorem_application_using_fac
                 premise if premise.literal_condition().is_some() => {
                     " (it is false at this instance)"
                 }
-                condition_source_0 @ Proposition::ConditionIs(_, expected)
-                    if let Some((
-                        condition @ OldConditionTerm::Compare {
-                            format,
-                            left,
-                            right,
-                            ..
-                        },
-                        _,
-                    )) = condition_source_0.old_condition()
-                        && (format.constant_from_term(left).is_some()
-                            && format.constant_from_term(right).is_some()
-                            && PureFactContext::new().decide(condition) == Some(!expected)) =>
+                Proposition::ConditionIs(condition, expected)
+                    if let Some((format, _, [left, right])) =
+                        condition.written_comparison_operands()
+                        && format.constant_from_term(left).is_some()
+                        && format.constant_from_term(right).is_some()
+                        && PureFactContext::new()
+                            .decide_boolean_operand(condition.producer_view())
+                            == Some(!expected) =>
                 {
                     " (it is false at this instance)"
                 }
