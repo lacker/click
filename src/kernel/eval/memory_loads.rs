@@ -5023,6 +5023,17 @@ pub(crate) fn canonical_machine_condition(
     )
 }
 
+fn canonical_float_condition(view: BooleanOperandView<'_>) -> Option<StoredConditionTerm> {
+    let predicate = view.float_predicate()?;
+    Some(
+        predicate.rebuild_written(
+            predicate
+                .operands()
+                .map(|operand| canonical_term(operand.written_operand().expect("float operand"))),
+        ),
+    )
+}
+
 /// The canonical form for a condition: every operand takes its
 /// [`canonical_term`] form, so terms that are equal by definition compare
 /// identically. The comparison direction of the canonical model for
@@ -5036,16 +5047,12 @@ pub(crate) fn canonical_condition(view: BooleanOperandView<'_>) -> StoredConditi
             BooleanOperandView::Shared(_) => view.stored_field(),
         };
     }
-    if let Some(canonical) = canonical_machine_condition(view) {
+    if let Some(canonical) =
+        canonical_machine_condition(view).or_else(|| canonical_float_condition(view))
+    {
         return canonical;
     }
     StoredConditionTerm::from_native_input(match view.native().as_ref() {
-        OldConditionTerm::Float32(float_condition) => {
-            OldConditionTerm::Float32(float_condition.map_bitvector_terms(canonical_term))
-        }
-        OldConditionTerm::Float64(float_condition) => {
-            OldConditionTerm::Float64(float_condition.map_bitvector_terms(canonical_term))
-        }
         OldConditionTerm::AddressOffsetEqual(left, right) => OldConditionTerm::AddressOffsetEqual(
             Box::new(canonical_offset_term(left)),
             Box::new(canonical_offset_term(right)),
@@ -5068,7 +5075,10 @@ pub(crate) fn canonical_condition_fact(fact: &Proposition) -> Proposition {
         return fact.clone();
     }
     use crate::kernel::{PointerEquality, StoredConditionTerm};
-    if let Some(canonical) = canonical_machine_condition(condition.producer_view()) {
+    let view = condition.producer_view();
+    if let Some(canonical) =
+        canonical_machine_condition(view).or_else(|| canonical_float_condition(view))
+    {
         return Proposition::condition_is(canonical, *value);
     }
     // Canonicalize the written displacements, keeping the producer's block
@@ -5129,11 +5139,7 @@ fn select_scalar_reads_impl(
             argument_count: usize,
         },
         RebuildConditionBinary(BitvectorComparisonOp),
-        RebuildFloatCondition {
-            is_float64: bool,
-            condition: FloatCondition,
-            term_count: usize,
-        },
+        RebuildFloatCondition(FloatCondition<FloatOperandView<'a>>, usize),
         RebuildAddressOffsetEqual,
         RebuildAddressEqual {
             left_block: AddressBase,
@@ -5245,47 +5251,15 @@ fn select_scalar_reads_impl(
                 tasks.push(Task::VisitTerm(right));
                 tasks.push(Task::VisitTerm(left));
             }
+            Task::VisitCondition(field)
+                if let Some(predicate) = field.producer_view().float_predicate() =>
+            {
+                tasks.push(Task::RebuildFloatCondition(predicate, term_results.len()));
+                tasks.extend(predicate.operands().rev().map(|operand| {
+                    Task::VisitTerm(operand.written_operand().expect("float operand"))
+                }));
+            }
             Task::VisitCondition(field) => match field.old_form() {
-                OldConditionTerm::Float32(float_condition) => {
-                    let term_count = match float_condition {
-                        FloatCondition::Comparison { .. } => 2,
-                        FloatCondition::Classification { .. } => 1,
-                    };
-                    tasks.push(Task::RebuildFloatCondition {
-                        is_float64: false,
-                        condition: float_condition.clone(),
-                        term_count,
-                    });
-                    match float_condition {
-                        FloatCondition::Comparison { left, right, .. } => {
-                            tasks.push(Task::VisitTerm(right));
-                            tasks.push(Task::VisitTerm(left));
-                        }
-                        FloatCondition::Classification { value, .. } => {
-                            tasks.push(Task::VisitTerm(value));
-                        }
-                    }
-                }
-                OldConditionTerm::Float64(float_condition) => {
-                    let term_count = match float_condition {
-                        FloatCondition::Comparison { .. } => 2,
-                        FloatCondition::Classification { .. } => 1,
-                    };
-                    tasks.push(Task::RebuildFloatCondition {
-                        is_float64: true,
-                        condition: float_condition.clone(),
-                        term_count,
-                    });
-                    match float_condition {
-                        FloatCondition::Comparison { left, right, .. } => {
-                            tasks.push(Task::VisitTerm(right));
-                            tasks.push(Task::VisitTerm(left));
-                        }
-                        FloatCondition::Classification { value, .. } => {
-                            tasks.push(Task::VisitTerm(value));
-                        }
-                    }
-                }
                 OldConditionTerm::AddressOffsetEqual(left, right) => {
                     tasks.push(Task::RebuildAddressOffsetEqual);
                     tasks.push(Task::VisitOffset(right));
@@ -5403,26 +5377,8 @@ fn select_scalar_reads_impl(
                     op.build_written([&left, &right].map(crate::kernel::MachineOperandView::Old)),
                 );
             }
-            Task::RebuildFloatCondition {
-                is_float64,
-                condition,
-                term_count,
-            } => {
-                let first = term_results.len() - term_count;
-                let mut index = first;
-                let rebuilt = condition.map_bitvector_terms(|_| {
-                    let term = term_results[index].clone();
-                    index += 1;
-                    term
-                });
-                term_results.truncate(first);
-                condition_results.push(crate::kernel::StoredConditionTerm::from_native_input(
-                    if is_float64 {
-                        OldConditionTerm::Float64(rebuilt)
-                    } else {
-                        OldConditionTerm::Float32(rebuilt)
-                    },
-                ));
+            Task::RebuildFloatCondition(predicate, first) => {
+                condition_results.push(predicate.rebuild_written(term_results.drain(first..)));
             }
             Task::RebuildAddressOffsetEqual => {
                 let right = offset_results.pop().expect("visited right pointer offset");
@@ -5514,7 +5470,7 @@ pub(in crate::kernel) fn operand_mentions_a_memory_load(
         return true;
     }
     if matches!(root.node(), KernelTermNode::FloatConvert { .. }) {
-        return common_float_conversion_mentions_load(root);
+        return shared_float_mentions_a_memory_load(root);
     }
     if let Some(leaf) = root.machine_conversion_leaf() {
         return term_mentions_a_memory_load(leaf);
@@ -5534,14 +5490,14 @@ pub(in crate::kernel) fn operand_mentions_a_memory_load(
             leaf.node(),
             KernelTermNode::Fold(_) | KernelTermNode::Match(_)
         ) || if matches!(leaf.node(), KernelTermNode::FloatConvert { .. }) {
-            common_float_conversion_mentions_load(leaf)
+            shared_float_mentions_a_memory_load(leaf)
         } else {
             term_mentions_a_memory_load(leaf.machine_conversion_leaf().expect("conversion leaf"))
         }
     })
 }
 
-fn common_float_conversion_mentions_load(root: &KernelTerm) -> bool {
+fn shared_float_mentions_a_memory_load(root: &KernelTerm) -> bool {
     let mut pending = vec![root];
     let mut seen = std::collections::HashSet::new();
     while let Some(term) = pending.pop() {
@@ -5652,6 +5608,12 @@ fn guard_mentions_a_memory_load(view: BooleanOperandView<'_>) -> bool {
                 }
             });
         }
+        if let Some(predicate) = leaf.float_predicate() {
+            return predicate.operands().any(|operand| match operand {
+                FloatOperandView::Shared(root) => shared_float_mentions_a_memory_load(root),
+                FloatOperandView::Native(_, term) => term_mentions_a_memory_load(term),
+            });
+        }
         match leaf {
             BooleanOperandView::Native(written) => predicate_mentions_a_memory_load(written),
             BooleanOperandView::Shared(root) => match root.node() {
@@ -5685,13 +5647,6 @@ fn predicate_mentions_a_memory_load(condition: &OldConditionTerm) -> bool {
         crate::kernel::binary_bitvector_condition!(left, right) => {
             term_mentions_a_memory_load(left) || term_mentions_a_memory_load(right)
         }
-        OldConditionTerm::Float32(float_condition) | OldConditionTerm::Float64(float_condition) => {
-            let mut mentions = false;
-            float_condition.for_each_bitvector_term(|term| {
-                mentions |= term_mentions_a_memory_load(term);
-            });
-            mentions
-        }
         OldConditionTerm::AddressOffsetEqual(left, right) => {
             offset_mentions_a_memory_load(left) || offset_mentions_a_memory_load(right)
         }
@@ -5699,6 +5654,7 @@ fn predicate_mentions_a_memory_load(condition: &OldConditionTerm) -> bool {
             offset_mentions_a_memory_load(&left.offset)
                 || offset_mentions_a_memory_load(&right.offset)
         }
+        _ => unreachable!("float predicates are inspected through their operands"),
     }
 }
 
@@ -11421,6 +11377,112 @@ mod structural_read_connective_tests {
         assert_eq!(left.word32_constant(), Some(37));
         assert_eq!(right.word32_constant(), Some(3));
         assert!(!source.root().unwrap().has_cached_native_argument());
+    }
+
+    #[test]
+    fn stored_float_guards_select_prior_and_current_reads_without_reordering() {
+        let _session = VerificationSession::enter();
+        let address = Address::symbolic(Variable(989_040));
+        let entry = ExecutionState::new().begin_function_entry_memory();
+        let later = entry
+            .clone()
+            .with_memory(entry.memory().clone().with_block("other-float-cell", 8));
+        for format in [KernelFloatType::Float32, KernelFloatType::Float64] {
+            let kind = format.load_kind();
+            let name =
+                load_variable_for_cell(entry.program_point().shared_memory(), &address, kind);
+            let prior = registered_load_term_for_variable(&name).unwrap();
+            let named = OldMachineTerm::Variable(name);
+            let current = scalar_read_for_exact_cell_at(
+                &later.program_point(),
+                &address,
+                kind,
+                format.program_type().byte_width(),
+            );
+            assert_ne!(prior, current);
+            let canonical_current = canonical_term(&current);
+            let [nan, negative_zero] = match format {
+                KernelFloatType::Float32 => [
+                    OldMachineTerm::uint32_constant(0x7fc01234),
+                    OldMachineTerm::uint32_constant(0x80000000),
+                ],
+                KernelFloatType::Float64 => [
+                    OldMachineTerm::uint64_constant(0x7ff8000000001234),
+                    OldMachineTerm::uint64_constant(0x8000000000000000),
+                ],
+            };
+            let operand = |term| KernelTermImport::for_exact_field_inputs().float(format, term);
+            let compare = |left, right| {
+                KernelTerm::float_compare(
+                    format,
+                    ComparisonOperator::LessThan,
+                    [operand(left), operand(right)],
+                )
+                .unwrap()
+            };
+            let classify = |value| {
+                KernelTerm::float_classify(format, FloatClassification::Nan, operand(value))
+                    .unwrap()
+            };
+            for (source, selected, canonical, mentions_load) in [
+                (
+                    compare(&named, &current),
+                    compare(&prior, &current),
+                    compare(&prior, &canonical_current),
+                    true,
+                ),
+                (
+                    compare(&nan, &named),
+                    compare(&nan, &prior),
+                    compare(&nan, &prior),
+                    false,
+                ),
+                (
+                    compare(&current, &negative_zero),
+                    compare(&current, &negative_zero),
+                    compare(&canonical_current, &negative_zero),
+                    true,
+                ),
+                (
+                    classify(&current),
+                    classify(&current),
+                    classify(&canonical_current),
+                    true,
+                ),
+                (classify(&nan), classify(&nan), classify(&nan), false),
+            ] {
+                assert_eq!(
+                    shared_condition_mentions_a_memory_load(&source),
+                    mentions_load
+                );
+                let guard = StoredConditionTerm::from_root(source.clone()).unwrap();
+                let nested = OldMachineTerm::If {
+                    condition: guard.clone(),
+                    then_term: Box::new(OldMachineTerm::constant(1)),
+                    else_term: Box::new(OldMachineTerm::constant(0)),
+                };
+                let OldMachineTerm::If { condition, .. } =
+                    select_graph_scalar_reads(&nested, &mut false)
+                else {
+                    panic!("expected a conditional");
+                };
+                assert_eq!(condition.root(), Some(&selected));
+
+                let fact = Proposition::condition_is(guard, false);
+                let Proposition::ConditionIs(result, false) = canonical_condition_fact(&fact)
+                else {
+                    panic!("expected the original false polarity");
+                };
+                assert_eq!(result.root(), Some(&canonical));
+                assert!(source.cached_condition_output().is_none());
+                assert!(canonical.cached_condition_output().is_none());
+
+                let written = KernelTermExport::condition(&source).unwrap();
+                let view = BooleanOperandView::Native(&written);
+                assert_eq!(guard_mentions_a_memory_load(view), mentions_load);
+                assert_eq!(canonical_condition(view).root(), Some(&canonical));
+            }
+        }
     }
 
     #[test]
