@@ -443,6 +443,17 @@ fn integer_fold_loadable_obligation_keeps_accumulator_for_two_hop_direct_offset(
     ));
 }
 
+fn raw_int32_load_definition(variable: Variable, read: OldMachineTerm) -> Proposition {
+    Proposition::condition_is(
+        StoredConditionTerm::from_written_machine_comparison(
+            MachineIntegerType::Int32,
+            CompareRelation::Equal,
+            [&OldMachineTerm::Variable(variable), &read],
+        ),
+        true,
+    )
+}
+
 #[test]
 fn fold_body_drops_only_exact_registered_load_definition_conjuncts() {
     let memory = crate::kernel::intern_memory(SymbolicMemory::new().with_block("array", 16));
@@ -458,18 +469,13 @@ fn fold_body_drops_only_exact_registered_load_definition_conjuncts() {
     let (registered_memory, registered_pointer) =
         crate::kernel::eval::registered_load_for_variable(&load)
             .expect("the load variable must retain its exact descriptor");
-    let defining = Proposition::condition_is(
-        OldConditionTerm::Compare {
-            format: MachineIntegerType::Int32,
-            relation: CompareRelation::Equal,
-            left: Box::new(OldMachineTerm::Variable(load)),
-            right: Box::new(OldMachineTerm::read_named(
-                ProgramPoint::at(&registered_memory),
-                Box::new(registered_pointer.clone()),
-                crate::kernel::LoadKind::Int32,
-            )),
-        },
-        true,
+    let defining = raw_int32_load_definition(
+        load,
+        OldMachineTerm::read_named(
+            ProgramPoint::at(&registered_memory),
+            Box::new(registered_pointer.clone()),
+            crate::kernel::LoadKind::Int32,
+        ),
     );
     let loadable = Proposition::MemoryLoadable {
         point: Default::default(),
@@ -490,18 +496,13 @@ fn fold_body_drops_only_exact_registered_load_definition_conjuncts() {
         .expect("a guarded definition must remain a guarded obligation");
     assert_eq!(retained_guard, guarded);
 
-    let tampered_pointer = Proposition::condition_is(
-        OldConditionTerm::Compare {
-            format: MachineIntegerType::Int32,
-            relation: CompareRelation::Equal,
-            left: Box::new(OldMachineTerm::Variable(load)),
-            right: Box::new(OldMachineTerm::read_named(
-                ProgramPoint::at(&registered_memory),
-                Box::new(registered_pointer.with_offset(AddressOffset::constant(4))),
-                crate::kernel::LoadKind::Int32,
-            )),
-        },
-        true,
+    let tampered_pointer = raw_int32_load_definition(
+        load,
+        OldMachineTerm::read_named(
+            ProgramPoint::at(&registered_memory),
+            Box::new(registered_pointer.with_offset(AddressOffset::constant(4))),
+            crate::kernel::LoadKind::Int32,
+        ),
     );
     let retained_pointer = drop_verified_load_definition_conjuncts(Proposition::And(
         Box::new(tampered_pointer),
@@ -512,18 +513,13 @@ fn fold_body_drops_only_exact_registered_load_definition_conjuncts() {
 
     let tampered_memory =
         crate::kernel::intern_memory(SymbolicMemory::new().with_block("other", 16));
-    let tampered_state = Proposition::condition_is(
-        OldConditionTerm::Compare {
-            format: MachineIntegerType::Int32,
-            relation: CompareRelation::Equal,
-            left: Box::new(OldMachineTerm::Variable(load)),
-            right: Box::new(OldMachineTerm::read_named(
-                ProgramPoint::at(&tampered_memory),
-                Box::new(registered_pointer.clone()),
-                crate::kernel::LoadKind::Int32,
-            )),
-        },
-        true,
+    let tampered_state = raw_int32_load_definition(
+        load,
+        OldMachineTerm::read_named(
+            ProgramPoint::at(&tampered_memory),
+            Box::new(registered_pointer.clone()),
+            crate::kernel::LoadKind::Int32,
+        ),
     );
     let retained_state = drop_verified_load_definition_conjuncts(Proposition::And(
         Box::new(tampered_state),
@@ -539,18 +535,13 @@ fn fold_body_drops_only_exact_registered_load_definition_conjuncts() {
     assert!(matches!(retained_state, Proposition::And(_, _)));
 
     let unknown = Variable((1u64 << 40) + 123_456_789);
-    let unknown_definition = Proposition::condition_is(
-        OldConditionTerm::Compare {
-            format: MachineIntegerType::Int32,
-            relation: CompareRelation::Equal,
-            left: Box::new(OldMachineTerm::Variable(unknown)),
-            right: Box::new(OldMachineTerm::read_named(
-                ProgramPoint::at(&registered_memory),
-                Box::new(registered_pointer),
-                crate::kernel::LoadKind::Int32,
-            )),
-        },
-        true,
+    let unknown_definition = raw_int32_load_definition(
+        unknown,
+        OldMachineTerm::read_named(
+            ProgramPoint::at(&registered_memory),
+            Box::new(registered_pointer),
+            crate::kernel::LoadKind::Int32,
+        ),
     );
     let retained_unknown = drop_verified_load_definition_conjuncts(Proposition::And(
         Box::new(unknown_definition),
@@ -675,18 +666,13 @@ fn integer_existential_branch_filters_exact_load_definitions_only() {
         crate::kernel::eval::registered_load_for_variable(&load)
             .expect("the exact load must have a registry descriptor");
     let defining = |memory: SharedMemory, pointer: Address, variable: Variable| {
-        Proposition::condition_is(
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::Equal,
-                left: Box::new(OldMachineTerm::Variable(variable)),
-                right: Box::new(OldMachineTerm::read_named(
-                    ProgramPoint::at(&memory),
-                    Box::new(pointer),
-                    crate::kernel::LoadKind::Int32,
-                )),
-            },
-            true,
+        raw_int32_load_definition(
+            variable,
+            OldMachineTerm::read_named(
+                ProgramPoint::at(&memory),
+                Box::new(pointer),
+                crate::kernel::LoadKind::Int32,
+            ),
         )
     };
     let exact = defining(registered_memory.clone(), registered_pointer.clone(), load);
