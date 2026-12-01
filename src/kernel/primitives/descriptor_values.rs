@@ -679,6 +679,21 @@ impl StoredConditionTerm {
     }
 }
 
+impl BooleanOperandView<'_> {
+    /// Exact lookup of a selected float predicate in a legacy premise index.
+    pub(in crate::kernel) fn cited_float_value(
+        self,
+        facts: &std::collections::HashMap<OldConditionTerm, bool>,
+    ) -> Option<bool> {
+        match self {
+            Self::Native(written) => facts.get(written).copied(),
+            Self::Shared(root) => root.with_float_condition_identity(|identity| {
+                facts.get(&identity as &dyn BorrowedConditionKey).copied()
+            }),
+        }
+    }
+}
+
 impl ConditionFacts {
     pub(in crate::kernel) fn literal_value(&self, literal: bool) -> Option<bool> {
         self.get_atomic(ConditionIdentity::Constant(literal))
