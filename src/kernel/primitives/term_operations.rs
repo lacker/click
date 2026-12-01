@@ -5364,20 +5364,18 @@ pub(crate) fn proposition_holds_without_facts(proposition: &Proposition) -> bool
         {
             *value && pair.is_reflexive()
         }
-        condition_source_0 @ Proposition::ConditionIs(_, value)
-            if let Some((
-                condition @ OldConditionTerm::Compare {
-                    format,
-                    left,
-                    right,
-                    ..
-                },
-                _,
-            )) = condition_source_0.old_condition()
-                && (format.constant_from_term(left).is_some()
-                    && format.constant_from_term(right).is_some()) =>
+        Proposition::ConditionIs(condition, value)
+            if let Some((format, relation, [left, right])) =
+                condition.written_comparison_operands() =>
         {
-            PureFactContext::decide_intrinsically(condition) == Some(*value)
+            let actual = if format.constant_from_term(left).is_some()
+                && format.constant_from_term(right).is_some()
+            {
+                PureFactContext::decide_intrinsic_operand(condition.producer_view())
+            } else {
+                (left == right).then(|| relation.holds(0, 0))
+            };
+            actual == Some(*value)
         }
         Proposition::ConditionIs(condition, value) => {
             let operand = condition.producer_view();
