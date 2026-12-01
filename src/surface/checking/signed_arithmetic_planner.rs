@@ -13,7 +13,7 @@ use crate::kernel::proof::signed_arithmetic::{
     SignedArithmeticComparison, SignedArithmeticInterval, SignedArithmeticNode,
     SignedArithmeticPlan, SignedArithmeticRelation, add_claim,
 };
-use crate::kernel::{CompareRelation, OverflowOperation};
+use crate::kernel::OverflowOperation;
 use crate::kernel::{MachineCastSpelling, cast_term};
 use crate::kernel::{OldMachineTerm, Proposition, StoredConditionTerm};
 use crate::kernel::{binary_term, unary_term};
@@ -2680,7 +2680,7 @@ fn interval_proves(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::kernel::{MachineOperandView, OldConditionTerm, Variable};
+    use crate::kernel::{CompareRelation, MachineOperandView, OldConditionTerm, Variable};
 
     #[test]
     fn planner_reads_stored_word_polarity_without_exporting_the_predicate() {
