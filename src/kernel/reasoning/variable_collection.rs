@@ -1,5 +1,5 @@
 use super::*;
-use crate::kernel::{BooleanOperandView, SharedAddress};
+use crate::kernel::BooleanOperandView;
 // Staged common fold readers; producers activate after the Surface boundary.
 #[allow(dead_code)]
 mod retained_folds;
@@ -10,20 +10,25 @@ mod retained_pointers;
 use crate::kernel::spec::walk::{SpecNode, Visit, WalkBudget, walk_spec};
 use std::collections::HashMap;
 
+fn pointer_equality_root(view: BooleanOperandView<'_>) -> Option<&KernelTerm> {
+    let BooleanOperandView::Shared(root) = view else {
+        return None;
+    };
+    matches!(
+        root.node(),
+        KernelTermNode::AddressEqual { .. }
+            | KernelTermNode::AddressOffsetEqual { .. }
+            | KernelTermNode::PointerEqual(_)
+    )
+    .then_some(root)
+}
+
 impl StoredConditionTerm {
-    /// A cached output can be present even when the predicate owns both
-    /// address handles. Collect from those same handles before and after
-    /// another consumer requests the written predicate.
+    /// Consult the same retained pointer operands before and after export.
     pub(super) fn variable_collection_view(&self) -> BooleanOperandView<'_> {
-        let view = self.operand_view();
-        match view {
-            BooleanOperandView::Shared(root)
-                if matches!(root.node(), KernelTermNode::AddressEqual { .. }) =>
-            {
-                view
-            }
-            _ => self.producer_view(),
-        }
+        pointer_equality_root(self.operand_view())
+            .map(BooleanOperandView::Shared)
+            .unwrap_or_else(|| self.producer_view())
     }
 }
 
@@ -2510,11 +2515,9 @@ pub(in crate::kernel) fn collect_boolean_bitvector_variables(
             for operand in operands {
                 collect_machine_term_variables(operand, false, variables);
             }
-        } else if let BooleanOperandView::Shared(root) = leaf
-            && let KernelTermNode::AddressEqual { arguments, .. } = root.node()
-        {
-            retained_pointers::collect_addresses(
-                arguments,
+        } else if let Some(root) = pointer_equality_root(leaf) {
+            retained_folds::collect_boolean_variables(
+                BooleanOperandView::Shared(root),
                 retained_folds::FoldVariableRead::ExpressionFree,
                 variables,
             );
@@ -3868,7 +3871,7 @@ pub(super) enum ConditionInput<'a> {
     Variable(Variable),
     IntegerOperands([&'a SharedIntegerTerm; 2]),
     MachineOperands([MachineOperandView<'a>; 2]),
-    Addresses(&'a [SharedAddress; 2]),
+    PointerEquality(&'a KernelTerm),
     Predicate(&'a OldConditionTerm),
     Argument(&'a PureFunctionArgument),
 }
@@ -3908,10 +3911,8 @@ pub(super) fn visit_checked_condition_inputs(
             (leaf, leaf.machine_arguments())
         {
             visit(ConditionInput::MachineOperands(operands));
-        } else if let BooleanOperandView::Shared(root) = leaf
-            && let KernelTermNode::AddressEqual { arguments, .. } = root.node()
-        {
-            visit(ConditionInput::Addresses(arguments));
+        } else if let Some(root) = pointer_equality_root(leaf) {
+            visit(ConditionInput::PointerEquality(root));
             if crate::instrumentation::checked_collection_exhausted() {
                 return Err(());
             }
@@ -3950,11 +3951,9 @@ fn collect_condition_capture_variables(
                 integer_seen,
             );
         }
-        ConditionInput::Addresses(addresses) => retained_pointers::collect_addresses(
-            addresses,
-            retained_folds::FoldVariableRead::MachineCapture,
-            variables,
-        ),
+        ConditionInput::PointerEquality(root) => {
+            retained_pointers::collect_equality_capture_variables(root, variables, integer_seen)
+        }
         ConditionInput::Predicate(value) => {
             collect_predicate_capture_variables(value, variables, integer_seen)
         }
@@ -4056,26 +4055,31 @@ fn collect_pointer_offset_capture_variables(
             collect_pointer_offset_capture_variables(right, variables, integer_seen);
         }
         OffsetView::Int32Scaled { index, .. } | OffsetView::Int64Scaled { index, .. } => {
-            visit_machine_carrier_leaves(&index, |leaf| {
-                if let Some((_, pointer, _)) = leaf.read() {
-                    collect_pointer_capture_variables(pointer, variables, integer_seen);
-                } else if let MachineOperandView::Old(term) = leaf {
-                    collect_bitvector_capture_variables_seen(term, variables, integer_seen);
-                }
-            });
+            collect_scaled_index_capture_variables(&index, variables, integer_seen);
         }
     }
 }
 
-fn collect_pointer_capture_variables(
-    pointer: &Address,
+fn collect_scaled_index_capture_variables(
+    index: &SharedMachineIntegerTerm,
     variables: &mut BTreeSet<Variable>,
     integer_seen: &mut SeenTerms,
 ) {
-    if checked_collection_checkpoint() {
-        return;
-    }
-    match &pointer.base {
+    visit_machine_carrier_leaves(index, |leaf| {
+        if let Some((_, pointer, _)) = leaf.read() {
+            collect_pointer_capture_variables(pointer, variables, integer_seen);
+        } else if let MachineOperandView::Old(term) = leaf {
+            collect_bitvector_capture_variables_seen(term, variables, integer_seen);
+        }
+    });
+}
+
+fn collect_address_base_capture_variables(
+    base: &AddressBase,
+    variables: &mut BTreeSet<Variable>,
+    integer_seen: &mut SeenTerms,
+) {
+    match base {
         AddressBase::PureFunctionApplication(application) => {
             if integer_seen.pointers.insert(application.id()) {
                 for argument in application.arguments() {
@@ -4099,6 +4103,17 @@ fn collect_pointer_capture_variables(
         | AddressBase::Heap(_)
         | AddressBase::Temporary(_) => {}
     }
+}
+
+fn collect_pointer_capture_variables(
+    pointer: &Address,
+    variables: &mut BTreeSet<Variable>,
+    integer_seen: &mut SeenTerms,
+) {
+    if checked_collection_checkpoint() {
+        return;
+    }
+    collect_address_base_capture_variables(&pointer.base, variables, integer_seen);
     if crate::instrumentation::checked_collection_exhausted() {
         return;
     }
@@ -5101,8 +5116,8 @@ fn collect_condition_scope_summary(
                     summaries,
                 )
             }
-            ConditionInput::Addresses(addresses) => {
-                retained_pointers::addresses_scope_summary(addresses, summaries)
+            ConditionInput::PointerEquality(root) => {
+                retained_pointers::equality_scope_summary(root, summaries)
             }
             ConditionInput::Predicate(value) => collect_predicate_scope_summary(value, summaries),
             ConditionInput::Argument(value) => collect_scope_summary_in_argument(value, summaries),
@@ -5797,15 +5812,15 @@ fn collect_condition_binder_variables(
                 integer_seen,
             );
         }
-        ConditionInput::Addresses(addresses) => {
-            retained_pointers::collect_addresses(
-                addresses,
+        ConditionInput::PointerEquality(root) => {
+            retained_folds::collect_boolean_variables(
+                BooleanOperandView::Shared(root),
                 retained_folds::FoldVariableRead::IntegerBinders,
                 integer_variables,
             );
             if !crate::instrumentation::checked_collection_exhausted() {
-                retained_pointers::collect_addresses(
-                    addresses,
+                retained_folds::collect_boolean_variables(
+                    BooleanOperandView::Shared(root),
                     retained_folds::FoldVariableRead::MachineBinders,
                     bitvector_variables,
                 );
@@ -7635,7 +7650,14 @@ mod shared_read_walker_tests {
                     assert_eq!(condition.available_written().is_some(), cached);
                     let view = condition.variable_collection_view();
                     assert!(visit_checked_condition_inputs(view, |input| {
-                        let ConditionInput::Addresses([local, other]) = input else {
+                        let ConditionInput::PointerEquality(root) = input else {
+                            panic!("expected retained equality")
+                        };
+                        let KernelTermNode::AddressEqual {
+                            arguments: [local, other],
+                            ..
+                        } = root.node()
+                        else {
                             panic!("expected the two retained addresses");
                         };
                         let AddressBase::AutomaticLocal { binding, .. } = local.atom() else {
@@ -7815,3 +7837,6 @@ mod shared_read_walker_tests {
         assert_eq!(KernelTermExport::machine_export_count(), exports);
     }
 }
+
+#[cfg(test)]
+mod pointer_equality_tests;
