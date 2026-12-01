@@ -9039,11 +9039,17 @@ impl PureFactContext {
         }
         let mut native = std::collections::HashMap::new();
         let mut logical = std::collections::HashMap::new();
+        let mut machine_citations = ConditionFacts::default();
         for guard in
             crate::kernel::proof::term_rewrite::TermRewrite::conditional_guards(proposition)
         {
             if guard.producer_view().overflow().is_some() {
                 if let Some(value) = self.exact_overflow_as_written(&guard) {
+                    logical.insert(guard, value);
+                }
+            } else if guard.producer_view().comparison().is_some() {
+                if let Some(value) = self.exact_written_condition_value(&guard) {
+                    machine_citations = machine_citations.with_inserted(guard.clone(), value);
                     logical.insert(guard, value);
                 }
             } else if let Some(written) = guard.try_old_form() {
@@ -9067,6 +9073,7 @@ impl PureFactContext {
         }
         let reduced =
             crate::kernel::proof::term_rewrite::TermRewrite::for_decided_guards(&native, &logical)
+                .with_machine_citations(&machine_citations)
                 .proposition(proposition);
         (&reduced != proposition).then_some(reduced)
     }
