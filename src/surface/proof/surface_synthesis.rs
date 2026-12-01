@@ -2601,7 +2601,9 @@ fn synthesize_surface_bool(
     // Keep a shared comparison intact when passing the Boolean to the atomic
     // proposition speller. Its producer may already supply a written spelling.
     let condition = match crate::surface::diagnostics::written_predicate_view(view) {
-        crate::kernel::BooleanOperandView::Shared(root) if view.comparison().is_some() => {
+        crate::kernel::BooleanOperandView::Shared(root)
+            if view.comparison().is_some() || view.is_integer_comparison() =>
+        {
             crate::kernel::StoredConditionTerm::from_root(root.clone())?
         }
         other => {
