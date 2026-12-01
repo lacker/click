@@ -218,14 +218,19 @@ impl KernelTerm {
         BooleanOperandView::Shared(self).is_bool_value_form()
             || matches!(
                 self.node(),
-                KernelTermNode::IntegerCompare { .. } | KernelTermNode::BoolOverflow { .. }
+                KernelTermNode::IntegerCompare { .. }
+                    | KernelTermNode::BoolCompare { .. }
+                    | KernelTermNode::BoolOverflow { .. }
             )
     }
 
     pub(crate) fn boolean_value(&self) -> Option<ProgramValue> {
         // This owned value may outlive its producer. Caching it on the node
         // itself would make the node own itself.
-        if self.requires_stored_boolean() && self.cached_condition_output().is_none() {
+        if self.requires_stored_boolean()
+            && (matches!(self.node(), KernelTermNode::BoolCompare { .. })
+                || self.cached_condition_output().is_none())
+        {
             return Some(ProgramValue::Bool(OldMachineTerm::BoolCast {
                 to: MachineIntegerType::UInt8,
                 value: StoredConditionTerm::from_root(self.clone()).expect("logical Bool"),
