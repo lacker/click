@@ -360,14 +360,12 @@ pub(super) fn common_variables(
                 }
             }
             KernelTermNode::AddressEqual { arguments, .. } => {
-                for address in arguments {
-                    super::retained_pointers::collect_address_variables_with_summaries(
-                        address,
-                        mode,
-                        &mut leaf_variables,
-                        summaries,
-                    );
-                }
+                super::retained_pointers::collect_addresses_with_summaries(
+                    arguments,
+                    mode,
+                    &mut leaf_variables,
+                    summaries,
+                );
             }
             KernelTermNode::AddressOffsetEqual { arguments } => {
                 super::retained_pointers::collect_offset_variables_with_summaries(

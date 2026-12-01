@@ -86,7 +86,7 @@ pub(crate) fn collect_pointer_variables(
     }
 }
 
-fn collect_addresses<'a>(
+pub(super) fn collect_addresses<'a>(
     addresses: impl IntoIterator<Item = &'a SharedAddress>,
     mode: FoldVariableRead,
     variables: &mut BTreeSet<Variable>,
@@ -105,7 +105,7 @@ pub(super) fn collect_address_variables_with_summaries(
     collect_addresses_with_summaries(std::iter::once(address), mode, variables, summaries);
 }
 
-fn collect_addresses_with_summaries<'a>(
+pub(super) fn collect_addresses_with_summaries<'a>(
     addresses: impl IntoIterator<Item = &'a SharedAddress>,
     mode: FoldVariableRead,
     variables: &mut BTreeSet<Variable>,
@@ -156,7 +156,7 @@ pub(crate) fn pointer_scope_summary(
 ) -> IntegerScopeSummary {
     addresses_scope_summary(pointer.addresses(), summaries)
 }
-fn addresses_scope_summary<'a>(
+pub(super) fn addresses_scope_summary<'a>(
     addresses: impl IntoIterator<Item = &'a SharedAddress>,
     summaries: &mut std::collections::HashMap<u64, IntegerScopeSummary>,
 ) -> IntegerScopeSummary {
