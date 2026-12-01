@@ -612,8 +612,9 @@ fn choose_body_indexing_scales_with_selected_body_size() {
     for size in [8_u32, 32, 128, 512] {
         let allocations = run(size);
         let index_height = (u32::BITS - size.leading_zeros()) as usize;
+        // The counter also includes the fixed cost of opening the execution frontier.
         assert!(
-            allocations <= 32 * size as usize * index_height,
+            allocations <= 32 * size as usize * index_height + 96,
             "choose indexing exceeded the selected-body bound at {size}: {allocations}"
         );
     }
