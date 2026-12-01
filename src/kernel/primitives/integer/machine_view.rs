@@ -757,6 +757,16 @@ impl<'a> MachineOperandView<'a> {
         Some((point.shared_memory(), address, kind))
     }
 
+    /// Inspect a written load, including a scalar supplied by a call argument.
+    pub(crate) fn written_read_point(self) -> Option<(&'a ProgramPoint, &'a Address, LoadKind)> {
+        if let Self::Shared(root) = self
+            && let Some(value) = root.written_machine_input()
+        {
+            return Self::Old(value).read_point();
+        }
+        self.read_point()
+    }
+
     pub(in crate::kernel) fn read_point(self) -> Option<(&'a ProgramPoint, &'a Address, LoadKind)> {
         if let Some(value) = self.retained_native_input() {
             return Self::Old(value).read_point();

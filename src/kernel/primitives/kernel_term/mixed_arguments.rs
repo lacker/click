@@ -362,6 +362,31 @@ fn opaque_call_observation_borrows_the_written_argument_slot() {
 }
 
 #[test]
+fn written_comparison_reads_keep_the_point_of_a_scalar_call_argument() {
+    use crate::kernel::{AddressBase, LoadKind, ProgramPoint, SymbolicMemory, VerificationSession};
+    let _session = VerificationSession::enter();
+    let address = Address::new(AddressBase::ExternalArgument, AddressOffset::constant(4));
+    let point = ProgramPoint::at(&crate::kernel::intern_memory(SymbolicMemory::new()));
+    let read = OldMachineTerm::read_named(point.clone(), address.clone(), LoadKind::UInt32);
+    let application = SharedPureApplication::intern(
+        "read_input".into(),
+        vec![PureFunctionArgument::Value(ProgramValue::UInt32(read))],
+    );
+    let argument = KernelTerm::written_call_argument(&application, 0);
+    let root = KernelTerm::boolean_comparison_raw(
+        MachineIntegerType::UInt32,
+        CompareRelation::Equal,
+        [argument, KernelTerm::int32_literal(0)],
+    );
+    let (_, _, [left, _]) = BooleanOperandView::Shared(&root).comparison().unwrap();
+    assert_eq!(
+        left.written_read_point(),
+        Some((&point, &address, LoadKind::UInt32))
+    );
+    assert!(root.cached_condition_output().is_none());
+}
+
+#[test]
 fn literal_integer_comparison_reads_a_written_integer_argument() {
     let literal = SharedIntegerTerm::from_root(KernelTerm::integer_literal(7.into()));
     let source = SharedPureApplication::intern(

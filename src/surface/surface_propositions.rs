@@ -15,7 +15,7 @@ use super::{
     ClickError, ClickType, ProgramPointSelector, SurfaceBinder, SyntaxProposition, SyntaxTerm,
     clone_click_proposition_iteratively, proof,
 };
-use crate::kernel::{Address, MachineOperandView, OldMachineTerm, Proposition, Sort, Variable};
+use crate::kernel::{Address, Proposition, Sort, Variable};
 use crate::kernel::{CompareRelation, MachineIntegerType};
 use crate::persistent::{PersistentMap, PersistentSet};
 use std::collections::HashMap;
@@ -86,13 +86,7 @@ impl StoreReadKey {
             return None;
         };
         // Inspect only the written read. The store value can be arbitrarily deep.
-        let left = match left {
-            MachineOperandView::Old(term) => term,
-            MachineOperandView::Shared(root) => root
-                .retained_machine_input()
-                .or_else(|| root.machine_read_leaf())?,
-        };
-        let OldMachineTerm::MemoryLoad(point, address, LoadKind::UInt32) = left else {
+        let (point, address, LoadKind::UInt32) = left.written_read_point()? else {
             return None;
         };
         if address.base != AddressBase::ExternalArgument || !address.offset.is_shallow() {
@@ -100,7 +94,7 @@ impl StoreReadKey {
         }
         Some((
             Self {
-                point: point.point().clone(),
+                point: point.clone(),
                 offset: address.offset.clone(),
             },
             address,
@@ -980,7 +974,7 @@ impl SurfacePropositionMap {
                     {
                         for (expression, operand) in qualified.into_iter().zip(operands) {
                             if let Some(expression) = expression
-                                && let Some((_, pointer, _)) = operand.read()
+                                && let Some((_, pointer, _)) = operand.written_read_point()
                                 && !storage.qualified_load_sources.contains_key(pointer)
                             {
                                 storage.qualified_load_sources = storage
@@ -1338,7 +1332,7 @@ fn qualified_object_access(side: &SyntaxTerm) -> Option<&SyntaxTerm> {
 #[cfg(test)]
 mod store_source_tests {
     use super::*;
-    use crate::kernel::StoredConditionTerm;
+    use crate::kernel::{MachineOperandView, OldMachineTerm, StoredConditionTerm};
 
     #[test]
     fn store_source_lookup_requires_the_exact_equation() {
