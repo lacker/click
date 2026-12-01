@@ -7574,6 +7574,110 @@ fn shared_boolean_raising_preserves_overflow_and_algebraic_spelling() {
 }
 
 #[test]
+fn address_equality_certificates_cite_each_admitted_declaration() {
+    use crate::kernel::{LocalBindingId, LocalFunctionId, LocalStorageInstance};
+
+    let declarations = [
+        ("first", ProgramType::Int32),
+        ("second", ProgramType::Int64),
+    ];
+    for order in [[0, 1], [1, 0]] {
+        let _session = crate::kernel::VerificationSession::enter();
+        let other = Address::symbolic(Variable(99832));
+        let locals = declarations.map(|(name, ty)| {
+            let owner = LocalFunctionId::new(None, "address_equality".into());
+            let binding = LocalBindingId::new(owner, false, 0, Some(name.into()));
+            binding.initialize_program_type(ty);
+            Address::new(
+                AddressBase::AutomaticLocal {
+                    binding,
+                    instance: LocalStorageInstance::Implicit,
+                },
+                AddressOffset::constant(0),
+            )
+        });
+        assert_eq!(locals[0], locals[1]);
+        // As in pointer reduction, both pointers have one provenance, so
+        // lowering their Surface comparison compares their numeric addresses.
+        let other_pointer =
+            crate::kernel::Pointer::new(locals[0].clone(), ProgramType::UInt8Pointer)
+                .with_address(other.clone());
+        let state = ExecutionState::new().with_local("other", ProgramValue::Pointer(other_pointer));
+
+        // The two written orientations share one undirected alias key. Query
+        // each orientation with the other declaration's equal numeric address.
+        let equality = |orientation, local: &Address| {
+            let (left, right) = if orientation == 0 {
+                (local, &other)
+            } else {
+                (&other, local)
+            };
+            Proposition::condition_is(StoredConditionTerm::address_equal(left, right), true)
+        };
+        let mut facts = PureFactContext::new();
+        for i in order {
+            facts = facts.assume_proposition(equality(i, &locals[i]));
+        }
+
+        for (i, (name, ty)) in declarations.into_iter().enumerate() {
+            let query = equality(i, &locals[1 - i]);
+            let (known, consulted) = crate::kernel::collect_consulted_premises(|| {
+                crate::kernel::capture_implicit_consulted_premises(|| facts.proves_exact(&query))
+            });
+            assert!(known);
+            let proof =
+                crate::kernel::search::ProofSearch::derive_solve_proposition(&facts, &query)
+                    .expect("derive the equality from its admitted premise");
+            let cited = proof.context_premises();
+            for premises in [&consulted, &cited] {
+                let [premise] = premises.as_slice() else {
+                    panic!("expected one address premise: {premises:?}")
+                };
+                let raised =
+                    synthesize_surface_proposition(premise, ParameterBinding::default(), &state)
+                        .expect("raise the selected premise");
+                let SyntaxProposition::Comparison {
+                    left,
+                    operator: ComparisonOperator::Equal,
+                    right,
+                } = &raised
+                else {
+                    panic!("expected an address equality: {raised:?}");
+                };
+                let SyntaxTerm::ProgramExpression(ProgramExpression::Value(ProgramValue::Pointer(
+                    local,
+                ))) = (if i == 0 { left } else { right })
+                else {
+                    panic!("expected local address for {name}: {raised:?}");
+                };
+                let AddressBase::AutomaticLocal { binding, .. } = &local.address().base else {
+                    panic!("expected automatic local");
+                };
+                assert_eq!(
+                    (binding.spelling(), binding.program_type()),
+                    (Some(name), Some(ty))
+                );
+                let replay = relower_written_proposition(&raised, &state).unwrap();
+                let (
+                    Proposition::ConditionIs(written, true),
+                    Proposition::ConditionIs(lowered, true),
+                ) = (premise, &replay)
+                else {
+                    panic!("expected address equality after lowering: {replay:?}")
+                };
+                assert_eq!(
+                    lowered.root(),
+                    written.root(),
+                    "lowering changed the admitted producer"
+                );
+                assert!(proof.check(&PureFactContext::new().assume_proposition(replay)));
+            }
+            assert!(!proof.check(&PureFactContext::new()));
+        }
+    }
+}
+
+#[test]
 fn shared_pointer_comparisons_preserve_native_spelling() {
     use crate::kernel::{KernelTermImport, Pointer};
     let _session = crate::kernel::VerificationSession::enter();
