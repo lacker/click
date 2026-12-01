@@ -3733,7 +3733,7 @@ fn collect_bitvector_bound_variables(term: &OldMachineTerm, variables: &mut BTre
             then_term,
             else_term,
         } => {
-            collect_condition_view_bound_variables(condition.producer_view(), variables);
+            collect_condition_view_bound_variables(condition.variable_collection_view(), variables);
             collect_bitvector_bound_variables(then_term, variables);
             collect_bitvector_bound_variables(else_term, variables);
         }
@@ -3889,7 +3889,7 @@ fn collect_algebraic_bound_variables(term: &AlgebraicTerm, variables: &mut BTree
             then_term,
             else_term,
         } => {
-            collect_condition_view_bound_variables(condition.producer_view(), variables);
+            collect_condition_view_bound_variables(condition.variable_collection_view(), variables);
             collect_algebraic_bound_variables(then_term, variables);
             collect_algebraic_bound_variables(else_term, variables);
         }
@@ -4247,7 +4247,7 @@ fn collect_integer_bound_variables_seen(
             then_term,
             else_term,
         } => {
-            collect_condition_view_bound_variables(condition.producer_view(), variables);
+            collect_condition_view_bound_variables(condition.variable_collection_view(), variables);
             if seen.insert(then_term.id()) {
                 collect_integer_bound_variables_seen(then_term, variables, seen);
             }
