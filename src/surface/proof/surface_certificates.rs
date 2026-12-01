@@ -4403,6 +4403,7 @@ pub(super) fn plan_explicit_increment_lower_bound(
 #[cfg(test)]
 mod shared_goal_spelling_tests {
     use super::*;
+    use crate::surface::tests::raw_machine_comparison;
 
     #[test]
     fn ordinary_signed_goal_spelling_does_not_export_operands() {
@@ -4431,12 +4432,12 @@ mod shared_goal_spelling_tests {
         let one = SyntaxTerm::ProgramExpression(ProgramExpression::Value(int32(1)));
         let pairs = vec![(
             Proposition::condition_is(
-                OldConditionTerm::Compare {
-                    format: MachineIntegerType::Int32,
-                    relation: CompareRelation::LessEqual,
-                    left: Box::new(OldMachineTerm::Variable(variable)),
-                    right: Box::new(OldMachineTerm::constant(10)),
-                },
+                raw_machine_comparison(
+                    MachineIntegerType::Int32,
+                    CompareRelation::LessEqual,
+                    &OldMachineTerm::Variable(variable),
+                    &OldMachineTerm::constant(10),
+                ),
                 true,
             ),
             SyntaxProposition::Comparison {

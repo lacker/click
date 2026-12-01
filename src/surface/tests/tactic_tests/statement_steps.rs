@@ -1,5 +1,6 @@
 use super::*;
 use crate::kernel::{CompareRelation, MachineIntegerType};
+use crate::surface::tests::raw_machine_comparison;
 
 #[test]
 fn pure_proofs_can_rewrite_from_a_known_equality() {
@@ -295,12 +296,12 @@ fn simple_statement_transition_does_not_transport_facts_automatically() {
             )),
         ));
     let fact = Proposition::condition_is(
-        OldConditionTerm::Compare {
-            format: MachineIntegerType::Int32,
-            relation: CompareRelation::Equal,
-            left: Box::new(first_value),
-            right: Box::new(OldMachineTerm::constant(7)),
-        },
+        raw_machine_comparison(
+            MachineIntegerType::Int32,
+            CompareRelation::Equal,
+            &first_value,
+            &OldMachineTerm::constant(7),
+        ),
         true,
     );
     let statement = ProgramStatement::TypedStore {
@@ -337,18 +338,18 @@ fn simple_statement_transition_does_not_transport_facts_automatically() {
         panic!("expected a normal transition")
     };
     let transported = Proposition::condition_is(
-        OldConditionTerm::Compare {
-            format: MachineIntegerType::Int32,
-            relation: CompareRelation::Equal,
-            left: Box::new(OldMachineTerm::read_named(
+        raw_machine_comparison(
+            MachineIntegerType::Int32,
+            CompareRelation::Equal,
+            &OldMachineTerm::read_named(
                 crate::kernel::ProgramPoint::at(
                     &(crate::kernel::intern_memory(post_state.memory().clone())),
                 ),
                 Box::new(first),
                 crate::kernel::LoadKind::Int32,
-            )),
-            right: Box::new(OldMachineTerm::constant(7)),
-        },
+            ),
+            &OldMachineTerm::constant(7),
+        ),
         true,
     );
     assert!(!transition.pure_facts.contains(&transported));

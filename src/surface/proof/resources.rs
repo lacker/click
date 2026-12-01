@@ -5894,22 +5894,22 @@ void child_release(struct child* obj) {
         let index_term = || Box::new(OldMachineTerm::Variable(index));
         let below = |end: u32| {
             Proposition::condition_is(
-                OldConditionTerm::Compare {
-                    format: MachineIntegerType::Int32,
-                    relation: CompareRelation::LessThan,
-                    left: index_term(),
-                    right: Box::new(OldMachineTerm::constant(end)),
-                },
+                crate::surface::tests::raw_machine_comparison(
+                    MachineIntegerType::Int32,
+                    CompareRelation::LessThan,
+                    &index_term(),
+                    &OldMachineTerm::constant(end),
+                ),
                 true,
             )
         };
         let at_least_zero = Proposition::condition_is(
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::LessEqual,
-                left: Box::new(OldMachineTerm::constant(0)),
-                right: index_term(),
-            },
+            crate::surface::tests::raw_machine_comparison(
+                MachineIntegerType::Int32,
+                CompareRelation::LessEqual,
+                &OldMachineTerm::constant(0),
+                &index_term(),
+            ),
             true,
         );
         let quantified = |guard: Proposition| {
@@ -6007,16 +6007,16 @@ void child_release(struct child* obj) {
             ProgramValue::Int32(OldMachineTerm::constant(0)),
         );
         let retained_state = crate::kernel::intern_memory_ref(&memory);
-        let condition = OldConditionTerm::Compare {
-            format: MachineIntegerType::Int32,
-            relation: CompareRelation::Equal,
-            left: Box::new(OldMachineTerm::read_named(
+        let condition = crate::surface::tests::raw_machine_comparison(
+            MachineIntegerType::Int32,
+            CompareRelation::Equal,
+            &OldMachineTerm::read_named(
                 crate::kernel::ProgramPoint::at(&retained_state),
                 Box::new(pointer.clone()),
                 crate::kernel::LoadKind::Int32,
-            )),
-            right: Box::new(OldMachineTerm::constant(0)),
-        };
+            ),
+            &OldMachineTerm::constant(0),
+        );
         let proposition = if definedness {
             Proposition::MemoryReadDefined {
                 at: None,
@@ -6034,12 +6034,12 @@ void child_release(struct child* obj) {
             OldMachineTerm::constant(1)
         };
         let assumptions = PureFactContext::new().assume_proposition(Proposition::condition_is(
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::Equal,
-                left: Box::new(span.clone()),
-                right: Box::new(OldMachineTerm::constant(1)),
-            },
+            crate::surface::tests::raw_machine_comparison(
+                MachineIntegerType::Int32,
+                CompareRelation::Equal,
+                &span,
+                &OldMachineTerm::constant(1),
+            ),
             true,
         ));
         let range = MemoryRange::new(pointer, OldMachineTerm::constant(0), span);
@@ -6799,6 +6799,7 @@ resource cell(p: int32*) {
 #[cfg(test)]
 mod fold_quantity_activity_tests {
     use super::*;
+    use crate::surface::tests::raw_machine_comparison;
 
     #[test]
     fn literal_counts_ignore_unrelated_assumptions_and_keep_signed_bounds() {
@@ -6806,13 +6807,13 @@ mod fold_quantity_activity_tests {
         for size in [0, 16, 64, 256] {
             let mut assumptions = PureFactContext::new();
             for index in 0..size {
-                assumptions = assumptions.assume_condition(
-                    OldConditionTerm::Compare {
-                        format: MachineIntegerType::Int32,
-                        relation: CompareRelation::LessEqual,
-                        left: Box::new(OldMachineTerm::Variable(Variable(9_810_000 + index))),
-                        right: Box::new(100u32.into()),
-                    },
+                assumptions = assumptions.assume_condition_field(
+                    raw_machine_comparison(
+                        MachineIntegerType::Int32,
+                        CompareRelation::LessEqual,
+                        &OldMachineTerm::Variable(Variable(9_810_000 + index)),
+                        &100u32.into(),
+                    ),
                     true,
                 );
             }
@@ -6848,13 +6849,13 @@ mod fold_quantity_activity_tests {
             (1, (false, true)),
             (u32::MAX, (false, false)),
         ] {
-            let assumptions = PureFactContext::new().assume_condition(
-                OldConditionTerm::Compare {
-                    format: MachineIntegerType::Int32,
-                    relation: CompareRelation::Equal,
-                    left: Box::new(count.clone()),
-                    right: Box::new(value.into()),
-                },
+            let assumptions = PureFactContext::new().assume_condition_field(
+                raw_machine_comparison(
+                    MachineIntegerType::Int32,
+                    CompareRelation::Equal,
+                    &count,
+                    &value.into(),
+                ),
                 true,
             );
             assert_eq!(

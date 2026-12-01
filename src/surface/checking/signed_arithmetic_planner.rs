@@ -2680,7 +2680,8 @@ fn interval_proves(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::kernel::{CompareRelation, MachineOperandView, OldConditionTerm, Variable};
+    use crate::kernel::{CompareRelation, MachineOperandView, Variable};
+    use crate::surface::tests::raw_machine_comparison;
 
     #[test]
     fn planner_reads_stored_word_polarity_without_exporting_the_predicate() {
@@ -2721,12 +2722,12 @@ mod tests {
 
     fn equal(left: OldMachineTerm, right: OldMachineTerm) -> Proposition {
         proposition(
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::Equal,
-                left: Box::new(left),
-                right: Box::new(right),
-            },
+            raw_machine_comparison(
+                MachineIntegerType::Int32,
+                CompareRelation::Equal,
+                &left,
+                &right,
+            ),
             true,
         )
     }
@@ -2846,48 +2847,48 @@ mod tests {
 
     fn le(left: OldMachineTerm, right: OldMachineTerm) -> Proposition {
         proposition(
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::LessEqual,
-                left: Box::new(left),
-                right: Box::new(right),
-            },
+            raw_machine_comparison(
+                MachineIntegerType::Int32,
+                CompareRelation::LessEqual,
+                &left,
+                &right,
+            ),
             true,
         )
     }
 
     fn lt(left: OldMachineTerm, right: OldMachineTerm) -> Proposition {
         proposition(
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::LessThan,
-                left: Box::new(left),
-                right: Box::new(right),
-            },
+            raw_machine_comparison(
+                MachineIntegerType::Int32,
+                CompareRelation::LessThan,
+                &left,
+                &right,
+            ),
             true,
         )
     }
 
     fn ge(left: OldMachineTerm, right: OldMachineTerm) -> Proposition {
         proposition(
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::GreaterEqual,
-                left: Box::new(left),
-                right: Box::new(right),
-            },
+            raw_machine_comparison(
+                MachineIntegerType::Int32,
+                CompareRelation::GreaterEqual,
+                &left,
+                &right,
+            ),
             true,
         )
     }
 
     fn neq(left: OldMachineTerm, right: OldMachineTerm) -> Proposition {
         proposition(
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::Equal,
-                left: Box::new(left),
-                right: Box::new(right),
-            },
+            raw_machine_comparison(
+                MachineIntegerType::Int32,
+                CompareRelation::Equal,
+                &left,
+                &right,
+            ),
             false,
         )
     }
@@ -2978,12 +2979,12 @@ mod tests {
     fn affine_equality_to_strict_bound_is_explicit() {
         let x = var(1);
         let equality = proposition(
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::Equal,
-                left: Box::new(x.clone()),
-                right: Box::new(constant(1)),
-            },
+            raw_machine_comparison(
+                MachineIntegerType::Int32,
+                CompareRelation::Equal,
+                &x,
+                &constant(1),
+            ),
             true,
         );
         let goal = lt(x, constant(1000));

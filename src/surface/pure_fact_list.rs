@@ -199,15 +199,16 @@ fn conjunction_nodes(fact: &Proposition, visit: &mut impl FnMut(&Proposition)) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::kernel::{OldConditionTerm, OldMachineTerm, Variable};
+    use crate::kernel::{OldMachineTerm, StoredConditionTerm, Variable};
+    use crate::surface::tests::raw_machine_comparison;
 
-    fn condition(variable: u64) -> OldConditionTerm {
-        OldConditionTerm::Compare {
-            format: MachineIntegerType::Int32,
-            relation: CompareRelation::Equal,
-            left: Box::new(OldMachineTerm::Variable(Variable(variable))),
-            right: Box::new(OldMachineTerm::constant(0)),
-        }
+    fn condition(variable: u64) -> StoredConditionTerm {
+        raw_machine_comparison(
+            MachineIntegerType::Int32,
+            CompareRelation::Equal,
+            &OldMachineTerm::Variable(Variable(variable)),
+            &OldMachineTerm::constant(0),
+        )
     }
 
     #[test]
