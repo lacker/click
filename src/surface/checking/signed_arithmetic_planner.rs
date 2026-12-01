@@ -6,6 +6,7 @@
 //! certificate checker.
 
 use crate::kernel::MachineIntegerType;
+use crate::kernel::OverflowOperation;
 use crate::kernel::binary_node;
 use crate::kernel::machine_integer::{Relation, comparison::directed_machine_comparison};
 use crate::kernel::proof::signed_arithmetic::{
@@ -13,7 +14,6 @@ use crate::kernel::proof::signed_arithmetic::{
     SignedArithmeticComparison, SignedArithmeticInterval, SignedArithmeticNode,
     SignedArithmeticPlan, SignedArithmeticRelation, add_claim,
 };
-use crate::kernel::OverflowOperation;
 use crate::kernel::{MachineCastSpelling, cast_term};
 use crate::kernel::{OldMachineTerm, Proposition, StoredConditionTerm};
 use crate::kernel::{binary_term, unary_term};
