@@ -7014,12 +7014,11 @@ pub fn prove_int32_le_antisymmetric(left: OldMachineTerm, right: OldMachineTerm)
         true,
     );
     let conclusion = Proposition::condition_is(
-        OldConditionTerm::Compare {
-            format: MachineIntegerType::Int32,
-            relation: CompareRelation::Equal,
-            left: Box::new(left),
-            right: Box::new(right),
-        },
+        StoredConditionTerm::from_written_machine_comparison(
+            MachineIntegerType::Int32,
+            CompareRelation::Equal,
+            [&left, &right],
+        ),
         true,
     );
     implication([le_premise, reverse_le_premise], conclusion)
@@ -8523,42 +8522,35 @@ pub(crate) fn prove_universally_quantified_pure_implication_by_int32_rewrites(
     let mut goal = conclusion.clone();
     for rewrite in rewrites {
         crate::kernel::proof::fact_reasoning::exactly_available_fact(&rewrite, &requirements)?;
-        let Some((
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32 | MachineIntegerType::UInt32,
-                relation: CompareRelation::Equal,
-                left: from,
-                right: to,
-            },
+        let (
+            MachineIntegerType::Int32 | MachineIntegerType::UInt32,
+            CompareRelation::Equal,
+            [from, to],
             true,
-        )) = rewrite.old_condition()
+        ) = rewrite.written_machine_comparison()?
         else {
             return None;
         };
-        let Some((
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32 | MachineIntegerType::UInt32,
-                relation: CompareRelation::Equal,
-                left,
-                right,
-            },
+        let (
+            MachineIntegerType::Int32 | MachineIntegerType::UInt32,
+            CompareRelation::Equal,
+            [left, right],
             true,
-        )) = goal.old_condition()
+        ) = goal.written_machine_comparison()?
         else {
             return None;
         };
         let rewritten_left = rewrite_int32_term_by_exact_equality(left, from, to);
         let rewritten_right = rewrite_int32_term_by_exact_equality(right, from, to);
-        if &rewritten_left == left.as_ref() && &rewritten_right == right.as_ref() {
+        if &rewritten_left == left && &rewritten_right == right {
             return None;
         }
         goal = Proposition::condition_is(
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::Equal,
-                left: Box::new(rewritten_left),
-                right: Box::new(rewritten_right),
-            },
+            StoredConditionTerm::from_written_machine_comparison(
+                MachineIntegerType::Int32,
+                CompareRelation::Equal,
+                [&rewritten_left, &rewritten_right],
+            ),
             true,
         );
     }

@@ -400,6 +400,17 @@ impl OldConditionTerm {
 }
 
 impl CompareRelation {
+    /// The same comparison with its operands exchanged.
+    pub(in crate::kernel) fn mirrored(self) -> Self {
+        match self {
+            Self::Equal => Self::Equal,
+            Self::LessThan => Self::GreaterThan,
+            Self::LessEqual => Self::GreaterEqual,
+            Self::GreaterThan => Self::LessThan,
+            Self::GreaterEqual => Self::LessEqual,
+        }
+    }
+
     pub(crate) fn holds<T: Ord>(self, left: T, right: T) -> bool {
         match self {
             Self::LessThan => left < right,

@@ -10862,12 +10862,11 @@ fn numeric_population_owned_units(fact: &ResourceFact) -> Option<u32> {
 fn resource_quantity_is_zero(quantity: &OldMachineTerm, assumptions: &PureFactContext) -> bool {
     quantity.as_const() == Some(0)
         || assumptions.proves_exact(&Proposition::condition_is(
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::Equal,
-                left: Box::new(quantity.clone()),
-                right: Box::new(OldMachineTerm::constant(0)),
-            },
+            StoredConditionTerm::from_written_machine_comparison(
+                MachineIntegerType::Int32,
+                CompareRelation::Equal,
+                [quantity, &OldMachineTerm::constant(0)],
+            ),
             true,
         ))
 }
@@ -11738,12 +11737,14 @@ pub(in crate::kernel) fn iterated_memories_proven_equal(
     }
     let term_equal = |a: &OldMachineTerm, b: &OldMachineTerm| {
         a == b
-            || assumptions.decide(&OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::Equal,
-                left: Box::new(a.clone()),
-                right: Box::new(b.clone()),
-            }) == Some(true)
+            || assumptions.decide_boolean_operand(
+                StoredConditionTerm::from_written_machine_comparison(
+                    MachineIntegerType::Int32,
+                    CompareRelation::Equal,
+                    [a, b],
+                )
+                .producer_view(),
+            ) == Some(true)
     };
     let address_equal = |a: &Address, b: &Address| {
         crate::kernel::prelude::pointers_proven_equal_for_memory_resolution(a, b, assumptions)
