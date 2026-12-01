@@ -158,6 +158,11 @@ impl TermRewrite<'_> {
                         .ok_or(());
                 }
                 if let Some(rewritten) =
+                    rewrite.rewrite_float_predicate(BooleanOperandView::Shared(leaf))
+                {
+                    return Ok(rewritten.kernel_operand());
+                }
+                if let Some(rewritten) =
                     rewrite.rewrite_stored_overflow(BooleanOperandView::Shared(leaf))
                 {
                     return Ok(rewritten.kernel_operand());
@@ -344,6 +349,137 @@ mod tests {
             );
         }
         assert!(root.cached_condition_output().is_none());
+    }
+
+    #[test]
+    fn stored_float_rewrites_use_exact_operands_and_citations() {
+        let _session = VerificationSession::enter();
+        for format in [KernelFloatType::Float32, KernelFloatType::Float64] {
+            let [nan, other_nan, zero] = match format {
+                KernelFloatType::Float32 => {
+                    [0x7fc01234, 0x7fc01235, 0x80000000].map(OldMachineTerm::uint32_constant)
+                }
+                KernelFloatType::Float64 => {
+                    [0x7ff8000000001234, 0x7ff8000000001235, 0x8000000000000000]
+                        .map(OldMachineTerm::uint64_constant)
+                }
+            };
+            let subject = OldMachineTerm::Variable(Variable(992188));
+            let operand = |term| KernelTermImport::for_exact_field_inputs().float(format, term);
+            let compare = |left, right| {
+                KernelTerm::float_compare(
+                    format,
+                    ComparisonOperator::LessThan,
+                    [operand(left), operand(right)],
+                )
+                .unwrap()
+            };
+            let classify = |value| {
+                KernelTerm::float_classify(format, FloatClassification::Nan, operand(value))
+                    .unwrap()
+            };
+            for (root, expected, other) in [
+                (
+                    compare(&nan, &subject),
+                    compare(&nan, &zero),
+                    compare(&other_nan, &subject),
+                ),
+                (classify(&subject), classify(&zero), classify(&other_nan)),
+            ] {
+                let field = StoredConditionTerm::from_root(root.clone()).unwrap();
+                let wrong = StoredConditionTerm::from_root(other).unwrap();
+                for exported in [false, true] {
+                    if exported {
+                        field.old_form();
+                    }
+                    let mut rewrite = TermRewrite::for_bits_checked(&subject, &zero);
+                    let claim = Proposition::condition_is(field.clone(), false);
+                    let Proposition::ConditionIs(result, false) = rewrite.proposition(&claim)
+                    else {
+                        panic!("expected a false predicate");
+                    };
+                    assert!(rewrite.changed);
+                    assert_eq!(rewrite.refusal(), None);
+                    assert_eq!(result.root(), Some(&expected));
+                    let word = OldMachineTerm::BoolCast {
+                        to: MachineIntegerType::Int32,
+                        value: field.clone(),
+                    };
+                    let inputs = HashMap::new();
+                    for cited in [&field, &wrong] {
+                        let facts = HashMap::from([(cited.clone(), false)]);
+                        let mut replay = TermRewrite::for_decided_guards(&inputs, &facts);
+                        let actual = replay.bits(&word);
+                        if cited == &field {
+                            assert_eq!(actual, OldMachineTerm::constant(0));
+                        } else {
+                            assert_eq!(actual, word);
+                        }
+                    }
+                    assert_eq!(root.cached_condition_output().is_some(), exported);
+
+                    // The legacy-only premise index accepts exactly the same occurrence.
+                    let written = KernelTermExport::condition(&root).unwrap();
+                    let native = HashMap::from([(written, false)]);
+                    assert_eq!(
+                        TermRewrite::for_conditions(&native).bits(&word),
+                        OldMachineTerm::constant(0)
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn float_guard_replay_requires_the_cited_predicate() {
+        use crate::kernel::proof::{PureFactStore, fact_reasoning::normalize_using_conditions};
+        let _session = VerificationSession::enter();
+        for format in [KernelFloatType::Float32, KernelFloatType::Float64] {
+            let variable =
+                |id| KernelTerm::variable(KernelType::Program(format.program_type()), Variable(id));
+            let comparison = |op| {
+                KernelTerm::float_compare(format, op, [variable(992184), variable(992185)]).unwrap()
+            };
+            let classification =
+                |kind| KernelTerm::float_classify(format, kind, variable(992184)).unwrap();
+            for (source, different) in [
+                (
+                    comparison(ComparisonOperator::LessThan),
+                    comparison(ComparisonOperator::GreaterEqual),
+                ),
+                (
+                    classification(FloatClassification::Nan),
+                    classification(FloatClassification::Zero),
+                ),
+            ] {
+                let guard = StoredConditionTerm::from_root(source).unwrap();
+                let premise = Proposition::condition_is(guard.clone(), false);
+                let other = Proposition::condition_is(
+                    StoredConditionTerm::from_root(different).unwrap(),
+                    true,
+                );
+                let goal = Proposition::condition_is(
+                    StoredConditionTerm::int32_equal(
+                        OldMachineTerm::BoolCast {
+                            to: MachineIntegerType::Int32,
+                            value: guard,
+                        },
+                        OldMachineTerm::constant(0),
+                    ),
+                    true,
+                );
+                let facts = PureFactStore::from_ordered(&[premise.clone(), other.clone()]);
+                assert!(
+                    normalize_using_conditions(&goal, std::slice::from_ref(&premise), &facts)
+                        .is_ok()
+                );
+                assert!(normalize_using_conditions(&goal, &[other], &facts).is_err());
+                assert!(
+                    normalize_using_conditions(&goal, &[premise], &PureFactStore::default())
+                        .is_err()
+                );
+            }
+        }
     }
 
     #[test]
