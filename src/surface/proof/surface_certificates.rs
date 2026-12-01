@@ -1,7 +1,7 @@
 use super::*;
-use crate::kernel::StoredConditionTerm;
 use crate::kernel::binary_term;
 use crate::kernel::{CompareRelation, MachineIntegerType};
+use crate::kernel::{MachineOperandView, StoredConditionTerm};
 use crate::kernel::{OffsetTree, OffsetView};
 use crate::kernel::{bits32_constant, constant_u32};
 use crate::surface::planning::solve::plan_context_free_closer;
@@ -747,24 +747,19 @@ fn plan_explicit_signed_antisymmetry(
     premise_pairs: &[(Proposition, SyntaxProposition)],
 ) -> Option<Vec<ProofTactic>> {
     let Some((
-        OldConditionTerm::Compare {
-            format: MachineIntegerType::Int32 | MachineIntegerType::UInt32,
-            relation: CompareRelation::Equal,
-            left,
-            right,
-        },
+        MachineIntegerType::Int32 | MachineIntegerType::UInt32,
+        CompareRelation::Equal,
+        [left, right],
         true,
-    )) = goal.old_condition()
+    )) = goal.written_machine_comparison()
     else {
         return None;
     };
     let forward = premise_pairs.iter().find(|(kernel, _)| {
-        signed_nonstrict_parts(kernel)
-            .is_some_and(|(a, b)| a == left.as_ref() && b == right.as_ref())
+        signed_nonstrict_parts(kernel).is_some_and(|(a, b)| a == left && b == right)
     })?;
     let reverse = premise_pairs.iter().find(|(kernel, _)| {
-        signed_nonstrict_parts(kernel)
-            .is_some_and(|(a, b)| a == right.as_ref() && b == left.as_ref())
+        signed_nonstrict_parts(kernel).is_some_and(|(a, b)| a == right && b == left)
     })?;
     crate::surface::checking::plan_arithmetic(
         crate::surface::checking::ArithmeticEngine::SignedInt32,
@@ -791,28 +786,11 @@ pub(super) fn plan_explicit_le_and_neq_implies_lt(
             continue;
         }
         for (neq_kernel, neq_surface) in premise_pairs {
-            let matches_neq = match neq_kernel {
-                condition_source_0 @ Proposition::ConditionIs(_, false)
-                    if let Some((
-                        OldConditionTerm::Compare {
-                            format: MachineIntegerType::Int32 | MachineIntegerType::UInt32,
-                            relation: CompareRelation::Equal,
-                            left: neq_left,
-                            right: neq_right,
-                        },
-                        _,
-                    )) = condition_source_0.old_condition() =>
-                {
-                    neq_left.as_ref() == left && neq_right.as_ref() == right
-                }
-                Proposition::Not(body) => {
-                    matches!(&body.as_ref(), condition_source_0 @ Proposition::ConditionIs(
-                        _,
-                        true,
-                    ) if matches!(condition_source_0.old_condition(), Some((OldConditionTerm::Compare { format: MachineIntegerType::Int32 | MachineIntegerType::UInt32, relation: CompareRelation::Equal, left: neq_left, right: neq_right }, _)) if (neq_left.as_ref() == left && neq_right.as_ref() == right)))
-                }
-                _ => false,
-            };
+            let matches_neq = matches!(
+                negated_condition(neq_kernel).and_then(StoredConditionTerm::written_comparison_operands),
+                Some((MachineIntegerType::Int32 | MachineIntegerType::UInt32, CompareRelation::Equal, operands))
+                    if operands == [left, right]
+            );
             if !matches_neq {
                 continue;
             }
@@ -2260,15 +2238,17 @@ pub(super) fn signed_nonstrict_parts(
 fn negated_signed_order_parts(
     proposition: &Proposition,
 ) -> Option<(&OldMachineTerm, &OldMachineTerm, bool)> {
-    let condition = match proposition {
-        Proposition::Not(body) => match body.as_ref() {
-            Proposition::ConditionIs(condition, true) => condition,
-            _ => return None,
-        },
-        Proposition::ConditionIs(condition, false) => condition,
-        _ => return None,
-    };
-    signed_order_parts(condition)
+    signed_order_parts(negated_condition(proposition)?)
+}
+
+fn negated_condition(proposition: &Proposition) -> Option<&StoredConditionTerm> {
+    match proposition {
+        Proposition::Not(body) if let Proposition::ConditionIs(condition, true) = body.as_ref() => {
+            Some(condition)
+        }
+        Proposition::ConditionIs(condition, false) => Some(condition),
+        _ => None,
+    }
 }
 
 /// A signed `int32` order, equality, or `+`/`-` definedness goal spelled from
@@ -2519,12 +2499,11 @@ pub(super) fn plan_recorded_int32_equal_one_predecessor(
         .or_else(|| derivation.int32_equal_one_predecessor_strictly_decreases_path())?;
     let value = one_le_predecessor_value(goal)?;
     let one_le_kernel = Proposition::condition_is(
-        OldConditionTerm::Compare {
-            format: MachineIntegerType::Int32,
-            relation: CompareRelation::LessEqual,
-            left: Box::new(OldMachineTerm::constant(1)),
-            right: Box::new(value.clone()),
-        },
+        StoredConditionTerm::written_machine_comparison(
+            MachineIntegerType::Int32,
+            CompareRelation::LessEqual,
+            [&OldMachineTerm::constant(1), &value].map(MachineOperandView::Old),
+        ),
         true,
     );
     let first = path.first()?;
@@ -2545,12 +2524,11 @@ pub(super) fn plan_recorded_int32_equal_one_predecessor(
             .find(|(kernel, _)| kernel == step.premise())?;
         let oriented_surface = orient_surface_bitvector_equality(step, surface)?;
         let oriented_kernel = Proposition::condition_is(
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::Equal,
-                left: Box::new(step.source().clone()),
-                right: Box::new(step.target().clone()),
-            },
+            StoredConditionTerm::written_machine_comparison(
+                MachineIntegerType::Int32,
+                CompareRelation::Equal,
+                [step.source(), step.target()].map(MachineOperandView::Old),
+            ),
             true,
         );
         current =
@@ -2588,12 +2566,11 @@ pub(super) fn plan_recorded_int32_equal_one_predecessor_is_zero(
             .find(|(kernel, _)| kernel == step.premise())?;
         let oriented_surface = orient_surface_bitvector_equality(step, surface)?;
         let oriented_kernel = Proposition::condition_is(
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::Equal,
-                left: Box::new(step.source().clone()),
-                right: Box::new(step.target().clone()),
-            },
+            StoredConditionTerm::written_machine_comparison(
+                MachineIntegerType::Int32,
+                CompareRelation::Equal,
+                [step.source(), step.target()].map(MachineOperandView::Old),
+            ),
             true,
         );
         current =
@@ -2654,21 +2631,15 @@ pub(super) fn plan_recorded_signed_order_path(
             right: surface_upper.clone(),
         };
         let kernel_target = Proposition::condition_is(
-            if strict {
-                OldConditionTerm::Compare {
-                    format: MachineIntegerType::Int32,
-                    relation: CompareRelation::LessThan,
-                    left: Box::new(current_lower),
-                    right: Box::new(next_upper),
-                }
-            } else {
-                OldConditionTerm::Compare {
-                    format: MachineIntegerType::Int32,
-                    relation: CompareRelation::LessEqual,
-                    left: Box::new(current_lower),
-                    right: Box::new(next_upper),
-                }
-            },
+            StoredConditionTerm::written_machine_comparison(
+                MachineIntegerType::Int32,
+                if strict {
+                    CompareRelation::LessThan
+                } else {
+                    CompareRelation::LessEqual
+                },
+                [&current_lower, &next_upper].map(MachineOperandView::Old),
+            ),
             true,
         );
         current = (kernel_target, surface_target);
@@ -2783,12 +2754,11 @@ pub(super) fn plan_recorded_bitvector_equality_path(
             .find(|(kernel, _)| kernel == step.premise())?;
         let oriented_surface = orient_surface_bitvector_equality(step, surface)?;
         let oriented_kernel = Proposition::condition_is(
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::Equal,
-                left: Box::new(step.source().clone()),
-                right: Box::new(step.target().clone()),
-            },
+            StoredConditionTerm::written_machine_comparison(
+                MachineIntegerType::Int32,
+                CompareRelation::Equal,
+                [step.source(), step.target()].map(MachineOperandView::Old),
+            ),
             true,
         );
         current =
@@ -2881,12 +2851,11 @@ pub(super) fn plan_recorded_load_address_congruence(
         for (step, (_, surface)) in path.iter().zip(pairs) {
             let oriented_surface = orient_surface_bitvector_equality(step, surface)?;
             let oriented_kernel = Proposition::condition_is(
-                OldConditionTerm::Compare {
-                    format: MachineIntegerType::Int32,
-                    relation: CompareRelation::Equal,
-                    left: Box::new(step.source().clone()),
-                    right: Box::new(step.target().clone()),
-                },
+                StoredConditionTerm::written_machine_comparison(
+                    MachineIntegerType::Int32,
+                    CompareRelation::Equal,
+                    [step.source(), step.target()].map(MachineOperandView::Old),
+                ),
                 true,
             );
             current = rewrite_proposition_by_exact_equality(&current, &oriented_kernel, &available)
@@ -3035,26 +3004,19 @@ pub(super) fn surface_nonstrict_parts(
 /// Derive the exact guard a uint64 successor bound must cite. The
 /// incremented term and the guard both retain the original word operands.
 pub(super) fn uint64_increment_upper_bound_guard(goal: &Proposition) -> Option<Proposition> {
-    let (
-        OldConditionTerm::Compare {
-            format: MachineIntegerType::UInt64,
-            relation: CompareRelation::LessEqual,
-            left,
-            right: upper,
-        },
-        true,
-    ) = goal.old_condition()?
+    let (MachineIntegerType::UInt64, CompareRelation::LessEqual, [left, upper], true) =
+        goal.written_machine_comparison()?
     else {
         return None;
     };
-    let binary_term!(UInt64, Add, base, amount) = left.as_ref() else {
+    let binary_term!(UInt64, Add, base, amount) = left else {
         return None;
     };
     if !matches!(amount.as_ref(), crate::kernel::uint64_constant!(1)) {
         return None;
     }
     Some(Proposition::condition_is(
-        StoredConditionTerm::uint64_less_than(base.as_ref().clone(), upper.as_ref().clone()),
+        StoredConditionTerm::uint64_less_than(base.as_ref().clone(), upper.clone()),
         true,
     ))
 }
@@ -3119,19 +3081,8 @@ pub(super) fn plan_explicit_le_transitive_constant_lower(
     goal: &Proposition,
     premise_pairs: &[(Proposition, SyntaxProposition)],
 ) -> Option<Vec<ProofTactic>> {
-    let Some((
-        OldConditionTerm::Compare {
-            format: MachineIntegerType::Int32,
-            relation: CompareRelation::LessEqual,
-            left: goal_lower,
-            right: goal_value,
-        },
-        true,
-    )) = goal.old_condition()
-    else {
-        return None;
-    };
-    let bits32_constant!(goal_lower_bits) = goal_lower.as_ref() else {
+    let (goal_lower, goal_value) = goal_exact_less_equal_parts(goal)?;
+    let bits32_constant!(goal_lower_bits) = goal_lower else {
         return None;
     };
     for (kernel, surface) in premise_pairs {
@@ -3141,18 +3092,17 @@ pub(super) fn plan_explicit_le_transitive_constant_lower(
         let bits32_constant!(premise_lower_bits) = premise_lower else {
             continue;
         };
-        if premise_value != goal_value.as_ref()
+        if premise_value != goal_value
             || (constant_u32(*goal_lower_bits) as i32) >= (constant_u32(*premise_lower_bits) as i32)
         {
             continue;
         }
         let constant_leg = Proposition::condition_is(
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::LessEqual,
-                left: Box::new(goal_lower.as_ref().clone()),
-                right: Box::new(premise_lower.clone()),
-            },
+            StoredConditionTerm::written_machine_comparison(
+                MachineIntegerType::Int32,
+                CompareRelation::LessEqual,
+                [goal_lower, premise_lower].map(MachineOperandView::Old),
+            ),
             true,
         );
         if !normalizes_context_free(&constant_leg) {
@@ -3263,28 +3213,14 @@ fn plan_explicit_greater_equal_to_reversed_less_equal(
     goal: &Proposition,
     premise_pairs: &[(Proposition, SyntaxProposition)],
 ) -> Option<Vec<ProofTactic>> {
-    let Some((
-        OldConditionTerm::Compare {
-            format: MachineIntegerType::Int32,
-            relation: CompareRelation::LessEqual,
-            left: goal_lower,
-            right: goal_greater,
-        },
-        true,
-    )) = goal.old_condition()
-    else {
-        return None;
-    };
+    let (goal_lower, goal_greater) = goal_exact_less_equal_parts(goal)?;
     for (kernel, surface) in premise_pairs {
         let Some((
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::GreaterEqual,
-                left: greater,
-                right: lower,
-            },
+            MachineIntegerType::Int32,
+            CompareRelation::GreaterEqual,
+            [greater, lower],
             true,
-        )) = kernel.old_condition()
+        )) = kernel.written_machine_comparison()
         else {
             continue;
         };
@@ -3301,58 +3237,13 @@ fn plan_explicit_not_strict_implies_greater_equal(
     goal: &Proposition,
     premise_pairs: &[(Proposition, SyntaxProposition)],
 ) -> Option<Vec<ProofTactic>> {
-    let (goal_left, goal_right) = match goal {
-        condition_source_0 @ Proposition::ConditionIs(_, true)
-            if let Some((
-                OldConditionTerm::Compare {
-                    format: MachineIntegerType::Int32,
-                    relation: CompareRelation::GreaterEqual,
-                    left,
-                    right,
-                },
-                _,
-            )) = condition_source_0.old_condition() =>
-        {
-            (left, right)
-        }
-        condition_source_0 @ Proposition::ConditionIs(_, true)
-            if let Some((
-                OldConditionTerm::Compare {
-                    format: MachineIntegerType::Int32,
-                    relation: CompareRelation::LessEqual,
-                    left: lower,
-                    right: greater,
-                },
-                _,
-            )) = condition_source_0.old_condition() =>
-        {
-            (greater, lower)
-        }
-        _ => return None,
-    };
+    let (goal_right, goal_left) = signed_nonstrict_parts(goal)?;
     for (kernel, surface) in premise_pairs {
-        let matches = match kernel {
-            Proposition::Not(body) => {
-                matches!(&body.as_ref(), condition_source_0 @ Proposition::ConditionIs(
-                    _,
-                    true,
-                ) if matches!(condition_source_0.old_condition(), Some((OldConditionTerm::Compare { format: MachineIntegerType::Int32, relation: CompareRelation::LessThan, left, right }, _)) if (left == goal_left && right == goal_right)))
-            }
-            condition_source_0 @ Proposition::ConditionIs(_, false)
-                if let Some((
-                    OldConditionTerm::Compare {
-                        format: MachineIntegerType::Int32,
-                        relation: CompareRelation::LessThan,
-                        left,
-                        right,
-                    },
-                    _,
-                )) = condition_source_0.old_condition() =>
-            {
-                left == goal_left && right == goal_right
-            }
-            _ => false,
-        };
+        let matches = matches!(
+            negated_condition(kernel).and_then(StoredConditionTerm::written_comparison_operands),
+            Some((MachineIntegerType::Int32, CompareRelation::LessThan, operands))
+                if operands == [goal_left, goal_right]
+        );
         if !matches {
             continue;
         }
@@ -3369,30 +3260,20 @@ fn plan_explicit_greater_equal_transitive(
     goal: &Proposition,
     premise_pairs: &[(Proposition, SyntaxProposition)],
 ) -> Option<Vec<ProofTactic>> {
-    let Some((
-        OldConditionTerm::Compare {
-            format: MachineIntegerType::Int32,
-            relation: CompareRelation::GreaterEqual,
-            left: goal_last,
-            right: goal_first,
-        },
-        true,
-    )) = goal.old_condition()
-    else {
-        return None;
-    };
+    let (goal_last, goal_first) =
+        goal_exact_signed_order_parts(goal, CompareRelation::GreaterEqual)?;
     for (first_kernel, first_surface) in premise_pairs {
         let Some((first, middle)) = signed_nonstrict_parts(first_kernel) else {
             continue;
         };
-        if first != goal_first.as_ref() {
+        if first != goal_first {
             continue;
         }
         for (second_kernel, second_surface) in premise_pairs {
             let Some((second_middle, last)) = signed_nonstrict_parts(second_kernel) else {
                 continue;
             };
-            if second_middle != middle || last != goal_last.as_ref() {
+            if second_middle != middle || last != goal_last {
                 continue;
             }
             surface_nonstrict_parts(first_surface)?;
@@ -3410,57 +3291,22 @@ pub(super) fn plan_explicit_negated_strict_successor_bound(
     goal: &Proposition,
     premise_pairs: &[(Proposition, SyntaxProposition)],
 ) -> Option<Vec<ProofTactic>> {
-    let Some((
-        OldConditionTerm::Compare {
-            format: MachineIntegerType::Int32,
-            relation: CompareRelation::GreaterEqual,
-            left: goal_value,
-            right: goal_lower,
-        },
-        true,
-    )) = goal.old_condition()
-    else {
-        return None;
-    };
-    let bits32_constant!(lower) = goal_lower.as_ref() else {
+    let (goal_value, goal_lower) =
+        goal_exact_signed_order_parts(goal, CompareRelation::GreaterEqual)?;
+    let bits32_constant!(lower) = goal_lower else {
         return None;
     };
     let upper = (constant_u32(*lower) as i32).checked_add(1)? as u32;
     for (kernel, surface) in premise_pairs {
-        let (premise_value, premise_upper) = match kernel {
-            Proposition::Not(body) => match body.as_ref() {
-                condition_source_0 @ Proposition::ConditionIs(_, true)
-                    if let Some((
-                        OldConditionTerm::Compare {
-                            format: MachineIntegerType::Int32,
-                            relation: CompareRelation::LessThan,
-                            left: value,
-                            right: upper,
-                        },
-                        _,
-                    )) = condition_source_0.old_condition() =>
-                {
-                    (value.as_ref(), upper.as_ref())
-                }
-                _ => continue,
-            },
-            condition_source_0 @ Proposition::ConditionIs(_, false)
-                if let Some((
-                    OldConditionTerm::Compare {
-                        format: MachineIntegerType::Int32,
-                        relation: CompareRelation::LessThan,
-                        left: value,
-                        right: upper,
-                    },
-                    _,
-                )) = condition_source_0.old_condition() =>
-            {
-                (value.as_ref(), upper.as_ref())
-            }
-            _ => continue,
+        let Some((
+            MachineIntegerType::Int32,
+            CompareRelation::LessThan,
+            [premise_value, premise_upper],
+        )) = negated_condition(kernel).and_then(StoredConditionTerm::written_comparison_operands)
+        else {
+            continue;
         };
-        if premise_value != goal_value.as_ref() || premise_upper != &OldMachineTerm::constant(upper)
-        {
+        if premise_value != goal_value || premise_upper != &OldMachineTerm::constant(upper) {
             continue;
         }
         let SyntaxProposition::Not(inner) = surface else {
@@ -3476,24 +3322,14 @@ pub(super) fn plan_explicit_increment_greater_equal_lower_bound(
     goal: &Proposition,
     premise_pairs: &[(Proposition, SyntaxProposition)],
 ) -> Option<Vec<ProofTactic>> {
-    let Some((
-        OldConditionTerm::Compare {
-            format: MachineIntegerType::Int32,
-            relation: CompareRelation::GreaterEqual,
-            left: incremented,
-            right: goal_lower,
-        },
-        true,
-    )) = goal.old_condition()
-    else {
-        return None;
-    };
+    let (incremented, goal_lower) =
+        goal_exact_signed_order_parts(goal, CompareRelation::GreaterEqual)?;
     let base = increment_base(incremented)?;
     for (lower_kernel, lower_surface) in premise_pairs {
         let Some((premise_lower, lower_base)) = signed_nonstrict_parts(lower_kernel) else {
             continue;
         };
-        if premise_lower != goal_lower.as_ref() || lower_base != base {
+        if premise_lower != goal_lower || lower_base != base {
             continue;
         }
         surface_nonstrict_parts(lower_surface)?;
@@ -3518,24 +3354,14 @@ pub(super) fn plan_explicit_increment_strict_greater_lower_bound(
     goal: &Proposition,
     premise_pairs: &[(Proposition, SyntaxProposition)],
 ) -> Option<Vec<ProofTactic>> {
-    let Some((
-        OldConditionTerm::Compare {
-            format: MachineIntegerType::Int32,
-            relation: CompareRelation::GreaterThan,
-            left: incremented,
-            right: goal_lower,
-        },
-        true,
-    )) = goal.old_condition()
-    else {
-        return None;
-    };
+    let (incremented, goal_lower) =
+        goal_exact_signed_order_parts(goal, CompareRelation::GreaterThan)?;
     let base = increment_base(incremented)?;
     for (lower_kernel, lower_surface) in premise_pairs {
         let Some((premise_lower, lower_base)) = signed_nonstrict_parts(lower_kernel) else {
             continue;
         };
-        if premise_lower != goal_lower.as_ref() || lower_base != base {
+        if premise_lower != goal_lower || lower_base != base {
             continue;
         }
         surface_nonstrict_parts(lower_surface)?;
@@ -3560,25 +3386,15 @@ pub(super) fn plan_explicit_increment_strict_greater_from_strict_lower(
     goal: &Proposition,
     premise_pairs: &[(Proposition, SyntaxProposition)],
 ) -> Option<Vec<ProofTactic>> {
-    let Some((
-        OldConditionTerm::Compare {
-            format: MachineIntegerType::Int32,
-            relation: CompareRelation::GreaterThan,
-            left: incremented,
-            right: goal_lower,
-        },
-        true,
-    )) = goal.old_condition()
-    else {
-        return None;
-    };
+    let (incremented, goal_lower) =
+        goal_exact_signed_order_parts(goal, CompareRelation::GreaterThan)?;
     let base = increment_base(incremented)?;
     let [(lower_kernel, lower_surface), (upper_kernel, upper_surface)] = premise_pairs else {
         return None;
     };
     let (premise_lower, lower_base) = signed_strict_parts(lower_kernel)?;
     let (upper_base, _) = signed_strict_parts(upper_kernel)?;
-    if premise_lower != goal_lower.as_ref() || lower_base != base || upper_base != base {
+    if premise_lower != goal_lower || lower_base != base || upper_base != base {
         return None;
     }
     let (_, surface_value) = surface_strict_parts(lower_surface)?;
@@ -3633,49 +3449,24 @@ fn plan_explicit_transitive(
 ) -> Option<Vec<ProofTactic>> {
     let strict =
         matches!(first_order, SignedOrder::Strict) || matches!(second_order, SignedOrder::Strict);
-    let (goal_first, goal_last) = match goal {
-        condition_source_0 @ Proposition::ConditionIs(_, true)
-            if let Some((
-                OldConditionTerm::Compare {
-                    format: MachineIntegerType::Int32,
-                    relation: CompareRelation::LessThan,
-                    left: goal_first,
-                    right: goal_last,
-                },
-                _,
-            )) = condition_source_0.old_condition()
-                && (strict) =>
-        {
-            (goal_first, goal_last)
-        }
-        condition_source_0 @ Proposition::ConditionIs(_, true)
-            if let Some((
-                OldConditionTerm::Compare {
-                    format: MachineIntegerType::Int32,
-                    relation: CompareRelation::LessEqual,
-                    left: goal_first,
-                    right: goal_last,
-                },
-                _,
-            )) = condition_source_0.old_condition()
-                && (!strict) =>
-        {
-            (goal_first, goal_last)
-        }
-        _ => return None,
+    let relation = if strict {
+        CompareRelation::LessThan
+    } else {
+        CompareRelation::LessEqual
     };
+    let (goal_first, goal_last) = goal_exact_signed_order_parts(goal, relation)?;
     for (first_kernel, first_surface) in premise_pairs {
         let Some((first, middle)) = first_order.kernel_parts(first_kernel) else {
             continue;
         };
-        if first != goal_first.as_ref() {
+        if first != goal_first {
             continue;
         }
         for (second_kernel, second_surface) in premise_pairs {
             let Some((second_middle, last)) = second_order.kernel_parts(second_kernel) else {
                 continue;
             };
-            if second_middle != middle || last != goal_last.as_ref() {
+            if second_middle != middle || last != goal_last {
                 continue;
             }
             first_order.surface_parts(first_surface)?;
@@ -3696,19 +3487,8 @@ fn plan_explicit_constant_strict_upper_bound_weakening(
     goal: &Proposition,
     premise_pairs: &[(Proposition, SyntaxProposition)],
 ) -> Option<Vec<ProofTactic>> {
-    let Some((
-        OldConditionTerm::Compare {
-            format: MachineIntegerType::Int32,
-            relation: CompareRelation::LessThan,
-            left: goal_value,
-            right: goal_upper,
-        },
-        true,
-    )) = goal.old_condition()
-    else {
-        return None;
-    };
-    let bits32_constant!(goal_constant) = goal_upper.as_ref() else {
+    let (goal_value, goal_upper) = goal_exact_less_than_parts(goal)?;
+    let bits32_constant!(goal_constant) = goal_upper else {
         return None;
     };
     for (premise_kernel, premise_surface) in premise_pairs {
@@ -3718,7 +3498,7 @@ fn plan_explicit_constant_strict_upper_bound_weakening(
         else {
             continue;
         };
-        if premise_value != goal_value.as_ref() {
+        if premise_value != goal_value {
             continue;
         }
         let bits32_constant!(premise_constant) = premise_upper else {
@@ -3746,20 +3526,9 @@ pub(super) fn plan_explicit_increment_constant_upper_bound(
     goal: &Proposition,
     premise_pairs: &[(Proposition, SyntaxProposition)],
 ) -> Option<Vec<ProofTactic>> {
-    let Some((
-        OldConditionTerm::Compare {
-            format: MachineIntegerType::Int32,
-            relation: CompareRelation::LessEqual,
-            left: incremented,
-            right: goal_upper,
-        },
-        true,
-    )) = goal.old_condition()
-    else {
-        return None;
-    };
+    let (incremented, goal_upper) = goal_exact_less_equal_parts(goal)?;
     let base = increment_base(incremented)?;
-    let bits32_constant!(goal_constant) = goal_upper.as_ref() else {
+    let bits32_constant!(goal_constant) = goal_upper else {
         return None;
     };
     for (premise_kernel, premise_surface) in premise_pairs {
@@ -3794,18 +3563,11 @@ fn plan_explicit_constant_lower_bound_weakening(
     let bits32_constant!(goal_constant) = goal_lower else {
         return None;
     };
-    let Some((
-        OldConditionTerm::Compare {
-            format: MachineIntegerType::Int32,
-            relation: CompareRelation::LessEqual,
-            left: _,
-            right: _,
-        },
-        true,
-    )) = goal.old_condition()
-    else {
+    if goal.machine_comparison_kind()
+        != Some((MachineIntegerType::Int32, CompareRelation::LessEqual, true))
+    {
         return None;
-    };
+    }
     for (premise_kernel, premise_surface) in premise_pairs {
         let Some((premise_lower, premise_value)) = signed_nonstrict_parts(premise_kernel) else {
             continue;
@@ -3962,29 +3724,22 @@ pub(super) fn plan_explicit_one_plus_strictly_increases(
     goal: &Proposition,
     premise_pairs: &[(Proposition, SyntaxProposition)],
 ) -> Option<Vec<ProofTactic>> {
-    let Some((
-        OldConditionTerm::Compare {
-            format: MachineIntegerType::Int32,
-            relation: CompareRelation::LessThan,
-            left: value,
-            right: sum,
-        },
-        true,
-    )) = goal.old_condition()
+    let Some((MachineIntegerType::Int32, CompareRelation::LessThan, [value, sum], true)) =
+        goal.written_machine_comparison()
     else {
         return None;
     };
-    let binary_term!(Int32, Add, one, added_value) = sum.as_ref() else {
+    let binary_term!(Int32, Add, one, added_value) = sum else {
         return None;
     };
-    if one.as_ref() != &OldMachineTerm::constant(1) || added_value.as_ref() != value.as_ref() {
+    if one.as_ref() != &OldMachineTerm::constant(1) || added_value.as_ref() != value {
         return None;
     }
     for (kernel, surface) in premise_pairs {
         let Some((premise_value, upper)) = signed_strict_parts(kernel) else {
             continue;
         };
-        if premise_value != value.as_ref() || upper != &OldMachineTerm::constant(i32::MAX as u32) {
+        if premise_value != value || upper != &OldMachineTerm::constant(i32::MAX as u32) {
             continue;
         }
         surface_strict_parts(surface)?;
@@ -4300,28 +4055,24 @@ pub(super) fn plan_explicit_le_and_not_lt_implies_eq(
     premise_pairs: &[(Proposition, SyntaxProposition)],
 ) -> Option<Vec<ProofTactic>> {
     let Some((
-        OldConditionTerm::Compare {
-            format: format @ (MachineIntegerType::Int32 | MachineIntegerType::UInt32),
-            relation: CompareRelation::Equal,
-            left,
-            right,
-        },
+        format @ (MachineIntegerType::Int32 | MachineIntegerType::UInt32),
+        CompareRelation::Equal,
+        [left, right],
         true,
-    )) = goal.old_condition()
+    )) = goal.written_machine_comparison()
     else {
         return None;
     };
     let (_, bound) = premise_pairs.iter().find(|(kernel, _)| {
-        signed_nonstrict_parts(kernel)
-            .is_some_and(|(a, b)| a == left.as_ref() && b == right.as_ref())
+        signed_nonstrict_parts(kernel).is_some_and(|(a, b)| a == left && b == right)
     })?;
     let (_, failed_guard) = premise_pairs.iter().find(|(kernel, _)| {
         negated_signed_order_parts(kernel)
-            .is_some_and(|(a, b, strict)| strict && a == left.as_ref() && b == right.as_ref())
+            .is_some_and(|(a, b, strict)| strict && a == left && b == right)
     })?;
     let (left, right) = surface_nonstrict_parts(bound)?;
     let premises = vec![bound.clone(), failed_guard.clone()];
-    if *format == MachineIntegerType::UInt32 {
+    if format == MachineIntegerType::UInt32 {
         return Some(vec![ProofTactic::ArithmeticUsing(premises)]);
     }
     Some(vec![
@@ -4383,12 +4134,11 @@ pub(super) fn plan_pointer_advanced_load_equality(
         let (source_index, target_index) =
             pointer_array_index_pair(&fact_array_pointer.offset, &right_pointer.offset)?;
         let index_goal = Proposition::condition_is(
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::Equal,
-                left: Box::new(source_index.clone()),
-                right: Box::new(target_index.clone()),
-            },
+            StoredConditionTerm::written_machine_comparison(
+                MachineIntegerType::Int32,
+                CompareRelation::Equal,
+                [&source_index, &target_index].map(MachineOperandView::Old),
+            ),
             true,
         );
         let index_proof = plan_explicit_le_and_not_lt_implies_eq(&index_goal, premise_pairs)?;
@@ -4465,27 +4215,21 @@ pub(super) fn plan_explicit_ge_and_not_gt_implies_eq(
     premise_pairs: &[(Proposition, SyntaxProposition)],
 ) -> Option<Vec<ProofTactic>> {
     let Some((
-        OldConditionTerm::Compare {
-            format: MachineIntegerType::Int32 | MachineIntegerType::UInt32,
-            relation: CompareRelation::Equal,
-            left,
-            right,
-        },
+        MachineIntegerType::Int32 | MachineIntegerType::UInt32,
+        CompareRelation::Equal,
+        [left, right],
         true,
-    )) = goal.old_condition()
+    )) = goal.written_machine_comparison()
     else {
         return None;
     };
     for (ge_kernel, ge_surface) in premise_pairs {
         let Some((
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::GreaterEqual,
-                left: ge_left,
-                right: ge_right,
-            },
+            MachineIntegerType::Int32,
+            CompareRelation::GreaterEqual,
+            [ge_left, ge_right],
             true,
-        )) = ge_kernel.old_condition()
+        )) = ge_kernel.written_machine_comparison()
         else {
             continue;
         };
@@ -4493,28 +4237,11 @@ pub(super) fn plan_explicit_ge_and_not_gt_implies_eq(
             continue;
         }
         for (not_gt_kernel, not_gt_surface) in premise_pairs {
-            let matches_not_gt = match not_gt_kernel {
-                condition_source_0 @ Proposition::ConditionIs(_, false)
-                    if let Some((
-                        OldConditionTerm::Compare {
-                            format: MachineIntegerType::Int32,
-                            relation: CompareRelation::GreaterThan,
-                            left: not_left,
-                            right: not_right,
-                        },
-                        _,
-                    )) = condition_source_0.old_condition() =>
-                {
-                    not_left == left && not_right == right
-                }
-                Proposition::Not(body) => {
-                    matches!(&body.as_ref(), condition_source_0 @ Proposition::ConditionIs(
-                        _,
-                        true,
-                    ) if matches!(condition_source_0.old_condition(), Some((OldConditionTerm::Compare { format: MachineIntegerType::Int32, relation: CompareRelation::GreaterThan, left: not_left, right: not_right }, _)) if (not_left == left && not_right == right)))
-                }
-                _ => false,
-            };
+            let matches_not_gt = matches!(
+                negated_condition(not_gt_kernel).and_then(StoredConditionTerm::written_comparison_operands),
+                Some((MachineIntegerType::Int32, CompareRelation::GreaterThan, operands))
+                    if operands == [left, right]
+            );
             if !matches_not_gt {
                 continue;
             }
@@ -4554,33 +4281,7 @@ pub(super) fn plan_explicit_successor_le_implies_lt(
     goal: &Proposition,
     premise_pairs: &[(Proposition, SyntaxProposition)],
 ) -> Option<Vec<ProofTactic>> {
-    let (lower, value) = match goal {
-        condition_source @ Proposition::ConditionIs(_, true)
-            if let Some(
-                (
-                    OldConditionTerm::Compare {
-                        format: MachineIntegerType::Int32,
-                        relation: CompareRelation::LessThan,
-                        left: lower,
-                        right: value,
-                    },
-                    true,
-                )
-                | (
-                    OldConditionTerm::Compare {
-                        format: MachineIntegerType::Int32,
-                        relation: CompareRelation::GreaterThan,
-                        left: value,
-                        right: lower,
-                    },
-                    true,
-                ),
-            ) = condition_source.old_condition() =>
-        {
-            (lower.as_ref(), value.as_ref())
-        }
-        _ => return None,
-    };
+    let (lower, value) = signed_strict_parts(goal)?;
     for (bound_kernel, bound_surface) in premise_pairs {
         let Some((successor, bound_value)) = signed_nonstrict_parts(bound_kernel) else {
             continue;
@@ -4595,12 +4296,11 @@ pub(super) fn plan_explicit_successor_le_implies_lt(
             continue;
         }
         let no_overflow = Proposition::condition_is(
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::LessThan,
-                left: Box::new(lower.clone()),
-                right: Box::new(successor.clone()),
-            },
+            StoredConditionTerm::written_machine_comparison(
+                MachineIntegerType::Int32,
+                CompareRelation::LessThan,
+                [lower, successor].map(MachineOperandView::Old),
+            ),
             true,
         );
         if !normalizes_context_free(&no_overflow) {
@@ -4633,18 +4333,15 @@ pub(super) fn plan_explicit_increment_preserves_order(
                 continue;
             }
             let expected = Proposition::condition_is(
-                OldConditionTerm::Compare {
-                    format: MachineIntegerType::Int32,
-                    relation: CompareRelation::LessEqual,
-                    left: Box::new(OldMachineTerm::add(
-                        lower.clone(),
-                        OldMachineTerm::constant(1),
-                    )),
-                    right: Box::new(OldMachineTerm::add(
-                        value.clone(),
-                        OldMachineTerm::constant(1),
-                    )),
-                },
+                StoredConditionTerm::written_machine_comparison(
+                    MachineIntegerType::Int32,
+                    CompareRelation::LessEqual,
+                    [
+                        &OldMachineTerm::add(lower.clone(), OldMachineTerm::constant(1)),
+                        &OldMachineTerm::add(value.clone(), OldMachineTerm::constant(1)),
+                    ]
+                    .map(MachineOperandView::Old),
+                ),
                 true,
             );
             if &expected != goal {
