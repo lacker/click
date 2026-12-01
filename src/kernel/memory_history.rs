@@ -4908,17 +4908,17 @@ pub(crate) fn term_is_shallow_structural_cache_key(term: &OldMachineTerm) -> boo
                 pending.push(Node::Term(right, depth + 1));
                 pending.push(Node::Term(left, depth + 1));
             }
+            Node::Condition(condition, depth)
+                if let Some(predicate) = condition.producer_view().float_predicate() =>
+            {
+                for operand in predicate.operands().rev() {
+                    pending.push(Node::Term(
+                        operand.written_operand().expect("float operand"),
+                        depth + 1,
+                    ));
+                }
+            }
             Node::Condition(condition, depth) => match condition.try_old_form() {
-                Some(OldConditionTerm::Float32(float_condition))
-                | Some(OldConditionTerm::Float64(float_condition)) => match float_condition {
-                    FloatCondition::Comparison { left, right, .. } => {
-                        pending.push(Node::Term(right, depth + 1));
-                        pending.push(Node::Term(left, depth + 1));
-                    }
-                    FloatCondition::Classification { value, .. } => {
-                        pending.push(Node::Term(value, depth + 1));
-                    }
-                },
                 Some(OldConditionTerm::AddressOffsetEqual(left, right)) => {
                     pending.push(Node::Offset(right, depth + 1));
                     pending.push(Node::Offset(left, depth + 1));
@@ -4950,11 +4950,7 @@ enum AtomicCanonicalizationTask<'a> {
     RebuildBinary(BitvectorBinaryOp),
     RebuildUnary(BitvectorUnaryOp),
     RebuildConditionBinary(BitvectorComparisonOp),
-    RebuildFloatCondition {
-        is_float64: bool,
-        condition: FloatCondition,
-        term_count: usize,
-    },
+    RebuildFloatCondition(FloatCondition<FloatOperandView<'a>>, usize),
     RebuildAddressOffsetEqual,
     RebuildAddressEqual {
         left_block: AddressBase,
@@ -5553,49 +5549,22 @@ pub(super) fn canonicalize_atomic_loads_deep(term: &OldMachineTerm) -> OldMachin
                 tasks.push(AtomicCanonicalizationTask::Visit(right));
                 tasks.push(AtomicCanonicalizationTask::Visit(left));
             }
+            AtomicCanonicalizationTask::VisitCondition(field)
+                if let Some(predicate) = field.producer_view().float_predicate() =>
+            {
+                tasks.push(AtomicCanonicalizationTask::RebuildFloatCondition(
+                    predicate,
+                    results.len(),
+                ));
+                tasks.extend(predicate.operands().rev().map(|operand| {
+                    AtomicCanonicalizationTask::Visit(
+                        operand.written_operand().expect("float operand"),
+                    )
+                }));
+            }
             AtomicCanonicalizationTask::VisitCondition(field) => match field.old_form() {
                 OldConditionTerm::AlgebraicEqual(_, _) | OldConditionTerm::PointerEqual(..) => {
                     condition_results.push(field.clone())
-                }
-                OldConditionTerm::Float32(float_condition) => {
-                    let term_count = match float_condition {
-                        FloatCondition::Comparison { .. } => 2,
-                        FloatCondition::Classification { .. } => 1,
-                    };
-                    tasks.push(AtomicCanonicalizationTask::RebuildFloatCondition {
-                        is_float64: false,
-                        condition: float_condition.clone(),
-                        term_count,
-                    });
-                    match float_condition {
-                        FloatCondition::Comparison { left, right, .. } => {
-                            tasks.push(AtomicCanonicalizationTask::Visit(right));
-                            tasks.push(AtomicCanonicalizationTask::Visit(left));
-                        }
-                        FloatCondition::Classification { value, .. } => {
-                            tasks.push(AtomicCanonicalizationTask::Visit(value));
-                        }
-                    }
-                }
-                OldConditionTerm::Float64(float_condition) => {
-                    let term_count = match float_condition {
-                        FloatCondition::Comparison { .. } => 2,
-                        FloatCondition::Classification { .. } => 1,
-                    };
-                    tasks.push(AtomicCanonicalizationTask::RebuildFloatCondition {
-                        is_float64: true,
-                        condition: float_condition.clone(),
-                        term_count,
-                    });
-                    match float_condition {
-                        FloatCondition::Comparison { left, right, .. } => {
-                            tasks.push(AtomicCanonicalizationTask::Visit(right));
-                            tasks.push(AtomicCanonicalizationTask::Visit(left));
-                        }
-                        FloatCondition::Classification { value, .. } => {
-                            tasks.push(AtomicCanonicalizationTask::Visit(value));
-                        }
-                    }
                 }
                 OldConditionTerm::AddressOffsetEqual(left, right) => {
                     tasks.push(AtomicCanonicalizationTask::RebuildAddressOffsetEqual);
@@ -5687,26 +5656,8 @@ pub(super) fn canonicalize_atomic_loads_deep(term: &OldMachineTerm) -> OldMachin
                     op.build_written([&left, &right].map(crate::kernel::MachineOperandView::Old)),
                 );
             }
-            AtomicCanonicalizationTask::RebuildFloatCondition {
-                is_float64,
-                condition,
-                term_count,
-            } => {
-                let first = results.len() - term_count;
-                let mut index = first;
-                let rebuilt = condition.map_bitvector_terms(|_| {
-                    let term = results[index].clone();
-                    index += 1;
-                    term
-                });
-                results.truncate(first);
-                condition_results.push(crate::kernel::StoredConditionTerm::from_native_input(
-                    if is_float64 {
-                        OldConditionTerm::Float64(rebuilt)
-                    } else {
-                        OldConditionTerm::Float32(rebuilt)
-                    },
-                ));
+            AtomicCanonicalizationTask::RebuildFloatCondition(predicate, first) => {
+                condition_results.push(predicate.rebuild_written(results.drain(first..)));
             }
             AtomicCanonicalizationTask::RebuildAddressOffsetEqual => {
                 let right = offset_results.pop().expect("visited right pointer offset");
@@ -6148,6 +6099,8 @@ fn collect_condition_operand_read_points(
             for operand in operands {
                 collect_operand_read_points(operand, points, &mut seen);
             }
+        } else if let Some(predicate) = leaf.float_predicate() {
+            collect_float_read_points(predicate, points);
         } else if let Some(values) = leaf.pointer_values() {
             for value in &values {
                 for address in value.addresses() {
@@ -6226,15 +6179,61 @@ fn collect_condition_operand_read_points(
                         });
                     }
                 }
-                OldConditionTerm::Float32(float) | OldConditionTerm::Float64(float) => {
-                    float.for_each_bitvector_term(|term| {
-                        collect_bitvector_read_points(term, points)
-                    });
-                }
                 _ => {}
             }
         }
     });
+}
+
+fn collect_float_read_points(
+    predicate: FloatCondition<FloatOperandView<'_>>,
+    points: &mut Vec<ProgramPoint>,
+) {
+    let mut pending: Vec<_> = predicate.operands().rev().collect();
+    let mut seen = BTreeSet::new();
+    while let Some(operand) = pending.pop() {
+        crate::instrumentation::record_deterministic_work(1);
+        if let FloatOperandView::Shared(root) = operand {
+            if !seen.insert(root.id()) {
+                continue;
+            }
+            match root.node() {
+                KernelTermNode::FloatRead(read) => {
+                    let (point, _) = read.parts();
+                    if !points.contains(point) {
+                        points.push(point.clone());
+                    }
+                    continue;
+                }
+                KernelTermNode::FloatLiteral { .. }
+                | KernelTermNode::Variable(_)
+                | KernelTermNode::FloatCall(_) => continue,
+                KernelTermNode::FloatNegate { operand } => {
+                    pending.push(FloatOperandView::Shared(operand));
+                    continue;
+                }
+                KernelTermNode::FloatBinary { arguments, .. } => {
+                    pending.extend(arguments.iter().rev().map(FloatOperandView::Shared));
+                    continue;
+                }
+                KernelTermNode::FloatConvert { operand, .. } => {
+                    if let Some(source) = FloatOperandView::from_shared(operand) {
+                        pending.push(source);
+                    } else {
+                        let written =
+                            KernelTermExport::machine(operand).expect("integer conversion source");
+                        collect_bitvector_read_points(&written, points);
+                    }
+                    continue;
+                }
+                _ => {}
+            }
+        }
+        collect_bitvector_read_points(
+            operand.written_operand().expect("written float operand"),
+            points,
+        );
+    }
 }
 
 fn collect_equality_address_base_read_points(block: &AddressBase, points: &mut Vec<ProgramPoint>) {
@@ -6388,6 +6387,11 @@ pub(in crate::kernel) fn transport_framed_common_condition(
         | Node::BoolIf { .. }
         | Node::BoolEqual { .. }
         | Node::Call { .. } => None,
+        Node::FloatCompare { .. } | Node::FloatClassify { .. } => transport_float_predicate(
+            BooleanOperandView::Shared(condition).float_predicate()?,
+            after,
+            assumptions,
+        ),
         Node::PointerEqual(pair) => {
             let [a, b] = pair.arguments();
             let mapped = crate::kernel::KernelTerm::pointer_equal_raw([
@@ -6496,6 +6500,13 @@ fn transport_framed_atomic_condition(
             )
         });
     }
+    if let Some(predicate) = field.producer_view().float_predicate() {
+        return StoredConditionTerm::from_root(transport_float_predicate(
+            predicate,
+            after,
+            assumptions,
+        )?);
+    }
     if let Some((op, [left, right])) = field.written_machine_predicate_operands() {
         return Some(op.build(
             transport_framed_atomic_bitvector(left, after, assumptions)?,
@@ -6518,18 +6529,6 @@ fn transport_framed_atomic_condition(
         )
         .into(),
         OldConditionTerm::AlgebraicEqual(_, _) => return None,
-        OldConditionTerm::Float32(float_condition) => {
-            OldConditionTerm::Float32(float_condition.try_map_bitvector_terms(|term| {
-                transport_framed_atomic_bitvector(term, after, assumptions)
-            })?)
-            .into()
-        }
-        OldConditionTerm::Float64(float_condition) => {
-            OldConditionTerm::Float64(float_condition.try_map_bitvector_terms(|term| {
-                transport_framed_atomic_bitvector(term, after, assumptions)
-            })?)
-            .into()
-        }
         OldConditionTerm::AddressOffsetEqual(left, right) => {
             OldConditionTerm::address_offset_equal(
                 transport_framed_atomic_pointer_offset(left, after, assumptions)?,
@@ -6541,6 +6540,22 @@ fn transport_framed_atomic_condition(
             transport_framed_atomic_pointer(right, after, assumptions)?,
         ),
         _ => unreachable!("machine predicates are handled above"),
+    })
+}
+
+fn transport_float_predicate(
+    predicate: FloatCondition<FloatOperandView<'_>>,
+    after: &ProgramPoint,
+    assumptions: Option<(&PureFactContext, bool)>,
+) -> Option<KernelTerm> {
+    let mut import = KernelTermImport::for_exact_field_inputs();
+    predicate.try_rewrite(|operand| {
+        if operand.literal().is_some() || operand.is_call() {
+            return Some(operand.predicate_operand());
+        }
+        let mapped =
+            transport_framed_atomic_bitvector(operand.written_operand()?, after, assumptions)?;
+        Some(import.float(operand.format(), &mapped))
     })
 }
 
@@ -9088,6 +9103,106 @@ mod common_boolean_transport_tests {
             assert_eq!(
                 KernelTermExport::stored_condition(&actual).unwrap(),
                 expected
+            );
+        }
+    }
+
+    #[test]
+    fn float_predicates_transport_reads_in_written_order_across_a_frame() {
+        let _session = crate::kernel::VerificationSession::enter();
+        let memory = SymbolicMemory::new()
+            .with_block("float_cell", 8)
+            .with_block("other", 4);
+        let address = SymbolicMemory::global_pointer("float_cell");
+        let before = ProgramPoint::of_memory(&memory);
+        let after = ProgramPoint::of_memory(&memory.clone().store(
+            SymbolicMemory::global_pointer("other"),
+            ProgramValue::Int32(1u32.into()),
+        ));
+        let facts = PureFactContext::new();
+        for format in [KernelFloatType::Float32, KernelFloatType::Float64] {
+            let read = |point: &ProgramPoint| {
+                KernelTerm::float_read(format, point.clone(), address.shared().clone())
+            };
+            let prior = read(&before);
+            let current = read(&after);
+            let [nan, negative_zero] = match format {
+                KernelFloatType::Float32 => [
+                    OldMachineTerm::uint32_constant(0x7fc01234),
+                    OldMachineTerm::uint32_constant(0x80000000),
+                ],
+                KernelFloatType::Float64 => [
+                    OldMachineTerm::uint64_constant(0x7ff8000000001234),
+                    OldMachineTerm::uint64_constant(0x8000000000000000),
+                ],
+            }
+            .map(|term| KernelTermImport::default().float(format, &term));
+            let compare = |left: &KernelTerm, right: &KernelTerm| {
+                KernelTerm::float_compare(
+                    format,
+                    ComparisonOperator::LessEqual,
+                    [left.clone(), right.clone()],
+                )
+                .unwrap()
+            };
+            let classify = |value: &KernelTerm| {
+                KernelTerm::float_classify(format, FloatClassification::Nan, value.clone()).unwrap()
+            };
+            for (source, expected, points) in [
+                (
+                    compare(&current, &prior),
+                    compare(&current, &current),
+                    vec![after.clone(), before.clone()],
+                ),
+                (
+                    compare(&nan, &prior),
+                    compare(&nan, &current),
+                    vec![before.clone()],
+                ),
+                (
+                    compare(&prior, &negative_zero),
+                    compare(&current, &negative_zero),
+                    vec![before.clone()],
+                ),
+                (classify(&prior), classify(&current), vec![before.clone()]),
+            ] {
+                let mut collected = Vec::new();
+                collect_condition_operand_read_points(
+                    BooleanOperandView::Shared(&source),
+                    &mut collected,
+                );
+                assert_eq!(collected, points);
+                assert_eq!(
+                    transport_framed_common_condition(&source, &after, None),
+                    Some(expected.clone())
+                );
+                assert!(source.cached_condition_output().is_none());
+                assert!(expected.cached_condition_output().is_none());
+                let fact = Proposition::condition_is(
+                    StoredConditionTerm::from_root(source.clone()).unwrap(),
+                    false,
+                );
+                let theorem =
+                    prove_program_condition_fact_direct_transport(&fact, &after, &facts).unwrap();
+                let Proposition::ConditionIs(target, false) =
+                    program_condition_fact_transport_target_in_context(&theorem, &fact, &facts)
+                        .unwrap()
+                else {
+                    panic!("expected transported false predicate")
+                };
+                assert_eq!(target.root(), Some(&expected));
+            }
+            let changed = ProgramPoint::of_memory(&memory.clone().store(
+                address.clone(),
+                format.value(match format {
+                    KernelFloatType::Float32 => OldMachineTerm::constant(1),
+                    KernelFloatType::Float64 => OldMachineTerm::uint64_constant(1),
+                }),
+            ));
+            let source = classify(&prior);
+            assert_eq!(
+                transport_framed_common_condition(&source, &changed, None),
+                Some(source)
             );
         }
     }
