@@ -33,14 +33,8 @@ impl StatementAssignSource {
         if assigned.named() != Some(source.child.as_ref()) {
             return None;
         }
-        let ProgramValue::Pointer(parent) = before.locals.get(&source.parent)?.native_payload()?
-        else {
-            return None;
-        };
-        let ProgramValue::Pointer(child) = after.locals.get(&source.child)?.native_payload()?
-        else {
-            return None;
-        };
+        let parent = before.locals.get(&source.parent)?.pointer()?;
+        let child = after.locals.get(&source.child)?.pointer()?;
         if parent.address() != child.address() || parent.program_type() != child.program_type() {
             return None;
         }

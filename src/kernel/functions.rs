@@ -21673,7 +21673,7 @@ fn end_function_body_automatic_lifetimes(
     state: &ExecutionState,
     function: &ProgramFunction,
     caller: &SymbolicMemory,
-    returned: Option<&ProgramValue>,
+    returned: Option<&Pointer>,
 ) -> Result<AutomaticLifetimeEnd, RuntimeError> {
     let memory = &state.memory();
     let mut blocks = Vec::new();
@@ -21681,7 +21681,7 @@ fn end_function_body_automatic_lifetimes(
     for slot in state.locals.automatic_slots() {
         crate::instrumentation::record_deterministic_work(1);
         if !(function.return_aggregate_layout().is_some()
-            && matches!(returned, Some(ProgramValue::Pointer(pointer)) if pointer.address().base == slot.base))
+            && returned.is_some_and(|pointer| pointer.address().base == slot.base))
             && (!caller.has_block(&slot.base) || state.locals.is_proof_input_slot(slot))
             && memory.has_block(&slot.base)
         {
@@ -22150,7 +22150,7 @@ fn function_outcome_from_body_with_resource_transfer(
         &state,
         function,
         caller_state.memory(),
-        value.native_payload(),
+        value.pointer(),
     ) {
         Ok(retirement) => retirement,
         Err(error) => return Ok((FunctionOutcome::RuntimeError(error), obligations, None)),
@@ -23138,7 +23138,7 @@ pub(super) fn function_outcome_from_body(
                     &state,
                     function,
                     caller_state.memory(),
-                    value.native_payload(),
+                    value.pointer(),
                 )
             };
             let AutomaticLifetimeEnd {

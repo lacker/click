@@ -1159,6 +1159,14 @@ pub(in crate::kernel) fn freed_pointer_use(
     let ProgramValue::Pointer(pointer) = value else {
         return None;
     };
+    freed_pointer_address_use(state, pointer, assumptions)
+}
+
+pub(in crate::kernel) fn freed_pointer_address_use(
+    state: &ExecutionState,
+    pointer: &Pointer,
+    assumptions: &PureFactContext,
+) -> Option<UndefinedBehavior> {
     if pointer.is_null() || pointer.base.is_function() {
         return None;
     }
