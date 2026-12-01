@@ -137,6 +137,27 @@ mod scaling_tests {
 }
 
 #[test]
+fn decided_machine_guard_preserves_its_stored_comparison() {
+    let _session = crate::kernel::VerificationSession::enter();
+    let guard = StoredConditionTerm::signed_less_than(
+        OldMachineTerm::Variable(Variable(985210)),
+        OldMachineTerm::Variable(Variable(985211)),
+    );
+    let view = term(AlgebraicTermNode::If {
+        condition: guard.clone(),
+        then_term: Box::new(none()),
+        else_term: Box::new(some(985212)),
+    });
+    let context = PureFactContext::new().assume_proposition(equal(view.clone(), some(985212)));
+    let result = term(AlgebraicTermNode::Variable(Variable(985213)));
+    assert_eq!(
+        context.reduce_by_decided_conditions(&equal(result.clone(), view)),
+        Some(equal(result, some(985212)))
+    );
+    assert!(guard.available_written().is_none());
+}
+
+#[test]
 fn decided_native_guards_reduce_shared_remainders_without_export() {
     use crate::kernel::{
         IntegerTerm, KernelTermExport, KernelTermImport, SharedMachineIntegerTerm,
