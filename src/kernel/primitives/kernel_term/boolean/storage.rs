@@ -20,6 +20,18 @@ fn export_machine_operands(operands: [MachineOperandView<'_>; 2]) -> Box<[OldMac
     }))
 }
 
+impl KernelTerm {
+    pub(in crate::kernel::primitives) fn cached_predicate_operands(
+        &self,
+    ) -> Option<(BitvectorComparisonOp, [&OldMachineTerm; 2])> {
+        let MachineLeaf::PredicateOperands(operator, operands) = self.0.machine_leaf.0.get()?
+        else {
+            return None;
+        };
+        Some((*operator, operands.each_ref()))
+    }
+}
+
 impl StoredConditionTerm {
     /// Borrow a machine comparison in its producer's written spelling.
     pub(crate) fn written_comparison_operands(
@@ -41,10 +53,8 @@ impl StoredConditionTerm {
     pub(crate) fn written_machine_predicate_operands(
         &self,
     ) -> Option<(BitvectorComparisonOp, [&OldMachineTerm; 2])> {
-        if let Some(root) = self.root()
-            && let Some(MachineLeaf::PredicateOperands(op, operands)) = root.0.machine_leaf.0.get()
-        {
-            return Some((*op, operands.each_ref()));
+        if let Some(cached) = self.root().and_then(KernelTerm::cached_predicate_operands) {
+            return Some(cached);
         }
         if let Some(written) = self.available_written() {
             let (op, left, right) = written.as_bitvector_comparison()?;

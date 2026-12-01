@@ -265,7 +265,8 @@ fn declared_object_ranges_separate(left: &MemoryRange, right: &MemoryRange) -> b
 /// Constant operands and reflexivity only: a bounded structural check, with
 /// no facts, affine normalization, memory walk, or equality-graph query.
 /// Unit propagation uses this intrinsic truth beside exact admitted literals.
-pub(crate) fn trivial_condition_value(condition: BooleanOperandView<'_>) -> Option<bool> {
+pub(crate) fn trivial_condition_value(field: &StoredConditionTerm) -> Option<bool> {
+    let condition = field.producer_view();
     if let Some((operator, [left, right])) = written_integer_comparison(condition) {
         return if left == right {
             Some(operator.accepts_order(std::cmp::Ordering::Equal))
@@ -279,12 +280,8 @@ pub(crate) fn trivial_condition_value(condition: BooleanOperandView<'_>) -> Opti
     {
         return Some(relation.holds(0, 0));
     }
-    let written = operands.map(MachineOperandView::written_predicate_operand);
-    trivial_machine_comparison_value(
-        format,
-        relation,
-        written.each_ref().map(|term| term.as_ref()),
-    )
+    let (_, _, operands) = field.written_comparison_operands()?;
+    trivial_machine_comparison_value(format, relation, operands)
 }
 
 fn trivial_machine_comparison_value(

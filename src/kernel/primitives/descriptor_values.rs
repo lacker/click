@@ -1747,6 +1747,11 @@ impl StoredConditionTerm {
                 relation,
                 arguments,
             } => {
+                if let Some((_, [left, right])) = root.cached_predicate_operands() {
+                    return read(ConditionIdentity::comparison(
+                        *format, *relation, left, right,
+                    ));
+                }
                 let [left, right] = arguments.each_ref().map(written_predicate_operand);
                 read(ConditionIdentity::comparison(
                     *format, *relation, &left, &right,
@@ -2698,6 +2703,12 @@ mod protocol_value_tests {
             let fresh = KernelTermImport::for_exact_field_inputs().condition(&written);
             let fresh_condition = StoredConditionTerm::from_root(fresh.clone()).unwrap();
             assert_eq!(hash(&fresh_condition), hash(&written));
+            assert_eq!(
+                fresh_condition.written_comparison_operands(),
+                Some((format, relation, [&left, &right]))
+            );
+            assert_eq!(hash(&fresh_condition), hash(&written));
+            assert!(fresh.cached_condition_output().is_none());
             assert!(!fresh.has_cached_native_argument());
             let stored = StoredConditionTerm::from(written.clone());
             let root = stored.root().expect("shared machine comparison");

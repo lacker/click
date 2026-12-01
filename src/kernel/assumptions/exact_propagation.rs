@@ -186,9 +186,7 @@ fn constant(proposition: &Proposition) -> Option<bool> {
     match proposition {
         Proposition::ConditionIs(condition, truth) => {
             let literal = condition.operand_view().constant().or_else(|| {
-                crate::kernel::proof::fact_reasoning::trivial_condition_value(
-                    condition.producer_view(),
-                )
+                crate::kernel::proof::fact_reasoning::trivial_condition_value(condition)
             })?;
             Some(literal == *truth)
         }

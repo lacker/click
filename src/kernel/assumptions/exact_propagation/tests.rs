@@ -545,7 +545,7 @@ fn exact_propagation_computes_substituted_word_equality_guards() {
     };
     assert_eq!(
         crate::kernel::proof::fact_reasoning::trivial_condition_value(
-            crate::kernel::BooleanOperandView::Native(&mismatched)
+            &crate::kernel::StoredConditionTerm::from_native_input(mismatched)
         ),
         None
     );
