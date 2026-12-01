@@ -314,6 +314,29 @@ impl<'a> BooleanOperandView<'a> {
         }
     }
 
+    /// Read the producer's spelling. When that spelling was exported from an
+    /// existing child, keep the child itself: reimporting an opaque scalar
+    /// would allocate a different producer for the same written value.
+    pub(in crate::kernel) fn written_float_predicate(
+        self,
+    ) -> Option<FloatCondition<FloatOperandView<'a>>> {
+        let stored = self.float_predicate()?;
+        let Self::Shared(root) = self else {
+            return Some(stored);
+        };
+        let Some(written) = root.cached_condition_output() else {
+            return Some(stored);
+        };
+        let written = Self::Native(written).float_predicate()?;
+        let mut children = stored.operands();
+        Some(written.map_operands(|operand| {
+            children
+                .next()
+                .filter(|child| child.same_written_operand(*operand))
+                .unwrap_or(*operand)
+        }))
+    }
+
     pub(crate) fn float_comparison(
         self,
     ) -> Option<(

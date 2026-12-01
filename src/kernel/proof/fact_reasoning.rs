@@ -599,7 +599,10 @@ fn normalize_condition_selection(
     }
     let native_conditions = conditions
         .iter()
-        .filter(|(condition, _)| condition.producer_view().overflow().is_none())
+        .filter(|(condition, _)| {
+            let view = condition.producer_view();
+            view.overflow().is_none() && view.float_predicate().is_none()
+        })
         .filter_map(|(condition, truth)| Some((condition.try_old_form()?.clone(), *truth)))
         .collect();
     let reduced = super::term_rewrite::TermRewrite::for_cited_conditions_with_context(
@@ -964,32 +967,22 @@ pub(crate) fn order_claim_forms(proposition: &Proposition) -> Vec<Proposition> {
     let Some((source, value)) = condition_claim(proposition) else {
         return polarity_forms_by(proposition, OrderFamilies::All);
     };
-    let view = super::fact_keys::written_float_condition(source.operand_view());
-    let Some((format, operator, [left, right])) = view.float_comparison() else {
+    let Some(FloatCondition::Comparison {
+        operator,
+        left,
+        right,
+    }) = source.operand_view().written_float_predicate()
+    else {
         return polarity_forms_by(proposition, OrderFamilies::All);
     };
     crate::instrumentation::record_deterministic_work(1);
-    let operator = mirrored_float_operator(operator);
-    let mirrored = match (left, right) {
-        (FloatOperandView::Shared(left), FloatOperandView::Shared(right)) => {
-            let root = KernelTerm::float_compare(format, operator, [right.clone(), left.clone()])
-                .expect("reversing a float comparison preserves operand types");
-            StoredConditionTerm::from_root(root).expect("float comparison is Boolean")
-        }
-        (FloatOperandView::Native(_, left), FloatOperandView::Native(_, right)) => {
-            let comparison = FloatCondition::Comparison {
-                operator,
-                left: Box::new(right.clone()),
-                right: Box::new(left.clone()),
-            };
-            match format {
-                KernelFloatType::Float32 => OldConditionTerm::Float32(comparison),
-                KernelFloatType::Float64 => OldConditionTerm::Float64(comparison),
-            }
-            .into()
-        }
-        _ => unreachable!("one comparison supplies both operands"),
-    };
+    let root = KernelTerm::float_compare(
+        left.format(),
+        mirrored_float_operator(operator),
+        [right.predicate_operand(), left.predicate_operand()],
+    )
+    .expect("mirroring preserves the float operand types");
+    let mirrored = StoredConditionTerm::from_root(root).expect("float predicate is Boolean");
     [source.clone(), mirrored]
         .into_iter()
         .flat_map(|condition| explicit_polarity_forms(condition, value))
@@ -1021,17 +1014,13 @@ fn mirrored_float_claims_match(left: &Proposition, right: &Proposition) -> bool 
     let Some((left, lv)) = condition_claim(left) else {
         return false;
     };
-    let Some((lf, lo, [a, b])) =
-        super::fact_keys::written_float_condition(left.operand_view()).float_comparison()
-    else {
+    let Some((lf, lo, [a, b])) = left.producer_view().float_comparison() else {
         return false;
     };
     let Some((right, rv)) = condition_claim(right) else {
         return false;
     };
-    let Some((rf, ro, [c, d])) =
-        super::fact_keys::written_float_condition(right.operand_view()).float_comparison()
-    else {
+    let Some((rf, ro, [c, d])) = right.producer_view().float_comparison() else {
         return false;
     };
     lf == rf
@@ -1095,7 +1084,11 @@ enum OrderFamilies {
 fn polarity_forms_by(proposition: &Proposition, families: OrderFamilies) -> Vec<Proposition> {
     if let Some((source, value)) = condition_claim(proposition) {
         let view = source.producer_view();
-        if view.is_bool_value_form() || view.constant().is_some() || view.overflow().is_some() {
+        if view.is_bool_value_form()
+            || view.constant().is_some()
+            || view.overflow().is_some()
+            || view.float_predicate().is_some()
+        {
             return Vec::from(explicit_polarity_forms(source.clone(), value));
         }
         if let Some(mirrored) = source.mirrored_shared_equality() {
@@ -1502,8 +1495,13 @@ fn polarity_equivalent_by(
         return false;
     };
     use crate::kernel::spec::SingleCondition;
-    let is_overflow = |condition: &SingleCondition| matches!(condition, SingleCondition::Stored(field) if field.producer_view().overflow().is_some());
-    if is_overflow(&left_condition) || is_overflow(&right_condition) {
+    let matches_as_written = |condition: &SingleCondition| {
+        matches!(condition, SingleCondition::Stored(field) if {
+            let view = field.producer_view();
+            view.overflow().is_some() || view.float_predicate().is_some()
+        })
+    };
+    if matches_as_written(&left_condition) || matches_as_written(&right_condition) {
         return left_value == right_value
             && matches!((&left_condition, &right_condition),
                 (SingleCondition::Stored(left), SingleCondition::Stored(right)) if left == right);
@@ -2435,6 +2433,91 @@ mod tests {
             assert_eq!(mirrored.root(), Some(&expected));
             assert!(expected.cached_condition_output().is_none());
             assert!(root.cached_condition_output().is_none());
+        }
+    }
+
+    #[test]
+    fn float_matching_keeps_exported_operand_producers_and_ieee_spellings() {
+        use super::*;
+        let _session = VerificationSession::enter();
+        for format in [KernelFloatType::Float32, KernelFloatType::Float64] {
+            let [nan, other_nan, negative_zero, positive_zero] = match format {
+                KernelFloatType::Float32 => {
+                    [0x7fc01234, 0x7fc01235, 0x80000000, 0].map(OldMachineTerm::uint32_constant)
+                }
+                KernelFloatType::Float64 => [
+                    0x7ff8000000001234,
+                    0x7ff8000000001235,
+                    0x8000000000000000,
+                    0,
+                ]
+                .map(OldMachineTerm::uint64_constant),
+            }
+            .map(|word| KernelTermImport::for_exact_field_inputs().float(format, &word));
+            let compare = |op, a: &KernelTerm, b: &KernelTerm| {
+                StoredConditionTerm::from_root(
+                    KernelTerm::float_compare(format, op, [a.clone(), b.clone()]).unwrap(),
+                )
+                .unwrap()
+            };
+            use ComparisonOperator::{GreaterEqual, GreaterThan, LessThan};
+            let field = compare(LessThan, &nan, &negative_zero);
+            let claim = Proposition::condition_is(field.clone(), false);
+            for exported in [false, true] {
+                if exported {
+                    field.old_form();
+                }
+                let expected =
+                    Proposition::condition_is(compare(GreaterThan, &negative_zero, &nan), false);
+                assert!(order_claim_forms(&claim).contains(&expected));
+                assert!(order_claim_equivalent(&claim, &expected));
+                assert_eq!(condition_polarity_forms(&claim).len(), 2);
+                for wrong in [
+                    Proposition::condition_is(compare(GreaterEqual, &nan, &negative_zero), true),
+                    Proposition::condition_is(compare(GreaterThan, &positive_zero, &nan), false),
+                    Proposition::condition_is(
+                        compare(GreaterThan, &negative_zero, &other_nan),
+                        false,
+                    ),
+                ] {
+                    assert!(!order_claim_equivalent(&claim, &wrong));
+                    assert!(!order_claim_forms(&claim).contains(&wrong));
+                }
+                assert_eq!(
+                    field.root().unwrap().cached_condition_output().is_some(),
+                    exported
+                );
+            }
+
+            // An imported opaque scalar has an exact producer handle. Exporting
+            // the predicate supplies readable syntax without replacing the handle.
+            let opaque = KernelTermImport::for_exact_field_inputs().float(
+                format,
+                &OldMachineTerm::PureFunctionApplication {
+                    name: "opaque_float_operand".into(),
+                    arguments: vec![OldMachineTerm::Variable(Variable(895013))],
+                },
+            );
+            let field = compare(LessThan, &opaque, &nan);
+            let expected = compare(GreaterThan, &nan, &opaque);
+            let claim = Proposition::condition_is(field.clone(), false);
+            for exported in [false, true] {
+                if exported {
+                    field.old_form();
+                }
+                let forms = order_claim_forms(&claim);
+                let (mirrored, false) = condition_claim(&forms[2]).unwrap() else {
+                    panic!("expected negative mirror")
+                };
+                assert_eq!(mirrored.root(), expected.root());
+                let unused = OldMachineTerm::Variable(Variable(895014));
+                let rewritten = super::super::term_rewrite::TermRewrite::for_bits(&unused, &unused)
+                    .proposition(&claim);
+                let (result, false) = condition_claim(&rewritten).unwrap() else {
+                    panic!("expected original claim")
+                };
+                assert_eq!(result.root(), field.root());
+            }
         }
     }
 
