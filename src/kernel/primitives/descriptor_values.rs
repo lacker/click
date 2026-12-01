@@ -1079,7 +1079,11 @@ impl StoredConditionTerm {
         operands: [MachineOperandView<'_>; 2],
     ) -> Self {
         let operands = operands.map(|operand| match operand {
-            MachineOperandView::Old(OldMachineTerm::MemoryLoad(point, address, kind)) => {
+            // Read keys identify storage. A declaration-bearing address must also
+            // reproduce the name and type selected by this operand's producer.
+            MachineOperandView::Old(OldMachineTerm::MemoryLoad(point, address, kind))
+                if address.base.block_payload().is_none() =>
+            {
                 KernelTerm::scalar_read_descriptor(format, point, address, *kind)
                     .unwrap_or_else(|| Self::machine_predicate_operand(format, operand))
             }

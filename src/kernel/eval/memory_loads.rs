@@ -8648,6 +8648,26 @@ mod tests {
             OldMachineTerm::read_named(point.clone(), pointer, LoadKind::Int32)
         });
         assert_eq!(reads[0], reads[1]);
+        let zero = OldMachineTerm::constant(0);
+        let comparisons = reads.each_ref().map(|read| {
+            StoredConditionTerm::written_machine_comparison(
+                MachineIntegerType::Int32,
+                CompareRelation::LessThan,
+                [read, &zero].map(crate::kernel::MachineOperandView::Old),
+            )
+        });
+        for (comparison, (name, ty)) in comparisons.iter().zip(declarations) {
+            let Some((_, _, [OldMachineTerm::MemoryLoad(_, cell, _), _])) =
+                comparison.written_comparison_operands()
+            else {
+                panic!("expected the written comparison's read");
+            };
+            let AddressBase::AutomaticLocal { binding, .. } = &cell.base else {
+                panic!("expected the written local");
+            };
+            assert_eq!(binding.spelling(), Some(name));
+            assert_eq!(binding.program_type(), Some(ty));
+        }
         let (variable, _) = load_variable_for_term(&reads[0]).unwrap();
         let facts = reads.map(|read| {
             let mut facts = ExecutionFacts::new();
