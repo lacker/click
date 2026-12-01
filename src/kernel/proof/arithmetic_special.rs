@@ -1,9 +1,8 @@
 //! Local arithmetic rules used by selected-input normalization, and internal
 //! plans selecting those rules for ordinary proof expansion.
 use super::super::{
-    Address, AddressBase, AddressOffset, ComparisonOperator, FloatClassification, FloatCondition,
-    FloatOperandView, KernelFloatType, OldConditionTerm, OldMachineTerm, Pointer, Proposition,
-    SignedDefinedWidth,
+    Address, AddressBase, AddressOffset, ComparisonOperator, FloatClassification, FloatOperandView,
+    KernelFloatType, OldConditionTerm, OldMachineTerm, Pointer, Proposition, SignedDefinedWidth,
 };
 
 use crate::kernel::binary_term;
@@ -1144,6 +1143,11 @@ pub(super) fn normalizes_selected(goal: &Proposition, premises: &[Proposition]) 
     if !matches!(goal, Proposition::ConditionIs(..) | Proposition::Not(..)) {
         return false;
     }
+    if let Proposition::ConditionIs(condition, _) = goal
+        && condition.producer_view().float_predicate().is_some()
+    {
+        return matches!(premises, [finite] if float_reflexive(finite, goal));
+    }
     let selected = |required: &[Proposition]| matches_selected_guards(premises, required);
     if signed_quotient_bridge_requirement(goal).is_some_and(|guard| selected(&[guard]))
         || (matches!(premises.len(), 1 | 2)
@@ -1221,8 +1225,7 @@ pub(super) fn normalizes_selected(goal: &Proposition, premises: &[Proposition]) 
         return true;
     }
     if let Some((first, rest)) = inputs.split_first()
-        && ((premises.len() == 1 && float_reflexive(first, goal))
-            || pointer_translation(first, rest, goal)
+        && (pointer_translation(first, rest, goal)
             || pointer_word_equality(first, rest, goal)
             || pointer_word_from_alignment(&inputs, goal))
     {
@@ -4321,8 +4324,10 @@ fn float_finiteness_operand(goal: &Proposition) -> Option<FloatOperandView<'_>> 
     let Proposition::ConditionIs(condition, true) = goal else {
         return None;
     };
-    let (_, FloatClassification::Finite, operand) =
-        condition.operand_view().float_classification()?
+    let crate::kernel::FloatCondition::Classification {
+        classification: FloatClassification::Finite,
+        value: operand,
+    } = condition.operand_view().written_float_predicate()?
     else {
         return None;
     };
@@ -4881,62 +4886,69 @@ pub(crate) fn float_bound_chain(
 }
 
 fn float_reflexive(finite: &Proposition, result: &Proposition) -> bool {
-    let Proposition::ConditionIs(finite_condition, true) = finite else {
+    let Some(finite) = float_finiteness_operand(finite) else {
         return false;
     };
-    let Some(native) = finite_condition.try_old_form() else {
+    let Some((format, [left, right])) = finite_float_comparison(result) else {
         return false;
     };
-    let (finite_expression, finite_width) = match native {
-        OldConditionTerm::Float32(FloatCondition::Classification {
-            value: expression,
-            classification: FloatClassification::Finite,
-        }) => (expression.as_ref(), 32),
-        OldConditionTerm::Float64(FloatCondition::Classification {
-            value: expression,
-            classification: FloatClassification::Finite,
-        }) => (expression.as_ref(), 64),
-        _ => return false,
-    };
-    if !charge_bitvector(finite_expression) {
+    if finite.format() != format {
         return false;
     }
-    let Some((condition, left, right)) = finite_float_comparison(result) else {
+    // Keep the arithmetic certificate's bounded syntax and read identity
+    // checks, even when two selected operands have the same shared root.
+    let Some(finite) = charged_float_operand(finite) else {
         return false;
     };
-    let width = if matches!(condition, OldConditionTerm::Float32(_)) {
-        32
-    } else {
-        64
+    let Some(left) = charged_float_operand(left) else {
+        return false;
     };
-    charge_bitvector(left)
-        && charge_bitvector(right)
-        && bitvector_equal(left, right)
-        && width == finite_width
-        && bitvector_equal(left, finite_expression)
+    let Some(right) = charged_float_operand(right) else {
+        return false;
+    };
+    bitvector_equal(left, right) && bitvector_equal(left, finite)
+}
+
+// Count written occurrences before exporting shared arithmetic with repeated children.
+fn charged_float_operand(operand: FloatOperandView<'_>) -> Option<&OldMachineTerm> {
+    let mut pending = vec![operand];
+    let mut size = 0usize;
+    while let Some(value) = pending.pop() {
+        let weight = if let Some((_, [left, right])) = value.binary() {
+            pending.extend([right, left]);
+            1
+        } else if let Some(child) = value.negate() {
+            pending.push(child);
+            1
+        } else if value.is_call() {
+            return None;
+        } else {
+            bitvector_payload(value.written_operand()?)?
+        };
+        size = size.checked_add(weight)?;
+        if size > MAX_TERM_PAYLOAD {
+            return None;
+        }
+    }
+    charge_payload(size).then_some(())?;
+    operand.written_operand()
 }
 
 /// Extract the operands when the comparison has the polarity it would have
 /// on equal finite operands.
 fn finite_float_comparison(
     result: &Proposition,
-) -> Option<(&OldConditionTerm, &OldMachineTerm, &OldMachineTerm)> {
+) -> Option<(KernelFloatType, [FloatOperandView<'_>; 2])> {
     let Proposition::ConditionIs(condition, expected) = result else {
         return None;
     };
-    let native = condition.try_old_form()?;
-    let (operator, left, right) = match native {
-        OldConditionTerm::Float32(FloatCondition::Comparison {
-            operator,
-            left,
-            right,
-        })
-        | OldConditionTerm::Float64(FloatCondition::Comparison {
-            operator,
-            left,
-            right,
-        }) => (*operator, left.as_ref(), right.as_ref()),
-        _ => return None,
+    let crate::kernel::FloatCondition::Comparison {
+        operator,
+        left,
+        right,
+    } = condition.operand_view().written_float_predicate()?
+    else {
+        return None;
     };
     let reflexive = matches!(
         operator,
@@ -4944,29 +4956,95 @@ fn finite_float_comparison(
             | ComparisonOperator::LessEqual
             | ComparisonOperator::GreaterEqual
     );
-    (*expected == reflexive).then_some((native, left, right))
+    (*expected == reflexive).then_some((left.format(), [left, right]))
 }
 
 pub(super) fn finite_float_reflexivity_premise(result: &Proposition) -> Option<Proposition> {
-    let (condition, operand, other) = finite_float_comparison(result)?;
-    if operand != other {
+    let (format, [operand, other]) = finite_float_comparison(result)?;
+    if !operand.same_written_operand(other) {
         return None;
     }
-    let finite = match condition {
-        OldConditionTerm::Float32(_) => {
-            OldConditionTerm::float32_classification(operand.clone(), FloatClassification::Finite)
-        }
-        OldConditionTerm::Float64(_) => {
-            OldConditionTerm::float64_classification(operand.clone(), FloatClassification::Finite)
-        }
-        _ => unreachable!("finite reflexivity only selects float comparisons"),
-    };
-    Some(Proposition::condition_is(finite, true))
+    // This planner folds the written scalar expression, including selected
+    // conditional arms. Symbolic operands retain the producer of the comparison.
+    if let Some(bits) = operand.constant_bits() {
+        let finite = format.classify_bits(bits, FloatClassification::Finite);
+        return Some(Proposition::condition_is(
+            crate::kernel::StoredConditionTerm::constant(finite),
+            true,
+        ));
+    }
+    finite_float_requirement(format, operand.predicate_operand())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn finite_float_replay_requires_the_exact_bounded_operand_and_polarity() {
+        use crate::kernel::{
+            KernelTerm, KernelTermImport, KernelType, StoredConditionTerm, Variable,
+            VerificationSession,
+        };
+        let _session = VerificationSession::enter();
+        for format in [KernelFloatType::Float32, KernelFloatType::Float64] {
+            let value = KernelTermImport::for_exact_field_inputs().float(
+                format,
+                &OldMachineTerm::PureFunctionApplication {
+                    name: "finite_float_operand".into(),
+                    arguments: vec![OldMachineTerm::Variable(Variable(895019))],
+                },
+            );
+            let other =
+                KernelTerm::variable(KernelType::Program(format.program_type()), Variable(895020));
+            let finite =
+                |operand: &KernelTerm| finite_float_requirement(format, operand.clone()).unwrap();
+            let compare = |op, left: &KernelTerm, right: &KernelTerm| {
+                StoredConditionTerm::from_root(
+                    KernelTerm::float_compare(format, op, [left.clone(), right.clone()]).unwrap(),
+                )
+                .unwrap()
+            };
+            let cited = finite(&value);
+            for (op, truth) in [
+                (ComparisonOperator::Equal, true),
+                (ComparisonOperator::LessThan, false),
+            ] {
+                let field = compare(op, &value, &value);
+                let goal = Proposition::condition_is(field.clone(), truth);
+                for exported in [false, true] {
+                    if exported {
+                        field.old_form();
+                    }
+                    let Proposition::ConditionIs(required, true) =
+                        finite_float_reflexivity_premise(&goal).unwrap()
+                    else {
+                        panic!("expected finiteness premise")
+                    };
+                    let Proposition::ConditionIs(expected, true) = &cited else {
+                        unreachable!()
+                    };
+                    assert_eq!(required.root(), expected.root());
+                    assert!(normalizes_selected(&goal, std::slice::from_ref(&cited)));
+                    assert!(!normalizes_selected(&goal, &[finite(&other)]));
+                    assert!(!normalizes_selected(
+                        &Proposition::condition_is(field.clone(), !truth),
+                        std::slice::from_ref(&cited)
+                    ));
+                    assert_eq!(
+                        field.root().unwrap().cached_condition_output().is_some(),
+                        exported
+                    );
+                }
+            }
+            // An identical application remains outside this certificate's scalar fragment.
+            let call = KernelTerm::float_call(format, "unsupported_float_call".into(), vec![]);
+            assert!(!normalizes_selected(
+                &Proposition::condition_is(compare(ComparisonOperator::Equal, &call, &call), true),
+                &[finite(&call)]
+            ));
+        }
+    }
 
     #[test]
     fn shared_pointer_certificate_identity_preserves_payload_and_hash() {

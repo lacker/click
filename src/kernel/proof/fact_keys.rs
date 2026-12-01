@@ -551,29 +551,33 @@ fn memory_erased_boolean_operand_key(
             Box::new(right.clone()),
         );
     }
-    let condition = written_float_condition(condition);
-    let (format, key) =
-        if let Some((format, operator, [left, right])) = condition.float_comparison() {
-            (
-                format,
-                MemoryErasedFloatConditionKey::Comparison {
-                    operator,
-                    left: memory_erased_float_operand_key(left),
-                    right: memory_erased_float_operand_key(right),
-                },
-            )
-        } else {
-            let (format, classification, operand) = condition
-                .float_classification()
-                .expect("Integer comparisons and Boolean value expressions use exact keys");
-            (
-                format,
-                MemoryErasedFloatConditionKey::Classification {
-                    classification,
-                    value: memory_erased_float_operand_key(operand),
-                },
-            )
-        };
+    let predicate = written_float_condition(condition)
+        .float_predicate()
+        .expect("Integer comparisons and Boolean value expressions use exact keys");
+    let (format, key) = match predicate {
+        crate::kernel::FloatCondition::Comparison {
+            operator,
+            left,
+            right,
+        } => (
+            left.format(),
+            MemoryErasedFloatConditionKey::Comparison {
+                operator,
+                left: memory_erased_float_operand_key(left),
+                right: memory_erased_float_operand_key(right),
+            },
+        ),
+        crate::kernel::FloatCondition::Classification {
+            classification,
+            value,
+        } => (
+            value.format(),
+            MemoryErasedFloatConditionKey::Classification {
+                classification,
+                value: memory_erased_float_operand_key(value),
+            },
+        ),
+    };
     match format {
         crate::kernel::KernelFloatType::Float32 => MemoryErasedConditionKey::Float32(key),
         crate::kernel::KernelFloatType::Float64 => MemoryErasedConditionKey::Float64(key),
@@ -609,15 +613,7 @@ impl FiniteFloatKey {
 fn memory_erased_float_operand_key(
     operand: crate::kernel::FloatOperandView<'_>,
 ) -> MemoryErasedBitvectorKey {
-    use crate::kernel::FloatOperandView;
-    let term = match operand {
-        FloatOperandView::Native(_, term) => term,
-        FloatOperandView::Shared(root) => match root.float_native_value().expect("float operand") {
-            ProgramValue::Float32(term) | ProgramValue::Float64(term) => term,
-            _ => unreachable!("float operand type"),
-        },
-    };
-    memory_erased_bitvector_key(term)
+    memory_erased_bitvector_key(operand.written_operand().expect("written float operand"))
 }
 
 #[cfg(test)]
