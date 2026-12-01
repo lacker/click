@@ -1182,6 +1182,7 @@ pub(in crate::surface::proof) enum LoopPreservationSource {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::surface::tests::raw_machine_comparison;
 
     fn balanced_path_certificates(leaves: usize, tail: usize) -> Vec<PathCertificate> {
         (0..leaves)
@@ -1265,12 +1266,12 @@ mod tests {
         assert!(error.message().contains("structural limit"));
 
         let load_variable = Proposition::condition_is(
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::Equal,
-                left: Box::new(OldMachineTerm::Variable(Variable(1 << 40))),
-                right: Box::new(OldMachineTerm::constant(0)),
-            },
+            raw_machine_comparison(
+                MachineIntegerType::Int32,
+                CompareRelation::Equal,
+                &OldMachineTerm::Variable(Variable(1 << 40)),
+                &OldMachineTerm::constant(0),
+            ),
             true,
         );
         assert!(
@@ -1345,16 +1346,16 @@ mod tests {
         assert!(root.cached_condition_output().is_none());
         assert_eq!(KernelTermExport::machine_export_count(), exports);
         let memory_load = Proposition::condition_is(
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::Equal,
-                left: Box::new(OldMachineTerm::read_named(
+            raw_machine_comparison(
+                MachineIntegerType::Int32,
+                CompareRelation::Equal,
+                &OldMachineTerm::read_named(
                     crate::kernel::ProgramPoint::at(&memory),
                     Box::new(pointer.clone()),
                     crate::kernel::LoadKind::Int32,
-                )),
-                right: Box::new(OldMachineTerm::constant(0)),
-            },
+                ),
+                &OldMachineTerm::constant(0),
+            ),
             true,
         );
         assert!(
@@ -1379,12 +1380,12 @@ mod tests {
             &crate::kernel::ProgramPoint::starting_at((&memory).memory()),
         );
         let dynamic_load = Proposition::condition_is(
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::Equal,
-                left: Box::new(OldMachineTerm::Variable(dynamic_variable)),
-                right: Box::new(OldMachineTerm::constant(0)),
-            },
+            raw_machine_comparison(
+                MachineIntegerType::Int32,
+                CompareRelation::Equal,
+                &OldMachineTerm::Variable(dynamic_variable),
+                &OldMachineTerm::constant(0),
+            ),
             true,
         );
         assert!(

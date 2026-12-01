@@ -960,6 +960,7 @@ fn alignment_shape(
 mod tests {
     use super::*;
     use crate::kernel::{ComparisonOperator as KernelComparisonOperator, OldMachineTerm, Variable};
+    use crate::surface::tests::raw_machine_comparison;
 
     fn bound(value: usize) -> SyntaxProposition {
         SyntaxProposition::Comparison {
@@ -1055,12 +1056,12 @@ mod tests {
         let mut premises = (0..64)
             .map(|i| {
                 Proposition::condition_is(
-                    OldConditionTerm::Compare {
-                        format: MachineIntegerType::Int32,
-                        relation: CompareRelation::Equal,
-                        left: Box::new(OldMachineTerm::Variable(Variable(100 + i))),
-                        right: Box::new(OldMachineTerm::constant(i as u32)),
-                    },
+                    raw_machine_comparison(
+                        MachineIntegerType::Int32,
+                        CompareRelation::Equal,
+                        &OldMachineTerm::Variable(Variable(100 + i)),
+                        &OldMachineTerm::constant(i as u32),
+                    ),
                     true,
                 )
             })

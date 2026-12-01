@@ -942,12 +942,12 @@ theorem black_color_is_black(color: Color) {
         let capacity = OldMachineTerm::Variable(Variable(920_002));
         let slots = OldMachineTerm::Variable(Variable(920_003));
         let kernel = Proposition::condition_is(
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::Equal,
-                left: Box::new(capacity),
-                right: Box::new(binary_node!(Int32, Add, Box::new(used), Box::new(slots))),
-            },
+            crate::surface::tests::raw_machine_comparison(
+                MachineIntegerType::Int32,
+                CompareRelation::Equal,
+                &capacity,
+                &binary_node!(Int32, Add, Box::new(used), Box::new(slots)),
+            ),
             true,
         );
         let name =

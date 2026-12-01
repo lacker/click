@@ -2,6 +2,7 @@ use super::*;
 use crate::kernel::StoredConditionTerm;
 use crate::kernel::binary_node;
 use crate::kernel::{CompareRelation, MachineIntegerType};
+use crate::surface::tests::raw_machine_comparison;
 
 #[test]
 fn full_and_concise_reports_keep_named_pointer_prerequisites() {
@@ -877,22 +878,22 @@ fn a_condition_search_miss_spells_its_goal_and_premises() {
     let y = OldMachineTerm::Variable(Variable(2));
     let at_most = |term: &OldMachineTerm, bound: u32| {
         Proposition::condition_is(
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::LessEqual,
-                left: Box::new(term.clone()),
-                right: Box::new(OldMachineTerm::constant(bound)),
-            },
+            raw_machine_comparison(
+                MachineIntegerType::Int32,
+                CompareRelation::LessEqual,
+                &term,
+                &OldMachineTerm::constant(bound),
+            ),
             true,
         )
     };
     let goal = Proposition::condition_is(
-        OldConditionTerm::Compare {
-            format: MachineIntegerType::Int32,
-            relation: CompareRelation::LessEqual,
-            left: Box::new(x.clone()),
-            right: Box::new(y.clone()),
-        },
+        raw_machine_comparison(
+            MachineIntegerType::Int32,
+            CompareRelation::LessEqual,
+            &x,
+            &y,
+        ),
         true,
     );
     let parameters = vec![
@@ -929,12 +930,12 @@ fn verifier_diagnostics_bound_fact_items() {
     let facts = (0..20)
         .map(|index| {
             Proposition::condition_is(
-                OldConditionTerm::Compare {
-                    format: MachineIntegerType::Int32,
-                    relation: CompareRelation::Equal,
-                    left: Box::new(OldMachineTerm::constant(index)),
-                    right: Box::new(OldMachineTerm::constant(index)),
-                },
+                raw_machine_comparison(
+                    MachineIntegerType::Int32,
+                    CompareRelation::Equal,
+                    &OldMachineTerm::constant(index),
+                    &OldMachineTerm::constant(index),
+                ),
                 true,
             )
         })
@@ -1480,12 +1481,7 @@ fn a_store_wider_than_an_element_is_refused_by_bytes_not_by_index() {
     let i = OldMachineTerm::Variable(Variable(1));
     let j = OldMachineTerm::Variable(Variable(2));
     let differ = Proposition::condition_is(
-        OldConditionTerm::Compare {
-            format: MachineIntegerType::Int32,
-            relation: CompareRelation::Equal,
-            left: Box::new(j.clone()),
-            right: Box::new(i.clone()),
-        },
+        raw_machine_comparison(MachineIntegerType::Int32, CompareRelation::Equal, &j, &i),
         false,
     );
     assert_eq!(
@@ -1502,12 +1498,12 @@ fn a_store_wider_than_an_element_is_refused_by_bytes_not_by_index() {
          it again will not help."
     );
     let unrelated = Proposition::condition_is(
-        OldConditionTerm::Compare {
-            format: MachineIntegerType::Int32,
-            relation: CompareRelation::Equal,
-            left: Box::new(i.clone()),
-            right: Box::new(OldMachineTerm::constant(0)),
-        },
+        raw_machine_comparison(
+            MachineIntegerType::Int32,
+            CompareRelation::Equal,
+            &i,
+            &OldMachineTerm::constant(0),
+        ),
         false,
     );
     assert_eq!(
@@ -2926,12 +2922,12 @@ fn memory_history_diagnostic_names_the_store_and_limits_its_claim() {
         )
     };
     let goal = Proposition::condition_is(
-        OldConditionTerm::Compare {
-            format: MachineIntegerType::Int64,
-            relation: CompareRelation::Equal,
-            left: Box::new(load(&after)),
-            right: Box::new(load(&before)),
-        },
+        raw_machine_comparison(
+            MachineIntegerType::Int64,
+            CompareRelation::Equal,
+            &load(&after),
+            &load(&before),
+        ),
         true,
     );
     let summary = super::diagnostics::describe_proposition_version_mismatch(
@@ -3562,16 +3558,16 @@ fn pending_call_obligations_use_shared_goal_printer_and_state_legend() {
     let memory = SymbolicMemory::new();
     let pointer = Address::new("pending_read_cell".into(), AddressOffset::constant(0));
     let goal = Proposition::condition_is(
-        OldConditionTerm::Compare {
-            format: MachineIntegerType::Int32,
-            relation: CompareRelation::Equal,
-            left: Box::new(OldMachineTerm::read_named(
+        raw_machine_comparison(
+            MachineIntegerType::Int32,
+            CompareRelation::Equal,
+            &OldMachineTerm::read_named(
                 crate::kernel::ProgramPoint::at(&(crate::kernel::intern_memory(memory))),
                 Box::new(pointer),
                 crate::kernel::LoadKind::Int32,
-            )),
-            right: Box::new(OldMachineTerm::constant(7)),
-        },
+            ),
+            &OldMachineTerm::constant(7),
+        ),
         true,
     );
     let source = std::sync::Arc::new(crate::kernel::CallRequirementSource::new(

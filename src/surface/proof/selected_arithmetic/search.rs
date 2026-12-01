@@ -2206,6 +2206,7 @@ mod logical_wrapper_search_tests {
 #[cfg(test)]
 mod retained_match_policy_tests {
     use super::*;
+    use crate::surface::tests::raw_machine_comparison;
     #[test]
     fn match_equality_keeps_word_planner_policy_in_both_carriers() {
         let _session = crate::kernel::VerificationSession::enter();
@@ -2227,13 +2228,13 @@ mod retained_match_policy_tests {
             observed.into(),
             crate::kernel::IntegerTerm::constant_i64(1).into(),
         );
-        let written = OldConditionTerm::Compare {
-            format: MachineIntegerType::Int32,
-            relation: CompareRelation::Equal,
-            left: Box::new(native),
-            right: Box::new(OldMachineTerm::constant(1)),
-        };
-        for condition in [common, written.into()] {
+        let written = raw_machine_comparison(
+            MachineIntegerType::Int32,
+            CompareRelation::Equal,
+            &native,
+            &OldMachineTerm::constant(1),
+        );
+        for condition in [common, written] {
             assert!(is_word32_equality(&Proposition::condition_is(
                 condition.clone(),
                 true

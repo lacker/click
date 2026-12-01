@@ -3471,6 +3471,7 @@ fn reject_composite_resource_cycles_from(
 mod read_authority_tests {
     use super::*;
     use crate::surface::parser;
+    use crate::surface::tests::raw_machine_comparison;
 
     fn segment(
         state: ContractSegmentState,
@@ -3557,21 +3558,21 @@ mod read_authority_tests {
         let bound_value = OldMachineTerm::Variable(Variable(12_002));
         let assumptions = PureFactContext::new()
             .assume_proposition(Proposition::condition_is(
-                OldConditionTerm::Compare {
-                    format: MachineIntegerType::Int32,
-                    relation: CompareRelation::LessEqual,
-                    left: Box::new(OldMachineTerm::constant(0)),
-                    right: Box::new(index_value.clone()),
-                },
+                raw_machine_comparison(
+                    MachineIntegerType::Int32,
+                    CompareRelation::LessEqual,
+                    &OldMachineTerm::constant(0),
+                    &index_value,
+                ),
                 true,
             ))
             .assume_proposition(Proposition::condition_is(
-                OldConditionTerm::Compare {
-                    format: MachineIntegerType::Int32,
-                    relation: CompareRelation::LessThan,
-                    left: Box::new(index_value.clone()),
-                    right: Box::new(bound_value.clone()),
-                },
+                raw_machine_comparison(
+                    MachineIntegerType::Int32,
+                    CompareRelation::LessThan,
+                    &index_value,
+                    &bound_value,
+                ),
                 true,
             ));
         let values = ProgramValueBindings::from([

@@ -4165,14 +4165,15 @@ fn migrate_arm_metadata(
 #[cfg(test)]
 mod progress_tests {
     use super::*;
+    use crate::surface::tests::raw_machine_comparison;
     fn indexed_fact(index: u32) -> Proposition {
         Proposition::condition_is(
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::LessThan,
-                left: Box::new(OldMachineTerm::Variable(Variable(0))),
-                right: Box::new(OldMachineTerm::constant(index)),
-            },
+            raw_machine_comparison(
+                MachineIntegerType::Int32,
+                CompareRelation::LessThan,
+                &OldMachineTerm::Variable(Variable(0)),
+                &OldMachineTerm::constant(index),
+            ),
             true,
         )
     }
@@ -4226,12 +4227,12 @@ mod progress_tests {
             ProofAssertion::Fact(written),
         ];
         let comparison = Proposition::condition_is(
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::LessThan,
-                left: Box::new(OldMachineTerm::Variable(Variable(71_000))),
-                right: Box::new(OldMachineTerm::constant(10)),
-            },
+            raw_machine_comparison(
+                MachineIntegerType::Int32,
+                CompareRelation::LessThan,
+                &OldMachineTerm::Variable(Variable(71_000)),
+                &OldMachineTerm::constant(10),
+            ),
             true,
         );
         let read = Proposition::MemoryReadDefined {
