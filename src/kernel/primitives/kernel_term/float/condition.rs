@@ -419,6 +419,7 @@ mod tests {
     #[test]
     fn float_predicates_retain_raw_nan_zero_and_conversion_operands() {
         let _session = crate::kernel::VerificationSession::enter();
+        let empty_context = crate::kernel::PureFactContext::new();
         for format in [KernelFloatType::Float32, KernelFloatType::Float64] {
             let mut values = match format {
                 KernelFloatType::Float32 => [
@@ -480,6 +481,7 @@ mod tests {
                         .into_iter()
                         .collect::<crate::kernel::ConditionFacts>();
                     assert_eq!(facts.stored_value(&query), Some(false));
+                    assert_eq!(empty_context.known_stored_condition_value(&query), None);
                     assert!(root.cached_condition_output().is_none());
                     let nested = crate::kernel::StoredConditionTerm::boolean_equal_raw(
                         native.clone(),
