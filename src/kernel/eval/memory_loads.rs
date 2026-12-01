@@ -5517,12 +5517,27 @@ fn shared_float_mentions_a_memory_load(root: &KernelTerm) -> bool {
             KernelTermNode::FloatLiteral { .. }
             | KernelTermNode::MachineLiteral(_)
             | KernelTermNode::Variable(_) => {}
+            // Numeric casts can contain arbitrary machine expressions. Walk the
+            // arithmetic so opaque inputs nested inside it keep their written reads.
             KernelTermNode::FloatConvert { .. }
             | KernelTermNode::FloatNegate { .. }
-            | KernelTermNode::FloatBinary { .. } => pending.extend(term.children()),
+            | KernelTermNode::FloatBinary { .. }
+            | KernelTermNode::MachineBinary { .. }
+            | KernelTermNode::MachineUnary { .. }
+            | KernelTermNode::MachineCast { .. } => pending.extend(term.children()),
+            KernelTermNode::MachineIf { arguments } => {
+                if shared_condition_mentions_a_memory_load(&arguments[0]) {
+                    return true;
+                }
+                pending.extend(&arguments[1..]);
+            }
             _ => {
-                if let Some(view) = crate::kernel::FloatOperandView::from_shared(term) {
-                    if term_mentions_a_memory_load(view.old_form().expect("native float atom")) {
+                if let Some(view) = FloatOperandView::from_shared(term) {
+                    if view.old_form().is_none_or(term_mentions_a_memory_load) {
+                        return true;
+                    }
+                } else if let Some(input) = term.written_machine_input() {
+                    if term_mentions_a_memory_load(input) {
                         return true;
                     }
                 } else if operand_mentions_a_memory_load(crate::kernel::MachineOperandView::Shared(
@@ -11607,16 +11622,47 @@ mod float_conversion_load_tests {
             Address::symbolic(Variable(999977)),
             LoadKind::Int32,
         );
-        for source in [read, OldMachineTerm::Variable(Variable(999978))] {
+        for (source, mentions_load) in [
+            (read, true),
+            (OldMachineTerm::Variable(Variable(999978)), false),
+        ] {
+            let expression = OldMachineTerm::add(
+                OldMachineTerm::PureFunctionApplication {
+                    name: "opaque_integer_source".into(),
+                    arguments: vec![source],
+                },
+                OldMachineTerm::constant(1),
+            );
+            for format in [KernelFloatType::Float32, KernelFloatType::Float64] {
+                let input = KernelTermImport::for_exact_field_inputs()
+                    .machine(MachineIntegerType::Int32, &expression);
+                let converted =
+                    KernelTerm::float_convert(format, ProgramType::Int32, input).unwrap();
+                let guard = KernelTerm::float_classify(format, FloatClassification::Nan, converted)
+                    .unwrap();
+                assert_eq!(
+                    shared_condition_mentions_a_memory_load(&guard),
+                    mentions_load
+                );
+                let conditional = KernelTerm::machine_if_shared(
+                    MachineIntegerType::Int32,
+                    [
+                        guard.clone(),
+                        KernelTerm::int32_literal(0),
+                        KernelTerm::int32_literal(1),
+                    ],
+                );
+                let converted =
+                    KernelTerm::float_convert(format, ProgramType::Int32, conditional).unwrap();
+                assert_eq!(
+                    shared_float_mentions_a_memory_load(&converted),
+                    mentions_load
+                );
+                assert!(guard.cached_condition_output().is_none());
+            }
             let native = OldMachineTerm::opaque_conversion(
                 "c_float32_to_int32",
-                OldMachineTerm::opaque_conversion(
-                    "c_int32_to_float32",
-                    OldMachineTerm::PureFunctionApplication {
-                        name: "opaque_integer_source".into(),
-                        arguments: vec![source],
-                    },
-                ),
+                OldMachineTerm::opaque_conversion("c_int32_to_float32", expression),
             );
             let root = crate::kernel::KernelTermImport::default()
                 .machine(MachineIntegerType::Int32, &native);
