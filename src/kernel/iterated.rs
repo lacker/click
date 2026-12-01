@@ -37,18 +37,12 @@ pub(crate) enum IteratedStep {
 
 /// Decides one condition from the fact context: `Some(true)`, `Some(false)`,
 /// or `None` when neither is established.
-fn decide(
-    assumptions: &PureFactContext,
-    condition: impl Into<crate::kernel::StoredConditionTerm>,
-) -> Option<bool> {
+fn decide(assumptions: &PureFactContext, condition: StoredConditionTerm) -> Option<bool> {
     crate::instrumentation::record_deterministic_work(1);
-    assumptions.decide_boolean_operand(condition.into().producer_view())
+    assumptions.decide_boolean_operand(condition.producer_view())
 }
 
-fn proves(
-    assumptions: &PureFactContext,
-    condition: impl Into<crate::kernel::StoredConditionTerm>,
-) -> bool {
+fn proves(assumptions: &PureFactContext, condition: StoredConditionTerm) -> bool {
     decide(assumptions, condition) == Some(true)
 }
 
@@ -63,7 +57,7 @@ fn terms_equal(
         || crate::kernel::assumptions::affine_bitvector_difference_constant(left, right) == Some(0)
         || proves(
             assumptions,
-            OldConditionTerm::Compare { format: MachineIntegerType::Int32, relation: CompareRelation::Equal, left: Box::new(left.clone()), right: Box::new(right.clone()) },
+            StoredConditionTerm::from_written_machine_comparison(MachineIntegerType::Int32, CompareRelation::Equal, [left, right]),
         )
 }
 
@@ -75,12 +69,11 @@ fn terms_distinct(
     left != right
         && decide(
             assumptions,
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::Equal,
-                left: Box::new(left.clone()),
-                right: Box::new(right.clone()),
-            },
+            StoredConditionTerm::from_written_machine_comparison(
+                MachineIntegerType::Int32,
+                CompareRelation::Equal,
+                [left, right],
+            ),
         ) == Some(false)
 }
 
@@ -95,12 +88,11 @@ fn index_in_range(
         StoredConditionTerm::signed_less_equal(iterated.lower().clone(), index.clone()),
     ) && proves(
         assumptions,
-        OldConditionTerm::Compare {
-            format: MachineIntegerType::Int32,
-            relation: CompareRelation::LessThan,
-            left: Box::new(index.clone()),
-            right: Box::new(iterated.upper().clone()),
-        },
+        StoredConditionTerm::from_written_machine_comparison(
+            MachineIntegerType::Int32,
+            CompareRelation::LessThan,
+            [index, iterated.upper()],
+        ),
     )
 }
 
@@ -112,12 +104,11 @@ fn index_out_of_range(
 ) -> bool {
     proves(
         assumptions,
-        OldConditionTerm::Compare {
-            format: MachineIntegerType::Int32,
-            relation: CompareRelation::LessThan,
-            left: Box::new(index.clone()),
-            right: Box::new(iterated.lower().clone()),
-        },
+        StoredConditionTerm::from_written_machine_comparison(
+            MachineIntegerType::Int32,
+            CompareRelation::LessThan,
+            [index, iterated.lower()],
+        ),
     ) || proves(
         assumptions,
         StoredConditionTerm::signed_less_equal(iterated.upper().clone(), index.clone()),
@@ -132,12 +123,11 @@ fn guard_holds_for(
 ) -> Option<bool> {
     let equal = decide(
         assumptions,
-        OldConditionTerm::Compare {
-            format: MachineIntegerType::Int32,
-            relation: CompareRelation::Equal,
-            left: Box::new(cell.clone()),
-            right: Box::new(iterated.guard().value().clone()),
-        },
+        StoredConditionTerm::from_written_machine_comparison(
+            MachineIntegerType::Int32,
+            CompareRelation::Equal,
+            [cell, iterated.guard().value()],
+        ),
     )?;
     Some(equal == iterated.guard().holds_when_equal())
 }
@@ -529,12 +519,11 @@ fn every_guard(
             true,
         ))
         .assume_proposition(Proposition::condition_is(
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::LessThan,
-                left: Box::new(index.clone()),
-                right: Box::new(iterated.upper().clone()),
-            },
+            StoredConditionTerm::from_written_machine_comparison(
+                MachineIntegerType::Int32,
+                CompareRelation::LessThan,
+                [&index, iterated.upper()],
+            ),
             true,
         ));
     let cell = guard_cell_value(state, iterated, &index, &hypotheses)?;
