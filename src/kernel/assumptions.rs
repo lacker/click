@@ -8680,17 +8680,11 @@ impl PureFactContext {
         }
         let retained;
         let comparison = match condition {
-            BooleanOperandView::Native(OldConditionTerm::Compare {
-                format,
-                relation,
-                left,
-                right,
-            }) => Some((*format, *relation, [left.as_ref(), right.as_ref()])),
+            BooleanOperandView::Native(written) => written.written_comparison_operands(),
             BooleanOperandView::Shared(_) => {
                 retained = condition.stored_field();
                 retained.written_comparison_operands()
             }
-            BooleanOperandView::Native(_) => None,
         };
         let matches_written = |field: &StoredConditionTerm| match condition {
             BooleanOperandView::Native(native) => field.matches_written_condition(native),
@@ -9685,7 +9679,8 @@ impl PureFactContext {
                     .comparison_views
                     .get(&observation_comparisons::PropositionKey::new(proposition))
                     .is_some())
-            || matches!(&proposition, condition_source_0 @ Proposition::ConditionIs(_, truth) if matches!(condition_source_0.old_condition(), Some((condition @ OldConditionTerm::Compare { .. }, _)) if (self.observation_comparisons.source(condition, *truth).is_some())))
+            || matches!(proposition, Proposition::ConditionIs(field, truth)
+                if self.observation_comparisons.stored_machine_source(field, *truth).is_some())
     }
 
     pub(super) fn includes(&self, required: &Self) -> bool {

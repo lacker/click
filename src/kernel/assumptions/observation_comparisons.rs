@@ -652,6 +652,19 @@ impl ObservationComparisons {
         })
     }
 
+    pub(super) fn stored_machine_source(
+        &self,
+        condition: &StoredConditionTerm,
+        truth: bool,
+    ) -> Option<&Proposition> {
+        // An empty index never needs the producer's operands.
+        if self.sources.is_empty() {
+            return None;
+        }
+        let (format, relation, operands) = condition.written_comparison_operands()?;
+        self.written_machine_source(format, relation, operands, truth)
+    }
+
     pub(super) fn integer_source(
         &self,
         op: crate::kernel::IntegerComparisonOperator,
