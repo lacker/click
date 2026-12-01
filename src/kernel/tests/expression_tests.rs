@@ -1119,6 +1119,78 @@ fn symbolic_float_conversions_remain_typed_and_float_to_integer_is_guarded() {
 }
 
 #[test]
+fn symbolic_float_cast_bounds_retain_the_operand_and_refute_nan() {
+    use crate::kernel::ComparisonOperator::{GreaterEqual, GreaterThan, LessEqual, LessThan};
+
+    let _session = crate::kernel::VerificationSession::enter();
+    let variable = Variable(994_401);
+    for (format, source, lower, upper) in [
+        (
+            KernelFloatType::Float32,
+            OldMachineTerm::float32_negate(OldMachineTerm::Variable(variable)),
+            0xbf80_0000,
+            0x4f80_0000,
+        ),
+        (
+            KernelFloatType::Float64,
+            OldMachineTerm::float64_negate(OldMachineTerm::Variable(variable)),
+            0xbff0_0000_0000_0000,
+            0x41f0_0000_0000_0000,
+        ),
+    ] {
+        let expression = crate::kernel::program_expression::cast(
+            ProgramExpression::Value(format.value(source)),
+            ProgramType::UInt32,
+        );
+        let facts = PureFactContext::new();
+        let paths = evaluate_program_expression_paths(
+            &ExecutionState::new(),
+            &expression,
+            &facts,
+            &mut ExecutionBudget::default(),
+        )
+        .unwrap();
+        let [path] = paths.as_slice() else {
+            panic!("one cast path")
+        };
+        let [lower_bound, upper_bound] = path.obligations.as_slice() else {
+            panic!("two ordered cast bounds")
+        };
+        for (bound, expected_op, cutoff, opposite_op) in [
+            (lower_bound, GreaterThan, lower, LessEqual),
+            (upper_bound, LessThan, upper, GreaterEqual),
+        ] {
+            let Proposition::ConditionIs(condition, true) = bound.proposition() else {
+                panic!("positive cast bound")
+            };
+            let (actual_format, operator, [left, right]) =
+                condition.operand_view().float_comparison().unwrap();
+            assert_eq!(
+                (actual_format, operator, right.literal_bits()),
+                (format, expected_op, Some(cutoff))
+            );
+            let FloatOperandView::Shared(operand) = left else {
+                panic!("retained cast operand")
+            };
+            assert_eq!(left.negate().unwrap().variable(), Some(variable));
+            let nan = KernelTerm::float_classify(format, FloatClassification::Nan, operand.clone())
+                .unwrap();
+            let opposite = left.evaluated_comparison(opposite_op, right).unwrap();
+            let unordered_or_in_range = facts
+                .clone()
+                .assume_condition_field(StoredConditionTerm::from_root(opposite).unwrap(), false);
+            assert_eq!(bound.known_undefined_behavior(&unordered_or_in_range), None);
+            let nan_facts = unordered_or_in_range
+                .assume_condition_field(StoredConditionTerm::from_root(nan).unwrap(), true);
+            assert_eq!(
+                bound.known_undefined_behavior(&nan_facts),
+                Some(UndefinedBehavior::FloatToIntegerOutOfRange)
+            );
+        }
+    }
+}
+
+#[test]
 fn signed_add_overflow_is_native_undefined_behavior() {
     let state = ExecutionState::new();
     let theorem = prove_program_expression_evaluation(
