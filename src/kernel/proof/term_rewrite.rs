@@ -6621,6 +6621,9 @@ impl<'a> TermRewrite<'a> {
         };
         let left = rewrite(left);
         let right = rewrite(right);
+        if renaming() {
+            return [left, right];
+        }
         let canonical = |value: Pointer| {
             // The value rewrite handles the count. Only the addresses need
             // their offsets canonicalized here.
@@ -6903,6 +6906,12 @@ impl<'a> TermRewrite<'a> {
             ),
             OldConditionTerm::PointerEqual(a, b) => {
                 let [left, right] = self.rewrite_pointer_operands((**a).clone(), (**b).clone());
+                if renaming() {
+                    if self.checked_work_exhausted() {
+                        return StoredConditionTerm::constant(false);
+                    }
+                    return WrittenPointerEquality::Pointer([&left, &right]).stored();
+                }
                 return self.finish_condition(OldConditionTerm::pointer_equal(left, right));
             }
             OldConditionTerm::AddressEqual(a, b) => {
@@ -6971,6 +6980,9 @@ impl<'a> TermRewrite<'a> {
     }
 
     fn reduced_pointer_comparison(&mut self, left: Pointer, right: Pointer) -> KernelTerm {
+        if renaming() {
+            return KernelTerm::pointer_equal_raw([left.into_shared(), right.into_shared()]);
+        }
         match left.equality_kind(&right) {
             PointerEqualityKind::IntegerAddress => {
                 // Equality is filed at Int64 regardless of the word's signedness.

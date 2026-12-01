@@ -87,7 +87,8 @@ pub(in crate::kernel) fn substitute_pointer_boolean_value(
         }
         if let KernelTermNode::PointerEqual(pair) = leaf.node() {
             let [a,b] = pair.arguments();
-            return Ok(KernelTerm::pointer_equal([rewrite.boolean_pointer_value(a).ok_or(())?,rewrite.boolean_pointer_value(b).ok_or(())?]));
+            let pair = [rewrite.boolean_pointer_value(a).ok_or(())?, rewrite.boolean_pointer_value(b).ok_or(())?];
+            return Ok(if renaming() { KernelTerm::pointer_equal_raw(pair) } else { KernelTerm::pointer_equal(pair) });
         }
         if let KernelTermNode::AddressEqual { arguments, .. } = leaf.node() {
             return Ok(KernelTerm::address_equal_raw([
