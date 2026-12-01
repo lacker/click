@@ -1100,6 +1100,15 @@ enum OrderFamilies {
     All,
 }
 
+impl OrderFamilies {
+    fn includes(self, format: MachineIntegerType) -> bool {
+        match self {
+            Self::Word32 => format.format().bits() == 32,
+            Self::All => format.format().bits() <= 64,
+        }
+    }
+}
+
 fn polarity_forms_by(proposition: &Proposition, families: OrderFamilies) -> Vec<Proposition> {
     if let Some((source, value)) = condition_claim(proposition) {
         let view = source.producer_view();
@@ -1124,16 +1133,7 @@ fn polarity_forms_by(proposition: &Proposition, families: OrderFamilies) -> Vec<
         if let Some((format, relation, [left, right])) = source.written_comparison_operands()
             && let Some(operator) = OrderOperator::from_relation(relation)
         {
-            let supports_order_family = match families {
-                OrderFamilies::Word32 => {
-                    matches!(
-                        format,
-                        MachineIntegerType::Int32 | MachineIntegerType::UInt32
-                    )
-                }
-                OrderFamilies::All => format.format().bits() <= 64,
-            };
-            if supports_order_family {
+            if families.includes(format) {
                 return canonical_order(
                     operator,
                     OrderOperands::Machine(format, left, right),
@@ -1449,7 +1449,7 @@ pub(crate) fn condition_polarity_equivalent(left: &Proposition, right: &Proposit
     if !atomic(left) || !atomic(right) {
         return false;
     }
-    if polarity_equivalent_by(left, right, canonical_order_condition) {
+    if polarity_equivalent_by(left, right, OrderFamilies::Word32) {
         return true;
     }
     let left_comparison = crate::kernel::arithmetic_comparison_form(left);
@@ -1457,7 +1457,7 @@ pub(crate) fn condition_polarity_equivalent(left: &Proposition, right: &Proposit
     polarity_equivalent_by(
         left_comparison.as_ref().unwrap_or(left),
         right_comparison.as_ref().unwrap_or(right),
-        canonical_order_condition,
+        OrderFamilies::Word32,
     )
 }
 
@@ -1467,7 +1467,7 @@ pub(crate) fn condition_polarity_equivalent(left: &Proposition, right: &Proposit
 pub(crate) fn order_claim_equivalent(left: &Proposition, right: &Proposition) -> bool {
     shared_orders_match(left, right, false)
         || mirrored_float_claims_match(left, right)
-        || polarity_equivalent_by(left, right, canonical_order_claim)
+        || polarity_equivalent_by(left, right, OrderFamilies::All)
 }
 
 /// Matching shared children certify the same written operands. A separately
@@ -1510,7 +1510,7 @@ fn shared_orders_match(left: &Proposition, right: &Proposition, word32_only: boo
 fn polarity_equivalent_by(
     left: &Proposition,
     right: &Proposition,
-    canonical: fn(&OldConditionTerm, bool) -> Option<CanonicalOrderCondition<'_>>,
+    families: OrderFamilies,
 ) -> bool {
     if left == right {
         return true;
@@ -1539,6 +1539,52 @@ fn polarity_equivalent_by(
         (Some(_), None) | (None, Some(_)) => return false,
         (None, None) => {}
     }
+    if let (SingleCondition::Stored(left), SingleCondition::Stored(right)) =
+        (&left_condition, &right_condition)
+        && let (Some((af, ar, a)), Some((bf, br, b))) = (
+            left.written_comparison_operands(),
+            right.written_comparison_operands(),
+        )
+    {
+        if left_value == right_value && left.matches_written_field(right) {
+            return true;
+        }
+        // Independently lowered calls may have different producer handles but
+        // the same application identity. Only compare calls at the written polarity.
+        if left_value == right_value
+            && (af, ar) == (bf, br)
+            && a.into_iter().zip(b).all(|(a, b)| {
+                a == b
+                    || match (a, b) {
+                        (
+                            OldMachineTerm::ClickFunctionApplication {
+                                name: an,
+                                arguments: aa,
+                            },
+                            OldMachineTerm::ClickFunctionApplication {
+                                name: bn,
+                                arguments: ba,
+                            },
+                        ) if an == bn => {
+                            crate::kernel::SharedPureApplication::intern(an.clone(), aa.clone())
+                                == crate::kernel::SharedPureApplication::intern(
+                                    bn.clone(),
+                                    ba.clone(),
+                                )
+                        }
+                        _ => false,
+                    }
+            })
+        {
+            return true;
+        }
+        return af == bf
+            && families.includes(af)
+            && matches!((OrderOperator::from_relation(ar), OrderOperator::from_relation(br)),
+                (Some(ao), Some(bo)) if
+                    canonical_order(ao, OrderOperands::Machine(af, a[0], a[1]), left_value)
+                    == canonical_order(bo, OrderOperands::Machine(bf, b[0], b[1]), right_value));
+    }
     let (Some(left_condition), Some(right_condition)) =
         (left_condition.try_written(), right_condition.try_written())
     else {
@@ -1547,66 +1593,15 @@ fn polarity_equivalent_by(
     if left_condition == right_condition && left_value == right_value {
         return true;
     }
-    // A call's native reading may retain exact producer handles in numeric
-    // arguments. Re-lowering the same call produces fresh exact handles but
-    // the existing typed application identity still names the same value.
-    // Keep comparison format, direction, polarity and all other syntax exact.
-    if left_value == right_value
-        && let (
-            OldConditionTerm::Compare {
-                format: af,
-                relation: ar,
-                left: al,
-                right: ab,
-            },
-            OldConditionTerm::Compare {
-                format: bf,
-                relation: br,
-                left: bl,
-                right: bb,
-            },
-        ) = (left_condition.as_ref(), right_condition.as_ref())
-        && (af, ar) == (bf, br)
-        && [(al, bl), (ab, bb)].into_iter().all(|(a, b)| {
-            a == b
-                || match (a.as_ref(), b.as_ref()) {
-                    (
-                        OldMachineTerm::ClickFunctionApplication {
-                            name: an,
-                            arguments: aa,
-                        },
-                        OldMachineTerm::ClickFunctionApplication {
-                            name: bn,
-                            arguments: ba,
-                        },
-                    ) if an == bn => {
-                        crate::kernel::SharedPureApplication::intern(an.clone(), aa.clone())
-                            == crate::kernel::SharedPureApplication::intern(bn.clone(), ba.clone())
-                    }
-                    _ => false,
-                }
-        })
-    {
-        return true;
-    }
     // A retained order observation and its native comparison are the same typed
     // claim. Read their syntax identities; never export a shared operand or
     // consult proof facts to recover the native spelling.
-    if retained_comparison_equivalent(
+    retained_comparison_equivalent(
         BooleanOperandView::Native(&left_condition),
         left_value,
         BooleanOperandView::Native(&right_condition),
         right_value,
         false,
-    ) {
-        return true;
-    }
-    matches!(
-        (
-            canonical(&left_condition, left_value),
-            canonical(&right_condition, right_value),
-        ),
-        (Some(left), Some(right)) if left == right
     )
 }
 
