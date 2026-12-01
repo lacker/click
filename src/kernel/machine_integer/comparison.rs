@@ -865,6 +865,7 @@ fn condition_for_operand_views_in(
 
 /// Retain native arithmetic at an explicit checking boundary. This is a
 /// syntax-only reading of the selected comparison, not a lowering policy.
+#[cfg(test)]
 pub(crate) fn retained_arithmetic_comparison(
     condition: &OldConditionTerm,
 ) -> Option<StoredConditionTerm> {

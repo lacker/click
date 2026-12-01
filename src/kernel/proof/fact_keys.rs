@@ -3152,7 +3152,8 @@ fn alpha_condition_view_key<const ALLOW_LOADS: bool>(
         ));
     }
     use crate::kernel::machine_integer::comparison::{
-        comparison_view, structural_comparison_from_integer_operands, written_integer_comparison,
+        ComparisonOperand, machine_comparison_view, structural_comparison_from_integer_operands,
+        written_integer_comparison,
     };
     if let Some((operator, operands)) = written_integer_comparison(operand) {
         if let Some(view) =
@@ -3191,6 +3192,23 @@ fn alpha_condition_view_key<const ALLOW_LOADS: bool>(
             alpha_bitvector_key_with_bindings::<ALLOW_LOADS>(&right, bindings, next_binder)?,
         ));
     }
+    if let Some((format, relation, operands)) = operand.comparison() {
+        let written = operands.map(crate::kernel::MachineOperandView::written_predicate_operand);
+        let view = machine_comparison_view(
+            format,
+            relation,
+            written
+                .each_ref()
+                .map(|word| ComparisonOperand::Written(word)),
+            true,
+        );
+        return alpha_written_comparison_key::<ALLOW_LOADS>(
+            view,
+            alpha_machine_relation(relation),
+            bindings,
+            next_binder,
+        );
+    }
     let field;
     let condition = match operand {
         BooleanOperandView::Shared(root) => {
@@ -3200,16 +3218,6 @@ fn alpha_condition_view_key<const ALLOW_LOADS: bool>(
         }
         BooleanOperandView::Native(written) => written,
     };
-    if let OldConditionTerm::Compare { relation, .. } = condition
-        && let Some(view) = comparison_view(condition, true)
-    {
-        return alpha_written_comparison_key::<ALLOW_LOADS>(
-            view,
-            alpha_machine_relation(*relation),
-            bindings,
-            next_binder,
-        );
-    }
     alpha_work_checkpoint(bindings, 1)?;
     // Keyed at the fact identity: a native 8- or 16-bit comparison and the
     // `int32` comparison of its widenings are one fact.
@@ -5386,6 +5394,7 @@ mod machine_quantifier_identity_tests {
 
     #[test]
     fn quantified_machine_comparisons_share_native_and_integer_identity() {
+        let _session = crate::kernel::VerificationSession::enter();
         for format in [
             MachineIntegerType::Int8,
             MachineIntegerType::UInt8,
@@ -5420,7 +5429,17 @@ mod machine_quantifier_identity_tests {
                             .unwrap()
                             .into();
                     let shared = operator.written(left, right);
-                    let native = crate::kernel::StoredConditionTerm::from(native);
+                    let stored = crate::kernel::StoredConditionTerm::written_machine_comparison(
+                        format,
+                        relation,
+                        [
+                            OldMachineTerm::Variable(Variable(981)),
+                            OldMachineTerm::Variable(Variable(982)),
+                        ]
+                        .each_ref()
+                        .map(crate::kernel::MachineOperandView::Old),
+                    );
+                    let native = crate::kernel::StoredConditionTerm::from_native_input(native);
                     let quantified = |condition, truth| {
                         crate::kernel::quantifiers::test_forall(
                             crate::kernel::BinderName::written("i"),
@@ -5436,6 +5455,11 @@ mod machine_quantifier_identity_tests {
                         ),
                         "{format:?} {relation:?} {truth}"
                     );
+                    assert!(propositions_are_alpha_equal(
+                        &quantified(native.clone(), truth),
+                        &quantified(stored.clone(), truth)
+                    ));
+                    assert!(stored.root().unwrap().cached_condition_output().is_none());
                     assert!(
                         !propositions_are_alpha_equal(
                             &quantified(native, !truth),
