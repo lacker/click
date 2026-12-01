@@ -3,7 +3,7 @@
 // tests" in `docs/internals/testing.md`.
 
 use super::*;
-use crate::kernel::{CompareRelation, OldConditionTerm};
+use crate::kernel::{CompareRelation, MachineOperandView, OldConditionTerm};
 
 const DEPTHS: [u64; 4] = [8, 32, 128, 512];
 
@@ -41,12 +41,6 @@ fn narrow_equation_width_reads_are_root_bounded() {
             for index in 1..depth {
                 side = OldMachineTerm::machine_binary(format, Op::Add, side, var(20_000 + index));
             }
-            let equation = |right| OldConditionTerm::Compare {
-                format: Ty::Int32,
-                relation: CompareRelation::Equal,
-                left: Box::new(side.clone()),
-                right: Box::new(var(right)),
-            };
             let graph = EqualityGraph::default();
             let mut state = graph.state.lock().expect("equality graph");
             state
@@ -56,8 +50,16 @@ fn narrow_equation_width_reads_are_root_bounded() {
             let ((), work) = crate::instrumentation::measure_deterministic_work(|| {
                 // Decided by the condition's truth, then by the sides'
                 // classes (`narrow_equation`).
-                assert!(state.terms.knows_condition(&equation(90_000 + depth), true));
-                assert!(!state.terms.knows_condition(&equation(91_000 + depth), true));
+                let mut knows = |right| {
+                    state.terms.knows_machine_comparison(
+                        Ty::Int32,
+                        CompareRelation::Equal,
+                        [&side, &var(right)].map(MachineOperandView::Old),
+                        true,
+                    )
+                };
+                assert!(knows(90_000 + depth));
+                assert!(!knows(91_000 + depth));
             });
             reads.push(crate::kernel::WIDTH_NODE_READS.with(|reads| reads.get()));
             samples.push(work);

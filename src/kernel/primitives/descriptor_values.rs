@@ -1677,6 +1677,21 @@ impl std::fmt::Debug for StoredConditionTerm {
     }
 }
 impl StoredConditionTerm {
+    /// Compare this borrowed machine query with a stored fact key in index order.
+    pub(in crate::kernel) fn machine_comparison_lookup(
+        format: MachineIntegerType,
+        relation: CompareRelation,
+        [left, right]: [&OldMachineTerm; 2],
+    ) -> impl Fn(&Self) -> std::cmp::Ordering + '_ {
+        let query = ConditionIdentity::comparison(format, relation, left, right);
+        move |stored| {
+            if stored.connective_key().is_some() {
+                return std::cmp::Ordering::Less;
+            }
+            stored.with_atomic_identity(|key| query.cmp(&key))
+        }
+    }
+
     /// The same ordering and hash as the written condition. Address comparisons
     /// already hold the operands that the identity borrows.
     fn with_atomic_identity<R>(&self, read: impl FnOnce(ConditionIdentity<'_>) -> R) -> R {

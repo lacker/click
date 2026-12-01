@@ -346,25 +346,19 @@ impl EqualityGraph {
                         ),
                     )
                 }
-                Input::Int32(left, right) if is_scalar_read(left) || is_scalar_read(right) => Some(
-                    OldConditionTerm::Compare {
-                        format: MachineIntegerType::Int32,
-                        relation: CompareRelation::Equal,
-                        left: Box::new(left.clone()),
-                        right: Box::new(right.clone()),
-                    }
-                    .into(),
-                ),
+                Input::Int32(left, right) if is_scalar_read(left) || is_scalar_read(right) => {
+                    Some(StoredConditionTerm::from_written_machine_comparison(
+                        MachineIntegerType::Int32,
+                        CompareRelation::Equal,
+                        [left, right],
+                    ))
+                }
                 Input::UInt64(left, right) if is_scalar_read(left) || is_scalar_read(right) => {
-                    Some(
-                        OldConditionTerm::Compare {
-                            format: MachineIntegerType::Int64,
-                            relation: CompareRelation::Equal,
-                            left: Box::new(left.clone()),
-                            right: Box::new(right.clone()),
-                        }
-                        .into(),
-                    )
+                    Some(StoredConditionTerm::from_written_machine_comparison(
+                        MachineIntegerType::Int64,
+                        CompareRelation::Equal,
+                        [left, right],
+                    ))
                 }
                 _ => None,
             };
@@ -451,6 +445,39 @@ mod read_trace_tests {
             graph.read_equalities_since(&checkpoint).equalities,
             vec![equality(read, pointer(303_001))]
         );
+    }
+
+    #[test]
+    fn written_read_deltas_keep_the_state_kind_and_wide_equality_spelling() {
+        let _session = crate::kernel::VerificationSession::enter();
+        let memory = crate::kernel::intern_memory(SymbolicMemory::new());
+        let graph = EqualityGraph::default();
+        let checkpoint = graph.read_equality_checkpoint();
+        let point = ProgramPoint::at(&memory);
+        let cell = pointer(305_002);
+        let word = OldMachineTerm::Variable(Variable(305_003));
+        let narrow = OldMachineTerm::read_named(point.clone(), cell.clone(), LoadKind::Int32);
+        let wide = OldMachineTerm::read_named(point, cell, LoadKind::Bits64);
+        {
+            let mut state = graph.state.lock().expect("equality graph");
+            state.remember_input(Input::Int32(narrow.clone(), word.clone()));
+            state.remember_input(Input::UInt64(word.clone(), wide.clone()));
+        }
+        let delta = graph.read_equalities_since(&checkpoint);
+        assert_eq!(delta.equalities.len(), 2);
+        for (fact, (format, expected)) in delta.equalities.iter().zip([
+            (MachineIntegerType::Int32, [&narrow, &word]),
+            (MachineIntegerType::Int64, [&word, &wide]),
+        ]) {
+            let Proposition::ConditionIs(field, true) = fact else {
+                panic!("read equality")
+            };
+            assert_eq!(
+                field.written_comparison_operands(),
+                Some((format, CompareRelation::Equal, expected))
+            );
+            assert!(field.root().unwrap().cached_condition_output().is_none());
+        }
     }
 
     #[test]

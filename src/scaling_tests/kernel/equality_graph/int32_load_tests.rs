@@ -222,7 +222,7 @@ fn zero_index_read_condition_ignores_unrelated_read_predicates() {
 /// the projection back through that history would grow with it.
 #[test]
 fn narrow_read_projection_edge_does_not_walk_memory_history() {
-    use crate::kernel::{CompareRelation, LoadKind, MachineIntegerType, OldConditionTerm};
+    use crate::kernel::{CompareRelation, LoadKind, MachineIntegerType, MachineOperandView};
     for (kind, format, bytes) in [
         (LoadKind::UInt8, MachineIntegerType::UInt8, 1),
         (LoadKind::Int16, MachineIntegerType::Int16, 2),
@@ -246,16 +246,19 @@ fn narrow_read_projection_edge_does_not_walk_memory_history() {
                     memory, &cell, kind, bytes,
                 ))
             };
-            let equal = OldConditionTerm::Compare {
-                format,
-                relation: CompareRelation::Equal,
-                left: Box::new(read(&projected)),
-                right: Box::new(read(&source)),
-            };
+            let words = [read(&projected), read(&source)];
             let graph = EqualityGraph::default();
             let ((), work) = crate::instrumentation::measure_deterministic_work(|| {
                 let mut state = graph.state.lock().expect("equality graph");
-                assert!(state.terms.knows_condition(&equal, true), "{kind:?}");
+                assert!(
+                    state.terms.knows_machine_comparison(
+                        format,
+                        CompareRelation::Equal,
+                        words.each_ref().map(MachineOperandView::Old),
+                        true
+                    ),
+                    "{kind:?}"
+                );
             });
             let first = *baseline.get_or_insert(work);
             assert!(

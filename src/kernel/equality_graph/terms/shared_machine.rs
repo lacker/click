@@ -682,8 +682,8 @@ mod tests {
     }
 
     #[test]
-    fn comparison_nodes_match_legacy_across_formats_and_merges() {
-        use crate::kernel::{CompareRelation as R, MachineOperandView as V, OldConditionTerm};
+    fn comparison_nodes_match_written_operands_across_formats_and_merges() {
+        use crate::kernel::{CompareRelation as R, MachineOperandView as V};
         for format in crate::kernel::machine_integer::FORMATS {
             for relation in [
                 R::Equal,
@@ -704,43 +704,42 @@ mod tests {
                 let mut import = KernelTermImport::default();
                 let shared_left = import.machine(format, &left);
                 let shared_right = import.machine(format, &other);
-                let condition = OldConditionTerm::Compare {
-                    format,
-                    relation,
-                    left: Box::new(left),
-                    right: Box::new(other.clone()),
-                };
+                let written = [&left, &other].map(V::Old);
                 let mut classes = TermClasses::default();
                 let a = classes.machine_comparison_node(
                     format,
                     relation,
                     [V::Shared(&shared_left), V::Shared(&shared_right)],
                 );
-                let b = classes.condition_node(&condition);
+                let b = classes.machine_comparison_node(format, relation, written);
                 assert_eq!(a, b, "{format:?} {relation:?}");
                 for truth in [false, true] {
                     let operands = [V::Shared(&shared_left), V::Shared(&shared_right)];
                     let mut admitted_shared = TermClasses::default();
-                    let mut admitted_legacy = TermClasses::default();
+                    let mut admitted_written = TermClasses::default();
                     assert_eq!(
                         admitted_shared.admit_machine_comparison(format, relation, operands, truth),
                         a.is_some()
                     );
                     assert_eq!(
-                        admitted_legacy.admit_condition(&condition, truth),
+                        admitted_written.admit_machine_comparison(format, relation, written, truth),
                         a.is_some()
                     );
                     assert_eq!(
-                        admitted_shared.knows_condition(&condition, truth),
+                        admitted_shared.knows_machine_comparison(format, relation, written, truth),
                         a.is_some()
                     );
                     assert_eq!(
-                        admitted_legacy.knows_machine_comparison(format, relation, operands, truth),
+                        admitted_written
+                            .knows_machine_comparison(format, relation, operands, truth),
                         a.is_some()
                     );
-                    assert!(!admitted_shared.knows_condition(&condition, !truth));
                     assert!(
-                        !admitted_legacy
+                        !admitted_shared
+                            .knows_machine_comparison(format, relation, written, !truth)
+                    );
+                    assert!(
+                        !admitted_written
                             .knows_machine_comparison(format, relation, operands, !truth)
                     );
                 }

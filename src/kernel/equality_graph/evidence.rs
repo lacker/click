@@ -375,15 +375,12 @@ impl EqualityGraph {
         for format in [MachineIntegerType::Int32, MachineIntegerType::UInt32] {
             for (left, right) in [(term, &literal), (&literal, term)] {
                 crate::instrumentation::record_deterministic_work(1);
-                let condition = OldConditionTerm::Compare {
+                let query = StoredConditionTerm::machine_comparison_lookup(
                     format,
-                    relation: CompareRelation::Equal,
-                    left: Box::new(left.clone()),
-                    right: Box::new(right.clone()),
-                };
-                if self.admitted.scalar_evidence_keys.contains_key(
-                    &crate::kernel::StoredConditionTerm::from_native_input(condition),
-                ) {
+                    CompareRelation::Equal,
+                    [left, right],
+                );
+                if self.admitted.scalar_evidence_keys.get_by(query).is_some() {
                     return Some(value as u32);
                 }
             }

@@ -457,13 +457,10 @@ fn signed_16_and_128_bit_reads_are_the_sign_cast_of_their_unsigned_reads() {
                 let reading = |value| crate::kernel::IntegerTerm::from_machine(to, value).unwrap();
                 terms.are_integer_equal(&reading(left), &reading(right.clone()))
             } else {
-                terms.knows_condition(
-                    &crate::kernel::OldConditionTerm::Compare {
-                        format: to,
-                        relation: crate::kernel::CompareRelation::Equal,
-                        left: Box::new(left),
-                        right: Box::new(right.clone()),
-                    },
+                terms.knows_machine_comparison(
+                    to,
+                    crate::kernel::CompareRelation::Equal,
+                    [&left, right].map(MachineOperandView::Old),
                     true,
                 )
             }
