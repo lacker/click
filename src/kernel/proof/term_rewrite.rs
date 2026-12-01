@@ -4261,7 +4261,14 @@ impl<'a> TermRewrite<'a> {
                             if self.checked_work_exhausted() {
                                 return exhausted_proposition();
                             }
-                            self.reduced_pointer_comparison(left, right)
+                            if renaming() {
+                                KernelTerm::pointer_equal_raw([
+                                    left.into_shared(),
+                                    right.into_shared(),
+                                ])
+                            } else {
+                                self.reduced_pointer_comparison(left, right)
+                            }
                         }
                         PointerEquality::Address(arguments) => {
                             let addresses = arguments.each_ref().map(|address| {
@@ -6360,6 +6367,12 @@ impl<'a> TermRewrite<'a> {
         byte_width: i64,
         wide: Option<bool>,
     ) -> AddressOffset {
+        if renaming() {
+            return match wide {
+                None => AddressOffset::int32_scaled(value, byte_width),
+                Some(unsigned) => AddressOffset::int64_scaled(value, byte_width, unsigned),
+            };
+        }
         let view = value.operand_view();
         // Native input and fixed-size leaves use the existing constant policy.
         let native = view
@@ -6490,7 +6503,9 @@ impl<'a> TermRewrite<'a> {
                 return Err(());
             }
             Ok(match node {
-                KernelAddressOffset::Add([a, b]) if self.resolve_registered_loads => {
+                KernelAddressOffset::Add([a, b])
+                    if self.resolve_registered_loads && !renaming() =>
+                {
                     SharedAddressOffset::add(a, b)
                 }
                 KernelAddressOffset::Add(children) => KernelAddressOffset::Add(children)
@@ -6553,7 +6568,7 @@ impl<'a> TermRewrite<'a> {
             OffsetView::Add(a, b) => {
                 let left = self.offset(a);
                 let right = self.offset(b);
-                if self.resolve_registered_loads {
+                if self.resolve_registered_loads && !renaming() {
                     AddressOffset::add(left, right)
                 } else {
                     AddressOffset::raw_add(left, right)
@@ -6629,6 +6644,10 @@ impl<'a> TermRewrite<'a> {
         };
         let left = rewrite(left);
         let right = rewrite(right);
+        // Closing a binder keeps the offsets as written on both declarations.
+        if renaming() {
+            return [left, right];
+        }
         let canonical = |value: Pointer| {
             // The value rewrite handles the count. Only the addresses need
             // their offsets canonicalized here.
@@ -6834,6 +6853,13 @@ impl<'a> TermRewrite<'a> {
             }
             OldConditionTerm::PointerEqual(a, b) => {
                 let [left, right] = self.rewrite_pointer_operands((**a).clone(), (**b).clone());
+                if renaming() {
+                    return if self.checked_work_exhausted() {
+                        StoredConditionTerm::constant(false)
+                    } else {
+                        WrittenPointerEquality::Pointer([&left, &right]).stored()
+                    };
+                }
                 return self.finish_condition(OldConditionTerm::pointer_equal(left, right));
             }
             OldConditionTerm::AddressEqual(a, b) => {
