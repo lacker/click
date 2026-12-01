@@ -1717,6 +1717,9 @@ impl StoredConditionTerm {
         if let Some(written) = root.cached_condition_output() {
             return read(written.identity());
         }
+        if let Some((operator, operands)) = root.cached_predicate_operands() {
+            return read(ConditionIdentity::machine_predicate(operator, operands));
+        }
         match root.node() {
             KernelTermNode::BoolLiteral(value) => read(ConditionIdentity::Constant(*value)),
             KernelTermNode::Variable(variable) => read(ConditionIdentity::Variable(variable)),
@@ -1747,11 +1750,6 @@ impl StoredConditionTerm {
                 relation,
                 arguments,
             } => {
-                if let Some((_, [left, right])) = root.cached_predicate_operands() {
-                    return read(ConditionIdentity::comparison(
-                        *format, *relation, left, right,
-                    ));
-                }
                 let [left, right] = arguments.each_ref().map(written_predicate_operand);
                 read(ConditionIdentity::comparison(
                     *format, *relation, &left, &right,

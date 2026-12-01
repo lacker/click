@@ -147,6 +147,11 @@ impl<'a> BooleanOperandView<'a> {
     where
         'a: 'b,
     {
+        if let Self::Shared(root) = self
+            && let Some((operator, operands)) = root.cached_predicate_operands()
+        {
+            return ConditionIdentity::machine_predicate(operator, operands);
+        }
         match self {
             Self::Native(value) => value.identity(),
             Self::Shared(root) => match root.node() {
