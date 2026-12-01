@@ -1865,13 +1865,9 @@ impl PureFactContext {
         {
             return self.decide_citing(&pointer_condition, used);
         }
-        let condition = OldConditionTerm::Compare {
-            format: MachineIntegerType::Int64,
-            relation: CompareRelation::Equal,
-            left: Box::new(left.clone()),
-            right: Box::new(right.clone()),
-        };
-        if let Some((pointer, alignment)) = condition.as_pointer_alignment() {
+        if let Some((pointer, alignment)) =
+            crate::kernel::primitives::word64_alignment([left, right].map(MachineOperandView::Old))
+        {
             let (aligned, premise) =
                 self.pointer_alignment_certificate_decision(pointer, alignment)?;
             if let Some(premise) = premise {

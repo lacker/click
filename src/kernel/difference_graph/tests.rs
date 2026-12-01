@@ -963,6 +963,18 @@ fn a_load_spelled_as_itself_reads_facts_about_its_load_variable() {
     let named = crate::kernel::eval::canonical_term(&load);
     assert_ne!(named, load, "the load takes a load variable");
     let context = PureFactContext::new().assume_condition_field(le(&constant(0), &named), true);
+    for (relation, sides, expected) in [
+        (CompareRelation::LessEqual, [&constant(0), &load], true),
+        (CompareRelation::LessThan, [&load, &constant(0)], false),
+    ] {
+        let field = StoredConditionTerm::written_machine_comparison_with_raw_reads(
+            MachineIntegerType::Int32,
+            relation,
+            sides.map(crate::kernel::MachineOperandView::Old),
+        );
+        assert_eq!(context.stored_difference_decision(&field), Some(expected));
+        assert!(field.root().unwrap().cached_condition_output().is_none());
+    }
     assert_eq!(
         context.difference_decision(le(&constant(0), &load).old_form(), &[]),
         Some(true)

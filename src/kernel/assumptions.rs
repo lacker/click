@@ -7474,20 +7474,12 @@ impl PureFactContext {
     ) -> Option<bool> {
         self.fast_leaf_decision_with_graph(condition, graph)
             .or_else(|| {
-                // A 64-bit word equality may relate tagged addresses
-                // (`address(p) + tag`): the pointer-tag rules decide it, asking
-                // only these fast decisions at their leaves.
-                let OldConditionTerm::Compare {
-                    format: MachineIntegerType::Int64,
-                    relation: CompareRelation::Equal,
-                    left,
-                    right,
-                } = condition
+                let (BitvectorComparisonOp::Compare(format, relation), left, right) =
+                    condition.as_bitvector_comparison()?
                 else {
                     return None;
                 };
-                let mut used = crate::kernel::eval::pointer_tags::UsedFacts::fast_only();
-                self.decide_pointer_word_equality_citing(left, right, &mut used)
+                self.tagged_comparison_decision(format, relation, [left, right])
             })
     }
 
@@ -7498,6 +7490,13 @@ impl PureFactContext {
         let view = condition.producer_view();
         if view.overflow().is_some() {
             return self.fast_overflow_decision(view);
+        }
+        if let Some((format, relation, operands)) = condition.written_comparison_operands() {
+            return self
+                .fast_machine_comparison(format, relation, operands, || {
+                    Cow::Borrowed(self.condition_difference_graph())
+                })
+                .or_else(|| self.tagged_comparison_decision(format, relation, operands));
         }
         self.difference_decision(condition.try_old_form()?, &[])
     }
@@ -7545,26 +7544,10 @@ impl PureFactContext {
         {
             return Some(true);
         }
-        // Object-class annotations do not change numeric addresses. The
-        // typed numeric graph shares those spellings, including disequality.
-        if let OldConditionTerm::Compare {
-            format: MachineIntegerType::Int64,
-            relation: CompareRelation::Equal,
-            left,
-            right,
-        } = condition
-            && left.address_pointer().is_some()
-            && right.address_pointer().is_some()
+        if let Some((BitvectorComparisonOp::Compare(format, relation), left, right)) =
+            condition.as_bitvector_comparison()
         {
-            if self.equality_graph.are_uint64_equal(left, right) {
-                return Some(true);
-            }
-            if self.equality_graph.knows_condition(condition, false) {
-                return Some(false);
-            }
-            if self.addresses_separated_by_class(condition) {
-                return Some(false);
-            }
+            return self.fast_machine_comparison(format, relation, [left, right], graph);
         }
         let graph = graph();
         let written = BooleanOperandView::Native(condition);
@@ -7583,6 +7566,56 @@ impl PureFactContext {
                 }
                 _ => None,
             })
+    }
+
+    fn fast_machine_comparison<'a>(
+        &self,
+        format: MachineIntegerType,
+        relation: CompareRelation,
+        operands: [&OldMachineTerm; 2],
+        graph: impl FnOnce() -> Cow<'a, DifferenceGraph>,
+    ) -> Option<bool> {
+        let [left, right] = operands;
+        if format == MachineIntegerType::Int64
+            && relation == CompareRelation::Equal
+            && left.address_pointer().is_some()
+            && right.address_pointer().is_some()
+        {
+            if self.equality_graph.are_uint64_equal(left, right) {
+                return Some(true);
+            }
+            if self
+                .equality_graph
+                .knows_written_machine_comparison(format, relation, operands, false)
+                || self.numeric_addresses_separated(format, relation, operands)
+            {
+                return Some(false);
+            }
+        }
+        let graph = graph();
+        graph
+            .decide_written_comparison(format, relation, operands)
+            .or_else(|| {
+                let canonical = operands.map(crate::kernel::eval::canonical_term);
+                if canonical.each_ref() == operands {
+                    return None;
+                }
+                graph.decide_written_comparison(format, relation, canonical.each_ref())
+            })
+    }
+
+    /// Pointer-tag rules may call the fast leaf decision on subgoals.
+    fn tagged_comparison_decision(
+        &self,
+        format: MachineIntegerType,
+        relation: CompareRelation,
+        [left, right]: [&OldMachineTerm; 2],
+    ) -> Option<bool> {
+        if format != MachineIntegerType::Int64 || relation != CompareRelation::Equal {
+            return None;
+        }
+        let mut used = crate::kernel::eval::pointer_tags::UsedFacts::fast_only();
+        self.decide_pointer_word_equality_citing(left, right, &mut used)
     }
 
     pub(in crate::kernel) fn fast_overflow_decision(
@@ -14898,6 +14931,7 @@ mod shared_load_atom_comparison_tests {
             assert!(known);
             assert!(sources.contains(&separation));
             assert!(!context.knows_condition_or_stated_separation(&claim, true));
+            assert_eq!(context.stored_difference_decision(&claim), Some(false));
             assert!(claim.root().unwrap().cached_condition_output().is_none());
         }
     }
