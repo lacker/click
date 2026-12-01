@@ -2551,7 +2551,7 @@ fn interface_assertion_requires_an_available_proof_not_derivability() {
 
 #[test]
 fn interface_load_definition_rejects_wrong_variable_address_and_state() {
-    use crate::kernel::{Address, OldConditionTerm, SymbolicMemory};
+    use crate::kernel::{Address, StoredConditionTerm, SymbolicMemory};
     let memory = crate::kernel::intern_memory(SymbolicMemory::new());
     let pointer = Address::new("interface_definition".into(), AddressOffset::constant(0));
     let variable = crate::kernel::eval::load_variable_for_cell(
@@ -2561,16 +2561,18 @@ fn interface_load_definition_rejects_wrong_variable_address_and_state() {
     );
     let equation = |variable, memory, pointer| {
         Proposition::condition_is(
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::Equal,
-                left: Box::new(OldMachineTerm::Variable(variable)),
-                right: Box::new(OldMachineTerm::read_named(
-                    memory,
-                    Box::new(pointer),
-                    crate::kernel::LoadKind::Int32,
-                )),
-            },
+            StoredConditionTerm::from_written_machine_comparison(
+                MachineIntegerType::Int32,
+                CompareRelation::Equal,
+                [
+                    &OldMachineTerm::Variable(variable),
+                    &OldMachineTerm::read_named(
+                        memory,
+                        Box::new(pointer),
+                        crate::kernel::LoadKind::Int32,
+                    ),
+                ],
+            ),
             true,
         )
     };
