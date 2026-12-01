@@ -552,37 +552,7 @@ fn is_pointer_relation(p: &Proposition) -> bool {
                 | OldConditionTerm::AddressOffsetEqual(_, _), _))))
 }
 fn is_signed_scalar_bound(p: &Proposition) -> bool {
-    let Some((
-        OldConditionTerm::Compare {
-            format: MachineIntegerType::Int32,
-            relation: CompareRelation::LessThan,
-            left: _,
-            right: _,
-        }
-        | OldConditionTerm::Compare {
-            format: MachineIntegerType::Int32,
-            relation: CompareRelation::LessEqual,
-            left: _,
-            right: _,
-        }
-        | OldConditionTerm::Compare {
-            format: MachineIntegerType::Int32,
-            relation: CompareRelation::GreaterThan,
-            left: _,
-            right: _,
-        }
-        | OldConditionTerm::Compare {
-            format: MachineIntegerType::Int32,
-            relation: CompareRelation::GreaterEqual,
-            left: _,
-            right: _,
-        },
-        true,
-    )) = p.old_condition()
-    else {
-        return false;
-    };
-    true
+    matches!(p.machine_comparison_kind(), Some((MachineIntegerType::Int32, relation, true)) if relation != CompareRelation::Equal)
 }
 /// A scalar bound a pointer translation may cite.
 fn is_pointer_translation_bound(p: &Proposition) -> bool {
@@ -590,30 +560,7 @@ fn is_pointer_translation_bound(p: &Proposition) -> bool {
 }
 /// An unsigned 64-bit order, which bounds a `uint64` index.
 fn is_unsigned64_bound(p: &Proposition) -> bool {
-    matches!(&p, condition_source_0 @ Proposition::ConditionIs(
-            _,
-            true,
-        ) if matches!(condition_source_0.old_condition(), Some((OldConditionTerm::Compare {
-                format: MachineIntegerType::UInt64,
-                relation: CompareRelation::LessThan,
-                left: _,
-                right: _
-            } | OldConditionTerm::Compare {
-                format: MachineIntegerType::UInt64,
-                relation: CompareRelation::LessEqual,
-                left: _,
-                right: _
-            } | OldConditionTerm::Compare {
-                format: MachineIntegerType::UInt64,
-                relation: CompareRelation::GreaterThan,
-                left: _,
-                right: _
-            } | OldConditionTerm::Compare {
-                format: MachineIntegerType::UInt64,
-                relation: CompareRelation::GreaterEqual,
-                left: _,
-                right: _
-            }, _))))
+    matches!(p.machine_comparison_kind(), Some((MachineIntegerType::UInt64, relation, true)) if relation != CompareRelation::Equal)
 }
 fn is_bitvector64_equality(p: &Proposition) -> bool {
     word_comparison_truth(p) == Some(true)
@@ -697,46 +644,25 @@ fn charge_proposition(proposition: &Proposition) -> bool {
     let Proposition::ConditionIs(condition, _) = proposition else {
         return true;
     };
+    if let Some((format, relation, _)) = proposition.machine_comparison_kind() {
+        if format == MachineIntegerType::Int32
+            || matches!(
+                format,
+                MachineIntegerType::UInt32 | MachineIntegerType::Int64
+            ) && relation == CompareRelation::Equal
+        {
+            return condition
+                .written_comparison_operands()
+                .is_some_and(|(_, _, [left, right])| {
+                    bounded_term_work(left) && bounded_term_work(right)
+                });
+        }
+        return true;
+    }
     let Some(written) = condition.try_old_form() else {
         return true;
     };
     match written {
-        OldConditionTerm::Compare {
-            format: MachineIntegerType::Int32 | MachineIntegerType::UInt32,
-            relation: CompareRelation::Equal,
-            left,
-            right,
-        }
-        | OldConditionTerm::Compare {
-            format: MachineIntegerType::Int64,
-            relation: CompareRelation::Equal,
-            left,
-            right,
-        }
-        | OldConditionTerm::Compare {
-            format: MachineIntegerType::Int32,
-            relation: CompareRelation::LessThan,
-            left,
-            right,
-        }
-        | OldConditionTerm::Compare {
-            format: MachineIntegerType::Int32,
-            relation: CompareRelation::LessEqual,
-            left,
-            right,
-        }
-        | OldConditionTerm::Compare {
-            format: MachineIntegerType::Int32,
-            relation: CompareRelation::GreaterThan,
-            left,
-            right,
-        }
-        | OldConditionTerm::Compare {
-            format: MachineIntegerType::Int32,
-            relation: CompareRelation::GreaterEqual,
-            left,
-            right,
-        } => bounded_term_work(left) && bounded_term_work(right),
         OldConditionTerm::AddressOffsetEqual(left, right) => {
             bounded_offset_work(left) && bounded_offset_work(right)
         }

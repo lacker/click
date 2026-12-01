@@ -2527,7 +2527,7 @@ pub(super) fn plan_recorded_int32_equal_one_predecessor(
             StoredConditionTerm::written_machine_comparison(
                 MachineIntegerType::Int32,
                 CompareRelation::Equal,
-                [step.source(), step.target()].map(MachineOperandView::Old),
+                [step.source_view(), step.target_view()],
             ),
             true,
         );
@@ -2569,7 +2569,7 @@ pub(super) fn plan_recorded_int32_equal_one_predecessor_is_zero(
             StoredConditionTerm::written_machine_comparison(
                 MachineIntegerType::Int32,
                 CompareRelation::Equal,
-                [step.source(), step.target()].map(MachineOperandView::Old),
+                [step.source_view(), step.target_view()],
             ),
             true,
         );
@@ -2757,7 +2757,7 @@ pub(super) fn plan_recorded_bitvector_equality_path(
             StoredConditionTerm::written_machine_comparison(
                 MachineIntegerType::Int32,
                 CompareRelation::Equal,
-                [step.source(), step.target()].map(MachineOperandView::Old),
+                [step.source_view(), step.target_view()],
             ),
             true,
         );
@@ -2854,7 +2854,7 @@ pub(super) fn plan_recorded_load_address_congruence(
                 StoredConditionTerm::written_machine_comparison(
                     MachineIntegerType::Int32,
                     CompareRelation::Equal,
-                    [step.source(), step.target()].map(MachineOperandView::Old),
+                    [step.source_view(), step.target_view()],
                 ),
                 true,
             );
