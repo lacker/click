@@ -374,7 +374,7 @@ impl RetainedIntegerKey {
                 name: name.clone(),
                 arguments: self.arguments(arguments, bindings, next_binder)?,
             },
-            Node::BoolOverflow { .. } => {
+            Node::BoolCompare { .. } | Node::BoolOverflow { .. } => {
                 return alpha_condition_view_key::<false>(
                     crate::kernel::BooleanOperandView::Shared(condition),
                     bindings,
