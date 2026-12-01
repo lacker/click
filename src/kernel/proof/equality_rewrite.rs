@@ -263,6 +263,19 @@ pub(crate) fn reverse_equality(equality: &Proposition) -> Option<Proposition> {
             return Some(Proposition::condition_is(pair.mirrored(), true));
         }
         let view = condition.producer_view();
+        if let Some((format, CompareRelation::Equal, [a, b])) = view.comparison() {
+            if format.format().bits() > 32 && format != MachineIntegerType::Int64 {
+                return None;
+            }
+            return Some(Proposition::condition_is(
+                StoredConditionTerm::written_machine_comparison_with_raw_reads(
+                    format,
+                    CompareRelation::Equal,
+                    [b, a],
+                ),
+                true,
+            ));
+        }
         if view.is_bool_value_form() {
             return match view {
                 crate::kernel::BooleanOperandView::Shared(root) => {
@@ -287,75 +300,13 @@ pub(crate) fn reverse_equality(equality: &Proposition) -> Option<Proposition> {
             true,
         ));
     }
-    let reversed = match equality {
-        Proposition::Equal(Term::Algebraic(a), Term::Algebraic(b)) => {
-            return Some(Proposition::Equal(
-                Term::Algebraic(b.clone()),
-                Term::Algebraic(a.clone()),
-            ));
-        }
-        condition_source_0 @ Proposition::ConditionIs(_, true)
-            if let Some((
-                OldConditionTerm::Compare {
-                    format: format @ (MachineIntegerType::Int32 | MachineIntegerType::UInt32),
-                    relation: CompareRelation::Equal,
-                    left: a,
-                    right: b,
-                },
-                _,
-            )) = condition_source_0.old_condition() =>
-        {
-            OldConditionTerm::Compare {
-                format: *format,
-                relation: CompareRelation::Equal,
-                left: b.clone(),
-                right: a.clone(),
-            }
-        }
-        // A native 8- or 16-bit equality reverses at its own format.
-        condition_source_0 @ Proposition::ConditionIs(_, true)
-            if let Some((
-                OldConditionTerm::Compare {
-                    format:
-                        format @ (MachineIntegerType::Int8
-                        | MachineIntegerType::UInt8
-                        | MachineIntegerType::Int16
-                        | MachineIntegerType::UInt16),
-                    relation: CompareRelation::Equal,
-                    left: a,
-                    right: b,
-                },
-                _,
-            )) = condition_source_0.old_condition() =>
-        {
-            OldConditionTerm::Compare {
-                format: *format,
-                relation: CompareRelation::Equal,
-                left: b.clone(),
-                right: a.clone(),
-            }
-        }
-        condition_source_0 @ Proposition::ConditionIs(_, true)
-            if let Some((
-                OldConditionTerm::Compare {
-                    format: MachineIntegerType::Int64,
-                    relation: CompareRelation::Equal,
-                    left: a,
-                    right: b,
-                },
-                _,
-            )) = condition_source_0.old_condition() =>
-        {
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int64,
-                relation: CompareRelation::Equal,
-                left: b.clone(),
-                right: a.clone(),
-            }
-        }
-        _ => return None,
-    };
-    Some(Proposition::condition_is(reversed, true))
+    if let Proposition::Equal(Term::Algebraic(a), Term::Algebraic(b)) = equality {
+        return Some(Proposition::Equal(
+            Term::Algebraic(b.clone()),
+            Term::Algebraic(a.clone()),
+        ));
+    }
+    None
 }
 
 // Equality substitution cares about lexical variables, not the contents of
@@ -820,32 +771,16 @@ fn equality_is_vacuous(equality: &Proposition) -> bool {
     }
     match equality {
         Proposition::Equal(Term::Algebraic(left), Term::Algebraic(right)) => left == right,
-        // σ(x) == x is x == x under rule K6: the same bits.
-        condition_source_0 @ Proposition::ConditionIs(_, true)
-            if let Some((
-                OldConditionTerm::Compare {
-                    format: MachineIntegerType::Int32 | MachineIntegerType::UInt32,
-                    relation: CompareRelation::Equal,
-                    left,
-                    right,
-                },
-                _,
-            )) = condition_source_0.old_condition() =>
+        _ if let Some((format, CompareRelation::Equal, [left, right], true)) =
+            equality.written_machine_comparison() =>
         {
-            left == right || left.is_sign_cast32_of(right)
-        }
-        condition_source_0 @ Proposition::ConditionIs(_, true)
-            if let Some((
-                OldConditionTerm::Compare {
-                    format: MachineIntegerType::Int64,
-                    relation: CompareRelation::Equal,
-                    left,
-                    right,
-                },
-                _,
-            )) = condition_source_0.old_condition() =>
-        {
-            left == right
+            match format {
+                MachineIntegerType::Int32 | MachineIntegerType::UInt32 => {
+                    left == right || left.is_sign_cast32_of(right)
+                }
+                MachineIntegerType::Int64 => left == right,
+                _ => false,
+            }
         }
         _ => false,
     }
@@ -1515,20 +1450,11 @@ fn rewrite_atomic_proposition_by_exact_equality(
         && (condition.operand_view().pointer_addresses().is_some()
             || condition.operand_view().pointer_values().is_some())
         && let Some((
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32 | MachineIntegerType::UInt32,
-                relation: CompareRelation::Equal,
-                left,
-                right,
-            }
-            | OldConditionTerm::Compare {
-                format: MachineIntegerType::Int64,
-                relation: CompareRelation::Equal,
-                left,
-                right,
-            },
+            MachineIntegerType::Int32 | MachineIntegerType::UInt32 | MachineIntegerType::Int64,
+            CompareRelation::Equal,
+            [left, right],
             true,
-        )) = (equality).old_condition()
+        )) = equality.written_machine_comparison()
     {
         let mut rewrite = super::term_rewrite::TermRewrite::for_bits(left, right);
         let rewritten = rewrite.proposition(goal);
@@ -3594,6 +3520,35 @@ mod tests {
                 assert!(!goal.has_cached_native_argument());
                 assert!(!expected.has_cached_native_argument());
             }
+        }
+    }
+
+    #[test]
+    fn reversing_stored_equalities_preserves_the_written_width_and_operand_order() {
+        let _session = VerificationSession::enter();
+        use MachineIntegerType::*;
+        for format in [
+            Int8, UInt8, Int16, UInt16, Int32, UInt32, Int64, UInt64, Int128, UInt128,
+        ] {
+            let words = [Variable(982861), Variable(982862)]
+                .map(|v| KernelTerm::variable(KernelType::Program(format.program_type()), v));
+            let root =
+                KernelTerm::boolean_comparison_raw(format, CompareRelation::Equal, words.clone());
+            let field = StoredConditionTerm::from_root(root.clone()).unwrap();
+            assert!(reverse_equality(&Proposition::condition_is(field.clone(), false)).is_none());
+            let reverse = reverse_equality(&Proposition::condition_is(field, true));
+            if format.format().bits() <= 32 || format == Int64 {
+                let [a, b] = words;
+                let expected =
+                    KernelTerm::boolean_comparison_raw(format, CompareRelation::Equal, [b, a]);
+                let Some(Proposition::ConditionIs(result, true)) = reverse else {
+                    panic!("missing reverse at {format:?}");
+                };
+                assert_eq!(result.root(), Some(&expected));
+            } else {
+                assert!(reverse.is_none());
+            }
+            assert!(root.cached_condition_output().is_none());
         }
     }
 
