@@ -1477,7 +1477,7 @@ fn a_store_wider_than_an_element_is_refused_by_bytes_not_by_index() {
 
     // An inequality the facts already state is not offered again: stating it
     // a second time cannot change what this check concludes.
-    use crate::kernel::{OldConditionTerm, OldMachineTerm, Proposition, Variable};
+    use crate::kernel::{OldMachineTerm, Proposition, Variable};
     let i = OldMachineTerm::Variable(Variable(1));
     let j = OldMachineTerm::Variable(Variable(2));
     let differ = Proposition::condition_is(
@@ -3549,8 +3549,8 @@ fn native_view_solve_distinguishes_a_rejected_kernel_query() {
 fn pending_call_obligations_use_shared_goal_printer_and_state_legend() {
     let _typed = crate::surface::proof_diagnostics::render::TypedNotationScope::enter();
     use crate::kernel::{
-        Address, AddressOffset, OldConditionTerm, OldMachineTerm, ProofObligation, Proposition,
-        RuntimeError, SymbolicMemory,
+        Address, AddressOffset, OldMachineTerm, ProofObligation, Proposition, RuntimeError,
+        SymbolicMemory,
     };
     use crate::surface::proof_diagnostics::render::{
         MemoryStateLabels, render_proposition_labeled,

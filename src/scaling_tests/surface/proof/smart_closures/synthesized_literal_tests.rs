@@ -4,6 +4,7 @@
 
 use super::*;
 use crate::kernel::{CompareRelation, MachineIntegerType};
+use crate::surface::tests::raw_machine_comparison;
 
 #[test]
 fn speculative_solve_premise_spelling_declines_large_components_without_rendering() {
@@ -19,12 +20,12 @@ fn speculative_solve_premise_spelling_declines_large_components_without_renderin
         0,
         &[],
         Proposition::condition_is(
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::Equal,
-                left: Box::new(OldMachineTerm::constant(0)),
-                right: Box::new(OldMachineTerm::constant(0)),
-            },
+            raw_machine_comparison(
+                MachineIntegerType::Int32,
+                CompareRelation::Equal,
+                &OldMachineTerm::constant(0),
+                &OldMachineTerm::constant(0),
+            ),
             true,
         ),
         ParameterBinding::new(function.parameters(), &[]),
@@ -40,12 +41,12 @@ fn speculative_solve_premise_spelling_declines_large_components_without_renderin
         let premises = (0..size)
             .map(|index| {
                 Proposition::condition_is(
-                    OldConditionTerm::Compare {
-                        format: MachineIntegerType::Int32,
-                        relation: CompareRelation::Equal,
-                        left: Box::new(OldMachineTerm::Variable(Variable(8_179_000 + index))),
-                        right: Box::new(OldMachineTerm::constant(0)),
-                    },
+                    raw_machine_comparison(
+                        MachineIntegerType::Int32,
+                        CompareRelation::Equal,
+                        &OldMachineTerm::Variable(Variable(8_179_000 + index)),
+                        &OldMachineTerm::constant(0),
+                    ),
                     true,
                 )
             })

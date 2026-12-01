@@ -4,6 +4,7 @@
 use super::*;
 use crate::kernel::{CompareRelation, MachineIntegerType};
 use crate::surface::proof::pure_theorems::PureTheoremContext;
+use crate::surface::tests::raw_machine_comparison;
 
 #[test]
 #[cfg(not(feature = "fast-gate"))]
@@ -17,12 +18,12 @@ fn failed_integer_bridge_does_not_construct_unused_facts() {
         let mut surfaces = SurfacePropositionMap::default();
         for index in 0..size {
             let fact = Proposition::condition_is(
-                OldConditionTerm::Compare {
-                    format: MachineIntegerType::Int32,
-                    relation: CompareRelation::LessThan,
-                    left: Box::new(value.clone()),
-                    right: Box::new((100 + index).into()),
-                },
+                raw_machine_comparison(
+                    MachineIntegerType::Int32,
+                    CompareRelation::LessThan,
+                    &value,
+                    &(100 + index).into(),
+                ),
                 true,
             );
             let surface = relate(
@@ -139,12 +140,7 @@ fn disequality_refutation_work_ignores_unrelated_facts() {
             |name: &str| SyntaxTerm::ProgramExpression(ProgramExpression::Variable(name.into()));
         let mut surfaces = SurfacePropositionMap::default();
         let order = Proposition::condition_is(
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::LessThan,
-                left: Box::new(k.clone()),
-                right: Box::new(j.clone()),
-            },
+            raw_machine_comparison(MachineIntegerType::Int32, CompareRelation::LessThan, &k, &j),
             true,
         );
         surfaces
@@ -155,12 +151,12 @@ fn disequality_refutation_work_ignores_unrelated_facts() {
         // never reads.
         for index in 0..size {
             let fact = Proposition::condition_is(
-                OldConditionTerm::Compare {
-                    format: MachineIntegerType::Int32,
-                    relation: CompareRelation::LessThan,
-                    left: Box::new(y.clone()),
-                    right: Box::new((100 + index).into()),
-                },
+                raw_machine_comparison(
+                    MachineIntegerType::Int32,
+                    CompareRelation::LessThan,
+                    &y,
+                    &(100 + index).into(),
+                ),
                 true,
             );
             let surface = relate(
@@ -313,15 +309,13 @@ fn rewrite_history_keys_share_call_carriers_and_keep_state_authority() {
                 root = KernelTermImport::default().machine_call(format, &application);
             }
             Proposition::condition_is(
-                OldConditionTerm::Compare {
+                raw_machine_comparison(
                     format,
-                    relation: CompareRelation::Equal,
-                    left: Box::new(root.machine_conversion_leaf().unwrap().clone()),
-                    right: Box::new(
-                        crate::kernel::machine_integer::range::constant_word(format, &0.into())
-                            .unwrap(),
-                    ),
-                },
+                    CompareRelation::Equal,
+                    &root.machine_conversion_leaf().unwrap(),
+                    &crate::kernel::machine_integer::range::constant_word(format, &0.into())
+                        .unwrap(),
+                ),
                 true,
             )
         };

@@ -4,6 +4,7 @@
 
 use super::*;
 use crate::kernel::{CompareRelation, MachineIntegerType};
+use crate::surface::tests::raw_machine_comparison;
 
 #[test]
 fn integer_symbolic_aliases_keep_simple_verification_bounded() {
@@ -191,18 +192,18 @@ fn qualified_storage_source_index_preserves_forks_and_scales() {
             right: current_int(index),
         };
         let kernel = Proposition::condition_is(
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int64,
-                relation: CompareRelation::Equal,
-                left: Box::new(OldMachineTerm::read_named(
+            raw_machine_comparison(
+                MachineIntegerType::Int64,
+                CompareRelation::Equal,
+                &OldMachineTerm::read_named(
                     crate::kernel::ProgramPoint::at(
                         &(crate::kernel::intern_memory(SymbolicMemory::new())),
                     ),
                     Box::new(pointer.clone()),
                     crate::kernel::LoadKind::Int32,
-                )),
-                right: Box::new(OldMachineTerm::uint64_constant(u64::from(index))),
-            },
+                ),
+                &OldMachineTerm::uint64_constant(u64::from(index)),
+            ),
             true,
         );
         (pointer, expression, surface, kernel)
