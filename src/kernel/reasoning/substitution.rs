@@ -1942,61 +1942,87 @@ mod resource_frame_substitution_tests {
 
     #[test]
     fn thin_pointer_domain_binder_rename_keeps_written_pair() {
-        let _session = crate::kernel::VerificationSession::enter();
-        let from = Variable(991116);
-        let local = |name: &str, ty| {
-            let id = LocalBindingId::new(
-                LocalFunctionId::new(None, "thin_domain_binder".into()),
-                false,
-                0,
-                Some(name.into()),
-            );
-            id.initialize_program_type(ty);
-            Pointer::new(
-                Address::new(
-                    AddressBase::AutomaticLocal {
-                        binding: id,
-                        instance: LocalStorageInstance::Implicit,
-                    },
-                    AddressOffset::constant(0),
-                ),
-                ProgramType::Int32Pointer,
-            )
-            .with_provenance(Address::symbolic(from))
-        };
         let declarations = [("a", ProgramType::Int32), ("b", ProgramType::Int64)];
         for order in [declarations, [declarations[1], declarations[0]]] {
-            let values = order.map(|(name, ty)| local(name, ty));
-            let written =
-                crate::kernel::WrittenPointerEquality::Pointer(values.each_ref()).stored();
-            let body = Proposition::condition_is(written, true);
-            let renamed = crate::kernel::quantifiers::close_forall(
-                BinderName::written("p"),
-                from,
-                Sort::ProgramPointer(ProgramType::Int32Pointer),
-                &body,
-            )
-            .unwrap();
-            let Proposition::ForAll { var, body, .. } = renamed else {
-                panic!("expected binder")
-            };
-            let Proposition::ConditionIs(condition, true) = body.as_ref() else {
-                panic!("expected condition")
-            };
-            let Some(crate::kernel::PointerEquality::Pointer(pair)) = condition.pointer_equality()
-            else {
-                panic!("pointer-base pass reduced the written pair: {condition:?}");
-            };
-            for (value, (name, ty)) in pair.iter().zip(order) {
-                let pointer = value.export().unwrap();
-                assert_eq!(pointer.provenance(), &Address::symbolic(*var));
-                let AddressBase::AutomaticLocal { binding, .. } = &pointer.address().base else {
-                    panic!("expected local")
-                };
-                assert_eq!(
-                    (binding.spelling(), binding.program_type()),
-                    (Some(name), Some(ty))
+            for written_input in [false, true] {
+                let _session = crate::kernel::VerificationSession::enter();
+                let offset = AddressOffset::raw_add(
+                    AddressOffset::constant(0),
+                    AddressOffset::scaled_int32_node(OldMachineTerm::constant(0), 4),
                 );
+                let from = Variable(991116);
+                let local = |name: &str, ty| {
+                    let id = LocalBindingId::new(
+                        LocalFunctionId::new(None, "thin_domain_binder".into()),
+                        false,
+                        0,
+                        Some(name.into()),
+                    );
+                    id.initialize_program_type(ty);
+                    Pointer::new(
+                        Address::new(
+                            AddressBase::AutomaticLocal {
+                                binding: id,
+                                instance: LocalStorageInstance::Implicit,
+                            },
+                            offset.clone(),
+                        ),
+                        ProgramType::Int32Pointer,
+                    )
+                    .with_provenance(Address::symbolic(from))
+                };
+                let [left, right] = order.map(|(name, ty)| local(name, ty));
+                assert_eq!(left.address(), right.address());
+                let condition = if written_input {
+                    StoredConditionTerm::from(OldConditionTerm::PointerEqual(
+                        left.into(),
+                        right.into(),
+                    ))
+                } else {
+                    WrittenPointerEquality::Pointer([&left, &right]).stored()
+                };
+                assert_eq!(condition.available_written().is_some(), written_input);
+                let body = Proposition::condition_is(condition, true);
+
+                let target = Address::symbolic(Variable(991117));
+                let mut rewrite =
+                    crate::kernel::proof::term_rewrite::TermRewrite::for_pointer_variable(
+                        from, &target,
+                    );
+                let ordinary = rewrite.substitute_proposition(&body);
+                assert!(rewrite.refusal().is_none());
+                assert_eq!(ordinary.literal_condition(), Some((true, true)));
+                let renamed = crate::kernel::quantifiers::close_forall(
+                    BinderName::written("p"),
+                    from,
+                    Sort::ProgramPointer(ProgramType::Int32Pointer),
+                    &body,
+                )
+                .unwrap();
+                let Proposition::ForAll { var, body, .. } = renamed else {
+                    panic!("expected binder")
+                };
+                let Proposition::ConditionIs(condition, true) = body.as_ref() else {
+                    panic!("expected condition")
+                };
+                let Some(crate::kernel::PointerEquality::Pointer(pair)) =
+                    condition.pointer_equality()
+                else {
+                    panic!("pointer-base pass reduced the written pair: {condition:?}");
+                };
+                for (value, (name, ty)) in pair.iter().zip(order) {
+                    let pointer = value.export().unwrap();
+                    assert_eq!(&pointer.address().offset, &offset);
+                    assert_eq!(pointer.provenance(), &Address::symbolic(*var));
+                    let AddressBase::AutomaticLocal { binding, .. } = &pointer.address().base
+                    else {
+                        panic!("expected local")
+                    };
+                    assert_eq!(
+                        (binding.spelling(), binding.program_type()),
+                        (Some(name), Some(ty))
+                    );
+                }
             }
         }
     }
