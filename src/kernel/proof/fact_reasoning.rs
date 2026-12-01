@@ -1109,21 +1109,36 @@ fn polarity_forms_by(proposition: &Proposition, families: OrderFamilies) -> Vec<
     let Some((leaf, value)) = crate::kernel::spec::single_condition(proposition) else {
         return Vec::new();
     };
-    if let crate::kernel::spec::SingleCondition::Stored(source) = &leaf
-        && let Some(forms) = integer_polarity_forms(source, value, families)
-    {
-        return forms;
+    if let crate::kernel::spec::SingleCondition::Stored(source) = &leaf {
+        if let Some(forms) = integer_polarity_forms(source, value, families) {
+            return forms;
+        }
+        if let Some((format, relation, [left, right])) = source.written_comparison_operands()
+            && let Some(operator) = OrderOperator::from_relation(relation)
+        {
+            let supports_order_family = match families {
+                OrderFamilies::Word32 => {
+                    matches!(
+                        format,
+                        MachineIntegerType::Int32 | MachineIntegerType::UInt32
+                    )
+                }
+                OrderFamilies::All => format.format().bits() <= 64,
+            };
+            if supports_order_family {
+                return canonical_order(
+                    operator,
+                    OrderOperands::Machine(format, left, right),
+                    value,
+                )
+                .forms(source.clone(), value);
+            }
+            return Vec::from(explicit_polarity_forms(source.clone(), value));
+        }
     }
     let Some(condition) = leaf.try_written() else {
         return Vec::new();
     };
-    let order = match families {
-        OrderFamilies::Word32 => canonical_order_condition(&condition, value),
-        OrderFamilies::All => canonical_order_claim(&condition, value),
-    };
-    if let Some(order) = order {
-        return order.forms(condition.as_ref().clone().into(), value);
-    }
     let mut conditions = vec![(condition.into_owned(), value)];
     // An equality states one claim in either orientation.
     let mirrored = conditions
@@ -1738,18 +1753,18 @@ impl OrderOperands<'_> {
     fn condition(self, operator: OrderOperator) -> StoredConditionTerm {
         use OrderOperator::*;
         match self {
-            Self::Machine(format, left, right) => OldConditionTerm::Compare {
-                format,
-                relation: match operator {
-                    LessThan => CompareRelation::LessThan,
-                    LessEqual => CompareRelation::LessEqual,
-                    GreaterThan => CompareRelation::GreaterThan,
-                    GreaterEqual => CompareRelation::GreaterEqual,
-                },
-                left: Box::new(left.clone()),
-                right: Box::new(right.clone()),
+            Self::Machine(format, left, right) => {
+                StoredConditionTerm::written_machine_comparison_with_raw_reads(
+                    format,
+                    match operator {
+                        LessThan => CompareRelation::LessThan,
+                        LessEqual => CompareRelation::LessEqual,
+                        GreaterThan => CompareRelation::GreaterThan,
+                        GreaterEqual => CompareRelation::GreaterEqual,
+                    },
+                    [left, right].map(MachineOperandView::Old),
+                )
             }
-            .into(),
             Self::Integer(left, right) => {
                 let op = match operator {
                     LessThan => IntegerComparisonOperator::LessThan,
@@ -1804,59 +1819,6 @@ impl CanonicalOrderCondition<'_> {
         }
         forms
     }
-}
-
-/// Splits an order condition into its operator and typed sides; `None` for
-/// any condition that is not an order (equalities, overflow checks, ...).
-fn order_condition_parts(
-    condition: &OldConditionTerm,
-) -> Option<(OrderOperator, OrderOperands<'_>)> {
-    Some(match condition {
-        OldConditionTerm::Compare {
-            format:
-                format @ (MachineIntegerType::Int8
-                | MachineIntegerType::UInt8
-                | MachineIntegerType::Int16
-                | MachineIntegerType::UInt16
-                | MachineIntegerType::Int32
-                | MachineIntegerType::UInt32
-                | MachineIntegerType::Int64
-                | MachineIntegerType::UInt64),
-            relation,
-            left: l,
-            right: r,
-        } => (
-            OrderOperator::from_relation(*relation)?,
-            OrderOperands::Machine(*format, l, r),
-        ),
-        _ => return None,
-    })
-}
-
-/// The canonical order claim of a 32-bit order condition, signed or
-/// unsigned, and `None` for every other condition. This is the
-/// normalization every availability path and planner shares, unchanged from
-/// before the other families were normalized; see [`canonical_order_claim`]
-/// for those.
-fn canonical_order_condition(
-    condition: &OldConditionTerm,
-    value: bool,
-) -> Option<CanonicalOrderCondition<'_>> {
-    canonical_order_claim(condition, value).filter(|claim| {
-        matches!(
-            claim.operands,
-            OrderOperands::Machine(MachineIntegerType::Int32 | MachineIntegerType::UInt32, ..)
-        )
-    })
-}
-
-/// The canonical order claim of an order condition in any family.
-fn canonical_order_claim(
-    condition: &OldConditionTerm,
-    value: bool,
-) -> Option<CanonicalOrderCondition<'_>> {
-    let (operator, operands) = order_condition_parts(condition)?;
-    Some(canonical_order(operator, operands, value))
 }
 
 fn canonical_order(
@@ -2513,6 +2475,18 @@ mod tests {
                 format == MachineIntegerType::Int32
             );
             assert!(order_claim_equivalent(&left, &right));
+            let order_forms = order_claim_forms(&left);
+            assert_eq!(order_forms.len(), 8);
+            assert_eq!(order_forms.first(), Some(&left));
+            assert!(order_forms.contains(&right));
+            assert_eq!(
+                condition_polarity_forms(&left).contains(&right),
+                format == MachineIntegerType::Int32
+            );
+            for form in &order_forms {
+                let (stored, _) = condition_claim(form).unwrap();
+                assert!(stored.available_written().is_none());
+            }
             assert!(less.cached_condition_output().is_none());
             assert!(reverse.cached_condition_output().is_none());
         }
