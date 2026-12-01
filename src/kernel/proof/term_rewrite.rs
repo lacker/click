@@ -1626,37 +1626,20 @@ pub(in crate::kernel::proof) fn folded_machine_condition(
                 .unwrap_or_else(|| StoredConditionTerm::from_native_input(condition))
         }
         OldConditionTerm::Compare {
-            format: format @ (MachineIntegerType::Int32 | MachineIntegerType::UInt32),
-            relation: CompareRelation::Equal,
+            format,
+            relation,
             left,
             right,
-        } => StoredConditionTerm::machine_compare(format, CompareRelation::Equal, *left, *right),
-        OldConditionTerm::Compare {
-            format: MachineIntegerType::Int32,
-            relation: CompareRelation::LessThan,
-            left,
-            right,
-        } => StoredConditionTerm::signed_less_than(*left, *right),
-        OldConditionTerm::Compare {
-            format: MachineIntegerType::Int32,
-            relation: CompareRelation::LessEqual,
-            left,
-            right,
-        } => StoredConditionTerm::signed_less_equal(*left, *right),
-        OldConditionTerm::Compare {
-            format: MachineIntegerType::Int32,
-            relation: CompareRelation::GreaterThan,
-            left,
-            right,
-        } => StoredConditionTerm::signed_greater_than(*left, *right),
-        OldConditionTerm::Compare {
-            format: MachineIntegerType::Int32,
-            relation: CompareRelation::GreaterEqual,
-            left,
-            right,
-        } => StoredConditionTerm::signed_greater_equal(*left, *right),
+        } if folds_rewritten_comparison(format, relation) => {
+            StoredConditionTerm::machine_compare(format, relation, *left, *right)
+        }
         condition => StoredConditionTerm::from_native_input(condition),
     }
+}
+
+fn folds_rewritten_comparison(format: MachineIntegerType, relation: CompareRelation) -> bool {
+    format == MachineIntegerType::Int32
+        || (format == MachineIntegerType::UInt32 && relation == CompareRelation::Equal)
 }
 
 /// The content a registered load variable's own state already holds at its
@@ -2281,11 +2264,8 @@ fn bounded_uint64_indices(
 
     let native = conditions.iter().filter_map(|(condition, value)| {
         crate::instrumentation::record_deterministic_work(1);
-        let (operator, left, right) = condition.as_bitvector_comparison()?;
-        let BitvectorComparisonOp::Compare(format, relation) = operator else {
-            return None;
-        };
-        Some((format, relation, [left, right], *value))
+        let (format, relation, operands) = condition.written_comparison_operands()?;
+        Some((format, relation, operands, *value))
     });
     let stored = machine_citations
         .into_iter()
@@ -6554,14 +6534,8 @@ impl<'a> TermRewrite<'a> {
         }
     }
     fn cited_condition_value(&self, condition: &OldConditionTerm) -> Option<bool> {
-        if let OldConditionTerm::Compare {
-            format,
-            relation,
-            left,
-            right,
-        } = condition
-        {
-            return self.cited_machine_comparison_value(*format, *relation, [left, right]);
+        if let Some((format, relation, operands)) = condition.written_comparison_operands() {
+            return self.cited_machine_comparison_value(format, relation, operands);
         }
         self.conditions
             .and_then(|conditions| {
@@ -6919,6 +6893,9 @@ impl<'a> TermRewrite<'a> {
             self.changed = true;
             return to.stored_field();
         }
+        if let Some((format, relation, operands)) = v.written_comparison_operands() {
+            return self.rewrite_machine_comparison(format, relation, operands);
+        }
         let result = match v {
             OldConditionTerm::AlgebraicEqual(a, b) => OldConditionTerm::AlgebraicEqual(
                 Box::new(self.algebraic(a)),
@@ -6935,15 +6912,7 @@ impl<'a> TermRewrite<'a> {
                 Box::new(self.offset(a)),
                 Box::new(self.offset(b)),
             ),
-            OldConditionTerm::Compare {
-                format,
-                relation,
-                left,
-                right,
-            } => {
-                return self.rewrite_machine_comparison(*format, *relation, [left, right]);
-            }
-            _ => unreachable!("float predicates are rewritten above"),
+            _ => unreachable!("float and machine predicates are rewritten above"),
         };
         self.finish_condition(StoredConditionTerm::from_native_input(result))
     }

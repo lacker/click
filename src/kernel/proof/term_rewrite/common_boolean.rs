@@ -385,8 +385,7 @@ pub(super) fn folded_shared_machine_condition(guard: KernelTerm) -> KernelTerm {
         relation,
         arguments,
     } = guard.node()
-        && (*format == MachineIntegerType::Int32
-            || (*format == MachineIntegerType::UInt32 && *relation == CompareRelation::Equal))
+        && super::folds_rewritten_comparison(*format, *relation)
     {
         guard = KernelTerm::boolean_comparison(*format, *relation, arguments.clone());
     } else if let Some(native) = B::Shared(&guard).native_leaf() {

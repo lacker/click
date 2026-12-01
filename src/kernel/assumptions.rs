@@ -7474,12 +7474,8 @@ impl PureFactContext {
     ) -> Option<bool> {
         self.fast_leaf_decision_with_graph(condition, graph)
             .or_else(|| {
-                let (BitvectorComparisonOp::Compare(format, relation), left, right) =
-                    condition.as_bitvector_comparison()?
-                else {
-                    return None;
-                };
-                self.tagged_comparison_decision(format, relation, [left, right])
+                let (format, relation, operands) = condition.written_comparison_operands()?;
+                self.tagged_comparison_decision(format, relation, operands)
             })
     }
 
@@ -7544,10 +7540,8 @@ impl PureFactContext {
         {
             return Some(true);
         }
-        if let Some((BitvectorComparisonOp::Compare(format, relation), left, right)) =
-            condition.as_bitvector_comparison()
-        {
-            return self.fast_machine_comparison(format, relation, [left, right], graph);
+        if let Some((format, relation, operands)) = condition.written_comparison_operands() {
+            return self.fast_machine_comparison(format, relation, operands, graph);
         }
         let graph = graph();
         let written = BooleanOperandView::Native(condition);
@@ -8061,7 +8055,7 @@ impl PureFactContext {
                     && relation != CompareRelation::Equal
                     && known(relation.mirrored(), [b, a]))
                 || sign_bit_known(self.sign_bit_equivalent_conditions(view))
-                || (!value && self.numeric_addresses_separated(format, relation, [a, b]));
+                || (!value && self.numeric_addresses_separated(format, relation, operands));
         }
         if let Some(condition) = field.try_old_form() {
             self.equality_graph.knows_condition(condition, value)
@@ -8083,12 +8077,10 @@ impl PureFactContext {
         if let OldConditionTerm::AddressEqual(a, b) = condition {
             return self.separated_address_classes(a, b);
         }
-        let Some((BitvectorComparisonOp::Compare(format, relation), a, b)) =
-            condition.as_bitvector_comparison()
-        else {
+        let Some((format, relation, operands)) = condition.written_comparison_operands() else {
             return false;
         };
-        self.numeric_addresses_separated(format, relation, [a, b])
+        self.numeric_addresses_separated(format, relation, operands)
     }
 
     fn numeric_addresses_separated(

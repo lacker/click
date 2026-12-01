@@ -25,13 +25,11 @@ impl StoredConditionTerm {
     pub(crate) fn written_comparison_operands(
         &self,
     ) -> Option<(MachineIntegerType, CompareRelation, [&OldMachineTerm; 2])> {
-        let (operator, operands) = if let Some(written) = self.available_written() {
-            let (operator, left, right) = written.as_bitvector_comparison()?;
-            (operator, [left, right])
-        } else {
-            self.producer_view().comparison()?;
-            self.written_machine_predicate_operands()?
-        };
+        if let Some(written) = self.available_written() {
+            return written.written_comparison_operands();
+        }
+        self.producer_view().comparison()?;
+        let (operator, operands) = self.written_machine_predicate_operands()?;
         let BitvectorComparisonOp::Compare(format, relation) = operator else {
             return None;
         };

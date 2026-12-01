@@ -588,16 +588,8 @@ fn overflow_width_mismatch(
 }
 
 pub(crate) fn condition_width_mismatch(condition: &OldConditionTerm) -> Option<WidthMismatch> {
-    let OldConditionTerm::Compare {
-        format,
-        relation,
-        left,
-        right,
-    } = condition
-    else {
-        return None;
-    };
-    comparison_width_mismatch(*format, *relation, [left, right])
+    let (format, relation, operands) = condition.written_comparison_operands()?;
+    comparison_width_mismatch(format, relation, operands)
 }
 
 fn comparison_width_mismatch(

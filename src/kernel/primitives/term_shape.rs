@@ -383,17 +383,26 @@ impl OldConditionTerm {
     pub(crate) fn as_bitvector_comparison(
         &self,
     ) -> Option<(BitvectorComparisonOp, &OldMachineTerm, &OldMachineTerm)> {
+        self.written_comparison_operands()
+            .map(|(format, relation, [left, right])| {
+                (
+                    BitvectorComparisonOp::Compare(format, relation),
+                    left,
+                    right,
+                )
+            })
+    }
+
+    pub(crate) fn written_comparison_operands(
+        &self,
+    ) -> Option<(MachineIntegerType, CompareRelation, [&OldMachineTerm; 2])> {
         match self {
             Self::Compare {
                 format,
                 relation,
                 left,
                 right,
-            } => Some((
-                BitvectorComparisonOp::Compare(*format, *relation),
-                left,
-                right,
-            )),
+            } => Some((*format, *relation, [left, right])),
             _ => None,
         }
     }

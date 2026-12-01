@@ -1704,14 +1704,8 @@ impl PureFactContext {
             return self.exact_written_pointer_equality_value(pair);
         }
         let view = BooleanOperandView::Native(condition);
-        if let OldConditionTerm::Compare {
-            format,
-            relation,
-            left,
-            right,
-        } = condition
-        {
-            return self.exact_machine_comparison_value(view, *format, *relation, [left, right]);
+        if let Some((format, relation, operands)) = condition.written_comparison_operands() {
+            return self.exact_machine_comparison_value(view, format, relation, operands);
         }
         if self.condition_facts.get(condition).is_none() {
             for truth in [true, false] {

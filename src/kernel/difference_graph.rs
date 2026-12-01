@@ -1337,14 +1337,8 @@ impl DifferenceGraph {
     /// What the inserted facts decide about a written condition.
     pub(crate) fn decide(&self, condition: &OldConditionTerm) -> Option<bool> {
         use OldConditionTerm as C;
-        if let C::Compare {
-            format,
-            relation,
-            left,
-            right,
-        } = condition
-        {
-            return self.decide_written_comparison(*format, *relation, [left, right]);
+        if let Some((format, relation, operands)) = condition.written_comparison_operands() {
+            return self.decide_written_comparison(format, relation, operands);
         }
         if let C::AddressOffsetEqual(a, b) = condition
             && let Some(answer) = offset_mismatch(a, b)

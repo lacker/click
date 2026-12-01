@@ -650,20 +650,13 @@ impl<'a> BooleanOperandView<'a> {
                 )),
                 _ => None,
             },
-            Self::Native(OldConditionTerm::Compare {
-                format,
-                relation,
-                left,
-                right,
-            }) => Some((
-                *format,
-                *relation,
-                [
-                    MachineOperandView::Old(left),
-                    MachineOperandView::Old(right),
-                ],
-            )),
-            _ => None,
+            Self::Native(condition) => {
+                condition
+                    .written_comparison_operands()
+                    .map(|(format, relation, operands)| {
+                        (format, relation, operands.map(MachineOperandView::Old))
+                    })
+            }
         }
     }
 }
