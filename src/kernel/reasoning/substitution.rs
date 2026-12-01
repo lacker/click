@@ -1941,7 +1941,6 @@ mod resource_frame_substitution_tests {
     use super::*;
 
     #[test]
-    #[ignore = "quarantined: quantifiers::rename_unreduced reduces a thin PointerEqual in TermRewrite's pointer-base pass"]
     fn thin_pointer_domain_binder_rename_keeps_written_pair() {
         let _session = crate::kernel::VerificationSession::enter();
         let from = Variable(991116);
@@ -1965,42 +1964,40 @@ mod resource_frame_substitution_tests {
             )
             .with_provenance(Address::symbolic(from))
         };
-        let values = [
-            local("a", ProgramType::Int32),
-            local("b", ProgramType::Int64),
-        ];
-        let written = crate::kernel::WrittenPointerEquality::Pointer(values.each_ref()).stored();
-        let body = Proposition::condition_is(written, true);
-        let renamed = crate::kernel::quantifiers::close_forall(
-            BinderName::written("p"),
-            from,
-            Sort::ProgramPointer(ProgramType::Int32Pointer),
-            &body,
-        )
-        .unwrap();
-        let Proposition::ForAll { var, body, .. } = renamed else {
-            panic!("expected binder")
-        };
-        let Proposition::ConditionIs(condition, true) = body.as_ref() else {
-            panic!("expected condition")
-        };
-        let Some(crate::kernel::PointerEquality::Pointer(pair)) = condition.pointer_equality()
-        else {
-            panic!("pointer-base pass reduced the written pair: {condition:?}");
-        };
-        for (value, (name, ty)) in pair
-            .iter()
-            .zip([("a", ProgramType::Int32), ("b", ProgramType::Int64)])
-        {
-            let pointer = value.export().unwrap();
-            assert_eq!(pointer.provenance(), &Address::symbolic(*var));
-            let AddressBase::AutomaticLocal { binding, .. } = &pointer.address().base else {
-                panic!("expected local")
+        let declarations = [("a", ProgramType::Int32), ("b", ProgramType::Int64)];
+        for order in [declarations, [declarations[1], declarations[0]]] {
+            let values = order.map(|(name, ty)| local(name, ty));
+            let written =
+                crate::kernel::WrittenPointerEquality::Pointer(values.each_ref()).stored();
+            let body = Proposition::condition_is(written, true);
+            let renamed = crate::kernel::quantifiers::close_forall(
+                BinderName::written("p"),
+                from,
+                Sort::ProgramPointer(ProgramType::Int32Pointer),
+                &body,
+            )
+            .unwrap();
+            let Proposition::ForAll { var, body, .. } = renamed else {
+                panic!("expected binder")
             };
-            assert_eq!(
-                (binding.spelling(), binding.program_type()),
-                (Some(name), Some(ty))
-            );
+            let Proposition::ConditionIs(condition, true) = body.as_ref() else {
+                panic!("expected condition")
+            };
+            let Some(crate::kernel::PointerEquality::Pointer(pair)) = condition.pointer_equality()
+            else {
+                panic!("pointer-base pass reduced the written pair: {condition:?}");
+            };
+            for (value, (name, ty)) in pair.iter().zip(order) {
+                let pointer = value.export().unwrap();
+                assert_eq!(pointer.provenance(), &Address::symbolic(*var));
+                let AddressBase::AutomaticLocal { binding, .. } = &pointer.address().base else {
+                    panic!("expected local")
+                };
+                assert_eq!(
+                    (binding.spelling(), binding.program_type()),
+                    (Some(name), Some(ty))
+                );
+            }
         }
     }
 
