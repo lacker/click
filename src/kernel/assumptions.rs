@@ -8055,7 +8055,7 @@ impl PureFactContext {
                     && relation != CompareRelation::Equal
                     && known(relation.mirrored(), [b, a]))
                 || sign_bit_known(self.sign_bit_equivalent_conditions(view))
-                || (!value && self.numeric_addresses_separated(format, relation, operands));
+                || (!value && self.numeric_addresses_separated(format, relation, [a, b]));
         }
         if let Some(condition) = field.try_old_form() {
             self.equality_graph.knows_condition(condition, value)
