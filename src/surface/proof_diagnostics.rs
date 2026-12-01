@@ -1155,13 +1155,20 @@ mod tests {
         assert!(report.contains("goal: true"));
     }
     fn unspelled_test_fact(variable: crate::kernel::Variable) -> Proposition {
+        use crate::kernel::{
+            CompareRelation, MachineIntegerType, MachineOperandView, OldMachineTerm,
+            StoredConditionTerm,
+        };
         Proposition::condition_is(
-            crate::kernel::OldConditionTerm::Compare {
-                format: crate::kernel::MachineIntegerType::Int32,
-                relation: crate::kernel::CompareRelation::Equal,
-                left: Box::new(crate::kernel::OldMachineTerm::Variable(variable)),
-                right: Box::new(crate::kernel::OldMachineTerm::constant(0)),
-            },
+            StoredConditionTerm::written_machine_comparison(
+                MachineIntegerType::Int32,
+                CompareRelation::Equal,
+                [
+                    &OldMachineTerm::Variable(variable),
+                    &OldMachineTerm::constant(0),
+                ]
+                .map(MachineOperandView::Old),
+            ),
             true,
         )
     }

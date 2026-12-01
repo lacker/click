@@ -174,32 +174,38 @@ mod tests {
         let facts = [
             (
                 Proposition::condition_is(
-                    OldConditionTerm::Compare {
-                        format: MachineIntegerType::Int64,
-                        relation: CompareRelation::Equal,
-                        left: Box::new(OldMachineTerm::Binary {
-                            format: MachineIntegerType::UInt64,
-                            op: MachineBinaryOp::BitwiseAnd,
-                            left: Box::new(word),
-                            right: Box::new(OldMachineTerm::uint64_constant(1)),
-                        }),
-                        right: Box::new(OldMachineTerm::uint64_constant(0)),
-                    },
+                    StoredConditionTerm::written_machine_comparison(
+                        MachineIntegerType::Int64,
+                        CompareRelation::Equal,
+                        [
+                            &OldMachineTerm::Binary {
+                                format: MachineIntegerType::UInt64,
+                                op: MachineBinaryOp::BitwiseAnd,
+                                left: Box::new(word),
+                                right: Box::new(OldMachineTerm::uint64_constant(1)),
+                            },
+                            &OldMachineTerm::uint64_constant(0),
+                        ]
+                        .map(MachineOperandView::Old),
+                    ),
                     true,
                 ),
                 "read<Bits64>",
             ),
             (
                 Proposition::condition_is(
-                    OldConditionTerm::Compare {
-                        format: MachineIntegerType::Int32,
-                        relation: CompareRelation::Equal,
-                        left: Box::new(OldMachineTerm::ClickFunctionApplication {
-                            name: "rb_root_black".into(),
-                            arguments: vec![PureFunctionArgument::Algebraic(model.clone())],
-                        }),
-                        right: Box::new(OldMachineTerm::constant(1)),
-                    },
+                    StoredConditionTerm::written_machine_comparison(
+                        MachineIntegerType::Int32,
+                        CompareRelation::Equal,
+                        [
+                            &OldMachineTerm::ClickFunctionApplication {
+                                name: "rb_root_black".into(),
+                                arguments: vec![PureFunctionArgument::Algebraic(model.clone())],
+                            },
+                            &OldMachineTerm::constant(1),
+                        ]
+                        .map(MachineOperandView::Old),
+                    ),
                     true,
                 ),
                 "rb_root_black(",
