@@ -1,11 +1,11 @@
 //! Signed-machine affine and interval computations for arithmetic planning.
 //! Internal plans expand into ordinary bounds and observation identities.
-use super::super::{BitvectorBinaryOp, OldConditionTerm, OldMachineTerm, Proposition, Variable};
-use crate::kernel::CompareRelation;
+use super::super::{BitvectorBinaryOp, OldMachineTerm, Proposition, Variable};
 use crate::kernel::MachineBinaryOp;
 use crate::kernel::MachineIntegerType;
 #[cfg(test)]
 use crate::kernel::binary_node;
+use crate::kernel::machine_integer::{Relation, comparison::directed_machine_comparison};
 use crate::kernel::{MachineCastSpelling, cast_term};
 use crate::kernel::{binary_term, unary_term};
 use crate::kernel::{bits32_constant, constant_u32, constant_u64, uint64_constant};
@@ -894,187 +894,16 @@ fn affine_claim(proposition: &Proposition) -> Option<SignedArithmeticClaim> {
             },
         });
     }
-    let condition = condition.try_old_form()?;
-    if !matches!(condition, OldConditionTerm::Compare { .. })
-        && let Some(view) =
-            crate::kernel::machine_integer::comparison::structural_native_comparison_view(
-                crate::kernel::BooleanOperandView::Native(condition),
-                value,
-            )
+    let (format, relation, operands) = condition.written_comparison_operands()?;
+    let (relation, [left, right]) = directed_machine_comparison(relation, operands, value);
+    if format != MachineIntegerType::Int32
+        && !(format == MachineIntegerType::UInt32
+            && matches!(relation, Relation::Equal | Relation::NotEqual))
     {
-        use crate::kernel::machine_integer::Relation as R;
-        if view.format != MachineIntegerType::Int32
-            && !(view.format == MachineIntegerType::UInt32
-                && matches!(view.relation, R::Equal | R::NotEqual))
-        {
-            return None;
-        }
-        let mut terms = BTreeMap::new();
-        let mut constant = BigInt::zero();
-        for (operand, coefficient) in view.operands.iter().zip([BigInt::one(), -BigInt::one()]) {
-            let operand = operand.operand_view();
-            if let Some(value) = operand.literal().and_then(|literal| literal.as_const()) {
-                let value = BigInt::from(value as i32);
-                if !charge_bigint_binary_work(&coefficient, &value) {
-                    return None;
-                }
-                let product = coefficient * value;
-                if !charge_bigint_binary_work(&constant, &product) {
-                    return None;
-                }
-                constant += product;
-            } else {
-                let atom = match operand {
-                    crate::kernel::MachineOperandView::Shared(root) => {
-                        atom_keys::from_observation(root, MachineIntegerType::Int32)?
-                    }
-                    crate::kernel::MachineOperandView::Old(value) => {
-                        SignedArithmeticAtom::from_term(&canonical_term_budgeted(value)?)?
-                    }
-                };
-                if !charge_affine_map_update_work(&terms, &atom, &coefficient) {
-                    return None;
-                }
-                let previous = terms.get(&atom).cloned().unwrap_or_default();
-                if !charge_bigint_binary_work(&previous, &coefficient) {
-                    return None;
-                }
-                let updated = previous + coefficient;
-                if updated.is_zero() {
-                    terms.remove(&atom);
-                } else {
-                    terms.insert(atom, updated);
-                }
-            }
-        }
-        if view.relation == R::Less {
-            if !charge_bigint_binary_work(&constant, &BigInt::one()) {
-                return None;
-            }
-            constant += 1;
-        }
-        return Some(SignedArithmeticClaim {
-            carrier: SignedArithmeticCarrier::SignedInt32,
-            relation: match view.relation {
-                R::Equal => SignedArithmeticRelation::Equal,
-                R::NotEqual => SignedArithmeticRelation::Disequal,
-                _ => SignedArithmeticRelation::LessEqual,
-            },
-            terms,
-            constant,
-        });
+        return None;
     }
-    let (relation, left, right, strict) = match (condition, value) {
-        (
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::LessThan,
-                left,
-                right,
-            },
-            true,
-        ) => (SignedArithmeticRelation::LessEqual, left, right, true),
-        (
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::LessEqual,
-                left,
-                right,
-            },
-            true,
-        ) => (SignedArithmeticRelation::LessEqual, left, right, false),
-        (
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::GreaterThan,
-                left,
-                right,
-            },
-            true,
-        ) => (SignedArithmeticRelation::LessEqual, right, left, true),
-        (
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::GreaterEqual,
-                left,
-                right,
-            },
-            true,
-        ) => (SignedArithmeticRelation::LessEqual, right, left, false),
-        (
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::LessThan,
-                left,
-                right,
-            },
-            false,
-        ) => (SignedArithmeticRelation::LessEqual, right, left, false),
-        (
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::LessEqual,
-                left,
-                right,
-            },
-            false,
-        ) => (SignedArithmeticRelation::LessEqual, right, left, true),
-        (
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::GreaterThan,
-                left,
-                right,
-            },
-            false,
-        ) => (SignedArithmeticRelation::LessEqual, left, right, false),
-        (
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::GreaterEqual,
-                left,
-                right,
-            },
-            false,
-        ) => (SignedArithmeticRelation::LessEqual, left, right, true),
-        (
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32 | MachineIntegerType::UInt32,
-                relation: CompareRelation::Equal,
-                left,
-                right,
-            },
-            true,
-        ) => {
-            let (terms, constant) = affine_difference(left, right)?;
-            return Some(SignedArithmeticClaim {
-                carrier: SignedArithmeticCarrier::SignedInt32,
-                relation: SignedArithmeticRelation::Equal,
-                terms,
-                constant,
-            });
-        }
-        (
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32 | MachineIntegerType::UInt32,
-                relation: CompareRelation::Equal,
-                left,
-                right,
-            },
-            false,
-        ) => {
-            let (terms, constant) = affine_difference(left, right)?;
-            return Some(SignedArithmeticClaim {
-                carrier: SignedArithmeticCarrier::SignedInt32,
-                relation: SignedArithmeticRelation::Disequal,
-                terms,
-                constant,
-            });
-        }
-        _ => return None,
-    };
     let (terms, mut constant) = affine_difference(left, right)?;
-    if strict {
+    if relation == Relation::Less {
         if !charge_bigint_binary_work(&constant, &BigInt::one()) {
             return None;
         }
@@ -1082,7 +911,11 @@ fn affine_claim(proposition: &Proposition) -> Option<SignedArithmeticClaim> {
     }
     Some(SignedArithmeticClaim {
         carrier: SignedArithmeticCarrier::SignedInt32,
-        relation,
+        relation: match relation {
+            Relation::Equal => SignedArithmeticRelation::Equal,
+            Relation::NotEqual => SignedArithmeticRelation::Disequal,
+            Relation::Less | Relation::LessEqual => SignedArithmeticRelation::LessEqual,
+        },
         terms,
         constant,
     })
@@ -1143,6 +976,46 @@ fn affine_difference(
 mod tests {
     use super::*;
     use crate::kernel::{Address, Variable};
+
+    #[test]
+    fn affine_claims_keep_stored_direction_strictness_and_unsigned_equality() {
+        use crate::kernel::{CompareRelation as R, MachineOperandView, StoredConditionTerm};
+        let _session = crate::kernel::VerificationSession::enter();
+        let words = [
+            OldMachineTerm::Variable(Variable(249903)),
+            OldMachineTerm::constant(7),
+        ];
+        let claim = |format, relation, operands: [&OldMachineTerm; 2], truth| {
+            let field = StoredConditionTerm::written_machine_comparison(
+                format,
+                relation,
+                operands.map(MachineOperandView::Old),
+            );
+            let claim = affine_claim(&Proposition::condition_is(field.clone(), truth));
+            assert!(field.root().unwrap().cached_condition_output().is_none());
+            claim
+        };
+        let [a, b] = words.each_ref();
+        let signed = MachineIntegerType::Int32;
+        let unsigned = MachineIntegerType::UInt32;
+        let strict = claim(signed, R::LessThan, [a, b], true).unwrap();
+        assert_eq!(
+            Some(strict.clone()),
+            claim(signed, R::GreaterThan, [b, a], true)
+        );
+        assert_eq!(
+            Some(strict.clone()),
+            claim(signed, R::LessEqual, [b, a], false)
+        );
+        let weak = claim(signed, R::LessEqual, [a, b], true).unwrap();
+        assert_eq!(weak.terms, strict.terms);
+        assert_eq!(weak.constant + 1, strict.constant);
+        for truth in [true, false] {
+            let equal = claim(signed, R::Equal, [a, b], truth).unwrap();
+            assert_eq!(Some(equal), claim(unsigned, R::Equal, [a, b], truth));
+            assert!(claim(unsigned, R::LessThan, [a, b], truth).is_none());
+        }
+    }
 
     #[test]
     fn remainder_add_requires_nonnegative_bounded_dividends_and_single_residue_interval() {
