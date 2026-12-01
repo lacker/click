@@ -11545,33 +11545,10 @@ impl ProofObligation {
         if let Some(truth) = field.producer_view().constant() {
             return (!truth).then_some(UndefinedBehavior::FloatToIntegerOutOfRange);
         }
-        let condition = field.try_old_form()?;
-        if let Some(truth) = facts.known_condition_value(condition) {
+        if let Some(truth) = facts.known_stored_condition_value(field) {
             return (!truth).then_some(UndefinedBehavior::FloatToIntegerOutOfRange);
         }
-        let compare: fn(OldMachineTerm, OldMachineTerm, ComparisonOperator) -> StoredConditionTerm;
-        let classify: fn(OldMachineTerm, FloatClassification) -> StoredConditionTerm;
-        let comparison = match condition {
-            OldConditionTerm::Float32(comparison) => {
-                compare = OldConditionTerm::float32_compare;
-                classify = OldConditionTerm::float32_classification;
-                comparison
-            }
-            OldConditionTerm::Float64(comparison) => {
-                compare = OldConditionTerm::float64_compare;
-                classify = OldConditionTerm::float64_classification;
-                comparison
-            }
-            _ => return None,
-        };
-        let FloatCondition::Comparison {
-            operator,
-            left,
-            right,
-        } = comparison
-        else {
-            return None;
-        };
+        let (_, operator, [left, right]) = field.producer_view().float_comparison()?;
         use ComparisonOperator as Op;
         let (opposite, strict) = match operator {
             Op::LessThan => (Op::GreaterEqual, true),
@@ -11580,25 +11557,19 @@ impl ProofObligation {
             Op::GreaterEqual => (Op::LessThan, false),
             _ => return None,
         };
-        let holds = |op| {
-            facts.known_stored_condition_value(&compare(*left.clone(), *right.clone(), op))
-                == Some(true)
+        let known = |root| {
+            let condition = StoredConditionTerm::from_root(root).expect("float predicate");
+            facts.known_stored_condition_value(&condition)
         };
-        // An ordered comparison is false on NaN. A positive opposite
-        // comparison (or equality at a strict endpoint) also refutes it.
+        let holds = |op| left.evaluated_comparison(op, right).and_then(known) == Some(true);
+        let classification = |kind| known(left.evaluated_classification(kind));
+        // Positive evidence of the opposite order refutes the bound. Its
+        // absence says nothing about an unordered operand.
         (holds(opposite)
             || strict && holds(Op::Equal)
-            || facts.known_stored_condition_value(&classify(
-                *left.clone(),
-                FloatClassification::Finite,
-            )) == Some(false)
-            || facts
-                .known_stored_condition_value(&classify(*left.clone(), FloatClassification::Nan))
-                == Some(true)
-            || facts.known_stored_condition_value(&classify(
-                *left.clone(),
-                FloatClassification::Infinite,
-            )) == Some(true))
+            || classification(FloatClassification::Finite) == Some(false)
+            || classification(FloatClassification::Nan) == Some(true)
+            || classification(FloatClassification::Infinite) == Some(true))
         .then_some(UndefinedBehavior::FloatToIntegerOutOfRange)
     }
 

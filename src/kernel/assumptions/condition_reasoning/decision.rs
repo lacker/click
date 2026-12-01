@@ -1491,6 +1491,11 @@ impl PureFactContext {
                 written.each_ref().map(|operand| operand.as_ref()),
             );
         }
+        // Float predicates have exact fact keys. Neither the machine observation
+        // index nor the equality graph supplies additional float comparisons.
+        if view.float_comparison().is_some() || view.float_classification().is_some() {
+            return self.exact_stored_condition_value(equivalent);
+        }
         if let Some(written) = equivalent.try_old_form() {
             return self.known_condition_value(written);
         }
