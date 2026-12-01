@@ -1,8 +1,8 @@
 use super::*;
-use crate::kernel::CompareRelation;
 #[cfg(test)]
 use crate::kernel::binary_node;
 use crate::kernel::unary_term;
+use crate::kernel::{CompareRelation, SharedAddress, SharedAddressOffset};
 use crate::kernel::{MachineCastSpelling, cast_term};
 use crate::kernel::{bits32_constant, int64_constant, native_constant, uint64_constant};
 use num_traits::ToPrimitive;
@@ -1885,6 +1885,112 @@ fn walk_memory_range<S: VariableSubstitution + ?Sized>(range: &MemoryRange, s: &
 #[cfg(test)]
 mod resource_frame_substitution_tests {
     use super::*;
+
+    #[test]
+    fn address_equality_renaming_under_a_binder_preserves_both_declarations() {
+        let declarations = [
+            ("first", ProgramType::Int32),
+            ("second", ProgramType::Int64),
+        ];
+        let index = Variable(10998572);
+        let free = Variable(10998573);
+        let renamed = Variable(10998574);
+        let offset = |a, b| {
+            AddressOffset::raw_add(
+                AddressOffset::scaled_int32_node(OldMachineTerm::Variable(a), 4),
+                AddressOffset::scaled_int32_node(OldMachineTerm::Variable(b), 8),
+            )
+        };
+        for order in [declarations, [declarations[1], declarations[0]]] {
+            let _session = crate::kernel::VerificationSession::enter();
+            let [left, right] = order.map(|(name, ty)| {
+                let owner = LocalFunctionId::new(None, "address_equality_binder".into());
+                let binding = LocalBindingId::new(owner, false, 0, Some(name.into()));
+                binding.initialize_program_type(ty);
+                Address::new(
+                    AddressBase::AutomaticLocal {
+                        binding,
+                        instance: LocalStorageInstance::Implicit,
+                    },
+                    offset(index, free),
+                )
+            });
+            assert_eq!(left, right);
+            let written = |a, b| {
+                Proposition::condition_is(StoredConditionTerm::written_address_equal(a, b), true)
+            };
+            let zero = AddressOffset::constant(0);
+            let body = Proposition::And(
+                Box::new(written(&left, &right)),
+                Box::new(written(
+                    &left.with_offset(zero.clone()),
+                    &right.with_offset(zero.clone()),
+                )),
+            );
+            let quantified = crate::kernel::quantifiers::close_forall(
+                BinderName::written("index"),
+                index,
+                Sort::ProgramInt32,
+                &body,
+            )
+            .unwrap();
+            let mapped = crate::kernel::quantifiers::rename_quantified_variable(
+                &quantified,
+                free,
+                renamed,
+                &Sort::ProgramInt32,
+            )
+            .unwrap();
+            let Proposition::ForAll { var, body, .. } = &mapped else {
+                panic!("expected forall")
+            };
+            let Proposition::And(indexed, constant) = body.as_ref() else {
+                panic!("expected both address premises");
+            };
+            let check_addresses = |premise: &Proposition, expected_offset: AddressOffset| {
+                let Proposition::ConditionIs(condition, true) = premise else {
+                    panic!("expected condition")
+                };
+                let Some(crate::kernel::PointerEquality::Address(arguments)) =
+                    condition.pointer_equality()
+                else {
+                    panic!("renaming folded the written address equality");
+                };
+                for (address, (name, ty)) in arguments.iter().zip(order) {
+                    let AddressBase::AutomaticLocal { binding, .. } = address.atom() else {
+                        panic!("expected automatic local");
+                    };
+                    assert_eq!(
+                        (binding.spelling(), binding.program_type()),
+                        (Some(name), Some(ty))
+                    );
+                    assert_eq!(address.offset(), expected_offset.shared());
+                }
+            };
+            check_addresses(constant, zero);
+            check_addresses(indexed, offset(**var, renamed));
+            let shadowed = substitute_bitvector_variable_in_proposition(
+                &mapped,
+                **var,
+                &OldMachineTerm::constant(3),
+            );
+            assert_eq!(shadowed, mapped);
+
+            let instance = substitute_bitvector_variable_in_proposition(
+                &mapped,
+                renamed,
+                &OldMachineTerm::Variable(free),
+            );
+            let Proposition::ForAll { body, .. } = &instance else {
+                panic!("expected forall")
+            };
+            let Proposition::And(indexed, constant) = body.as_ref() else {
+                panic!("expected both address premises")
+            };
+            check_addresses(indexed, offset(**var, free));
+            assert_eq!(constant.literal_condition(), Some((true, true)));
+        }
+    }
 
     #[test]
     fn pointer_substitution_in_condition_terms_preserves_each_declaration() {
@@ -5769,6 +5875,30 @@ fn map_common_substitution_offsets(
     })
 }
 
+// Renaming a binder must keep even a decidable written equality: the two
+// operands can name different declarations at the same numeric address.
+fn substituted_address_equality(addresses: [SharedAddress; 2]) -> KernelTerm {
+    if crate::kernel::proof::term_rewrite::renaming() {
+        KernelTerm::address_equal_raw(addresses)
+    } else {
+        KernelTerm::address_equal(addresses)
+    }
+}
+
+fn substitute_written_address_equality(
+    left: &Address,
+    right: &Address,
+    substitution: &impl VariableSubstitution,
+) -> StoredConditionTerm {
+    let left = substitution.pointer(left);
+    let right = substitution.pointer(right);
+    if crate::kernel::proof::term_rewrite::renaming() {
+        StoredConditionTerm::written_address_equal(&left, &right)
+    } else {
+        StoredConditionTerm::address_equal(&left, &right)
+    }
+}
+
 // Traverse shared Boolean calls and connectives together. Other argument sorts
 // retain their existing descriptor-specific substitution rules.
 pub(in crate::kernel) fn substitute_bitvector_variable_in_common_condition(
@@ -5924,11 +6054,8 @@ pub(in crate::kernel) fn substitute_bitvector_variable_in_common_condition(
                     b.map_condition_addresses(&mut map_address, b_count)?,
                 ]));
             }
-            if let crate::kernel::KernelTermNode::AddressEqual { arguments, .. } = leaf.node() {
-                return Ok(KernelTerm::address_equal([
-                    map_address(&arguments[0])?,
-                    map_address(&arguments[1])?,
-                ]));
+            if let KernelTermNode::AddressEqual { arguments: [left, right], .. } = leaf.node() {
+                return Ok(substituted_address_equality([map_address(left)?, map_address(right)?]));
             }
             let view = crate::kernel::BooleanOperandView::Shared(leaf);
             if let Some(rewritten) = substitute_bitvector_in_integer_comparison(view, from, to) {
@@ -5971,45 +6098,33 @@ pub(in crate::kernel) fn substitute_pointer_variable_in_common_condition(
             condition, from, to,
         );
     }
-    if let crate::kernel::KernelTermNode::AddressEqual { arguments, .. } = condition.node() {
-        use crate::kernel::{SharedAddress as A, SharedAddressOffset as S};
-        let mut mapped = Vec::with_capacity(2);
-        for address in arguments {
-            let block = address.atom();
-            if matches!(block, AddressBase::PureFunctionApplication(_)) {
-                mapped.push(
-                    crate::kernel::proof::term_rewrite::substitute_application_address_pointer(
-                        address, from, to,
-                    )?,
-                );
-                continue;
-            }
-            let replacement = match block {
+    if let KernelTermNode::AddressEqual {
+        arguments: [left, right],
+        ..
+    } = condition.node()
+    {
+        let map = |address: &SharedAddress| {
+            let replacement = match address.atom() {
+                AddressBase::PureFunctionApplication(_) => {
+                    return crate::kernel::proof::term_rewrite::substitute_application_address_pointer(address, from, to);
+                }
                 AddressBase::Symbolic(variable) | AddressBase::FunctionSymbolic(variable)
                     if *variable == from =>
                 {
-                    Some(to.clone())
+                    to.clone()
                 }
-                AddressBase::ExternalObject(variable) if *variable == from => {
-                    Some(to.object_identity())
-                }
-                _ => None,
+                AddressBase::ExternalObject(variable) if *variable == from => to.object_identity(),
+                _ => return Some(address.clone()),
             };
-            mapped.push(match replacement {
-                Some(replacement) => A::new(
-                    replacement.block(),
-                    S::add(
-                        replacement.offset.shared().clone(),
-                        address.offset().clone(),
-                    ),
+            Some(SharedAddress::new(
+                replacement.block(),
+                SharedAddressOffset::add(
+                    replacement.offset.shared().clone(),
+                    address.offset().clone(),
                 ),
-                None => address.clone(),
-            });
-        }
-        return Some(KernelTerm::address_equal([
-            mapped[0].clone(),
-            mapped[1].clone(),
-        ]));
+            ))
+        };
+        return Some(substituted_address_equality([map(left)?, map(right)?]));
     }
     if matches!(
         condition.node(),
@@ -6127,10 +6242,9 @@ pub(in crate::kernel) fn substitute_bitvector_variable_in_condition(
             )),
         )
         .into(),
-        OldConditionTerm::AddressEqual(left, right) => OldConditionTerm::address_equal(
-            substitute_bitvector_variable_in_pointer(left, from, to),
-            substitute_bitvector_variable_in_pointer(right, from, to),
-        ),
+        OldConditionTerm::AddressEqual(left, right) => {
+            substitute_written_address_equality(left, right, &BitvectorSubstitution::new(from, to))
+        }
         OldConditionTerm::Compare {
             format,
             relation,
@@ -7349,9 +7463,10 @@ fn substitute_pointer_variable_in_condition(
                 .condition(condition);
         }
         OldConditionTerm::AddressEqual(left, right) => {
-            return OldConditionTerm::address_equal(
-                substitute_pointer_variable_in_pointer(left, from, to),
-                substitute_pointer_variable_in_pointer(right, from, to),
+            return substitute_written_address_equality(
+                left,
+                right,
+                &PointerSubstitution { from, to },
             );
         }
         condition => condition.clone(),
