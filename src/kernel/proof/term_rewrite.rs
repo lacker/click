@@ -3097,7 +3097,10 @@ impl<'a> TermRewrite<'a> {
         rewrite
     }
 
-    pub(in crate::kernel) fn with_machine_citations(mut self, citations: &'a ConditionFacts) -> Self {
+    pub(in crate::kernel) fn with_machine_citations(
+        mut self,
+        citations: &'a ConditionFacts,
+    ) -> Self {
         self.machine_citations = Some(citations);
         self
     }
@@ -6577,7 +6580,10 @@ impl<'a> TermRewrite<'a> {
                 };
                 lookup(left, right).or_else(|| {
                     if relation == CompareRelation::Equal
-                        && matches!(format, MachineIntegerType::Int32 | MachineIntegerType::Int64)
+                        && matches!(
+                            format,
+                            MachineIntegerType::Int32 | MachineIntegerType::Int64
+                        )
                     {
                         lookup(right, left)
                     } else {
