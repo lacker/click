@@ -32,13 +32,12 @@ fn native_domain(value: &Proposition) -> Proposition {
         Proposition::ConditionIs(condition, truth)
             if condition.producer_view().comparison().is_some() =>
         {
-            let native = condition
-                .written_numeric_comparison()
-                .expect("machine comparison");
-            let lifted =
-                crate::kernel::machine_integer::comparison::comparison_view(native, *truth)
-                    .unwrap()
-                    .integer_proposition();
+            let lifted = crate::kernel::machine_integer::comparison::comparison_field_view(
+                condition.producer_view(),
+                *truth,
+            )
+            .unwrap()
+            .integer_proposition();
             native_domain(&lifted)
         }
         comparison if let Some((op, [a, b], truth)) = comparison.written_integer_comparison() => {

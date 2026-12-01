@@ -15183,9 +15183,11 @@ fn lower_selected_resource_body_clauses(
             .ok_or("instance body fact needs an unsupported conditional proof")?
             .clone();
         if let Proposition::ConditionIs(condition, truth) = &path.proposition
-            && let Some(condition) = condition.written_numeric_comparison().and_then(
-                crate::kernel::machine_integer::comparison::retained_arithmetic_comparison,
-            )
+            && let Some((format, relation, operands)) = condition.producer_view().comparison()
+            && let Some(condition) =
+                crate::kernel::machine_integer::comparison::retained_operand_comparison(
+                    format, relation, operands,
+                )
         {
             path.proposition = Proposition::condition_is(condition, *truth);
         }

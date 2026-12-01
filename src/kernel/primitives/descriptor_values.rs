@@ -1460,11 +1460,23 @@ impl StoredConditionTerm {
         Cow::Borrowed(self.old_form())
     }
 
-    /// The written operands needed by machine and mathematical Integer
-    /// comparison rules. Testing another kind leaves its output cache alone.
-    pub(crate) fn written_numeric_comparison(&self) -> Option<&OldConditionTerm> {
-        let view = self.producer_view();
-        view.comparison().is_some().then(|| self.old_form())
+    /// Recover a Rust narrow comparison from the exact operands of its signed
+    /// int32 promotion. K8 narrows only when both operands admit the same format.
+    pub(in crate::kernel) fn native_narrow_comparison(&self) -> Option<Self> {
+        let (MachineIntegerType::Int32, relation, _) = self.producer_view().comparison()? else {
+            return None;
+        };
+        let (_, [left, right]) = self.written_machine_predicate_operands()?;
+        let (format, left, right) =
+            comparison_identity(MachineIntegerType::Int32, relation, left, right);
+        (format.format().bits() < 32).then(|| {
+            Self::machine_compare(
+                format,
+                relation,
+                left.term(format).into_owned(),
+                right.term(format).into_owned(),
+            )
+        })
     }
 
     /// Stable across clones while the premise-selection walk holds the fact.

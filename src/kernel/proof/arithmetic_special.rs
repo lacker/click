@@ -606,17 +606,14 @@ pub(crate) fn checked_pointer_alignment(
     else {
         return None;
     };
-    let condition = field.written_numeric_comparison()?;
-    let OldConditionTerm::Compare { left, right, .. } = condition else {
-        return None;
-    };
+    let (_, [left, right]) = field.written_machine_predicate_operands()?;
     if !(is_mask(MachineOperandView::Old(left)) || is_mask(MachineOperandView::Old(right)))
         || !charge_bitvector(left)
         || !charge_bitvector(right)
     {
         return None;
     }
-    condition.as_pointer_alignment()
+    crate::kernel::primitives::word64_alignment([left, right].map(MachineOperandView::Old))
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -1232,15 +1229,8 @@ pub(super) fn normalizes_selected(goal: &Proposition, premises: &[Proposition]) 
         return true;
     }
     if let Proposition::ConditionIs(condition, truth) = goal
-        && let Some(comparison) = condition.written_numeric_comparison()
-        && matches!(
-            comparison,
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int64,
-                relation: CompareRelation::LessEqual,
-                ..
-            }
-        )
+        && let Some((MachineIntegerType::Int64, CompareRelation::LessEqual, _)) =
+            condition.producer_view().comparison()
     {
         let mut context = crate::kernel::PureFactContext::new();
         for premise in premises {
@@ -1249,9 +1239,7 @@ pub(super) fn normalizes_selected(goal: &Proposition, premises: &[Proposition]) 
             }
             context = context.assume_proposition(premise.clone());
         }
-        return context
-            .decide_widened_sum_bound(crate::kernel::BooleanOperandView::Native(comparison))
-            == Some(*truth);
+        return context.decide_widened_sum_bound(condition.producer_view()) == Some(*truth);
     }
     false
 }
