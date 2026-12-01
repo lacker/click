@@ -11,7 +11,6 @@
 //! Join assumes success only for this context's live, unique, terminating child.
 
 use crate::kernel::BindingName;
-use crate::kernel::{CompareRelation, MachineIntegerType};
 use std::cmp::Ordering;
 use std::collections::BTreeMap;
 use std::hash::{Hash, Hasher};
@@ -25,8 +24,8 @@ use super::borrows::{BorrowBinding, BorrowBindings, BorrowLedger, StableViewTran
 use super::functions::suspend_verified_worker;
 use super::{
     Address, AddressBase, ExecutionBudget, ExecutionEnvironment, ExecutionResult, ExecutionState,
-    MemoryRange, OldConditionTerm, OldMachineTerm, ProgramValue, PureFactContext, ResourceContext,
-    ResourceFact, RuntimeError, SymbolicMemory, VerifiedFunctionRule,
+    MemoryRange, OldMachineTerm, ProgramValue, PureFactContext, ResourceContext, ResourceFact,
+    RuntimeError, StoredConditionTerm, SymbolicMemory, VerifiedFunctionRule,
     VerifiedFunctionTerminationRule,
 };
 
@@ -344,13 +343,8 @@ impl PendingThreadCreate {
         visible: &ExecutionState,
         assumptions: &PureFactContext,
     ) -> Option<ExecutionState> {
-        let zero = OldConditionTerm::Compare {
-            format: MachineIntegerType::Int32,
-            relation: CompareRelation::Equal,
-            left: Box::new(self.storage.status.clone()),
-            right: Box::new(OldMachineTerm::constant(0)),
-        };
-        let success = assumptions.decide(&zero)?;
+        let zero = StoredConditionTerm::written_int32_zero_test(&self.storage.status);
+        let success = assumptions.decide_boolean_operand(zero.producer_view())?;
         let mut selected = visible.clone();
         selected.pending_thread_create = None;
         if success {

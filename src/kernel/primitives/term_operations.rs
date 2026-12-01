@@ -196,6 +196,15 @@ impl StoredConditionTerm {
         Self::written_word_comparison(format, relation, &left, &right)
     }
 
+    /// The signed C status test used for conditional resource transfer.
+    pub(in crate::kernel) fn written_int32_zero_test(status: &OldMachineTerm) -> Self {
+        Self::from_written_machine_comparison(
+            MachineIntegerType::Int32,
+            CompareRelation::Equal,
+            [status, &OldMachineTerm::constant(0)],
+        )
+    }
+
     pub(in crate::kernel) fn signed_less_than(left: OldMachineTerm, right: OldMachineTerm) -> Self {
         Self::word32_compare(
             MachineIntegerType::Int32,

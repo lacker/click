@@ -11,7 +11,6 @@
 //! The trusted runtime statement is `src/languages/c/modeled_pthread_spec.md`.
 
 use super::prelude::*;
-use crate::kernel::{CompareRelation, MachineIntegerType};
 use crate::languages::c::thread_runtime::{
     ATOMIC_INIT_NAME, ATOMIC_INIT_PAYLOAD_BINDER_ID, ATOMIC_LOAD_NAME, ATOMIC_STORE_NAME,
 };
@@ -311,12 +310,9 @@ fn release_store(
     let ProgramValue::Int32(desired) = desired else {
         return Ok(Err(refusal("atomic_store_explicit stores an int")));
     };
-    if assumptions.decide(&OldConditionTerm::Compare {
-        format: MachineIntegerType::Int32,
-        relation: CompareRelation::Equal,
-        left: Box::new(desired.clone()),
-        right: Box::new(OldMachineTerm::constant(0)),
-    }) != Some(false)
+    if assumptions.decide_boolean_operand(
+        StoredConditionTerm::written_int32_zero_test(desired).producer_view(),
+    ) != Some(false)
     {
         return Ok(Err(refusal(
             "a publishing store must store a value proven nonzero",
@@ -467,13 +463,8 @@ pub(crate) fn resolve_observed_publications(
         let Some(ProgramValue::Int32(term)) = right.observed() else {
             continue;
         };
-        let zero = OldConditionTerm::Compare {
-            format: MachineIntegerType::Int32,
-            relation: CompareRelation::Equal,
-            left: Box::new(term.clone()),
-            right: Box::new(OldMachineTerm::constant(0)),
-        };
-        let Some(unpublished) = assumptions.decide(&zero) else {
+        let zero = StoredConditionTerm::written_int32_zero_test(term);
+        let Some(unpublished) = assumptions.decide_boolean_operand(zero.producer_view()) else {
             continue;
         };
         let Some(resources) = next
@@ -611,12 +602,7 @@ mod tests {
                     unreachable!()
                 };
                 facts.assume_proposition(Proposition::condition_is(
-                    OldConditionTerm::Compare {
-                        format: MachineIntegerType::Int32,
-                        relation: CompareRelation::Equal,
-                        left: Box::new(term),
-                        right: Box::new(OldMachineTerm::constant(0)),
-                    },
+                    StoredConditionTerm::written_int32_zero_test(&term),
                     false,
                 ))
             });
