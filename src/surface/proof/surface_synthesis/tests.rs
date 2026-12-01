@@ -10685,6 +10685,49 @@ fn nested_operand_definedness_round_trips() {
 }
 
 #[test]
+fn an_integer_comparison_in_a_boolean_call_argument_round_trips() {
+    let fixture = ConditionalRoundTrip::new(MachineIntegerType::Int32, "int32");
+    let expected = fixture.lower("to_integer(x) + 1 < to_integer(y)");
+    let Proposition::ConditionIs(field, true) = &expected else {
+        panic!("expected a positive comparison");
+    };
+    let argument = ProgramValue::Bool(OldMachineTerm::bool_cast_stored(
+        MachineIntegerType::UInt8,
+        field.clone(),
+    ));
+    let application = crate::kernel::SharedPureApplication::intern(
+        "accepts".into(),
+        vec![crate::kernel::PureFunctionArgument::Value(argument)],
+    );
+    let call = crate::kernel::KernelTermImport::for_exact_field_inputs().boolean_call(&application);
+    let Some(SyntaxTerm::Call { arguments, .. }) = raise_kernel_term(
+        &call,
+        ParameterBinding::default(),
+        &fixture.state,
+        &BTreeMap::new(),
+    ) else {
+        panic!("expected a Boolean call");
+    };
+    let [
+        SyntaxTerm::If {
+            condition,
+            then_branch,
+            else_branch,
+        },
+    ] = arguments.as_slice()
+    else {
+        panic!("expected a Boolean comparison argument");
+    };
+    assert_eq!(**then_branch, bool_literal(true));
+    assert_eq!(**else_branch, bool_literal(false));
+    assert_eq!(
+        relower_written_proposition(condition, &fixture.state).unwrap(),
+        expected
+    );
+    assert!(field.root().unwrap().cached_condition_output().is_none());
+}
+
+#[test]
 fn retained_integer_comparison_raises_without_native_output() {
     use crate::kernel::{KernelTermExport, KernelTermNode};
     let fixture = ConditionalRoundTrip::new(MachineIntegerType::Int32, "int32");
