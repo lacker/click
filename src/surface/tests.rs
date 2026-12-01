@@ -2,6 +2,20 @@ use super::diagnostics::describe_contract_expression;
 use super::*;
 use crate::kernel::{AlgebraicValueType, int32};
 
+/// Preserve the comparison a fixture supplied, even for literal or identical operands.
+pub(super) fn raw_machine_comparison(
+    format: crate::kernel::MachineIntegerType,
+    relation: crate::kernel::CompareRelation,
+    left: &OldMachineTerm,
+    right: &OldMachineTerm,
+) -> crate::kernel::StoredConditionTerm {
+    crate::kernel::StoredConditionTerm::written_machine_comparison(
+        format,
+        relation,
+        [left, right].map(crate::kernel::MachineOperandView::Old),
+    )
+}
+
 // Semantic fixtures cold-check both the original and written output. Reuse the
 // original certificate here instead of searching for that same proof again.
 fn expand_checked_grouped_claim(

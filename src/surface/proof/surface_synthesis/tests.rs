@@ -3,6 +3,7 @@ use crate::kernel::StoredConditionTerm;
 use crate::kernel::binary_node;
 use crate::kernel::{CompareRelation, MachineIntegerType, OverflowOperation};
 use crate::kernel::{MachineCastSpelling, OldMachineTerm};
+use crate::surface::tests::raw_machine_comparison;
 
 #[test]
 fn separation_names_loaded_pointer_fields_at_their_declared_type() {
@@ -373,19 +374,12 @@ fn recorded_qualified_cells(
                 .expect("the comparison lowers to matching logical structure");
             // The load term as lowering produced it: a registered load
             // variable, one of the two forms an emitted requirement carries.
-            let Some((
-                OldConditionTerm::Compare {
-                    format: MachineIntegerType::Int32,
-                    relation: CompareRelation::Equal,
-                    left: load,
-                    right: _,
-                },
-                _,
-            )) = lowered.old_condition()
+            let Some((MachineIntegerType::Int32, CompareRelation::Equal, [load, _], _)) =
+                lowered.written_machine_comparison()
             else {
                 panic!("a qualified cell comparison lowers to one load equality");
             };
-            load.as_ref().clone()
+            load.clone()
         })
         .collect();
     (state, sources, loads)
@@ -399,21 +393,21 @@ fn cells_within_bounds(loads: &[OldMachineTerm]) -> Proposition {
     let clauses = loads.iter().flat_map(|load| {
         [
             Proposition::condition_is(
-                OldConditionTerm::Compare {
-                    format: MachineIntegerType::Int32,
-                    relation: CompareRelation::GreaterThan,
-                    left: Box::new(load.clone()),
-                    right: Box::new(OldMachineTerm::constant((-1000i32) as u32)),
-                },
+                raw_machine_comparison(
+                    MachineIntegerType::Int32,
+                    CompareRelation::GreaterThan,
+                    &load,
+                    &OldMachineTerm::constant((-1000i32) as u32),
+                ),
                 true,
             ),
             Proposition::condition_is(
-                OldConditionTerm::Compare {
-                    format: MachineIntegerType::Int32,
-                    relation: CompareRelation::LessThan,
-                    left: Box::new(load.clone()),
-                    right: Box::new(OldMachineTerm::constant(1000)),
-                },
+                raw_machine_comparison(
+                    MachineIntegerType::Int32,
+                    CompareRelation::LessThan,
+                    &load,
+                    &OldMachineTerm::constant(1000),
+                ),
                 true,
             ),
         ]
@@ -709,12 +703,12 @@ fn qualified_static_read_spellings_retain_entry_and_current_epochs() {
         crate::kernel::LoadKind::Int32,
     );
     let named = Proposition::condition_is(
-        OldConditionTerm::Compare {
-            format: MachineIntegerType::Int32,
-            relation: CompareRelation::Equal,
-            left: Box::new(current.clone()),
-            right: Box::new(loads[0].clone()),
-        },
+        raw_machine_comparison(
+            MachineIntegerType::Int32,
+            CompareRelation::Equal,
+            &current,
+            &loads[0],
+        ),
         true,
     );
     let resolve = crate::kernel::resolve_load_variables_from_registry;
@@ -1032,21 +1026,21 @@ fn external_byte_range_requirement(binder: Variable, length: &OldMachineTerm) ->
         Proposition::Implies(
             Box::new(Proposition::And(
                 Box::new(Proposition::condition_is(
-                    OldConditionTerm::Compare {
-                        format: MachineIntegerType::Int32,
-                        relation: CompareRelation::LessEqual,
-                        left: Box::new(OldMachineTerm::constant(0)),
-                        right: Box::new(index.clone()),
-                    },
+                    raw_machine_comparison(
+                        MachineIntegerType::Int32,
+                        CompareRelation::LessEqual,
+                        &OldMachineTerm::constant(0),
+                        &index,
+                    ),
                     true,
                 )),
                 Box::new(Proposition::condition_is(
-                    OldConditionTerm::Compare {
-                        format: MachineIntegerType::Int32,
-                        relation: CompareRelation::LessThan,
-                        left: Box::new(index.clone()),
-                        right: Box::new(length.clone()),
-                    },
+                    raw_machine_comparison(
+                        MachineIntegerType::Int32,
+                        CompareRelation::LessThan,
+                        &index,
+                        &length,
+                    ),
                     true,
                 )),
             )),
@@ -1634,21 +1628,21 @@ fn strlen_quantified_element_range_requirement_round_trips() {
         Proposition::Implies(
             Box::new(Proposition::And(
                 Box::new(Proposition::condition_is(
-                    OldConditionTerm::Compare {
-                        format: MachineIntegerType::Int32,
-                        relation: CompareRelation::GreaterEqual,
-                        left: Box::new(OldMachineTerm::Variable(binder)),
-                        right: Box::new(OldMachineTerm::constant(0)),
-                    },
+                    raw_machine_comparison(
+                        MachineIntegerType::Int32,
+                        CompareRelation::GreaterEqual,
+                        &OldMachineTerm::Variable(binder),
+                        &OldMachineTerm::constant(0),
+                    ),
                     true,
                 )),
                 Box::new(Proposition::condition_is(
-                    OldConditionTerm::Compare {
-                        format: MachineIntegerType::Int32,
-                        relation: CompareRelation::LessThan,
-                        left: Box::new(OldMachineTerm::Variable(binder)),
-                        right: Box::new(OldMachineTerm::Variable(Variable(100_001))),
-                    },
+                    raw_machine_comparison(
+                        MachineIntegerType::Int32,
+                        CompareRelation::LessThan,
+                        &OldMachineTerm::Variable(binder),
+                        &OldMachineTerm::Variable(Variable(100_001)),
+                    ),
                     true,
                 )),
             )),
@@ -2182,12 +2176,12 @@ fn nested_propositions_synthesize_with_small_frames_and_linear_work() {
             let state = ExecutionState::new();
             let atom = || {
                 Proposition::condition_is(
-                    OldConditionTerm::Compare {
-                        format: MachineIntegerType::Int32,
-                        relation: CompareRelation::Equal,
-                        left: Box::new(OldMachineTerm::constant(7)),
-                        right: Box::new(OldMachineTerm::constant(7)),
-                    },
+                    raw_machine_comparison(
+                        MachineIntegerType::Int32,
+                        CompareRelation::Equal,
+                        &OldMachineTerm::constant(7),
+                        &OldMachineTerm::constant(7),
+                    ),
                     true,
                 )
             };
@@ -2272,12 +2266,12 @@ fn load_defining_equation_round_trips() {
         kind,
     );
     let requirement = Proposition::condition_is(
-        OldConditionTerm::Compare {
-            format: MachineIntegerType::Int32,
-            relation: CompareRelation::Equal,
-            left: Box::new(defining_load.clone()),
-            right: Box::new(defining_load),
-        },
+        raw_machine_comparison(
+            MachineIntegerType::Int32,
+            CompareRelation::Equal,
+            &defining_load,
+            &defining_load,
+        ),
         true,
     );
     let spelled = synthesize_surface_proposition(&requirement, ParameterBinding::default(), &state)
@@ -2317,12 +2311,12 @@ fn load_defining_equation_uses_entry_state() {
         ProgramValue::Int32(OldMachineTerm::Variable(variable)),
     );
     let requirement = Proposition::condition_is(
-        OldConditionTerm::Compare {
-            format: MachineIntegerType::Int32,
-            relation: CompareRelation::Equal,
-            left: Box::new(OldMachineTerm::Variable(variable)),
-            right: Box::new(defining_load),
-        },
+        raw_machine_comparison(
+            MachineIntegerType::Int32,
+            CompareRelation::Equal,
+            &OldMachineTerm::Variable(variable),
+            &defining_load,
+        ),
         true,
     );
     let spelled = synthesize_surface_proposition_at_entry_and_post(
@@ -2385,12 +2379,12 @@ fn load_defining_equation_uses_saved_state() {
             .store(pointer, int32(2)),
     );
     let requirement = Proposition::condition_is(
-        OldConditionTerm::Compare {
-            format: MachineIntegerType::Int32,
-            relation: CompareRelation::Equal,
-            left: Box::new(OldMachineTerm::Variable(variable)),
-            right: Box::new(defining_load),
-        },
+        raw_machine_comparison(
+            MachineIntegerType::Int32,
+            CompareRelation::Equal,
+            &OldMachineTerm::Variable(variable),
+            &defining_load,
+        ),
         true,
     );
     let selector = ProgramPointSelector::Mark("saved_load_epoch".into());
@@ -2458,12 +2452,12 @@ fn example_load_defining_requirement(
     (
         state,
         Proposition::condition_is(
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::Equal,
-                left: Box::new(OldMachineTerm::Variable(variable)),
-                right: Box::new(defining_load),
-            },
+            raw_machine_comparison(
+                MachineIntegerType::Int32,
+                CompareRelation::Equal,
+                &OldMachineTerm::Variable(variable),
+                &defining_load,
+            ),
             true,
         ),
         variable,
@@ -2523,31 +2517,24 @@ fn load_equation_rejects_wrong_state_and_unresolvable_variable() {
         AddressBase::Concrete("owned-string:wrong-retained_state".into()),
         AddressOffset::constant(4),
     );
-    let Some((
-        OldConditionTerm::Compare {
-            format: MachineIntegerType::Int32,
-            relation: CompareRelation::Equal,
-            left,
-            right: _,
-        },
-        true,
-    )) = requirement.old_condition()
+    let Some((MachineIntegerType::Int32, CompareRelation::Equal, [left, _], true)) =
+        requirement.written_machine_comparison()
     else {
         unreachable!()
     };
     let wrong_pointer_requirement = Proposition::condition_is(
-        OldConditionTerm::Compare {
-            format: MachineIntegerType::Int32,
-            relation: CompareRelation::Equal,
-            left: left.clone(),
-            right: Box::new(OldMachineTerm::read_named(
+        raw_machine_comparison(
+            MachineIntegerType::Int32,
+            CompareRelation::Equal,
+            &left,
+            &OldMachineTerm::read_named(
                 crate::kernel::ProgramPoint::at(
                     &(crate::kernel::intern_memory_ref(state.memory())),
                 ),
                 Box::new(wrong_pointer.clone()),
                 crate::kernel::LoadKind::Int32,
-            )),
-        },
+            ),
+        ),
         true,
     );
     assert!(
@@ -2560,19 +2547,19 @@ fn load_equation_rejects_wrong_state_and_unresolvable_variable() {
     );
 
     let wrong_epoch = Proposition::condition_is(
-        OldConditionTerm::Compare {
-            format: MachineIntegerType::Int32,
-            relation: CompareRelation::Equal,
-            left: left.clone(),
-            right: Box::new(OldMachineTerm::read_named(
+        raw_machine_comparison(
+            MachineIntegerType::Int32,
+            CompareRelation::Equal,
+            &left,
+            &OldMachineTerm::read_named(
                 crate::kernel::ProgramPoint::at(&(crate::kernel::intern_memory_ref(&wrong_memory))),
                 Box::new(Address::new(
                     AddressBase::Concrete("owned-string:wrong-retained_state".into()),
                     AddressOffset::constant(0),
                 )),
                 crate::kernel::LoadKind::Int32,
-            )),
-        },
+            ),
+        ),
         true,
     );
     assert!(
@@ -2580,12 +2567,12 @@ fn load_equation_rejects_wrong_state_and_unresolvable_variable() {
     );
 
     let unresolvable = Proposition::condition_is(
-        OldConditionTerm::Compare {
-            format: MachineIntegerType::Int32,
-            relation: CompareRelation::Equal,
-            left: Box::new(OldMachineTerm::Variable(Variable(variable.0 + 1))),
-            right: left.clone(),
-        },
+        raw_machine_comparison(
+            MachineIntegerType::Int32,
+            CompareRelation::Equal,
+            &OldMachineTerm::Variable(Variable(variable.0 + 1)),
+            &left,
+        ),
         true,
     );
     assert!(
@@ -2619,12 +2606,12 @@ fn actual_struct_field_load_equation(
     );
     let (variable, defining_load) = crate::kernel::load_variable_for_term(&load).unwrap();
     let requirement = Proposition::condition_is(
-        OldConditionTerm::Compare {
-            format: MachineIntegerType::Int32,
-            relation: CompareRelation::Equal,
-            left: Box::new(OldMachineTerm::Variable(variable)),
-            right: Box::new(defining_load),
-        },
+        raw_machine_comparison(
+            MachineIntegerType::Int32,
+            CompareRelation::Equal,
+            &OldMachineTerm::Variable(variable),
+            &defining_load,
+        ),
         true,
     );
     let state = ExecutionState::new()
@@ -2811,12 +2798,12 @@ fn strlen_existential_guard_round_trips_without_duplicate_guard() {
                 &OldMachineTerm::constant(1),
             )),
             Box::new(Proposition::condition_is(
-                OldConditionTerm::Compare {
-                    format: MachineIntegerType::Int32,
-                    relation: CompareRelation::LessEqual,
-                    left: Box::new(OldMachineTerm::constant(0)),
-                    right: Box::new(increment),
-                },
+                raw_machine_comparison(
+                    MachineIntegerType::Int32,
+                    CompareRelation::LessEqual,
+                    &OldMachineTerm::constant(0),
+                    &increment,
+                ),
                 true,
             )),
         ),
@@ -2854,12 +2841,12 @@ fn strlen_guard_is_retained_when_the_sibling_does_not_regenerate_it() {
                 &OldMachineTerm::constant(1),
             )),
             Box::new(Proposition::condition_is(
-                OldConditionTerm::Compare {
-                    format: MachineIntegerType::Int32,
-                    relation: CompareRelation::GreaterEqual,
-                    left: Box::new(OldMachineTerm::Variable(variable)),
-                    right: Box::new(OldMachineTerm::constant(0)),
-                },
+                raw_machine_comparison(
+                    MachineIntegerType::Int32,
+                    CompareRelation::GreaterEqual,
+                    &OldMachineTerm::Variable(variable),
+                    &OldMachineTerm::constant(0),
+                ),
                 true,
             )),
         ),
@@ -2899,17 +2886,17 @@ fn strlen_guard_prefix_synthesis_scales_linearly_and_fails_closed() {
             false,
         );
         let comparison = Proposition::condition_is(
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::LessEqual,
-                left: Box::new(OldMachineTerm::constant(0)),
-                right: Box::new(binary_node!(
+            raw_machine_comparison(
+                MachineIntegerType::Int32,
+                CompareRelation::LessEqual,
+                &OldMachineTerm::constant(0),
+                &binary_node!(
                     Int32,
                     Add,
                     Box::new(OldMachineTerm::Variable(variable)),
                     Box::new(OldMachineTerm::constant(1)),
-                )),
-            },
+                ),
+            ),
             true,
         );
         let mut body = comparison;
@@ -3167,20 +3154,18 @@ fn synthesized_unsigned_operations_and_computed_orders_relower_exactly() {
         Box::new(unsigned(divisor))
     );
     for condition in [
-        OldConditionTerm::Compare {
-            format: MachineIntegerType::UInt32,
-            relation: CompareRelation::Equal,
-            left: Box::new(quotient.clone()),
-            right: Box::new(unsigned(result.clone())),
-        }
-        .into(),
-        OldConditionTerm::Compare {
-            format: MachineIntegerType::UInt32,
-            relation: CompareRelation::Equal,
-            left: Box::new(remainder),
-            right: Box::new(unsigned(result)),
-        }
-        .into(),
+        raw_machine_comparison(
+            MachineIntegerType::UInt32,
+            CompareRelation::Equal,
+            &quotient,
+            &unsigned(result.clone()),
+        ),
+        raw_machine_comparison(
+            MachineIntegerType::UInt32,
+            CompareRelation::Equal,
+            &remainder,
+            &unsigned(result),
+        ),
         StoredConditionTerm::unsigned_less_equal(unsigned(x), quotient),
     ] {
         for polarity in [true, false] {
@@ -3659,12 +3644,12 @@ fn a_model_field_value_its_instance_no_longer_holds_is_spelled_where_it_was_intr
     recorded_states.insert(point(0), holding(earlier));
     recorded_states.insert(point(1), now.clone());
     let fact = Proposition::condition_is(
-        OldConditionTerm::Compare {
-            format: MachineIntegerType::Int32,
-            relation: CompareRelation::Equal,
-            left: Box::new(OldMachineTerm::Variable(earlier)),
-            right: Box::new(OldMachineTerm::constant(5)),
-        },
+        raw_machine_comparison(
+            MachineIntegerType::Int32,
+            CompareRelation::Equal,
+            &OldMachineTerm::Variable(earlier),
+            &OldMachineTerm::constant(5),
+        ),
         true,
     );
     let spelled = {
@@ -3991,12 +3976,7 @@ fn array_index_spelling_keeps_the_source_index_at_each_integer_width() {
                     right: right.clone(),
                 };
                 let expected = Proposition::condition_is(
-                    OldConditionTerm::Compare {
-                        format: element_format,
-                        relation: CompareRelation::Equal,
-                        left: Box::new(load),
-                        right: Box::new(zero.clone()),
-                    },
+                    raw_machine_comparison(element_format, CompareRelation::Equal, &load, &zero),
                     true,
                 );
                 let lowered = relower_written_proposition(&surface, &state).unwrap();
@@ -4449,8 +4429,8 @@ fn local_test_read_operand(claim: &Proposition, value_type: ProgramType) -> OldM
         };
         assert_eq!(observation.ty().program_type(), value_type);
         observation.value().clone()
-    } else if let Some((OldConditionTerm::Compare { left, .. }, true)) = claim.old_condition() {
-        left.as_ref().clone()
+    } else if let Some((_, _, [left, _], true)) = claim.written_machine_comparison() {
+        left.clone()
     } else {
         panic!("read comparison: {claim:?}");
     };
@@ -4984,7 +4964,7 @@ fn shared_scalar_load_raises_and_relowers_to_the_same_read_node() {
         right: SyntaxTerm::IntegerLiteral("20".into()),
     };
     let lowered = relower_written_proposition(&claim, &state).unwrap();
-    let Some((OldConditionTerm::Compare { left, .. }, true)) = lowered.old_condition() else {
+    let Some((_, _, [left, _], true)) = lowered.written_machine_comparison() else {
         panic!("read comparison")
     };
     // Both native lowering and checker observations enter the same structural
@@ -5052,12 +5032,12 @@ fn volatile_read_event_results_raise_and_lower_exactly() {
         );
         let expected = match value {
             ProgramValue::Int32(term) => Proposition::condition_is(
-                OldConditionTerm::Compare {
-                    format: crate::kernel::MachineIntegerType::Int32,
-                    relation: crate::kernel::CompareRelation::Equal,
-                    left: Box::new(term.clone()),
-                    right: Box::new(term.clone()),
-                },
+                raw_machine_comparison(
+                    crate::kernel::MachineIntegerType::Int32,
+                    crate::kernel::CompareRelation::Equal,
+                    &term,
+                    &term,
+                ),
                 true,
             ),
             ProgramValue::Pointer(pointer) => Proposition::condition_is(
@@ -7256,12 +7236,12 @@ fn unsigned_comparison_over_an_unsigned_local_round_trips() {
 
 fn raw_signed_nonnegative(word: OldMachineTerm) -> Proposition {
     Proposition::condition_is(
-        OldConditionTerm::Compare {
-            format: MachineIntegerType::Int32,
-            relation: CompareRelation::LessEqual,
-            left: Box::new(OldMachineTerm::constant(0)),
-            right: Box::new(word),
-        },
+        raw_machine_comparison(
+            MachineIntegerType::Int32,
+            CompareRelation::LessEqual,
+            &OldMachineTerm::constant(0),
+            &word,
+        ),
         true,
     )
 }
@@ -7289,12 +7269,12 @@ fn unsigned_small_bound_produces_round_tripping_signed_facts() {
         word.clone(),
     );
     let upper = Proposition::condition_is(
-        OldConditionTerm::Compare {
-            format: MachineIntegerType::Int32,
-            relation: CompareRelation::LessEqual,
-            left: Box::new(signed_word),
-            right: Box::new(OldMachineTerm::constant(256)),
-        },
+        raw_machine_comparison(
+            MachineIntegerType::Int32,
+            CompareRelation::LessEqual,
+            &signed_word,
+            &OldMachineTerm::constant(256),
+        ),
         true,
     );
     for fact in [&converted_signed_bound, &upper] {
@@ -7692,12 +7672,14 @@ fn closed_machine_orders_round_trip_after_checked_rewrite() {
                 .unwrap()
                 .proposition()
                 .clone();
-            let Some((condition @ OldConditionTerm::Compare { .. }, true)) =
-                produced.old_condition()
-            else {
+            let Proposition::ConditionIs(condition, true) = &produced else {
                 panic!("retained native comparison: {produced:?}")
             };
-            assert_eq!(PureFactContext::new().decide(condition), Some(9 <= bound));
+            assert!(condition.producer_view().comparison().is_some());
+            assert_eq!(
+                PureFactContext::new().decide_boolean_operand(condition.producer_view()),
+                Some(9 <= bound)
+            );
             let raised =
                 synthesize_surface_proposition(&produced, ParameterBinding::default(), &state)
                     .unwrap();
@@ -7797,10 +7779,7 @@ fn range_decided_machine_orders_fold_after_checked_rewrite() {
                 "{case}"
             ),
             None => assert!(
-                matches!(
-                    produced.old_condition(),
-                    Some((OldConditionTerm::Compare { .. }, true))
-                ),
+                matches!(produced.machine_comparison_kind(), Some((_, _, true))),
                 "{case}: {produced:?}"
             ),
         }
@@ -7841,16 +7820,14 @@ fn closed_machine_order_short_circuits_undefined_right_operand() {
         panic!("requirement")
     };
     let lowered = relower_written_proposition(written, &ExecutionState::new()).unwrap();
-    assert!(
-        matches!(&lowered, condition_source_0 @ Proposition::ConditionIs(
-            _,
+    assert!(matches!(
+        lowered.machine_comparison_kind(),
+        Some((
+            MachineIntegerType::UInt64,
+            CompareRelation::GreaterEqual,
             true
-        ) if matches!(condition_source_0.old_condition(), Some((OldConditionTerm::Compare {
-                format: crate::kernel::MachineIntegerType::UInt64,
-                relation: CompareRelation::GreaterEqual,
-                ..
-            }, _))))
-    );
+        ))
+    ));
 }
 
 #[test]
@@ -7875,19 +7852,17 @@ fn closed_machine_order_lowering_preserves_relations_and_truth_checking() {
                 panic!("requirement")
             };
             let lowered = relower_written_proposition(written, &state).unwrap();
-            let Some((
-                condition @ OldConditionTerm::Compare {
-                    format: actual,
-                    relation: actual_relation,
-                    ..
-                },
-                true,
-            )) = lowered.old_condition()
-            else {
+            let Proposition::ConditionIs(condition, true) = &lowered else {
+                panic!("expected a condition: {lowered:?}")
+            };
+            let Some((actual, actual_relation, _)) = condition.producer_view().comparison() else {
                 panic!("{spelling} {operator}: {lowered:?}")
             };
-            assert_eq!((*actual, *actual_relation), (format, relation));
-            assert_eq!(PureFactContext::new().decide(condition), Some(truth));
+            assert_eq!((actual, actual_relation), (format, relation));
+            assert_eq!(
+                PureFactContext::new().decide_boolean_operand(condition.producer_view()),
+                Some(truth)
+            );
             assert_eq!(
                 crate::kernel::proof::checked_branch_fact_is_available(
                     &crate::kernel::proof::PureFactStore::from_ordered(&[]),
@@ -8032,11 +8007,10 @@ fn assert_narrow_comparison_round_trip(
     state: &ExecutionState,
     lower: impl Fn(&SyntaxProposition) -> Proposition,
 ) {
-    let Some((OldConditionTerm::Compare { format: actual, .. }, _)) = proposition.old_condition()
-    else {
+    let Some((actual, _, _)) = proposition.machine_comparison_kind() else {
         panic!("expected a retained {format:?} comparison: {proposition:?}")
     };
-    assert_eq!(*actual, format);
+    assert_eq!(actual, format);
     let raised = synthesize_surface_proposition(proposition, ParameterBinding::default(), state)
         .expect("a narrow comparison has an exact typed spelling");
     let text = crate::surface::printing::source_click_proposition(&raised);
@@ -8737,26 +8711,23 @@ fn closed_machine_equality_lowering_retains_its_comparison() {
                 panic!("requirement")
             };
             let lowered = relower_written_proposition(written, &state).unwrap();
-            let Some((
-                condition @ OldConditionTerm::Compare {
-                    format: actual,
-                    relation: CompareRelation::Equal,
-                    ..
-                },
-                actual_held,
-            )) = lowered.old_condition()
+            let Proposition::ConditionIs(condition, actual_held) = &lowered else {
+                panic!("expected a condition: {lowered:?}")
+            };
+            let Some((actual, CompareRelation::Equal, _)) = condition.producer_view().comparison()
             else {
                 panic!("{source}: {lowered:?}")
             };
-            assert_eq!((*actual, *actual_held), (filed, held), "{source}");
+            assert_eq!((actual, *actual_held), (filed, held), "{source}");
             assert_eq!(
-                PureFactContext::new().decide(condition) == Some(held),
+                PureFactContext::new().decide_boolean_operand(condition.producer_view())
+                    == Some(held),
                 truth,
                 "{source}"
             );
             assert_eq!(
                 crate::kernel::machine_integer::comparison::closed_condition_value(
-                    crate::kernel::BooleanOperandView::Native(condition)
+                    condition.producer_view()
                 ) == Some(held),
                 truth,
                 "{source}: {condition:?}"
@@ -8999,7 +8970,10 @@ fn intrinsically_decided_bitwise_guards_retain_their_conditionals() {
             };
             let original = relower_written_proposition(written, &state).unwrap();
             assert!(
-                matches!(&original, condition_source_0 @ Proposition::ConditionIs(_, true) if matches!(condition_source_0.old_condition(), Some((OldConditionTerm::Compare { left, .. }, _)) if (matches!(left.as_ref(), OldMachineTerm::If { .. })))),
+                matches!(
+                    original.written_machine_comparison(),
+                    Some((_, _, [OldMachineTerm::If { .. }, _], true))
+                ),
                 "{text}: {original:?}"
             );
             let raised =
@@ -9060,13 +9034,10 @@ fn mixed_format_integer_comparisons_of_bitwise_values_round_trip() {
                 panic!()
             };
             let native = relower_written_proposition(written, &state).unwrap();
-            let Some((OldConditionTerm::Compare { left, right, .. }, true)) =
-                native.old_condition()
-            else {
+            let Some((_, _, [left, right], true)) = native.written_machine_comparison() else {
                 panic!("native bitwise comparison");
             };
-            let left =
-                crate::kernel::IntegerTerm::from_machine(format, left.as_ref().clone()).unwrap();
+            let left = crate::kernel::IntegerTerm::from_machine(format, left.clone()).unwrap();
             // Same-format observations canonically use a native comparison.
             // A mixed-format observation pair must retain its Integer form.
             let other_format = if format.format().bits() == 32 {
@@ -9075,8 +9046,7 @@ fn mixed_format_integer_comparisons_of_bitwise_values_round_trip() {
                 T::Int32
             };
             let right =
-                crate::kernel::IntegerTerm::from_machine(other_format, right.as_ref().clone())
-                    .unwrap();
+                crate::kernel::IntegerTerm::from_machine(other_format, right.clone()).unwrap();
             let state = state.clone().with_local(
                 "y",
                 other_format.value_from_term(OldMachineTerm::Variable(Variable(999709))),
@@ -9709,11 +9679,17 @@ fn identical_word_comparisons_keep_their_comparison_through_lowering() {
     else {
         panic!("a held comparison")
     };
-    assert!(
-        matches!(condition.old_form(), OldConditionTerm::Compare { .. }),
-        "{condition:?}"
+    let (_, CompareRelation::Equal, [left, right]) = condition
+        .written_comparison_operands()
+        .expect("written word equality")
+    else {
+        panic!("expected equality: {condition:?}")
+    };
+    assert_eq!(left, right);
+    assert_eq!(
+        PureFactContext::new().decide_boolean_operand(condition.producer_view()),
+        Some(true)
     );
-    assert_eq!(condition.old_form().reflexive_value(), Some(true));
     let Proposition::ConditionIs(range, true) = lower("0u64 <= w") else {
         panic!("a held comparison")
     };
@@ -9817,10 +9793,7 @@ fn comparisons_of_conditionals_with_integer_conversions_round_trip_after_rewrite
         for (written, reverse) in comparisons {
             let original = fixture.lower(&written);
             assert!(
-                matches!(
-                    original.old_condition(),
-                    Some((OldConditionTerm::Compare { .. }, true))
-                ),
+                matches!(original.machine_comparison_kind(), Some((_, _, true))),
                 "{written}: {original:?}"
             );
             fixture.check(&original, &equality, "flag", reverse);
@@ -10860,12 +10833,12 @@ fn a_read_through_a_slice_parameter_names_its_data_pointer() {
         kind,
     );
     let requirement = Proposition::condition_is(
-        OldConditionTerm::Compare {
-            format: MachineIntegerType::UInt8,
-            relation: CompareRelation::Equal,
-            left: Box::new(read.clone()),
-            right: Box::new(read),
-        },
+        raw_machine_comparison(
+            MachineIntegerType::UInt8,
+            CompareRelation::Equal,
+            &read,
+            &read,
+        ),
         true,
     );
     let spelled = synthesize_surface_proposition(&requirement, binding, &state)
