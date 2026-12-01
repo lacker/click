@@ -149,19 +149,12 @@ impl PureFactContext {
         if lookup(relation, left, right) {
             return true;
         }
-        use CompareRelation::*;
-        let reversed = match relation {
-            Equal => Equal,
-            LessThan => GreaterThan,
-            LessEqual => GreaterEqual,
-            GreaterThan => LessThan,
-            GreaterEqual => LessEqual,
-        };
+        let reversed = relation.mirrored();
         if lookup(reversed, right, left) {
             return true;
         }
         if atomic
-            && relation != Equal
+            && relation != CompareRelation::Equal
             && (self
                 .equality_graph
                 .knows_machine_order(format, relation, left, right, value)

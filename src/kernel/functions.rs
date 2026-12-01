@@ -10118,92 +10118,22 @@ fn add_verified_function_ensure_facts_selected_with_interface<'a>(
             let mut specialized = ensure_path.proposition.clone();
             let mut discharged_premises: Vec<Proposition> = Vec::new();
             while let Proposition::Implies(premise, body) = specialized {
-                let reversed_order = match premise.as_ref() {
-                    condition_source_0 @ Proposition::ConditionIs(_, value)
-                        if let Some((
-                            OldConditionTerm::Compare {
-                                format: MachineIntegerType::Int32,
-                                relation: CompareRelation::GreaterThan,
-                                left,
-                                right,
-                            },
-                            _,
-                        )) = condition_source_0.old_condition() =>
-                    {
-                        Some(Proposition::condition_is(
-                            OldConditionTerm::Compare {
-                                format: MachineIntegerType::Int32,
-                                relation: CompareRelation::LessThan,
-                                left: right.clone(),
-                                right: left.clone(),
-                            },
-                            *value,
-                        ))
-                    }
-                    condition_source_0 @ Proposition::ConditionIs(_, value)
-                        if let Some((
-                            OldConditionTerm::Compare {
-                                format: MachineIntegerType::Int32,
-                                relation: CompareRelation::GreaterEqual,
-                                left,
-                                right,
-                            },
-                            _,
-                        )) = condition_source_0.old_condition() =>
-                    {
-                        Some(Proposition::condition_is(
-                            OldConditionTerm::Compare {
-                                format: MachineIntegerType::Int32,
-                                relation: CompareRelation::LessEqual,
-                                left: right.clone(),
-                                right: left.clone(),
-                            },
-                            *value,
-                        ))
-                    }
-                    condition_source_0 @ Proposition::ConditionIs(_, value)
-                        if let Some((
-                            OldConditionTerm::Compare {
-                                format: MachineIntegerType::Int32,
-                                relation: CompareRelation::LessThan,
-                                left,
-                                right,
-                            },
-                            _,
-                        )) = condition_source_0.old_condition() =>
-                    {
-                        Some(Proposition::condition_is(
-                            OldConditionTerm::Compare {
-                                format: MachineIntegerType::Int32,
-                                relation: CompareRelation::GreaterThan,
-                                left: right.clone(),
-                                right: left.clone(),
-                            },
-                            *value,
-                        ))
-                    }
-                    condition_source_0 @ Proposition::ConditionIs(_, value)
-                        if let Some((
-                            OldConditionTerm::Compare {
-                                format: MachineIntegerType::Int32,
-                                relation: CompareRelation::LessEqual,
-                                left,
-                                right,
-                            },
-                            _,
-                        )) = condition_source_0.old_condition() =>
-                    {
-                        Some(Proposition::condition_is(
-                            OldConditionTerm::Compare {
-                                format: MachineIntegerType::Int32,
-                                relation: CompareRelation::GreaterEqual,
-                                left: right.clone(),
-                                right: left.clone(),
-                            },
-                            *value,
-                        ))
-                    }
-                    _ => None,
+                let reversed_order = if let Proposition::ConditionIs(field, truth) =
+                    premise.as_ref()
+                    && let Some((MachineIntegerType::Int32, relation, [left, right])) =
+                        field.producer_view().comparison()
+                    && relation != CompareRelation::Equal
+                {
+                    Some(Proposition::condition_is(
+                        StoredConditionTerm::written_machine_comparison_with_raw_reads(
+                            MachineIntegerType::Int32,
+                            relation.mirrored(),
+                            [right, left],
+                        ),
+                        *truth,
+                    ))
+                } else {
+                    None
                 };
                 // A closed premise, such as the constant condition left by
                 // a decided argument comparison, settles without the call
