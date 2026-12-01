@@ -597,17 +597,25 @@ fn normalize_condition_selection(
     {
         return Ok(());
     }
-    let native_conditions = conditions
-        .iter()
-        .filter(|(condition, _)| condition.producer_view().overflow().is_none())
-        .filter_map(|(condition, truth)| Some((condition.try_old_form()?.clone(), *truth)))
-        .collect();
+    let mut native_conditions = std::collections::HashMap::new();
+    let mut machine_citations = ConditionFacts::default();
+    for (condition, &truth) in &conditions {
+        let view = condition.producer_view();
+        if view.comparison().is_some() {
+            machine_citations = machine_citations.with_inserted(condition.clone(), truth);
+        } else if view.overflow().is_none()
+            && let Some(written) = condition.try_old_form()
+        {
+            native_conditions.insert(written.clone(), truth);
+        }
+    }
     let reduced = super::term_rewrite::TermRewrite::for_cited_conditions_with_context(
         &native_conditions,
         &conditions,
         &selected,
         facts.assumptions(),
     )
+    .with_machine_citations(&machine_citations)
     .proposition(goal);
     // A comparison with a constant follows from cited conditions on the same
     // term (`a <= 5` gives `a <= 10`, and `n == 0` gives `n != 1`), in every

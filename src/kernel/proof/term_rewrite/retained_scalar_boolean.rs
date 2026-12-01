@@ -481,6 +481,17 @@ mod tests {
             Some(true)
         );
         assert!(field.available_written().is_none());
+        let empty = HashMap::new();
+        let citations = ConditionFacts::default().with_inserted(field.clone(), false);
+        assert_eq!(
+            TermRewrite::for_conditions(&empty)
+                .with_machine_citations(&citations)
+                .rewrite_written_field(&field)
+                .producer_view()
+                .constant(),
+            Some(false)
+        );
+        assert!(field.available_written().is_none());
         for root in [
             KernelTerm::checked_call(
                 KernelType::Bool,
