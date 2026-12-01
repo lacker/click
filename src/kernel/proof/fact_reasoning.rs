@@ -110,12 +110,18 @@ fn normalizes_context_free_reduced(goal: &Proposition) -> bool {
             return value == expected;
         }
     } else if let Proposition::ConditionIs(condition, expected) = goal
-        && condition.producer_view().comparison().is_some()
-        && let Some(condition) = condition.try_old_form()
-        && let Some(value) =
-            computation::known_int32_match_comparison_value(condition).or_else(|| {
-                computation::machine_affine_equality(condition, crate::kernel::eval::canonical_term)
-            })
+        && let Some((format, relation, operands)) = condition.written_comparison_operands()
+        && let Some(value) = computation::known_int32_match_comparison_value(
+            format, relation, operands,
+        )
+        .or_else(|| {
+            computation::machine_affine_equality(
+                format,
+                relation,
+                operands,
+                crate::kernel::eval::canonical_term,
+            )
+        })
     {
         return value == *expected;
     }
