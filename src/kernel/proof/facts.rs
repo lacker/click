@@ -393,26 +393,17 @@ fn call_payload_identity_key(fact: &Proposition) -> Option<CallPayloadKey> {
     Some(match fact {
         Proposition::ConditionIs(condition, truth) => {
             let view = condition.producer_view();
-            if view.comparison().is_some() {
-                let OldConditionTerm::Compare {
-                    format,
-                    relation,
-                    left,
-                    right,
-                } = condition.old_form()
-                else {
-                    unreachable!("written comparison");
-                };
-                if !machine_call(left) && !machine_call(right) {
+            if let Some((format, relation, operands)) = condition.written_comparison_operands() {
+                if !operands.iter().any(|operand| machine_call(operand)) {
                     return None;
                 }
                 CallPayloadKey::Machine(
-                    *format,
-                    *relation as u8,
+                    format,
+                    relation as u8,
                     *truth,
-                    [left, right].map(|operand| {
+                    operands.map(|operand| {
                         crate::kernel::equality_graph::MachineAtom::from_operand(
-                            *format,
+                            format,
                             MachineOperandView::Old(operand),
                         )
                     }),
@@ -2117,20 +2108,16 @@ impl PureFactStore {
         self.load_equalities_mentioning(proposition)
             .into_iter()
             .filter(|equality| {
-                matches!(&equality, condition_source_0 @ Proposition::ConditionIs(
-                        _,
+                matches!(
+                    equality.machine_comparison_kind(),
+                    Some((
+                        MachineIntegerType::Int32
+                            | MachineIntegerType::UInt32
+                            | MachineIntegerType::Int64,
+                        CompareRelation::Equal,
                         true
-                    ) if matches!(condition_source_0.old_condition(), Some((OldConditionTerm::Compare {
-                            format: MachineIntegerType::Int32 | MachineIntegerType::UInt32,
-                            relation: CompareRelation::Equal,
-                            left: _,
-                            right: _
-                        } | OldConditionTerm::Compare {
-                            format: MachineIntegerType::Int64,
-                            relation: CompareRelation::Equal,
-                            left: _,
-                            right: _
-                        }, _))))
+                    ))
+                )
             })
             .collect()
     }
@@ -2638,40 +2625,24 @@ fn collect_equality_atoms(
         }
         return;
     }
-    // Only these predicates contribute to the equality-atom index. Inspect
-    // the shared shape before asking for the selected operand spelling.
+    if let Some((format, relation, operands)) = stored.producer_view().comparison() {
+        if relation == CompareRelation::Equal
+            && (format.format().bits() <= 32 || format == MachineIntegerType::Int64)
+        {
+            for operand in operands {
+                collect_bitvector_atoms(&operand.written_predicate_operand(), atoms);
+            }
+        }
+        return;
+    }
     let condition = if let Some(written) = stored.available_written() {
         written
-    } else {
-        let root = stored.root().expect("unwritten condition");
-        if !matches!(
-            root.node(),
-            KernelTermNode::BoolCompare {
-                relation: CompareRelation::Equal,
-                ..
-            } | KernelTermNode::PointerEqual(_)
-                | KernelTermNode::AddressEqual { .. }
-                | KernelTermNode::AddressOffsetEqual { .. }
-        ) {
-            return;
-        }
+    } else if stored.pointer_equality().is_some() {
         stored.old_form()
+    } else {
+        return;
     };
     match condition {
-        // Narrow equality has the atoms of its canonical int32 widening.
-        OldConditionTerm::Compare {
-            format,
-            relation: CompareRelation::Equal,
-            left,
-            right,
-        } if matches!(
-            format,
-            MachineIntegerType::Int32 | MachineIntegerType::UInt32 | MachineIntegerType::Int64
-        ) || format.format().bits() < 32 =>
-        {
-            collect_bitvector_atoms(left, atoms);
-            collect_bitvector_atoms(right, atoms);
-        }
         OldConditionTerm::AddressOffsetEqual(left, right) => {
             let (
                 OffsetView::Int32Scaled { index: left, .. },
@@ -2842,18 +2813,22 @@ fn collect_proposition_algebraic_terms(
             collect_algebraic_term_roots(right, terms);
         }
         Proposition::ConditionIs(stored, _)
-            if matches!(
-                stored.producer_view().comparison(),
-                Some((
-                    MachineIntegerType::Int32 | MachineIntegerType::UInt32,
-                    CompareRelation::Equal,
-                    _
-                ))
-            ) && let OldConditionTerm::Compare { left, right, .. } = stored.old_form() =>
+            if let Some((
+                MachineIntegerType::Int32 | MachineIntegerType::UInt32,
+                CompareRelation::Equal,
+                operands,
+            )) = stored.producer_view().comparison() =>
         {
-            for value in [left.as_ref(), right.as_ref()] {
-                if let OldMachineTerm::AlgebraicMatch { scrutinee, .. } = value {
-                    collect_algebraic_term_roots(scrutinee, terms);
+            for operand in operands {
+                let operand = match operand {
+                    MachineOperandView::Shared(root) => root
+                        .retained_machine_input()
+                        .or_else(|| root.written_machine_input())
+                        .map_or(operand, MachineOperandView::Old),
+                    other => other,
+                };
+                if let Some(scrutinee) = operand.match_scrutinee() {
+                    collect_algebraic_term_roots(&scrutinee, terms);
                 }
             }
         }
@@ -5193,13 +5168,21 @@ mod retained_match_root_tests {
             }],
         };
         let machine = SharedMachineIntegerTerm::intern(MachineIntegerType::Int32, native.clone());
+        let cold = StoredConditionTerm::written_machine_comparison(
+            MachineIntegerType::Int32,
+            CompareRelation::Equal,
+            [
+                machine.operand_view(),
+                MachineOperandView::Old(&OldMachineTerm::constant(1)),
+            ],
+        );
         let written = Proposition::condition_is(
-            OldConditionTerm::Compare {
+            StoredConditionTerm::from_native_input(OldConditionTerm::Compare {
                 format: MachineIntegerType::Int32,
                 relation: CompareRelation::Equal,
                 left: Box::new(native),
                 right: Box::new(OldMachineTerm::constant(1)),
-            },
+            }),
             true,
         );
         let common = Proposition::condition_is(
@@ -5216,6 +5199,13 @@ mod retained_match_root_tests {
         collect_proposition_algebraic_terms(&common, &mut actual);
         assert!(!actual.is_empty());
         assert_eq!(actual, expected);
+        actual.clear();
+        collect_proposition_algebraic_terms(
+            &Proposition::condition_is(cold.clone(), true),
+            &mut actual,
+        );
+        assert_eq!(actual, expected);
+        assert!(cold.root().unwrap().cached_condition_output().is_none());
         assert_eq!(
             crate::kernel::KernelTermExport::machine_export_count(),
             exports
