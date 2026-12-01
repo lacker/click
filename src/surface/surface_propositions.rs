@@ -15,7 +15,7 @@ use super::{
     ClickError, ClickType, ProgramPointSelector, SurfaceBinder, SyntaxProposition, SyntaxTerm,
     clone_click_proposition_iteratively, proof,
 };
-use crate::kernel::{Address, OldConditionTerm, OldMachineTerm, Proposition, Sort, Variable};
+use crate::kernel::{Address, MachineOperandView, OldMachineTerm, Proposition, Sort, Variable};
 use crate::kernel::{CompareRelation, MachineIntegerType};
 use crate::persistent::{PersistentMap, PersistentSet};
 use std::collections::HashMap;
@@ -79,18 +79,20 @@ struct StoreReadKey {
 impl StoreReadKey {
     fn of(equation: &Proposition) -> Option<(Self, &Address)> {
         use crate::kernel::{AddressBase, LoadKind};
-        let Some((
-            OldConditionTerm::Compare {
-                relation: CompareRelation::Equal,
-                left,
-                ..
-            },
-            true,
-        )) = equation.old_condition()
-        else {
+        let Proposition::ConditionIs(condition, true) = equation else {
             return None;
         };
-        let OldMachineTerm::MemoryLoad(point, address, LoadKind::UInt32) = left.as_ref() else {
+        let (_, CompareRelation::Equal, [left, _]) = condition.producer_view().comparison()? else {
+            return None;
+        };
+        // Inspect only the written read. The store value can be arbitrarily deep.
+        let left = match left {
+            MachineOperandView::Old(term) => term,
+            MachineOperandView::Shared(root) => root
+                .retained_machine_input()
+                .or_else(|| root.machine_read_leaf())?,
+        };
+        let OldMachineTerm::MemoryLoad(point, address, LoadKind::UInt32) = left else {
             return None;
         };
         if address.base != AddressBase::ExternalArgument || !address.offset.is_shallow() {
@@ -967,32 +969,23 @@ impl SurfacePropositionMap {
                 let qualified = [left, right].map(|side| qualified_object_access(side));
                 if qualified.iter().any(Option::is_some) {
                     let resolved = crate::kernel::resolve_load_variables_from_registry(kernel);
-                    if let Some((
-                        OldConditionTerm::Compare {
-                            format: MachineIntegerType::Int32 | MachineIntegerType::UInt32,
-                            relation: CompareRelation::Equal,
-                            left: a,
-                            right: b,
-                        }
-                        | OldConditionTerm::Compare {
-                            format: MachineIntegerType::Int64,
-                            relation: CompareRelation::Equal,
-                            left: a,
-                            right: b,
-                        },
-                        _,
-                    )) = resolved.old_condition()
+                    if let Proposition::ConditionIs(condition, _) = &resolved
+                        && let Some((
+                            MachineIntegerType::Int32
+                            | MachineIntegerType::UInt32
+                            | MachineIntegerType::Int64,
+                            CompareRelation::Equal,
+                            operands,
+                        )) = condition.producer_view().comparison()
                     {
-                        for (expression, term) in qualified.into_iter().zip([a, b]) {
+                        for (expression, operand) in qualified.into_iter().zip(operands) {
                             if let Some(expression) = expression
-                                && let OldMachineTerm::MemoryLoad(_, pointer, _) = term.as_ref()
-                                && !storage
-                                    .qualified_load_sources
-                                    .contains_key(pointer.as_ref())
+                                && let Some((_, pointer, _)) = operand.read()
+                                && !storage.qualified_load_sources.contains_key(pointer)
                             {
                                 storage.qualified_load_sources = storage
                                     .qualified_load_sources
-                                    .with_inserted(pointer.as_ref().clone(), expression.clone());
+                                    .with_inserted(pointer.clone(), expression.clone());
                             }
                         }
                     }
@@ -1384,6 +1377,63 @@ mod store_source_tests {
         assert_eq!(map.recorded_surface(&equation(1)), Some(&source));
         assert_eq!(map.recorded_surface(&equation(2)), None);
         assert_eq!(map.surfaces(&stored).collect::<Vec<_>>(), vec![&source]);
+    }
+
+    #[test]
+    fn store_read_key_selects_only_the_written_uint32_read_from_a_cold_equality() {
+        use crate::kernel::{
+            AddressBase, AddressOffset, LoadKind, OffsetTree, ProgramPoint, SymbolicMemory,
+        };
+
+        let memory = crate::kernel::intern_memory(SymbolicMemory::new());
+        let point = ProgramPoint::at(&memory);
+        let offset = AddressOffset::variable(Variable(91));
+        let address = Address::new(AddressBase::ExternalArgument, offset.clone());
+        let value = OldMachineTerm::uint32_constant(73);
+        let read = |address: &Address, kind| {
+            OldMachineTerm::read_named(point.clone(), address.clone(), kind)
+        };
+        let check =
+            |relation, truth, left: &OldMachineTerm, right: &OldMachineTerm, accepted: bool| {
+                let condition = StoredConditionTerm::written_machine_comparison(
+                    MachineIntegerType::UInt32,
+                    relation,
+                    [
+                        MachineOperandView::Old(left),
+                        MachineOperandView::Old(right),
+                    ],
+                );
+                let root = condition.root().unwrap().clone();
+                assert!(root.cached_condition_output().is_none());
+                let equation = Proposition::condition_is(condition, truth);
+                let actual = StoreReadKey::of(&equation);
+                assert_eq!(
+                    actual,
+                    accepted.then(|| (
+                        StoreReadKey {
+                            point: point.clone(),
+                            offset: offset.clone()
+                        },
+                        &address
+                    ))
+                );
+                assert!(root.cached_condition_output().is_none());
+            };
+        let word = read(&address, LoadKind::UInt32);
+        let equal = CompareRelation::Equal;
+        check(equal, true, &word, &value, true);
+        check(equal, false, &word, &value, false);
+        check(CompareRelation::LessEqual, true, &word, &value, false);
+        check(equal, true, &value, &word, false);
+        check(equal, true, &read(&address, LoadKind::Int32), &value, false);
+        let other = Address::new(AddressBase::Concrete("cell".into()), offset.clone());
+        check(equal, true, &read(&other, LoadKind::UInt32), &value, false);
+        let deep = AddressOffset::raw_add(
+            AddressOffset::raw_add(offset.clone(), offset.clone()),
+            offset.clone(),
+        );
+        let deep = Address::new(AddressBase::ExternalArgument, deep);
+        check(equal, true, &read(&deep, LoadKind::UInt32), &value, false);
     }
 
     #[test]
