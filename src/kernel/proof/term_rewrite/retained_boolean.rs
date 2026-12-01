@@ -546,13 +546,21 @@ mod tests {
                     let root_scope = scoped
                         .then(|| rewrite.push_program_substitution_scope(from, Variable(992103)));
                     let expected = expected_substitution(&mut baseline, input.operand_view());
+                    // Literal roots are process-wide. An earlier compatibility read
+                    // may already have supplied their Boolean argument.
+                    let was_cached_literal = |term: &KernelTerm| {
+                        matches!(term.node(), KernelTermNode::BoolLiteral(_))
+                            && term.has_cached_native_argument()
+                    };
+                    let input_cached = was_cached_literal(&root);
+                    let output_cached = was_cached_literal(&expected);
                     let exports = KernelTermExport::machine_export_count();
                     let actual = rewrite
                         .shared_boolean_operand(&root)
                         .expect("supported Boolean value");
                     assert_eq!(KernelTermExport::machine_export_count(), exports);
-                    assert!(!root.has_cached_native_argument());
-                    assert!(!actual.has_cached_native_argument());
+                    assert_eq!(root.has_cached_native_argument(), input_cached);
+                    assert_eq!(actual.has_cached_native_argument(), output_cached);
                     assert_eq!(rewrite.refusal_status(), baseline.refusal_status());
                     assert_eq!(rewrite.changed, baseline.changed);
                     assert_eq!(actual, expected, "input={input:?}, scoped={scoped}");
