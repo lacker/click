@@ -380,15 +380,8 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
         let Some(goal) = input.goal() else {
             return Ok(None);
         };
-        let Some((
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int64,
-                relation: CompareRelation::Equal,
-                left,
-                right,
-            },
-            true,
-        )) = goal.old_condition()
+        let Some((MachineIntegerType::Int64, CompareRelation::Equal, [left, right], true)) =
+            goal.written_machine_comparison()
         else {
             return Ok(None);
         };
@@ -399,7 +392,7 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
         };
         let upper = Proposition::condition_is(
             StoredConditionTerm::uint64_less_equal(
-                value.as_ref().clone(),
+                value.clone(),
                 OldMachineTerm::uint64_constant(0),
             ),
             true,
