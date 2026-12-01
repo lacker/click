@@ -1746,32 +1746,6 @@ pub(crate) fn narrow_fact_widening(
         .then_some(widened)
 }
 
-/// The native 8- or 16-bit comparison a promoted `int32` comparison of
-/// widenings from one narrow format is the same fact as (rule K8), spelled
-/// natively: the reverse of [`narrow_comparison_as_int32`], read through
-/// [`OldConditionTerm::comparison_fact`]. A Rust comparison of two narrow
-/// values states this native comparison. `None` for any other condition.
-pub(crate) fn native_narrow_comparison(
-    condition: &OldConditionTerm,
-) -> Option<StoredConditionTerm> {
-    let OldConditionTerm::Compare {
-        format: MachineIntegerType::Int32,
-        ..
-    } = condition
-    else {
-        return None;
-    };
-    let (format, relation, left, right) = condition.comparison_fact()?;
-    (format.format().bits() < 32).then(|| {
-        StoredConditionTerm::machine_compare(
-            format,
-            relation,
-            left.term(format).into_owned(),
-            right.term(format).into_owned(),
-        )
-    })
-}
-
 /// [`narrow_comparison_as_int32`] of a condition fact, with its truth.
 pub(crate) fn narrow_proposition_as_int32(proposition: &Proposition) -> Option<Proposition> {
     let Proposition::ConditionIs(condition, value) = proposition else {

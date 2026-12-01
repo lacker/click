@@ -4,14 +4,14 @@ use crate::kernel::binary_term;
 use crate::kernel::{bits32_constant, constant_u32};
 
 #[cfg(test)]
-pub(in crate::kernel) fn condition_as_order_fact(
-    condition: &OldConditionTerm,
+pub(in crate::kernel) fn condition_as_order_fact<'a>(
+    condition: impl Into<crate::kernel::BooleanOperandView<'a>>,
     value: bool,
 ) -> Option<(OldMachineTerm, OldMachineTerm, bool)> {
-    if let Some(view) = crate::kernel::machine_integer::comparison::native_comparison_view(
-        crate::kernel::BooleanOperandView::Native(condition),
-        value,
-    ) {
+    let condition = condition.into();
+    if let Some(view) =
+        crate::kernel::machine_integer::comparison::native_comparison_view(condition, value)
+    {
         if view.format != MachineIntegerType::Int32 {
             return None;
         }
@@ -26,81 +26,21 @@ pub(in crate::kernel) fn condition_as_order_fact(
             .map(|operand| operand.operand_view().retain(view.format).value().clone());
         return Some((left, right, strict));
     }
-    match (condition, value) {
-        (
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::LessThan,
-                left,
-                right,
-            },
-            true,
-        ) => Some((left.as_ref().clone(), right.as_ref().clone(), true)),
-        (
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::LessThan,
-                left,
-                right,
-            },
-            false,
-        ) => Some((right.as_ref().clone(), left.as_ref().clone(), false)),
-        (
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::LessEqual,
-                left,
-                right,
-            },
-            true,
-        ) => Some((left.as_ref().clone(), right.as_ref().clone(), false)),
-        (
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::LessEqual,
-                left,
-                right,
-            },
-            false,
-        ) => Some((right.as_ref().clone(), left.as_ref().clone(), true)),
-        (
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::GreaterThan,
-                left,
-                right,
-            },
-            true,
-        ) => Some((right.as_ref().clone(), left.as_ref().clone(), true)),
-        (
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::GreaterThan,
-                left,
-                right,
-            },
-            false,
-        ) => Some((left.as_ref().clone(), right.as_ref().clone(), false)),
-        (
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::GreaterEqual,
-                left,
-                right,
-            },
-            true,
-        ) => Some((right.as_ref().clone(), left.as_ref().clone(), false)),
-        (
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::GreaterEqual,
-                left,
-                right,
-            },
-            false,
-        ) => Some((left.as_ref().clone(), right.as_ref().clone(), true)),
-        _ => None,
-    }
+    let (MachineIntegerType::Int32, relation, [a, b]) = condition.comparison()? else {
+        return None;
+    };
+    let (lower, upper, strict) = match (relation, value) {
+        (CompareRelation::LessThan, true) | (CompareRelation::GreaterEqual, false) => (a, b, true),
+        (CompareRelation::LessEqual, true) | (CompareRelation::GreaterThan, false) => (a, b, false),
+        (CompareRelation::GreaterThan, true) | (CompareRelation::LessEqual, false) => (b, a, true),
+        (CompareRelation::GreaterEqual, true) | (CompareRelation::LessThan, false) => (b, a, false),
+        (CompareRelation::Equal, _) => return None,
+    };
+    Some((
+        lower.written_predicate_operand().into_owned(),
+        upper.written_predicate_operand().into_owned(),
+        strict,
+    ))
 }
 
 /// The signed condition `lower < upper` (strict) or `lower <= upper`.

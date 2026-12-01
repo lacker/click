@@ -1139,7 +1139,7 @@ impl PureFactContext {
                 return None;
             };
             let (lower, upper, strict) =
-                condition_as_order_fact(&condition.written_for_condition_match(), *value)?;
+                condition_as_order_fact(condition.producer_view(), *value)?;
             Some(SignedOrderDerivationStep::from_views(
                 MachineOperandView::Old(&lower),
                 MachineOperandView::Old(&upper),
@@ -3842,16 +3842,15 @@ mod exact_order_path_tests {
             .condition_facts
             .iter_stored()
             .filter_map(|(condition, value)| {
-                condition_as_order_fact(condition.written_numeric_comparison()?, *value).map(
-                    |(lower, upper, strict)| {
-                        SignedOrderDerivationStep::from_views(
-                            MachineOperandView::Old(&lower),
-                            MachineOperandView::Old(&upper),
-                            strict,
-                            Proposition::condition_is(condition.clone(), *value),
-                        )
-                    },
-                )
+                let view = condition.producer_view();
+                view.comparison()?;
+                let (lower, upper, strict) = condition_as_order_fact(view, *value)?;
+                Some(SignedOrderDerivationStep::from_views(
+                    MachineOperandView::Old(&lower),
+                    MachineOperandView::Old(&upper),
+                    strict,
+                    Proposition::condition_is(condition.clone(), *value),
+                ))
             })
             .collect::<Vec<_>>();
         let mut stack = vec![(left.clone(), false, Vec::new())];

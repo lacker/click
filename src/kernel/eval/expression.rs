@@ -1917,12 +1917,10 @@ fn evaluate_bool_value_paths(
                     crate::kernel::StoredConditionTerm::nonzero_test(&value)
                         .map(|condition| {
                             if native_comparison
-                            && let Some(narrow) = condition.written_numeric_comparison().and_then(
-                                crate::kernel::machine_integer::comparison::native_narrow_comparison
-                            )
-                        {
-                            return narrow;
-                        }
+                                && let Some(narrow) = condition.native_narrow_comparison()
+                            {
+                                return narrow;
+                            }
                             condition
                         })
                         .map(ProgramValue::of_stored_bool)
