@@ -511,3 +511,41 @@ fn finite_float_checks_two_cited_endpoints_as_ambient_bounds_grow() {
         );
     }
 }
+
+#[test]
+fn finite_float_replay_bounds_shared_arithmetic_before_export() {
+    use crate::kernel::{
+        FloatBinaryOperator, KernelTerm, KernelTermExport, KernelType, Variable,
+        VerificationSession,
+    };
+
+    let _session = VerificationSession::enter();
+    for format in [KernelFloatType::Float32, KernelFloatType::Float64] {
+        let mut operand =
+            KernelTerm::variable(KernelType::Program(format.program_type()), Variable(881011));
+        for depth in 1..=16 {
+            operand = KernelTerm::float_binary(
+                format,
+                FloatBinaryOperator::Add,
+                [operand.clone(), operand],
+            )
+            .unwrap();
+            let finite = finite_float_requirement(format, operand.clone()).unwrap();
+            let comparison = KernelTerm::float_compare(
+                format,
+                ComparisonOperator::Equal,
+                [operand.clone(), operand.clone()],
+            )
+            .unwrap();
+            let goal = Proposition::condition_is(
+                StoredConditionTerm::from_root(comparison).unwrap(),
+                true,
+            );
+            let exports = KernelTermExport::float_export_count();
+            assert_eq!(normalizes_selected(&goal, &[finite]), depth <= 7);
+            if depth > 7 {
+                assert_eq!(KernelTermExport::float_export_count(), exports);
+            }
+        }
+    }
+}
