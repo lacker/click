@@ -6802,11 +6802,16 @@ impl<'a> TermRewrite<'a> {
         let mut import = KernelTermImport::for_exact_field_inputs();
         let root = predicate.try_rewrite(|operand| {
             let written = operand.written_operand().expect("float operand");
+            // An explicit replacement can keep the same native value while
+            // changing the read site or declaration needed by the next proof.
+            let previously_changed = std::mem::take(&mut self.changed);
             let mapped = self.bits(written);
+            let operand_changed = self.changed;
+            self.changed |= previously_changed;
             if self.checked_work_exhausted() {
                 return None;
             }
-            Some(if &mapped == written {
+            Some(if !operand_changed && &mapped == written {
                 operand.predicate_operand()
             } else {
                 import.float(operand.format(), &mapped)
