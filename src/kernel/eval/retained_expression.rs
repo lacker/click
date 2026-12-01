@@ -623,9 +623,7 @@ pub(super) fn freed_expression_value_pointer_use(
     value: &ExecutionValue,
     assumptions: &PureFactContext,
 ) -> Option<UndefinedBehavior> {
-    value
-        .native_payload()
-        .and_then(|native| freed_pointer_use(state, native, assumptions))
+    freed_pointer_address_use(state, value.pointer()?, assumptions)
 }
 
 fn refuse_freed_pointer(

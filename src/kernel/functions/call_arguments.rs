@@ -276,7 +276,6 @@ pub(super) fn freed_pointer_return_conversion(
     value: &StoredExecutionValue,
     assumptions: &PureFactContext,
 ) -> Option<UndefinedBehavior> {
-    let value = value.native_payload()?;
     let return_type = function.return_type();
     if return_type == ProgramType::Void
         || return_type.is_pointer()
@@ -285,7 +284,7 @@ pub(super) fn freed_pointer_return_conversion(
     {
         return None;
     }
-    freed_pointer_use(state, value, assumptions)
+    crate::kernel::eval::freed_pointer_address_use(state, value.pointer()?, assumptions)
 }
 
 /// The undefined behavior of the implicit conversion a call performs when it
@@ -369,11 +368,8 @@ pub(super) fn incompatible_pointer_return(
     value: &StoredExecutionValue,
     assumptions: &PureFactContext,
 ) -> Option<RuntimeError> {
-    let value = value.native_payload()?;
     let pointee = function.contract_interface().return_pointee_class()?;
-    let ProgramValue::Pointer(pointer) = value else {
-        return None;
-    };
+    let pointer = value.pointer()?;
     let object = state
         .memory()
         .declared_class(pointer.address())
