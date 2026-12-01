@@ -213,6 +213,54 @@ fn integer_condition_storage_keys_preserve_written_order_and_hash() {
 }
 
 #[test]
+fn boolean_value_owners_retain_and_release_the_machine_comparison_root() {
+    use crate::kernel::{CompareRelation, StoredConditionTerm};
+    for warm in [false, true] {
+        let weak = {
+            let _session = VerificationSession::enter();
+            let format = MachineIntegerType::Int32;
+            let left = OldMachineTerm::Variable(Variable(998677));
+            let right = OldMachineTerm::constant(3);
+            let field = StoredConditionTerm::written_machine_comparison(
+                format,
+                CompareRelation::GreaterThan,
+                [&left, &right].map(MachineOperandView::Old),
+            );
+            let root = field.root().unwrap().clone();
+            if warm {
+                root.retain_old_condition_output(OldConditionTerm::Compare {
+                    format,
+                    relation: CompareRelation::GreaterThan,
+                    left: Box::new(left),
+                    right: Box::new(right),
+                });
+            }
+            let execution = ExecutionValue::Shared(root.clone());
+            let local = StoredExecutionValue::from(execution.clone());
+            let memory = StoredMemoryValue::from(execution);
+            let descriptor = KernelTermExport::default().argument(&root).unwrap();
+            let PureFunctionArgument::Value(argument) = descriptor else {
+                panic!("Boolean argument");
+            };
+            for value in [local.native_payload().unwrap(), memory.native(), &argument] {
+                let ProgramValue::Bool(OldMachineTerm::BoolCast {
+                    to: MachineIntegerType::UInt8,
+                    value,
+                }) = value
+                else {
+                    panic!("byte-sized Boolean word");
+                };
+                assert_eq!(value.root(), Some(&root));
+                assert_eq!(value.available_written().is_some(), warm);
+            }
+            assert_eq!(root.cached_condition_output().is_some(), warm);
+            root.downgrade()
+        };
+        assert!(weak.upgrade().is_none());
+    }
+}
+
+#[test]
 fn deep_boolean_key_construction_and_drop_use_a_small_stack() {
     std::thread::Builder::new()
         .stack_size(256 << 10)
