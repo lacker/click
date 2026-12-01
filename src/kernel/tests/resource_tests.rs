@@ -913,12 +913,14 @@ fn inactive_instance_quantity_does_not_imply_nonnegativity() {
         rewrite_resource_instance(&folded, &instance, &definition, &assumptions, true).unwrap();
     assert!(opened.resources().is_empty());
     assert!(!facts.contains(&Proposition::condition_is(
-        OldConditionTerm::Compare {
-            format: MachineIntegerType::Int32,
-            relation: CompareRelation::GreaterEqual,
-            left: Box::new(OldMachineTerm::constant(u32::MAX)),
-            right: Box::new(OldMachineTerm::constant(0))
-        },
+        StoredConditionTerm::from_written_machine_comparison(
+            MachineIntegerType::Int32,
+            CompareRelation::GreaterEqual,
+            [
+                &OldMachineTerm::constant(u32::MAX),
+                &OldMachineTerm::constant(0)
+            ]
+        ),
         true,
     )));
 }
@@ -2351,12 +2353,11 @@ fn unrelated_token_context(size: usize) -> ResourceContext {
 
 fn equality(left: OldMachineTerm, right: OldMachineTerm) -> Proposition {
     Proposition::condition_is(
-        OldConditionTerm::Compare {
-            format: MachineIntegerType::Int32,
-            relation: CompareRelation::Equal,
-            left: Box::new(left),
-            right: Box::new(right),
-        },
+        StoredConditionTerm::from_written_machine_comparison(
+            MachineIntegerType::Int32,
+            CompareRelation::Equal,
+            [&left, &right],
+        ),
         true,
     )
 }

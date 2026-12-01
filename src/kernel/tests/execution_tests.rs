@@ -2493,12 +2493,14 @@ fn loop_entry_goals_preserve_guarded_judgments() {
 /// `a != 0` as the kernel spells a short-circuit guard operand's fact.
 fn guard_operand_fact(variable: u64, nonzero: bool) -> Proposition {
     Proposition::condition_is(
-        OldConditionTerm::Compare {
-            format: MachineIntegerType::Int32,
-            relation: CompareRelation::Equal,
-            left: Box::new(OldMachineTerm::Variable(Variable(variable))),
-            right: Box::new(OldMachineTerm::constant(0)),
-        },
+        StoredConditionTerm::from_written_machine_comparison(
+            MachineIntegerType::Int32,
+            CompareRelation::Equal,
+            [
+                &OldMachineTerm::Variable(Variable(variable)),
+                &OldMachineTerm::constant(0),
+            ],
+        ),
         !nonzero,
     )
 }

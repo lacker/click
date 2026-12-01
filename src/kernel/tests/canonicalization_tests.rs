@@ -689,12 +689,11 @@ fn representational_load_equality_holds_beyond_the_former_depth_preflight() {
     assert!(crate::kernel::search::ProofSearch::proves(
         &(PureFactContext::new()),
         &Proposition::condition_is(
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::Equal,
-                left: Box::new(left),
-                right: Box::new(right)
-            },
+            StoredConditionTerm::from_written_machine_comparison(
+                MachineIntegerType::Int32,
+                CompareRelation::Equal,
+                [&left, &right]
+            ),
             true,
         )
     ));
@@ -1188,12 +1187,11 @@ fn variable_substitution_visits_each_state_once_per_rewrite() {
     let mut totals = Vec::new();
     for depth in [2, 4, 8, 16] {
         let goal = Proposition::condition_is(
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::Equal,
-                left: Box::new(nested_state_load(depth)),
-                right: Box::new(OldMachineTerm::constant(0)),
-            },
+            StoredConditionTerm::from_written_machine_comparison(
+                MachineIntegerType::Int32,
+                CompareRelation::Equal,
+                [&nested_state_load(depth), &OldMachineTerm::constant(0)],
+            ),
             true,
         );
         let (rewritten, rewrite_count, total) = state_rewrite_count(|| {

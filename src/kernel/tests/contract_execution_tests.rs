@@ -1526,12 +1526,11 @@ fn verified_function_rule_applies_contract_without_executing_body() {
     assert!(crate::kernel::search::ProofSearch::proves(
         &(assumptions),
         &Proposition::condition_is(
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::Equal,
-                left: Box::new(result.clone()),
-                right: Box::new(OldMachineTerm::constant(5))
-            },
+            StoredConditionTerm::from_written_machine_comparison(
+                MachineIntegerType::Int32,
+                CompareRelation::Equal,
+                [&result, &OldMachineTerm::constant(5)]
+            ),
             true,
         )
     ));
@@ -2139,24 +2138,22 @@ fn verified_exceptional_rule_produces_isolated_outcome_paths() {
                 assert!(crate::kernel::search::ProofSearch::proves(
                     &(assumptions),
                     &Proposition::condition_is(
-                        OldConditionTerm::Compare {
-                            format: MachineIntegerType::Int32,
-                            relation: CompareRelation::Equal,
-                            left: Box::new(value.clone()),
-                            right: Box::new(OldMachineTerm::constant(5))
-                        },
+                        StoredConditionTerm::from_written_machine_comparison(
+                            MachineIntegerType::Int32,
+                            CompareRelation::Equal,
+                            [&value, &OldMachineTerm::constant(5)]
+                        ),
                         true,
                     )
                 ));
                 assert!(!crate::kernel::search::ProofSearch::proves(
                     &(assumptions),
                     &Proposition::condition_is(
-                        OldConditionTerm::Compare {
-                            format: MachineIntegerType::Int32,
-                            relation: CompareRelation::Equal,
-                            left: Box::new(value.clone()),
-                            right: Box::new(OldMachineTerm::constant(7))
-                        },
+                        StoredConditionTerm::from_written_machine_comparison(
+                            MachineIntegerType::Int32,
+                            CompareRelation::Equal,
+                            [&value, &OldMachineTerm::constant(7)]
+                        ),
                         true,
                     )
                 ));
@@ -2180,24 +2177,22 @@ fn verified_exceptional_rule_produces_isolated_outcome_paths() {
                 assert!(crate::kernel::search::ProofSearch::proves(
                     &(assumptions),
                     &Proposition::condition_is(
-                        OldConditionTerm::Compare {
-                            format: MachineIntegerType::Int32,
-                            relation: CompareRelation::Equal,
-                            left: Box::new(value.clone()),
-                            right: Box::new(OldMachineTerm::constant(7))
-                        },
+                        StoredConditionTerm::from_written_machine_comparison(
+                            MachineIntegerType::Int32,
+                            CompareRelation::Equal,
+                            [&value, &OldMachineTerm::constant(7)]
+                        ),
                         true,
                     )
                 ));
                 assert!(!crate::kernel::search::ProofSearch::proves(
                     &(assumptions),
                     &Proposition::condition_is(
-                        OldConditionTerm::Compare {
-                            format: MachineIntegerType::Int32,
-                            relation: CompareRelation::Equal,
-                            left: Box::new(value.clone()),
-                            right: Box::new(OldMachineTerm::constant(5))
-                        },
+                        StoredConditionTerm::from_written_machine_comparison(
+                            MachineIntegerType::Int32,
+                            CompareRelation::Equal,
+                            [&value, &OldMachineTerm::constant(5)]
+                        ),
                         true,
                     )
                 ));
@@ -2296,24 +2291,22 @@ fn verified_exceptional_call_enters_int32_handler_with_only_exceptional_claims()
         assert!(crate::kernel::search::ProofSearch::proves(
             &(assumptions),
             &Proposition::condition_is(
-                OldConditionTerm::Compare {
-                    format: MachineIntegerType::Int32,
-                    relation: CompareRelation::Equal,
-                    left: Box::new(value.clone()),
-                    right: Box::new(OldMachineTerm::constant(7))
-                },
+                StoredConditionTerm::from_written_machine_comparison(
+                    MachineIntegerType::Int32,
+                    CompareRelation::Equal,
+                    [&value, &OldMachineTerm::constant(7)]
+                ),
                 true,
             )
         ));
         assert!(!crate::kernel::search::ProofSearch::proves(
             &(assumptions),
             &Proposition::condition_is(
-                OldConditionTerm::Compare {
-                    format: MachineIntegerType::Int32,
-                    relation: CompareRelation::Equal,
-                    left: Box::new(value.clone()),
-                    right: Box::new(OldMachineTerm::constant(99))
-                },
+                StoredConditionTerm::from_written_machine_comparison(
+                    MachineIntegerType::Int32,
+                    CompareRelation::Equal,
+                    [&value, &OldMachineTerm::constant(99)]
+                ),
                 true,
             )
         ));
@@ -3518,12 +3511,11 @@ fn completion_key_folds_trivial_conditions_the_proof_lowering_folds() {
     };
     let equal = |left: &OldMachineTerm, right: &OldMachineTerm, value: bool| {
         Proposition::condition_is(
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::Equal,
-                left: Box::new(left.clone()),
-                right: Box::new(right.clone()),
-            },
+            StoredConditionTerm::from_written_machine_comparison(
+                MachineIntegerType::Int32,
+                CompareRelation::Equal,
+                [&left, &right],
+            ),
             value,
         )
     };
@@ -4406,12 +4398,14 @@ fn certification_generalization_cannot_borrow_a_preexisting_witness_id() {
     // makes its first identity absent from an arbitrary kernel fact context.
     let would_be_witness = Variable(1 << 44);
     let assumed = Proposition::condition_is(
-        OldConditionTerm::Compare {
-            format: MachineIntegerType::Int32,
-            relation: CompareRelation::Equal,
-            left: Box::new(OldMachineTerm::Variable(would_be_witness)),
-            right: Box::new(OldMachineTerm::constant(0)),
-        },
+        StoredConditionTerm::from_written_machine_comparison(
+            MachineIntegerType::Int32,
+            CompareRelation::Equal,
+            [
+                &OldMachineTerm::Variable(would_be_witness),
+                &OldMachineTerm::constant(0),
+            ],
+        ),
         true,
     );
     let goal = crate::kernel::quantifiers::test_forall(
@@ -4419,12 +4413,14 @@ fn certification_generalization_cannot_borrow_a_preexisting_witness_id() {
         binder,
         Sort::ProgramInt32,
         Proposition::condition_is(
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::Equal,
-                left: Box::new(OldMachineTerm::Variable(binder)),
-                right: Box::new(OldMachineTerm::constant(0)),
-            },
+            StoredConditionTerm::from_written_machine_comparison(
+                MachineIntegerType::Int32,
+                CompareRelation::Equal,
+                [
+                    &OldMachineTerm::Variable(binder),
+                    &OldMachineTerm::constant(0),
+                ],
+            ),
             true,
         ),
     );
