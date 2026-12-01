@@ -3820,6 +3820,22 @@ fn collect_condition_view_bound_variables(
                 collect_bitvector_bound_variables(&operand.written_predicate_operand(), variables);
             }
         }
+        ConditionInput::Addresses(addresses) => {
+            for address in addresses {
+                address.offset().visit_root_while(|node| {
+                    if super::variable_collection::checked_collection_checkpoint() {
+                        return false;
+                    }
+                    if let Some(index) = node.index() {
+                        collect_shared_bound_variables(index, variables);
+                    }
+                    !crate::instrumentation::checked_collection_exhausted()
+                });
+                if crate::instrumentation::checked_collection_exhausted() {
+                    break;
+                }
+            }
+        }
         ConditionInput::Predicate(predicate) => {
             collect_predicate_bound_variables(predicate, variables)
         }
