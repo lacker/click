@@ -4,6 +4,7 @@ use crate::kernel::{
     program_function, program_if, program_parameter, program_return, program_seq, program_skip,
     program_try_catch_int32,
 };
+use crate::surface::tests::raw_machine_comparison;
 
 /// A caught-throw call splits into its returned and threw arms the way a C
 /// `if` splits: the call runs in the proof's context, and each arm is the
@@ -99,12 +100,12 @@ fn call_outcome_split_does_not_copy_the_proofs_facts() {
         let facts = (0..size)
             .map(|index| {
                 Proposition::condition_is(
-                    OldConditionTerm::Compare {
-                        format: MachineIntegerType::Int32,
-                        relation: CompareRelation::LessThan,
-                        left: Box::new(OldMachineTerm::Variable(Variable(81_000 + index))),
-                        right: Box::new(OldMachineTerm::constant(index as u32)),
-                    },
+                    raw_machine_comparison(
+                        MachineIntegerType::Int32,
+                        CompareRelation::LessThan,
+                        &OldMachineTerm::Variable(Variable(81_000 + index)),
+                        &OldMachineTerm::constant(index as u32),
+                    ),
                     true,
                 )
             })
