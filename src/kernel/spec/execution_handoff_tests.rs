@@ -970,3 +970,48 @@ fn nested_boolean_call_keeps_its_root_beside_an_opaque_array_reference() {
         }
     );
 }
+
+#[test]
+fn spec_if_retention_keeps_raw_machine_guards_cold_at_each_width() {
+    let _session = crate::kernel::VerificationSession::enter();
+    let variable = OldMachineTerm::Variable(Variable(992185));
+    for (format, left, right, logical, checked) in [
+        (
+            MachineIntegerType::Int32,
+            OldMachineTerm::constant(1),
+            OldMachineTerm::constant(2),
+            (true, true),
+            (false, true),
+        ),
+        (
+            MachineIntegerType::Int64,
+            OldMachineTerm::int64_constant(1),
+            OldMachineTerm::uint64_constant(2),
+            (true, false),
+            (true, false),
+        ),
+        (
+            MachineIntegerType::UInt32,
+            variable.clone(),
+            variable.clone(),
+            (true, false),
+            (true, false),
+        ),
+        (
+            MachineIntegerType::Int16,
+            variable.clone(),
+            variable,
+            (false, false),
+            (false, false),
+        ),
+    ] {
+        let guard = StoredConditionTerm::from_written_machine_comparison(
+            format,
+            crate::kernel::CompareRelation::Equal,
+            [&left, &right],
+        );
+        assert_eq!(spec_if_comparison_retention(&guard, false), logical);
+        assert_eq!(spec_if_comparison_retention(&guard, true), checked);
+        assert!(guard.root().unwrap().cached_condition_output().is_none());
+    }
+}
