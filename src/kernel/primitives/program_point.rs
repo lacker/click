@@ -772,7 +772,7 @@ enum PointTransition {
 
 /// Which view may use the execution point's versions. Proof-local views may
 /// differ between copies of a path, so this is held on the link, not the node.
-#[derive(Clone, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Debug, Default, Eq, Hash, PartialEq)]
 enum IndexedView {
     #[default]
     Recorded,
@@ -2029,6 +2029,32 @@ impl ProgramPoint {
             Some(id) => self.read_key_at(id),
             None => ReadKey::Memory(self.shared_memory().arena_id()),
         }
+    }
+
+    /// A retained read can be raised back into a proof with its producer's
+    /// view, place and selection. Two such reads can still name the same value.
+    pub(in crate::kernel) fn written_read_key(&self) -> impl Eq + std::hash::Hash + '_ {
+        let mut place = None;
+        let mut write = None;
+        match &self.read {
+            ReadSelection::Legacy(origin) => {
+                let site = match origin {
+                    LegacyPlace::TrueAt(node) | LegacyPlace::WalkedFrom(node) => Some(node.id),
+                    LegacyPlace::OwnPath | LegacyPlace::Unplaced => None,
+                };
+                place = Some((std::mem::discriminant(origin), site));
+            }
+            ReadSelection::IndexedWrite(source) => write = Some(Arc::as_ptr(source)),
+            _ => {}
+        }
+        (
+            self.shared_memory().arena_id(),
+            self.path.id(),
+            &self.path.1,
+            std::mem::discriminant(&self.read),
+            place,
+            write,
+        )
     }
 
     /// Read applications use the execution version when known. Legacy views

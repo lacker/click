@@ -438,6 +438,63 @@ mod tests {
     }
 
     #[test]
+    fn float_predicate_rewrites_preserve_the_written_read_site() {
+        let _session = VerificationSession::enter();
+        let site = ProgramPoint::starting_at(&SymbolicMemory::new());
+        let address = Address::symbolic(Variable(992193));
+        let memory = intern_memory(SymbolicMemory::new().store(
+            address.clone(),
+            ProgramValue::Int32(OldMachineTerm::constant(1)),
+        ));
+        let bare = ProgramPoint::at(&memory);
+        let walked = ProgramPoint::walked(&memory, &site);
+        let read_site = |point: &ProgramPoint| point.read_site().and_then(|path| path.id());
+        assert_eq!(read_site(&bare), None);
+        assert_eq!(read_site(&walked), site.id());
+        for format in [KernelFloatType::Float32, KernelFloatType::Float64] {
+            for (first, second) in [(&bare, &walked), (&walked, &bare)] {
+                let cell = if read_site(first).is_some() {
+                    Address::symbolic(Variable(992195))
+                } else {
+                    Address::symbolic(Variable(992194))
+                };
+                let read = |point: &ProgramPoint| {
+                    OldMachineTerm::read_named(point.clone(), cell.clone(), format.load_kind())
+                };
+                let [from, to] = [first, second].map(read);
+                assert_eq!(from, to);
+                let classify = |value: &OldMachineTerm| {
+                    let predicate = FloatCondition::Classification {
+                        classification: FloatClassification::Nan,
+                        value: Box::new(value.clone()),
+                    };
+                    match format {
+                        KernelFloatType::Float32 => OldConditionTerm::Float32(predicate),
+                        KernelFloatType::Float64 => OldConditionTerm::Float64(predicate),
+                    }
+                };
+                let inputs = HashMap::new();
+                let seeded = TermRewrite::for_conditions(&inputs).condition(&classify(&from));
+                let original = TermRewrite::for_conditions(&inputs).condition(&classify(&to));
+                let replaced =
+                    TermRewrite::for_bits_checked(&from, &to).rewrite_written_field(&seeded);
+                for (field, expected) in
+                    [(&seeded, first), (&original, second), (&replaced, second)]
+                {
+                    let (_, _, operand) = field.producer_view().float_classification().unwrap();
+                    let Some(OldMachineTerm::MemoryLoad(point, _, _)) = operand.written_operand()
+                    else {
+                        panic!("expected float read");
+                    };
+                    assert_eq!(read_site(point), read_site(expected));
+                    assert!(field.root().unwrap().cached_condition_output().is_none());
+                }
+                assert_eq!(seeded, original);
+            }
+        }
+    }
+
+    #[test]
     fn float_guard_replay_requires_the_cited_predicate() {
         use crate::kernel::proof::{PureFactStore, fact_reasoning::normalize_using_conditions};
         let _session = VerificationSession::enter();
