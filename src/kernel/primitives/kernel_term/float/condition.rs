@@ -223,7 +223,7 @@ impl FloatOperandView<'_> {
         }
     }
 
-    fn predicate_operand(self) -> KernelTerm {
+    pub(in crate::kernel) fn predicate_operand(self) -> KernelTerm {
         match self {
             Self::Native(format, term) => {
                 KernelTermImport::for_exact_field_inputs().float(format, term)
@@ -297,6 +297,23 @@ impl<'a> BooleanOperandView<'a> {
         Some(format.classify_bits(operand.closed_arithmetic_bits()?, classification))
     }
 
+    pub(in crate::kernel) fn float_predicate(self) -> Option<FloatCondition<FloatOperandView<'a>>> {
+        match self {
+            Self::Shared(root) => root
+                .read_float_condition(|operand| Ok(FloatOperandView::Shared(operand)))
+                .ok()
+                .map(|(_, predicate)| predicate),
+            Self::Native(written) => {
+                let (format, predicate) = match written {
+                    OldConditionTerm::Float32(predicate) => (KernelFloatType::Float32, predicate),
+                    OldConditionTerm::Float64(predicate) => (KernelFloatType::Float64, predicate),
+                    _ => return None,
+                };
+                Some(predicate.map_operands(|term| FloatOperandView::Native(format, term)))
+            }
+        }
+    }
+
     pub(crate) fn float_comparison(
         self,
     ) -> Option<(
@@ -304,76 +321,76 @@ impl<'a> BooleanOperandView<'a> {
         ComparisonOperator,
         [FloatOperandView<'a>; 2],
     )> {
-        if let Self::Shared(root) = self
-            && let KernelTermNode::FloatCompare {
-                format,
-                operator,
-                arguments,
-            } = root.node()
-        {
-            return Some((
-                *format,
-                *operator,
-                arguments.each_ref().map(FloatOperandView::Shared),
-            ));
-        }
-        let (format, condition) = match self.native_leaf()? {
-            OldConditionTerm::Float32(value) => (KernelFloatType::Float32, value),
-            OldConditionTerm::Float64(value) => (KernelFloatType::Float64, value),
-            _ => return None,
-        };
         let FloatCondition::Comparison {
             operator,
             left,
             right,
-        } = condition
+        } = self.float_predicate()?
         else {
             return None;
         };
-        Some((
-            format,
-            *operator,
-            [
-                FloatOperandView::Native(format, left),
-                FloatOperandView::Native(format, right),
-            ],
-        ))
+        Some((left.format(), operator, [left, right]))
     }
 
     pub(crate) fn float_classification(
         self,
     ) -> Option<(KernelFloatType, FloatClassification, FloatOperandView<'a>)> {
-        if let Self::Shared(root) = self
-            && let KernelTermNode::FloatClassify {
-                format,
-                classification,
-                operand,
-            } = root.node()
-        {
-            return Some((*format, *classification, FloatOperandView::Shared(operand)));
-        }
-        let (format, condition) = match self.native_leaf()? {
-            OldConditionTerm::Float32(value) => (KernelFloatType::Float32, value),
-            OldConditionTerm::Float64(value) => (KernelFloatType::Float64, value),
-            _ => return None,
-        };
         let FloatCondition::Classification {
             classification,
             value,
-        } = condition
+        } = self.float_predicate()?
         else {
             return None;
         };
-        Some((
-            format,
-            *classification,
-            FloatOperandView::Native(format, value),
-        ))
+        Some((value.format(), classification, value))
+    }
+}
+
+impl<'a> FloatCondition<FloatOperandView<'a>> {
+    pub(in crate::kernel) fn operands(
+        self,
+    ) -> impl DoubleEndedIterator<Item = FloatOperandView<'a>> {
+        let (first, second) = match self {
+            Self::Comparison { left, right, .. } => (left, Some(right)),
+            Self::Classification { value, .. } => (value, None),
+        };
+        std::iter::once(first).chain(second)
+    }
+
+    /// Rebuild the written predicate, even when both mapped operands are literals.
+    pub(in crate::kernel) fn try_rewrite(
+        self,
+        mut map: impl FnMut(FloatOperandView<'a>) -> Option<KernelTerm>,
+    ) -> Option<KernelTerm> {
+        match self {
+            Self::Comparison {
+                operator,
+                left,
+                right,
+            } => KernelTerm::float_compare(left.format(), operator, [map(left)?, map(right)?]).ok(),
+            Self::Classification {
+                classification,
+                value,
+            } => KernelTerm::float_classify(value.format(), classification, map(value)?).ok(),
+        }
+    }
+
+    /// A scalar worklist visits the written operands left to right and leaves
+    /// their results in that order above its saved stack position.
+    pub(in crate::kernel) fn rebuild_written(
+        self,
+        mut results: impl Iterator<Item = OldMachineTerm>,
+    ) -> StoredConditionTerm {
+        let mut import = KernelTermImport::for_exact_field_inputs();
+        let root = self
+            .try_rewrite(|operand| Some(import.float(operand.format(), &results.next()?)))
+            .expect("one rewritten term per float predicate operand");
+        StoredConditionTerm::from_root(root).expect("float predicate is Boolean")
     }
 }
 
 impl<'a> FloatOperandView<'a> {
-    fn written_operand(self) -> Option<&'a OldMachineTerm> {
+    pub(in crate::kernel) fn written_operand(self) -> Option<&'a OldMachineTerm> {
         self.old_form().or_else(|| {
             let Self::Shared(root) = self else {
                 return None;

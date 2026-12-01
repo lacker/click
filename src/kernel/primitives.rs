@@ -4295,30 +4295,6 @@ impl FloatCondition {
     ) -> Self {
         self.map_operands(|operand| Box::new(map(operand)))
     }
-
-    pub(crate) fn try_map_bitvector_terms(
-        &self,
-        mut map: impl FnMut(&OldMachineTerm) -> Option<OldMachineTerm>,
-    ) -> Option<Self> {
-        Some(match self {
-            Self::Comparison {
-                operator,
-                left,
-                right,
-            } => Self::Comparison {
-                operator: *operator,
-                left: Box::new(map(left)?),
-                right: Box::new(map(right)?),
-            },
-            Self::Classification {
-                classification,
-                value,
-            } => Self::Classification {
-                classification: *classification,
-                value: Box::new(map(value)?),
-            },
-        })
-    }
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash, Ord, PartialOrd)]
