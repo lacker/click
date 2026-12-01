@@ -2266,95 +2266,44 @@ impl BoundedIndexKey {
 // normalization never prepares this pointer-only index.
 fn bounded_uint64_indices(
     conditions: &HashMap<OldConditionTerm, bool>,
+    machine_citations: Option<&ConditionFacts>,
 ) -> std::collections::HashSet<BoundedIndexKey> {
-    conditions
-        .iter()
-        .filter_map(|(condition, value)| {
-            crate::instrumentation::record_deterministic_work(1);
-            let (lower, upper, strict) = match (condition, *value) {
-                (
-                    OldConditionTerm::Compare {
-                        format: MachineIntegerType::UInt64,
-                        relation: CompareRelation::LessEqual,
-                        left: a,
-                        right: b,
-                    },
-                    true,
-                )
-                | (
-                    OldConditionTerm::Compare {
-                        format: MachineIntegerType::UInt64,
-                        relation: CompareRelation::GreaterThan,
-                        left: a,
-                        right: b,
-                    },
-                    false,
-                ) => (a, b, false),
-                (
-                    OldConditionTerm::Compare {
-                        format: MachineIntegerType::UInt64,
-                        relation: CompareRelation::LessThan,
-                        left: a,
-                        right: b,
-                    },
-                    true,
-                )
-                | (
-                    OldConditionTerm::Compare {
-                        format: MachineIntegerType::UInt64,
-                        relation: CompareRelation::GreaterEqual,
-                        left: a,
-                        right: b,
-                    },
-                    false,
-                ) => (a, b, true),
-                (
-                    OldConditionTerm::Compare {
-                        format: MachineIntegerType::UInt64,
-                        relation: CompareRelation::GreaterEqual,
-                        left: a,
-                        right: b,
-                    },
-                    true,
-                )
-                | (
-                    OldConditionTerm::Compare {
-                        format: MachineIntegerType::UInt64,
-                        relation: CompareRelation::LessThan,
-                        left: a,
-                        right: b,
-                    },
-                    false,
-                ) => (b, a, false),
-                (
-                    OldConditionTerm::Compare {
-                        format: MachineIntegerType::UInt64,
-                        relation: CompareRelation::GreaterThan,
-                        left: a,
-                        right: b,
-                    },
-                    true,
-                )
-                | (
-                    OldConditionTerm::Compare {
-                        format: MachineIntegerType::UInt64,
-                        relation: CompareRelation::LessEqual,
-                        left: a,
-                        right: b,
-                    },
-                    false,
-                ) => (b, a, true),
+    use crate::kernel::machine_integer::{Relation, comparison::directed_machine_comparison};
+
+    let native = conditions.iter().filter_map(|(condition, value)| {
+        crate::instrumentation::record_deterministic_work(1);
+        let (operator, left, right) = condition.as_bitvector_comparison()?;
+        let BitvectorComparisonOp::Compare(format, relation) = operator else {
+            return None;
+        };
+        Some((format, relation, [left, right], *value))
+    });
+    let stored = machine_citations
+        .into_iter()
+        .flat_map(ConditionFacts::stored_explicit_input)
+        .filter_map(|(condition, &value)| {
+            let (format, relation, operands) = condition.written_comparison_operands()?;
+            Some((format, relation, operands, value))
+        });
+    native
+        .chain(stored)
+        .filter_map(|(format, relation, operands, value)| {
+            if format != MachineIntegerType::UInt64 {
+                return None;
+            }
+            let (relation, [lower, upper]) = directed_machine_comparison(relation, operands, value);
+            let limit = match relation {
+                Relation::LessEqual => upper.uint64_as_const()?,
+                Relation::Less => upper.uint64_as_const()?.checked_sub(1)?,
                 _ => return None,
             };
-            let limit = upper.uint64_as_const()?;
-            let limit = if strict { limit.checked_sub(1)? } else { limit };
             (limit <= i32::MAX as u64).then(|| {
-                if let OldMachineTerm::Variable(variable) = lower.as_ref() {
+                if let OldMachineTerm::Variable(variable) = lower {
                     BoundedIndexKey::Variable(*variable)
                 } else {
                     BoundedIndexKey::Term(SharedMachineIntegerTerm::index(
                         MachineIntegerType::Int64,
-                        lower.as_ref().clone(),
+                        lower.clone(),
                     ))
                 }
             })
@@ -2431,6 +2380,7 @@ pub(crate) struct TermRewrite<'a> {
     condition_exact: Option<(BooleanOperandView<'a>, BooleanOperandView<'a>)>,
     conditions: Option<&'a HashMap<OldConditionTerm, bool>>,
     logical_conditions: Option<&'a HashMap<StoredConditionTerm, bool>>,
+    machine_citations: Option<&'a ConditionFacts>,
     cited_conditions: Option<&'a crate::kernel::equality_graph::EqualityGraph>,
     cited_comparison_context: Option<&'a PureFactContext>,
     bounded_uint64_indices: Option<std::collections::HashSet<BoundedIndexKey>>,
@@ -2781,6 +2731,7 @@ impl<'a> TermRewrite<'a> {
             shared_machine_cache: None,
             conditions: None,
             logical_conditions: None,
+            machine_citations: None,
             cited_conditions: None,
             cited_comparison_context: None,
             bounded_uint64_indices: None,
@@ -2883,6 +2834,7 @@ impl<'a> TermRewrite<'a> {
             shared_machine_cache: None,
             conditions: None,
             logical_conditions: None,
+            machine_citations: None,
             cited_conditions: None,
             cited_comparison_context: None,
             bounded_uint64_indices: None,
@@ -3066,6 +3018,7 @@ impl<'a> TermRewrite<'a> {
             integer_exact: None,
             conditions: Some(conditions),
             logical_conditions: None,
+            machine_citations: None,
             cited_conditions: None,
             cited_comparison_context: None,
             bounded_uint64_indices: None,
@@ -3144,6 +3097,11 @@ impl<'a> TermRewrite<'a> {
         rewrite
     }
 
+    pub(in crate::kernel) fn with_machine_citations(mut self, citations: &'a ConditionFacts) -> Self {
+        self.machine_citations = Some(citations);
+        self
+    }
+
     /// The explicitly selected premises may decide either polarity. Their
     /// graph is built once by the selecting operation, never by a lookup.
     pub(in crate::kernel) fn for_cited_conditions_with_graph(
@@ -3217,6 +3175,7 @@ impl<'a> TermRewrite<'a> {
             condition_exact: None,
             conditions: None,
             logical_conditions: None,
+            machine_citations: None,
             cited_conditions: None,
             cited_comparison_context: None,
             bounded_uint64_indices: None,
@@ -3315,6 +3274,7 @@ impl<'a> TermRewrite<'a> {
             condition_exact: None,
             conditions: None,
             logical_conditions: None,
+            machine_citations: None,
             cited_conditions: None,
             cited_comparison_context: None,
             bounded_uint64_indices: None,
@@ -3535,6 +3495,7 @@ impl<'a> TermRewrite<'a> {
             condition_exact: None,
             conditions: None,
             logical_conditions: None,
+            machine_citations: None,
             cited_conditions: None,
             cited_comparison_context: None,
             bounded_uint64_indices: None,
@@ -6422,7 +6383,9 @@ impl<'a> TermRewrite<'a> {
         let bounded = wide == Some(true)
             && self.conditions.is_some_and(|conditions| {
                 self.bounded_uint64_indices
-                    .get_or_insert_with(|| bounded_uint64_indices(conditions))
+                    .get_or_insert_with(|| {
+                        bounded_uint64_indices(conditions, self.machine_citations)
+                    })
                     .contains(&BoundedIndexKey::of(&value))
             });
         if bounded {
@@ -6604,10 +6567,30 @@ impl<'a> TermRewrite<'a> {
         relation: CompareRelation,
         operands: [&OldMachineTerm; 2],
     ) -> Option<bool> {
-        self.conditions
-            .and_then(|facts| {
+        self.machine_citations
+            .and_then(|citations| {
+                let [left, right] = operands;
+                let lookup = |left, right| {
+                    citations
+                        .written_comparison_fact(format, relation, left, right)
+                        .map(|(_, value)| value)
+                };
+                lookup(left, right).or_else(|| {
+                    if relation == CompareRelation::Equal
+                        && matches!(format, MachineIntegerType::Int32 | MachineIntegerType::Int64)
+                    {
+                        lookup(right, left)
+                    } else {
+                        None
+                    }
+                })
+            })
+            .or_else(|| {
                 StoredConditionTerm::cited_machine_comparison_value(
-                    facts, format, relation, operands,
+                    self.conditions?,
+                    format,
+                    relation,
+                    operands,
                 )
             })
             .or_else(|| {
