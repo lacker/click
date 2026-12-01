@@ -1,5 +1,5 @@
 use super::*;
-use crate::kernel::BooleanOperandView;
+use crate::kernel::{BooleanOperandView, SharedAddress};
 // Staged common fold readers; producers activate after the Surface boundary.
 #[allow(dead_code)]
 mod retained_folds;
@@ -2493,6 +2493,14 @@ pub(in crate::kernel) fn collect_boolean_bitvector_variables(
             for operand in operands {
                 collect_machine_term_variables(operand, false, variables);
             }
+        } else if let BooleanOperandView::Shared(root) = leaf
+            && let KernelTermNode::AddressEqual { arguments, .. } = root.node()
+        {
+            retained_pointers::collect_addresses(
+                arguments,
+                retained_folds::FoldVariableRead::ExpressionFree,
+                variables,
+            );
         } else if let Some(predicate) = leaf.written_predicate_field() {
             collect_predicate_bitvector_variables(&predicate, variables);
         }
@@ -3837,6 +3845,7 @@ pub(super) enum ConditionInput<'a> {
     Variable(Variable),
     IntegerOperands([&'a SharedIntegerTerm; 2]),
     MachineOperands([MachineOperandView<'a>; 2]),
+    Addresses(&'a [SharedAddress; 2]),
     Predicate(&'a OldConditionTerm),
     Argument(&'a PureFunctionArgument),
 }
@@ -3876,6 +3885,13 @@ pub(super) fn visit_checked_condition_inputs(
             (leaf, leaf.machine_arguments())
         {
             visit(ConditionInput::MachineOperands(operands));
+        } else if let BooleanOperandView::Shared(root) = leaf
+            && let KernelTermNode::AddressEqual { arguments, .. } = root.node()
+        {
+            visit(ConditionInput::Addresses(arguments));
+            if crate::instrumentation::checked_collection_exhausted() {
+                return Err(());
+            }
         } else {
             let written = leaf
                 .written_predicate_field()
@@ -3911,6 +3927,11 @@ fn collect_condition_capture_variables(
                 integer_seen,
             );
         }
+        ConditionInput::Addresses(addresses) => retained_pointers::collect_addresses(
+            addresses,
+            retained_folds::FoldVariableRead::MachineCapture,
+            variables,
+        ),
         ConditionInput::Predicate(value) => {
             collect_predicate_capture_variables(value, variables, integer_seen)
         }
@@ -5047,6 +5068,9 @@ fn collect_condition_scope_summary(
                     summaries,
                 )
             }
+            ConditionInput::Addresses(addresses) => {
+                retained_pointers::addresses_scope_summary(addresses, summaries)
+            }
             ConditionInput::Predicate(value) => collect_predicate_scope_summary(value, summaries),
             ConditionInput::Argument(value) => collect_scope_summary_in_argument(value, summaries),
         });
@@ -5738,6 +5762,20 @@ fn collect_condition_binder_variables(
                 bitvector_variables,
                 integer_seen,
             );
+        }
+        ConditionInput::Addresses(addresses) => {
+            retained_pointers::collect_addresses(
+                addresses,
+                retained_folds::FoldVariableRead::IntegerBinders,
+                integer_variables,
+            );
+            if !crate::instrumentation::checked_collection_exhausted() {
+                retained_pointers::collect_addresses(
+                    addresses,
+                    retained_folds::FoldVariableRead::MachineBinders,
+                    bitvector_variables,
+                );
+            }
         }
         ConditionInput::Predicate(value) => collect_predicate_binder_variables(
             value,
@@ -7531,6 +7569,82 @@ mod shared_machine_collector_tests;
 #[cfg(test)]
 mod shared_read_walker_tests {
     use super::*;
+
+    #[test]
+    fn stored_address_equality_collection_under_a_binder_keeps_each_declaration() {
+        let declarations = [
+            ("first", ProgramType::Int32),
+            ("second", ProgramType::Int64),
+        ];
+        let bound = QuantifierBinder::of_height(1);
+        let free = Variable(994128);
+        for order in [declarations, [declarations[1], declarations[0]]] {
+            let _session = crate::kernel::VerificationSession::enter();
+            let conditions = order.map(|(name, ty)| {
+                let owner = LocalFunctionId::new(None, "address_collection".into());
+                let binding = LocalBindingId::new(owner, false, 0, Some(name.into()));
+                binding.initialize_program_type(ty);
+                let local = Address::new(
+                    AddressBase::AutomaticLocal {
+                        binding,
+                        instance: LocalStorageInstance::Implicit,
+                    },
+                    AddressOffset::scaled_int32_node(OldMachineTerm::Variable(*bound), 4),
+                );
+                StoredConditionTerm::written_address_equal(&local, &Address::symbolic(free))
+            });
+            for (condition, (name, ty)) in conditions.iter().zip(order) {
+                let view = condition.operand_view();
+                assert!(visit_checked_condition_inputs(view, |input| {
+                    let ConditionInput::Addresses([local, other]) = input else {
+                        panic!("expected the two retained addresses");
+                    };
+                    let AddressBase::AutomaticLocal { binding, .. } = local.atom() else {
+                        panic!("expected the declaration");
+                    };
+                    assert_eq!(
+                        (binding.spelling(), binding.program_type()),
+                        (Some(name), Some(ty))
+                    );
+                    assert_eq!(other.atom(), &AddressBase::Symbolic(free));
+                }));
+                let mut variables = BTreeSet::new();
+                assert!(!collect_stored_condition_index_variables(
+                    condition,
+                    &mut variables
+                ));
+                assert_eq!(variables, BTreeSet::from([*bound, free]));
+                variables.clear();
+                collect_condition_capture_variables(
+                    view,
+                    &mut variables,
+                    &mut SeenTerms::default(),
+                );
+                assert_eq!(variables, BTreeSet::from([*bound, free]));
+                assert_eq!(
+                    collect_condition_scope_summary(view, &mut HashMap::new()).max,
+                    free.0
+                );
+                let quantified = Proposition::ForAll {
+                    name: BinderName::written("index"),
+                    var: bound,
+                    sort: Sort::ProgramInt32,
+                    body: Box::new(Proposition::condition_is(condition.clone(), true)),
+                };
+                variables.clear();
+                collect_proposition_bitvector_variables(&quantified, &mut variables);
+                assert_eq!(variables, BTreeSet::from([free]));
+                crate::instrumentation::with_run_work_limit(2, || {
+                    let _scope = crate::instrumentation::CheckedCollectionScope::new();
+                    assert_eq!(
+                        collect_condition_scope_summary(view, &mut HashMap::new()).max,
+                        0
+                    );
+                    assert!(crate::instrumentation::checked_collection_exhausted());
+                });
+            }
+        }
+    }
 
     #[test]
     fn checked_walk_visits_stored_machine_predicates_in_written_order() {
