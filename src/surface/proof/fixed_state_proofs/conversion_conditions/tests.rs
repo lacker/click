@@ -441,7 +441,6 @@ fn one_outer_parenthesis_pair_is_dropped_and_a_composed_one_is_kept() {
 
 mod scaling_tests {
     use super::*;
-    use crate::surface::tests::raw_machine_comparison;
     include!(
         "../../../../scaling_tests/surface/proof/fixed_state_proofs/conversion_conditions/tests.rs"
     );

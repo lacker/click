@@ -1,3 +1,4 @@
+use crate::surface::tests::raw_machine_comparison;
 #[test]
 fn loadability_explanation_ignores_unrelated_objects() {
     let (values, state) = indexed_pointer_site();
@@ -63,25 +64,25 @@ fn scoped_obligation_probing_scales_with_requirements_not_ambient_facts() {
         let site = StatedSite::new(StatedForm::ProgramExpression(&expression), &state, &values);
         let mut context = PureFactContext::new();
         for i in 0..ambient {
-            context = context.assume_condition(
-                OldConditionTerm::Compare {
-                    format: MachineIntegerType::Int32,
-                    relation: CompareRelation::LessThan,
-                    left: Box::new(OldMachineTerm::Variable(Variable(780_000 + i))),
-                    right: Box::new(1000u32.into()),
-                },
+            context = context.assume_condition_field(
+                raw_machine_comparison(
+                    MachineIntegerType::Int32,
+                    CompareRelation::LessThan,
+                    &OldMachineTerm::Variable(Variable(780_000 + i)),
+                    &1000u32.into(),
+                ),
                 true,
             );
         }
         if related {
             for i in 0..ambient {
                 let condition = Proposition::condition_is(
-                    OldConditionTerm::Compare {
-                        format: MachineIntegerType::Int32,
-                        relation: CompareRelation::LessThan,
-                        left: Box::new(OldMachineTerm::Variable(Variable(785_000 + i))),
-                        right: Box::new(OldMachineTerm::constant(i as u32)),
-                    },
+                    raw_machine_comparison(
+                        MachineIntegerType::Int32,
+                        CompareRelation::LessThan,
+                        &OldMachineTerm::Variable(Variable(785_000 + i)),
+                        &OldMachineTerm::constant(i as u32),
+                    ),
                     true,
                 );
                 context = context.assume_proposition(crate::kernel::quantifiers::test_forall(
@@ -109,12 +110,12 @@ fn scoped_obligation_probing_scales_with_requirements_not_ambient_facts() {
                         Variable(790_000 + i),
                         crate::kernel::Sort::ProgramInt32,
                         Proposition::condition_is(
-                            OldConditionTerm::Compare {
-                                format: MachineIntegerType::Int32,
-                                relation: CompareRelation::LessThan,
-                                left: Box::new(OldMachineTerm::Variable(Variable(790_000 + i))),
-                                right: Box::new(255u32.into()),
-                            },
+                            raw_machine_comparison(
+                                MachineIntegerType::Int32,
+                                CompareRelation::LessThan,
+                                &OldMachineTerm::Variable(Variable(790_000 + i)),
+                                &255u32.into(),
+                            ),
                             true,
                         ),
                     ),

@@ -1,5 +1,6 @@
 use super::*;
 use crate::kernel::{CompareRelation, MachineIntegerType};
+use crate::surface::tests::raw_machine_comparison;
 
 fn entry_cell_after_local_stores(
     store_count: usize,
@@ -2222,16 +2223,16 @@ fn condition_premise_selection_walks_a_reversed_chain_once() {
     use crate::kernel::search::proposition_search::{
         condition_selection_visits, reset_condition_selection_visits,
     };
-    use crate::kernel::{OldConditionTerm, OldMachineTerm, Proposition, Variable};
+    use crate::kernel::{OldMachineTerm, Proposition, Variable};
 
     let less = |left: u64, right: u64| {
         Proposition::condition_is(
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::LessThan,
-                left: Box::new(OldMachineTerm::Variable(Variable(left))),
-                right: Box::new(OldMachineTerm::Variable(Variable(right))),
-            },
+            raw_machine_comparison(
+                MachineIntegerType::Int32,
+                CompareRelation::LessThan,
+                &OldMachineTerm::Variable(Variable(left)),
+                &OldMachineTerm::Variable(Variable(right)),
+            ),
             true,
         )
     };
@@ -2239,12 +2240,12 @@ fn condition_premise_selection_walks_a_reversed_chain_once() {
         let mut available = Vec::new();
         for index in 0..unrelated {
             available.push(Proposition::condition_is(
-                OldConditionTerm::Compare {
-                    format: MachineIntegerType::Int32,
-                    relation: CompareRelation::LessThan,
-                    left: Box::new(OldMachineTerm::Variable(Variable(441_000 + index as u64))),
-                    right: Box::new(OldMachineTerm::constant(1_000 + index as u32)),
-                },
+                raw_machine_comparison(
+                    MachineIntegerType::Int32,
+                    CompareRelation::LessThan,
+                    &OldMachineTerm::Variable(Variable(441_000 + index as u64)),
+                    &OldMachineTerm::constant(1_000 + index as u32),
+                ),
                 true,
             ));
         }
@@ -4842,16 +4843,16 @@ fn solve_equality_chain_is_linear_and_unrelated_queries_are_flat() {
 /// the goal, so the failing derivation's work stays flat as they grow.
 #[test]
 fn failing_solve_derivation_ignores_unrelated_disjunctions() {
-    use crate::kernel::{OldConditionTerm, OldMachineTerm, Proposition, PureFactContext, Variable};
+    use crate::kernel::{OldMachineTerm, Proposition, PureFactContext, Variable};
 
     let equal = |variable: u64, value: u32| {
         Proposition::condition_is(
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::Equal,
-                left: Box::new(OldMachineTerm::Variable(Variable(variable))),
-                right: Box::new(OldMachineTerm::constant(value)),
-            },
+            raw_machine_comparison(
+                MachineIntegerType::Int32,
+                CompareRelation::Equal,
+                &OldMachineTerm::Variable(Variable(variable)),
+                &OldMachineTerm::constant(value),
+            ),
             true,
         )
     };
@@ -4867,12 +4868,12 @@ fn failing_solve_derivation_ignores_unrelated_disjunctions() {
                 ));
             }
             let goal = Proposition::condition_is(
-                OldConditionTerm::Compare {
-                    format: MachineIntegerType::Int32,
-                    relation: CompareRelation::LessThan,
-                    left: Box::new(OldMachineTerm::Variable(Variable(433_000))),
-                    right: Box::new(OldMachineTerm::constant(5)),
-                },
+                raw_machine_comparison(
+                    MachineIntegerType::Int32,
+                    CompareRelation::LessThan,
+                    &OldMachineTerm::Variable(Variable(433_000)),
+                    &OldMachineTerm::constant(5),
+                ),
                 true,
             );
             let (derivation, work) = crate::instrumentation::measure_deterministic_work(|| {
@@ -4897,8 +4898,7 @@ fn failing_solve_derivation_ignores_unrelated_disjunctions() {
 fn failing_solve_derivation_ignores_unrelated_algebraic_disjunctions() {
     use crate::kernel::{
         AlgebraicSchemas, AlgebraicTerm, AlgebraicTermNode, AlgebraicType, AlgebraicValueType,
-        AlgebraicVariantType, OldConditionTerm, OldMachineTerm, Proposition, PureFactContext, Term,
-        Variable,
+        AlgebraicVariantType, OldMachineTerm, Proposition, PureFactContext, Term, Variable,
     };
 
     let variants: std::sync::Arc<[AlgebraicVariantType]> = ["Red", "Black"]
@@ -4952,12 +4952,12 @@ fn failing_solve_derivation_ignores_unrelated_algebraic_disjunctions() {
                 ));
             }
             let goal = Proposition::condition_is(
-                OldConditionTerm::Compare {
-                    format: MachineIntegerType::Int32,
-                    relation: CompareRelation::LessThan,
-                    left: Box::new(OldMachineTerm::Variable(Variable(435_000))),
-                    right: Box::new(OldMachineTerm::constant(5)),
-                },
+                raw_machine_comparison(
+                    MachineIntegerType::Int32,
+                    CompareRelation::LessThan,
+                    &OldMachineTerm::Variable(Variable(435_000)),
+                    &OldMachineTerm::constant(5),
+                ),
                 true,
             );
             let (derivation, work) = crate::instrumentation::measure_deterministic_work(|| {
@@ -7243,12 +7243,12 @@ fn atomic_memory_evidence_cites_only_connected_conditions() {
     };
     let equal = |left: u64, right: u64| {
         Proposition::condition_is(
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::Equal,
-                left: Box::new(OldMachineTerm::Variable(Variable(left))),
-                right: Box::new(OldMachineTerm::Variable(Variable(right))),
-            },
+            raw_machine_comparison(
+                MachineIntegerType::Int32,
+                CompareRelation::Equal,
+                &OldMachineTerm::Variable(Variable(left)),
+                &OldMachineTerm::Variable(Variable(right)),
+            ),
             true,
         )
     };
@@ -7383,19 +7383,19 @@ fn atomic_memory_evidence_cites_only_connected_conditions() {
 #[test]
 fn atomic_load_dependencies_ignore_other_state_cells() {
     use crate::kernel::{
-        Address, AddressOffset, OldConditionTerm, OldMachineTerm, ProgramValue, Proposition,
-        PureFactContext, SymbolicMemory, Variable,
+        Address, AddressOffset, OldMachineTerm, ProgramValue, Proposition, PureFactContext,
+        SymbolicMemory, Variable,
     };
 
     let index_cell = Address::new("selected-index".into(), AddressOffset::constant(0));
     let index = OldMachineTerm::Variable(Variable(490_000));
     let equality = Proposition::condition_is(
-        OldConditionTerm::Compare {
-            format: MachineIntegerType::Int32,
-            relation: CompareRelation::Equal,
-            left: Box::new(index.clone()),
-            right: Box::new(OldMachineTerm::constant(2)),
-        },
+        raw_machine_comparison(
+            MachineIntegerType::Int32,
+            CompareRelation::Equal,
+            &index,
+            &OldMachineTerm::constant(2),
+        ),
         true,
     );
     let mut samples = Vec::new();
@@ -7413,12 +7413,12 @@ fn atomic_load_dependencies_ignore_other_state_cells() {
                 ProgramValue::Int32(value.clone()),
             );
             context = context.assume_proposition(Proposition::condition_is(
-                OldConditionTerm::Compare {
-                    format: MachineIntegerType::Int32,
-                    relation: CompareRelation::Equal,
-                    left: Box::new(value),
-                    right: Box::new(OldMachineTerm::constant(7)),
-                },
+                raw_machine_comparison(
+                    MachineIntegerType::Int32,
+                    CompareRelation::Equal,
+                    &value,
+                    &OldMachineTerm::constant(7),
+                ),
                 true,
             ));
         }
@@ -7482,8 +7482,8 @@ fn atomic_load_dependencies_ignore_other_state_cells() {
 #[ignore = "nightly: 1.1s in the parallel gate"]
 fn atomic_evidence_without_one_source_cites_connected_facts() {
     use crate::kernel::{
-        Address, AddressOffset, OldConditionTerm, OldMachineTerm, Proposition, PureFactContext,
-        Sort, SymbolicMemory, Variable,
+        Address, AddressOffset, OldMachineTerm, Proposition, PureFactContext, Sort, SymbolicMemory,
+        Variable,
     };
 
     let memory = SymbolicMemory::new();
@@ -7496,23 +7496,23 @@ fn atomic_evidence_without_one_source_cites_connected_facts() {
     };
     let equal = |left: OldMachineTerm, right: OldMachineTerm| {
         Proposition::condition_is(
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::Equal,
-                left: Box::new(left),
-                right: Box::new(right),
-            },
+            raw_machine_comparison(
+                MachineIntegerType::Int32,
+                CompareRelation::Equal,
+                &left,
+                &right,
+            ),
             true,
         )
     };
     let less = |left: OldMachineTerm, right: OldMachineTerm, holds: bool| {
         Proposition::condition_is(
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::LessThan,
-                left: Box::new(left),
-                right: Box::new(right),
-            },
+            raw_machine_comparison(
+                MachineIntegerType::Int32,
+                CompareRelation::LessThan,
+                &left,
+                &right,
+            ),
             holds,
         )
     };
