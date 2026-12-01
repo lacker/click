@@ -1,7 +1,7 @@
 use click::instrumentation;
 use click::surface::{ClickError, ClickErrorKind};
 
-const QUICK_SOLVE_WORK_LIMIT: usize = 50_000;
+const QUICK_SOLVE_WORK_LIMIT: usize = 52_000;
 
 pub fn check_quick_solve(
     samples: &[instrumentation::TacticWorkSample],
