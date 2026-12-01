@@ -39,28 +39,141 @@ fn visit_components<'a>(
     }
 }
 
+/// Stop the pair walk at the first failed checkpoint, including a budget
+/// exhausted while reading a scaled index.
+fn visit_offsets(offsets: &[SharedAddressOffset; 2], mut visit: impl FnMut(&KernelAddressOffset)) {
+    let mut pending = Vec::from([&offsets[1], &offsets[0]]);
+    let mut seen = std::collections::HashSet::new();
+    while let Some(offset) = pending.pop() {
+        if checked_collection_checkpoint() {
+            return;
+        }
+        if seen.insert(offset) {
+            visit(offset.node());
+            pending.extend(offset.node().offset_children().iter().rev());
+        }
+    }
+}
+
+enum EqualityInput<'a> {
+    Base(&'a AddressBase),
+    Index(&'a KernelTerm),
+    Count(MachineOperandView<'a>),
+}
+
+/// Both queries ignore offset coordinates and bounds widths. Keep counts as
+/// machine operands so native counts retain their original carrier.
+fn visit_equality_inputs(root: &KernelTerm, mut visit: impl FnMut(EqualityInput<'_>)) {
+    let mut address_component = |component| match component {
+        Component::Block(base) => visit(EqualityInput::Base(base)),
+        Component::Index(index) => visit(EqualityInput::Index(index)),
+        Component::Coordinate(_) => {}
+    };
+    match root.node() {
+        KernelTermNode::AddressEqual { arguments, .. } => {
+            visit_components(arguments, address_component)
+        }
+        KernelTermNode::AddressOffsetEqual { arguments } => visit_offsets(arguments, |node| {
+            if let Some(index) = node.index() {
+                visit(EqualityInput::Index(index));
+            }
+        }),
+        KernelTermNode::PointerEqual(pair) => {
+            visit_components(
+                pair.arguments().iter().flat_map(SharedPointer::addresses),
+                &mut address_component,
+            );
+            for count in pair
+                .arguments()
+                .iter()
+                .filter_map(SharedPointer::element_count_operand)
+            {
+                if checked_collection_checkpoint() {
+                    return;
+                }
+                visit(EqualityInput::Count(count));
+            }
+        }
+        _ => unreachable!("stored pointer equality"),
+    }
+}
+
+pub(super) fn collect_equality_capture_variables(
+    root: &KernelTerm,
+    variables: &mut BTreeSet<Variable>,
+    seen: &mut SeenTerms,
+) {
+    if let KernelTermNode::AddressEqual { arguments, .. } = root.node() {
+        return collect_addresses(arguments, FoldVariableRead::MachineCapture, variables);
+    }
+    // The checked predicate query reads the carrier leaves of scaled indices.
+    // The proposition dependency query separately computes a fold's free set.
+    visit_equality_inputs(root, |input| match input {
+        EqualityInput::Base(base) => collect_address_base_capture_variables(base, variables, seen),
+        EqualityInput::Index(index) => collect_scaled_index_capture_variables(
+            &SharedAddressOffset::exact_index(index),
+            variables,
+            seen,
+        ),
+        EqualityInput::Count(MachineOperandView::Old(word)) => {
+            collect_bitvector_capture_variables_seen(word, variables, seen)
+        }
+        EqualityInput::Count(MachineOperandView::Shared(root)) => variables.extend(
+            common_variables(
+                root,
+                FoldVariableRead::MachineCapture,
+                &mut Default::default(),
+            )
+            .iter()
+            .copied(),
+        ),
+    });
+}
+
+pub(super) fn equality_scope_summary(
+    root: &KernelTerm,
+    summaries: &mut HashMap<u64, IntegerScopeSummary>,
+) -> IntegerScopeSummary {
+    let mut result = IntegerScopeSummary::default();
+    visit_equality_inputs(root, |input| match input {
+        EqualityInput::Base(base) => reserve_scope_base(base, &mut result),
+        EqualityInput::Index(index) => result.merge(collect_machine_scope_summary(
+            &SharedAddressOffset::exact_index(index),
+            summaries,
+        )),
+        EqualityInput::Count(count) => {
+            result.merge(collect_machine_operand_scope_summary(count, summaries))
+        }
+    });
+    result
+}
+
+fn reserve_scope_base(base: &AddressBase, summary: &mut IntegerScopeSummary) {
+    if let AddressBase::Symbolic(variable)
+    | AddressBase::FunctionSymbolic(variable)
+    | AddressBase::ExternalObject(variable) = base
+    {
+        summary.reserve(*variable);
+    }
+}
+
 pub(super) fn collect_offset_variables_with_summaries(
     offsets: &[SharedAddressOffset; 2],
     mode: FoldVariableRead,
     variables: &mut BTreeSet<Variable>,
     summaries: &mut std::collections::HashMap<u64, crate::persistent::PersistentSet<Variable>>,
 ) {
-    SharedAddressOffset::visit_pair(offsets, |node| {
-        if checked_collection_checkpoint() {
-            return;
+    visit_offsets(offsets, |node| match node {
+        KernelAddressOffset::Variable(variable)
+            if mode == FoldVariableRead::ExpressionFree
+                && (collecting_connection_variables()
+                    || COORDINATE_VARIABLES.with(std::cell::Cell::get)) =>
+        {
+            variables.insert(*variable);
         }
-        match node {
-            KernelAddressOffset::Variable(variable)
-                if mode == FoldVariableRead::ExpressionFree
-                    && (collecting_connection_variables()
-                        || COORDINATE_VARIABLES.with(std::cell::Cell::get)) =>
-            {
-                variables.insert(*variable);
-            }
-            node => {
-                if let Some(root) = node.index() {
-                    variables.extend(common_variables(root, mode, summaries).iter().copied());
-                }
+        node => {
+            if let Some(root) = node.index() {
+                variables.extend(common_variables(root, mode, summaries).iter().copied());
             }
         }
     });
@@ -162,13 +275,9 @@ pub(super) fn addresses_scope_summary<'a>(
 ) -> IntegerScopeSummary {
     let mut result = IntegerScopeSummary::default();
     visit_components(addresses, |component| match component {
-        Component::Block(
-            AddressBase::Symbolic(variable)
-            | AddressBase::FunctionSymbolic(variable)
-            | AddressBase::ExternalObject(variable),
-        ) => result.reserve(*variable),
-        Component::Index(root) => result.merge(collect_machine_operand_scope_summary(
-            MachineOperandView::Shared(root),
+        Component::Block(base) => reserve_scope_base(base, &mut result),
+        Component::Index(root) => result.merge(collect_machine_scope_summary(
+            &SharedAddressOffset::exact_index(root),
             summaries,
         )),
         _ => {}
