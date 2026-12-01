@@ -467,10 +467,20 @@ mod tests {
             right: Box::new(OldMachineTerm::constant(0)),
         };
         let root = KernelTermImport::for_exact_field_inputs().condition(&input);
-        let facts = HashMap::from([(input.clone(), true)]);
+        let facts = HashMap::from([(input.clone(), true), (input.flipped(), false)]);
         let mut rewrite = TermRewrite::for_conditions(&facts);
         assert!(rewrite.shared_boolean_operand(&root).is_none());
         assert!(rewrite.refusal().is_none());
+        let field = StoredConditionTerm::from_root(root.clone()).unwrap();
+        assert!(field.available_written().is_none());
+        assert_eq!(
+            rewrite
+                .rewrite_written_field(&field)
+                .producer_view()
+                .constant(),
+            Some(true)
+        );
+        assert!(field.available_written().is_none());
         for root in [
             KernelTerm::checked_call(
                 KernelType::Bool,

@@ -162,11 +162,7 @@ impl TermRewrite<'_> {
             }
             if !finish && let KernelTermNode::MachineIf { arguments } = term.node() {
                 let original = arguments[0].written_boolean_atom()?;
-                let preserve = self.integer_exact.is_some()
-                    || (original.producer_view().overflow().is_none()
-                        && original
-                            .try_old_form()
-                            .is_some_and(|guard| self.preserves_machine_conditional(guard)));
+                let preserve = self.preserves_machine_conditional(&original);
                 let condition = self.rewrite_conditional_guard(&original, preserve);
                 let guard = if condition
                     .producer_view()

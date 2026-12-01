@@ -653,6 +653,29 @@ impl<'a> std::borrow::Borrow<dyn BorrowedConditionKey + 'a> for OldConditionTerm
     }
 }
 
+impl StoredConditionTerm {
+    pub(in crate::kernel) fn cited_machine_comparison_value(
+        facts: &std::collections::HashMap<OldConditionTerm, bool>,
+        format: MachineIntegerType,
+        relation: CompareRelation,
+        [left, right]: [&OldMachineTerm; 2],
+    ) -> Option<bool> {
+        let lookup = |left, right| {
+            let key = ConditionIdentity::comparison(format, relation, left, right);
+            facts.get(&key as &dyn BorrowedConditionKey).copied()
+        };
+        lookup(left, right).or_else(|| {
+            if relation == CompareRelation::Equal
+                && matches!(format, MachineIntegerType::Int32 | MachineIntegerType::Int64)
+            {
+                lookup(right, left)
+            } else {
+                None
+            }
+        })
+    }
+}
+
 impl ConditionFacts {
     pub(in crate::kernel) fn literal_value(&self, literal: bool) -> Option<bool> {
         self.get_atomic(ConditionIdentity::Constant(literal))

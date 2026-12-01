@@ -157,6 +157,13 @@ impl TermRewrite<'_> {
                         .map(|result| result.kernel_operand())
                         .ok_or(());
                 }
+                if matches!(leaf.node(), KernelTermNode::BoolCompare { .. }) {
+                    let field = BooleanOperandView::Shared(leaf).stored_field();
+                    return rewrite
+                        .rewrite_stored_machine_comparison(&field)
+                        .map(|result| result.kernel_operand())
+                        .ok_or(());
+                }
                 if let Some(rewritten) =
                     rewrite.rewrite_stored_overflow(BooleanOperandView::Shared(leaf))
                 {
