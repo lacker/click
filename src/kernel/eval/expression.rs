@@ -62,27 +62,34 @@ fn add_float_to_integer_obligations(
         ProgramType::UInt64 => (false, 64),
         _ => return None,
     };
-    let precision = match source_type {
-        ProgramType::Float32 => f32::MANTISSA_DIGITS,
-        ProgramType::Float64 => f64::MANTISSA_DIGITS,
-        _ => return None,
+    let format = KernelFloatType::from_program_type(source_type)?;
+    let precision = match format {
+        KernelFloatType::Float32 => f32::MANTISSA_DIGITS,
+        KernelFloatType::Float64 => f64::MANTISSA_DIGITS,
     };
-    // The ordered lower and upper comparisons also exclude NaN and infinities.
-    let bound = |magnitude, negative, operator| {
-        let condition = match source_type {
-            ProgramType::Float32 => OldConditionTerm::float32_compare(
-                value.clone(),
-                OldMachineTerm::constant(integer_to_float32_bits(negative, magnitude)),
-                operator,
-            ),
-            ProgramType::Float64 => OldConditionTerm::float64_compare(
-                value.clone(),
-                OldMachineTerm::uint64_constant(integer_to_float64_bits(negative, magnitude)),
-                operator,
-            ),
-            _ => unreachable!(),
+    // Concrete casts were evaluated before requesting these symbolic bounds.
+    // Both ordered comparisons exclude NaN and keep the cast operand on the left.
+    let mut import = KernelTermImport::for_exact_field_inputs();
+    let operand = import.float(format, value);
+    let mut bound = |magnitude, negative, operator| {
+        let cutoff = match format {
+            KernelFloatType::Float32 => {
+                OldMachineTerm::constant(integer_to_float32_bits(negative, magnitude))
+            }
+            KernelFloatType::Float64 => {
+                OldMachineTerm::uint64_constant(integer_to_float64_bits(negative, magnitude))
+            }
         };
-        Proposition::condition_is(condition, true)
+        let root = KernelTerm::float_compare(
+            format,
+            operator,
+            [operand.clone(), import.float(format, &cutoff)],
+        )
+        .expect("cast bound operands have the source float type");
+        Proposition::condition_is(
+            StoredConditionTerm::from_root(root).expect("float comparison"),
+            true,
+        )
     };
 
     let minimum_magnitude = if signed { 1u128 << (bits - 1) } else { 0 };
