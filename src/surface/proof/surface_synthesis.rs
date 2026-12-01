@@ -2598,23 +2598,35 @@ fn synthesize_surface_bool(
             bound_variables,
         );
     }
-    let written = view.native();
-    let condition = written.as_ref();
-    match condition {
-        OldConditionTerm::Float32(_) | OldConditionTerm::Float64(_) => raise_kernel_term(
-            &crate::kernel::KernelTermImport::default().condition(condition),
-            parameter_binding,
-            state,
-            bound_variables,
-        ),
-        _ => proposition_bool_value(synthesize_surface_atomic_proposition(
-            &Proposition::condition_is(condition.clone(), true),
-            parameter_binding,
-            state,
-            bound_variables,
-        )?)
-        .ok(),
-    }
+    // Keep a shared comparison intact when passing the Boolean to the atomic
+    // proposition speller. Its producer may already supply a written spelling.
+    let condition = match crate::surface::diagnostics::written_predicate_view(view) {
+        crate::kernel::BooleanOperandView::Shared(root) if view.comparison().is_some() => {
+            crate::kernel::StoredConditionTerm::from_root(root.clone())?
+        }
+        other => {
+            let written = other.native();
+            if matches!(
+                written.as_ref(),
+                OldConditionTerm::Float32(_) | OldConditionTerm::Float64(_)
+            ) {
+                return raise_kernel_term(
+                    &crate::kernel::KernelTermImport::default().condition(&written),
+                    parameter_binding,
+                    state,
+                    bound_variables,
+                );
+            }
+            written.into_owned().into()
+        }
+    };
+    proposition_bool_value(synthesize_surface_atomic_proposition(
+        &Proposition::condition_is(condition, true),
+        parameter_binding,
+        state,
+        bound_variables,
+    )?)
+    .ok()
 }
 
 /// Whether `expression` reads a `bool` local of `state`, or reads one at a

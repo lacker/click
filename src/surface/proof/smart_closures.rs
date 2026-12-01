@@ -5389,6 +5389,7 @@ fn selected_premise_contains_goal(premise: &Proposition, goal: &Proposition) -> 
 #[cfg(test)]
 mod synthesized_literal_tests {
     use super::*;
+    use crate::surface::tests::raw_machine_comparison;
 
     #[test]
     fn mirrored_machine_candidates_keep_the_written_operands_and_polarity() {
@@ -5439,12 +5440,12 @@ mod synthesized_literal_tests {
     #[test]
     fn native_comparison_observation_preserves_synthesized_integer_alias() {
         let kernel = Proposition::condition_is(
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::LessEqual,
-                left: Box::new(OldMachineTerm::Variable(Variable(991984))),
-                right: Box::new(OldMachineTerm::constant(10)),
-            },
+            raw_machine_comparison(
+                MachineIntegerType::Int32,
+                CompareRelation::LessEqual,
+                &OldMachineTerm::Variable(Variable(991984)),
+                &OldMachineTerm::constant(10),
+            ),
             true,
         );
         let value =
@@ -5482,11 +5483,13 @@ mod synthesized_literal_tests {
             statement_safety: false,
             surface: None,
         };
-        let less_equal = |left, right| OldConditionTerm::Compare {
-            format: MachineIntegerType::Int32,
-            relation: CompareRelation::LessEqual,
-            left: Box::new(left),
-            right: Box::new(right),
+        let less_equal = |left, right| {
+            raw_machine_comparison(
+                MachineIntegerType::Int32,
+                CompareRelation::LessEqual,
+                &left,
+                &right,
+            )
         };
         let trivial = Proposition::condition_is(less_equal(0u32.into(), 0u32.into()), true);
         let bound = Proposition::condition_is(

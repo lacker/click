@@ -2154,12 +2154,12 @@ fn distinct_requirements(recorded: Vec<UnresolvedRequirement>) -> Vec<Unresolved
 fn requirement_deduplication_uses_replay_truth_and_polarity() {
     let requirement = |left: u32, right: u32| UnresolvedRequirement {
         proposition: Proposition::condition_is(
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::LessEqual,
-                left: Box::new(left.into()),
-                right: Box::new(right.into()),
-            },
+            crate::surface::tests::raw_machine_comparison(
+                MachineIntegerType::Int32,
+                CompareRelation::LessEqual,
+                &left.into(),
+                &right.into(),
+            ),
             true,
         ),
         context: None,

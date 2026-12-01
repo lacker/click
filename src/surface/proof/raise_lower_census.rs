@@ -14,7 +14,7 @@
 //! capture it is off.
 
 #[cfg(test)]
-use crate::kernel::{CompareRelation, MachineIntegerType, OldConditionTerm};
+use crate::kernel::{CompareRelation, MachineIntegerType};
 use crate::kernel::{Proposition, Term};
 
 #[cfg(test)]
@@ -1356,12 +1356,12 @@ theorem add3_adds_four() {
     #[test]
     fn a_censused_fact_is_classified_by_the_atom_it_concludes() {
         let atom = Proposition::condition_is(
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::Equal,
-                left: Box::new(OldMachineTerm::Variable(Variable(1))),
-                right: Box::new(OldMachineTerm::constant(0)),
-            },
+            crate::surface::tests::raw_machine_comparison(
+                MachineIntegerType::Int32,
+                CompareRelation::Equal,
+                &OldMachineTerm::Variable(Variable(1)),
+                &OldMachineTerm::constant(0),
+            ),
             true,
         );
         let guarded = crate::kernel::quantifiers::test_forall(

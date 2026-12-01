@@ -213,6 +213,7 @@ pub(in crate::surface) fn normalizes_context_free(goal: &Proposition) -> bool {
 #[cfg(test)]
 mod certificate_tests {
     use super::*;
+    use crate::surface::tests::raw_machine_comparison;
 
     #[test]
     fn local_index_surface_candidates_reject_nested_loads() {
@@ -249,12 +250,12 @@ mod certificate_tests {
             );
         }
         let proposition = Proposition::condition_is(
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::Equal,
-                left: Box::new(term),
-                right: Box::new(OldMachineTerm::constant(0)),
-            },
+            raw_machine_comparison(
+                MachineIntegerType::Int32,
+                CompareRelation::Equal,
+                &term,
+                &OldMachineTerm::constant(0),
+            ),
             true,
         );
 

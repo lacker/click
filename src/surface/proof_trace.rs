@@ -1340,6 +1340,7 @@ fn trace_text(text: &str, max_bytes: usize) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::surface::tests::raw_machine_comparison;
 
     #[test]
     fn a_recorded_node_keeps_its_address_after_the_candidate_is_dropped() {
@@ -1526,16 +1527,16 @@ mod tests {
         );
         let fact = |memory| {
             Proposition::condition_is(
-                OldConditionTerm::Compare {
-                    format: MachineIntegerType::Int64,
-                    relation: CompareRelation::Equal,
-                    left: Box::new(crate::kernel::OldMachineTerm::read_named(
+                raw_machine_comparison(
+                    MachineIntegerType::Int64,
+                    CompareRelation::Equal,
+                    &crate::kernel::OldMachineTerm::read_named(
                         crate::kernel::ProgramPoint::at(&(crate::kernel::intern_memory(memory))),
                         pointer.clone(),
                         LoadKind::Bits64,
-                    )),
-                    right: Box::new(OldMachineTerm::uint64_constant(3)),
-                },
+                    ),
+                    &OldMachineTerm::uint64_constant(3),
+                ),
                 true,
             )
         };
@@ -1777,16 +1778,16 @@ mod tests {
             .unwrap()
             .0;
         let defining = Proposition::condition_is(
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::Equal,
-                left: Box::new(OldMachineTerm::Variable(variable)),
-                right: Box::new(crate::kernel::OldMachineTerm::read_named(
+            raw_machine_comparison(
+                MachineIntegerType::Int32,
+                CompareRelation::Equal,
+                &OldMachineTerm::Variable(variable),
+                &crate::kernel::OldMachineTerm::read_named(
                     crate::kernel::ProgramPoint::at(&memory),
                     pointer,
                     crate::kernel::LoadKind::Int32,
-                )),
-            },
+                ),
+            ),
             true,
         );
         let mut output = String::new();

@@ -501,6 +501,7 @@ mod tests {
         IntegerRangeFoldIndex, IntegerTerm, MachineIntegerType, SharedIntegerRangeEndpoint,
         SharedMachineIntegerTerm,
     };
+    use crate::surface::tests::raw_machine_comparison;
 
     mod scaling_tests {
         include!("../../scaling_tests/surface/checking/normalization/tests.rs");
@@ -717,23 +718,23 @@ mod tests {
             OldMachineTerm::add(sum, variable(index))
         });
         let goal = Proposition::condition_is(
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::LessThan,
-                left: Box::new(sum),
-                right: Box::new(OldMachineTerm::constant(0)),
-            },
+            raw_machine_comparison(
+                MachineIntegerType::Int32,
+                CompareRelation::LessThan,
+                &sum,
+                &OldMachineTerm::constant(0),
+            ),
             true,
         );
         let premises = (0..count)
             .map(|index| {
                 let kernel = Proposition::condition_is(
-                    OldConditionTerm::Compare {
-                        format: MachineIntegerType::Int32,
-                        relation: CompareRelation::Equal,
-                        left: Box::new(variable(index)),
-                        right: Box::new(variable(100 + index)),
-                    },
+                    raw_machine_comparison(
+                        MachineIntegerType::Int32,
+                        CompareRelation::Equal,
+                        &variable(index),
+                        &variable(100 + index),
+                    ),
                     true,
                 );
                 let surface = SyntaxProposition::Comparison {
@@ -808,12 +809,12 @@ mod tests {
                 &observed,
             );
             let goal = Proposition::condition_is(
-                OldConditionTerm::Compare {
-                    format: MachineIntegerType::Int32,
-                    relation: CompareRelation::Equal,
-                    left: Box::new(OldMachineTerm::Variable(load)),
-                    right: Box::new(OldMachineTerm::constant(17)),
-                },
+                raw_machine_comparison(
+                    MachineIntegerType::Int32,
+                    CompareRelation::Equal,
+                    &OldMachineTerm::Variable(load),
+                    &OldMachineTerm::constant(17),
+                ),
                 true,
             );
             let equality =
@@ -827,13 +828,11 @@ mod tests {
             // The rewritten goal reads the target at the observed state,
             // named as a read: the read-over-write authority relates it to
             // the latest overwrite stored there.
-            let Some((OldConditionTerm::Compare { left, right, .. }, true)) =
-                rewritten.old_condition()
-            else {
+            let Some((_, _, [left, right], true)) = rewritten.written_machine_comparison() else {
                 panic!("the rewrite keeps the comparison: {rewritten:?}");
             };
-            assert_eq!(right.as_ref(), &OldMachineTerm::constant(17));
-            assert_ne!(left.as_ref(), &OldMachineTerm::Variable(load));
+            assert_eq!(right, &OldMachineTerm::constant(17));
+            assert_ne!(left, &OldMachineTerm::Variable(load));
             assert_eq!(
                 crate::kernel::read_over_write_value(left),
                 Some(OldMachineTerm::constant(stored))
@@ -873,12 +872,12 @@ mod tests {
             )
         };
         let goal = Proposition::condition_is(
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::Equal,
-                left: Box::new(read_through(loaded)),
-                right: Box::new(OldMachineTerm::constant(5)),
-            },
+            raw_machine_comparison(
+                MachineIntegerType::Int32,
+                CompareRelation::Equal,
+                &read_through(loaded),
+                &OldMachineTerm::constant(5),
+            ),
             true,
         );
         let equality =
@@ -892,12 +891,12 @@ mod tests {
         assert_eq!(
             rewritten,
             Proposition::condition_is(
-                OldConditionTerm::Compare {
-                    format: MachineIntegerType::Int32,
-                    relation: CompareRelation::Equal,
-                    left: Box::new(read_through(target_loaded)),
-                    right: Box::new(OldMachineTerm::constant(5))
-                },
+                raw_machine_comparison(
+                    MachineIntegerType::Int32,
+                    CompareRelation::Equal,
+                    &read_through(target_loaded),
+                    &OldMachineTerm::constant(5)
+                ),
                 true,
             )
         );
@@ -930,21 +929,21 @@ mod tests {
         );
         let goal = Proposition::And(
             Box::new(Proposition::condition_is(
-                OldConditionTerm::Compare {
-                    format: MachineIntegerType::Int32,
-                    relation: CompareRelation::Equal,
-                    left: Box::new(field_load(&source, 4)),
-                    right: Box::new(field_load(&target, 4)),
-                },
+                raw_machine_comparison(
+                    MachineIntegerType::Int32,
+                    CompareRelation::Equal,
+                    &field_load(&source, 4),
+                    &field_load(&target, 4),
+                ),
                 true,
             )),
             Box::new(Proposition::condition_is(
-                OldConditionTerm::Compare {
-                    format: MachineIntegerType::Int32,
-                    relation: CompareRelation::Equal,
-                    left: Box::new(field_load(&source, 8)),
-                    right: Box::new(field_load(&target, 12)),
-                },
+                raw_machine_comparison(
+                    MachineIntegerType::Int32,
+                    CompareRelation::Equal,
+                    &field_load(&source, 8),
+                    &field_load(&target, 12),
+                ),
                 true,
             )),
         );
@@ -961,21 +960,21 @@ mod tests {
         .expect("one cited equality rewrites both field addresses");
         let expected = Proposition::And(
             Box::new(Proposition::condition_is(
-                OldConditionTerm::Compare {
-                    format: MachineIntegerType::Int32,
-                    relation: CompareRelation::Equal,
-                    left: Box::new(field_load(&target, 4)),
-                    right: Box::new(field_load(&target, 4)),
-                },
+                raw_machine_comparison(
+                    MachineIntegerType::Int32,
+                    CompareRelation::Equal,
+                    &field_load(&target, 4),
+                    &field_load(&target, 4),
+                ),
                 true,
             )),
             Box::new(Proposition::condition_is(
-                OldConditionTerm::Compare {
-                    format: MachineIntegerType::Int32,
-                    relation: CompareRelation::Equal,
-                    left: Box::new(field_load(&target, 8)),
-                    right: Box::new(field_load(&target, 12)),
-                },
+                raw_machine_comparison(
+                    MachineIntegerType::Int32,
+                    CompareRelation::Equal,
+                    &field_load(&target, 8),
+                    &field_load(&target, 12),
+                ),
                 true,
             )),
         );
@@ -1029,21 +1028,21 @@ mod tests {
             AddressOffset::scale_int32(index.clone(), 4),
         );
         let goal = Proposition::condition_is(
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::Equal,
-                left: Box::new(load(indexed_offset)),
-                right: Box::new(load(alias_offset.clone())),
-            },
+            raw_machine_comparison(
+                MachineIntegerType::Int32,
+                CompareRelation::Equal,
+                &load(indexed_offset),
+                &load(alias_offset.clone()),
+            ),
             true,
         );
         let index_is_zero = Proposition::condition_is(
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::Equal,
-                left: Box::new(index),
-                right: Box::new(OldMachineTerm::constant(0)),
-            },
+            raw_machine_comparison(
+                MachineIntegerType::Int32,
+                CompareRelation::Equal,
+                &index,
+                &OldMachineTerm::constant(0),
+            ),
             true,
         );
         let data_is_alias = Proposition::condition_is(
@@ -1088,12 +1087,12 @@ mod tests {
             right: Box::new(range(source.clone(), source_len.clone())),
         };
         let length_equality = Proposition::condition_is(
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::Equal,
-                left: Box::new(source_len),
-                right: Box::new(target_len.clone()),
-            },
+            raw_machine_comparison(
+                MachineIntegerType::Int32,
+                CompareRelation::Equal,
+                &source_len,
+                &target_len,
+            ),
             true,
         );
         let base_equality = Proposition::condition_is(
@@ -1142,12 +1141,12 @@ mod tests {
             true,
         );
         let equality = Proposition::condition_is(
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::Equal,
-                left: Box::new(load),
-                right: Box::new(OldMachineTerm::constant(0)),
-            },
+            raw_machine_comparison(
+                MachineIntegerType::Int32,
+                CompareRelation::Equal,
+                &load,
+                &OldMachineTerm::constant(0),
+            ),
             true,
         );
 
@@ -1185,12 +1184,12 @@ mod tests {
             true,
         );
         let equality = Proposition::condition_is(
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::Equal,
-                left: Box::new(from),
-                right: Box::new(to.clone()),
-            },
+            raw_machine_comparison(
+                MachineIntegerType::Int32,
+                CompareRelation::Equal,
+                &from,
+                &to,
+            ),
             true,
         );
         let rewritten = rewrite_proposition_by_exact_equality(
@@ -1242,12 +1241,12 @@ mod tests {
             true,
         );
         let equality = Proposition::condition_is(
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::Equal,
-                left: Box::new(from),
-                right: Box::new(to),
-            },
+            raw_machine_comparison(
+                MachineIntegerType::Int32,
+                CompareRelation::Equal,
+                &from,
+                &to,
+            ),
             true,
         );
         let missing = rewrite_proposition_by_exact_equality(&goal, &equality, &[])
@@ -1299,12 +1298,12 @@ mod tests {
             true,
         );
         let equality = Proposition::condition_is(
-            OldConditionTerm::Compare {
-                format: MachineIntegerType::Int32,
-                relation: CompareRelation::Equal,
-                left: Box::new(first_load),
-                right: Box::new(OldMachineTerm::constant(0)),
-            },
+            raw_machine_comparison(
+                MachineIntegerType::Int32,
+                CompareRelation::Equal,
+                &first_load,
+                &OldMachineTerm::constant(0),
+            ),
             true,
         );
 

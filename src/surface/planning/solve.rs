@@ -37,45 +37,26 @@ pub(in crate::surface) fn plan_explicit_equality_rewrites_from(
         surface: &SyntaxProposition,
     ) -> Option<(Proposition, SyntaxProposition)> {
         let kernel = match kernel {
-            condition_source_0 @ Proposition::ConditionIs(_, true)
-                if let Some((
-                    OldConditionTerm::Compare {
-                        format: format @ (MachineIntegerType::Int32 | MachineIntegerType::UInt32),
-                        relation: CompareRelation::Equal,
-                        left,
-                        right,
-                    },
-                    _,
-                )) = condition_source_0.old_condition() =>
+            Proposition::ConditionIs(condition, true)
+                if let Some((format, relation, [left, right])) =
+                    condition.producer_view().comparison() =>
             {
+                if relation != CompareRelation::Equal
+                    || !matches!(
+                        format,
+                        MachineIntegerType::Int32
+                            | MachineIntegerType::UInt32
+                            | MachineIntegerType::Int64
+                    )
+                {
+                    return None;
+                }
                 Proposition::condition_is(
-                    OldConditionTerm::Compare {
-                        format: *format,
-                        relation: CompareRelation::Equal,
-                        left: right.clone(),
-                        right: left.clone(),
-                    },
-                    true,
-                )
-            }
-            condition_source_0 @ Proposition::ConditionIs(_, true)
-                if let Some((
-                    OldConditionTerm::Compare {
-                        format: MachineIntegerType::Int64,
-                        relation: CompareRelation::Equal,
-                        left,
-                        right,
-                    },
-                    _,
-                )) = condition_source_0.old_condition() =>
-            {
-                Proposition::condition_is(
-                    OldConditionTerm::Compare {
-                        format: MachineIntegerType::Int64,
-                        relation: CompareRelation::Equal,
-                        left: right.clone(),
-                        right: left.clone(),
-                    },
+                    crate::kernel::StoredConditionTerm::written_machine_comparison(
+                        format,
+                        relation,
+                        [right, left],
+                    ),
                     true,
                 )
             }

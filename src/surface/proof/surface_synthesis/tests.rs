@@ -7554,6 +7554,48 @@ fn shared_boolean_raising_preserves_overflow_and_algebraic_spelling() {
 }
 
 #[test]
+fn machine_comparison_used_as_a_boolean_word_raises_without_exporting_the_guard() {
+    let _session = crate::kernel::VerificationSession::enter();
+    let left = OldMachineTerm::Variable(Variable(992731));
+    let right = OldMachineTerm::Variable(Variable(992732));
+    let state = ExecutionState::new()
+        .with_local("first", ProgramValue::UInt32(left.clone()))
+        .with_local("second", ProgramValue::UInt32(right.clone()));
+    let field = raw_machine_comparison(
+        MachineIntegerType::UInt32,
+        CompareRelation::GreaterEqual,
+        &right,
+        &left,
+    );
+    let root = field.root().unwrap();
+    assert!(root.cached_condition_output().is_none());
+    let word = OldMachineTerm::bool_cast_stored(MachineIntegerType::UInt8, field.clone());
+    let Some(SyntaxTerm::If {
+        condition,
+        then_branch,
+        else_branch,
+    }) = synthesize_bool_word(&word, ParameterBinding::default(), &state, &BTreeMap::new())
+    else {
+        panic!("expected a Boolean word spelled as a conditional")
+    };
+    assert!(root.cached_condition_output().is_none());
+    assert_eq!(
+        (*then_branch, *else_branch),
+        (bool_literal(true), bool_literal(false))
+    );
+    let raised = relower_written_proposition(&condition, &state).unwrap();
+    assert_eq!(
+        raised.written_machine_comparison(),
+        Some((
+            MachineIntegerType::UInt32,
+            CompareRelation::GreaterEqual,
+            [&right, &left],
+            true
+        ))
+    );
+}
+
+#[test]
 fn shared_pointer_comparisons_preserve_native_spelling() {
     use crate::kernel::{KernelTermImport, Pointer};
     let _session = crate::kernel::VerificationSession::enter();

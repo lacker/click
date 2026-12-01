@@ -1,5 +1,6 @@
 use super::*;
 use crate::kernel::{CompareRelation, MachineIntegerType};
+use crate::surface::tests::raw_machine_comparison;
 
 #[test]
 #[cfg_attr(feature = "fast-gate", ignore = "covered by surface_syntax_batch_00")]
@@ -1940,12 +1941,12 @@ fn records_checked_surface_forms_for_lowered_propositions() {
 fn surface_synthesis_qualifies_a_c_local_named_result() {
     let local = OldMachineTerm::Variable(Variable(42));
     let proposition = Proposition::condition_is(
-        OldConditionTerm::Compare {
-            format: MachineIntegerType::Int32,
-            relation: CompareRelation::Equal,
-            left: Box::new(local.clone()),
-            right: Box::new(OldMachineTerm::constant(0)),
-        },
+        raw_machine_comparison(
+            MachineIntegerType::Int32,
+            CompareRelation::Equal,
+            &local,
+            &OldMachineTerm::constant(0),
+        ),
         true,
     );
     let state = ExecutionState::new().with_local("result", ProgramValue::Int32(local));
@@ -2065,18 +2066,18 @@ fn surface_synthesis_prefers_struct_field_places_to_typed_loads() {
     .expect("struct parameter layout should parse");
     let owner = Address::new("arg-memory".into(), AddressOffset::constant(0));
     let proposition = Proposition::condition_is(
-        OldConditionTerm::Compare {
-            format: MachineIntegerType::Int32,
-            relation: CompareRelation::Equal,
-            left: Box::new(OldMachineTerm::read_named(
+        raw_machine_comparison(
+            MachineIntegerType::Int32,
+            CompareRelation::Equal,
+            &OldMachineTerm::read_named(
                 crate::kernel::ProgramPoint::at(
                     &(crate::kernel::intern_memory(SymbolicMemory::new())),
                 ),
                 Box::new(owner.clone()),
                 crate::kernel::LoadKind::Int32,
-            )),
-            right: Box::new(OldMachineTerm::constant(0)),
-        },
+            ),
+            &OldMachineTerm::constant(0),
+        ),
         true,
     );
     let surface = synthesize_surface_proposition(
@@ -2109,18 +2110,18 @@ fn surface_synthesis_prefers_struct_field_places_to_typed_loads() {
         AddressOffset::scaled_int32_node(data_pointer, 4),
     );
     let proposition = Proposition::condition_is(
-        OldConditionTerm::Compare {
-            format: MachineIntegerType::Int32,
-            relation: CompareRelation::Equal,
-            left: Box::new(OldMachineTerm::read_named(
+        raw_machine_comparison(
+            MachineIntegerType::Int32,
+            CompareRelation::Equal,
+            &OldMachineTerm::read_named(
                 crate::kernel::ProgramPoint::at(
                     &(crate::kernel::intern_memory(SymbolicMemory::new())),
                 ),
                 Box::new(first_data_cell),
                 crate::kernel::LoadKind::Int32,
-            )),
-            right: Box::new(OldMachineTerm::constant(0)),
-        },
+            ),
+            &OldMachineTerm::constant(0),
+        ),
         true,
     );
     let surface = synthesize_surface_proposition(
@@ -5405,21 +5406,21 @@ fn a_conjunct_of_one_source_facts_lowering_finds_that_fact() {
         right: current_int(1),
     };
     let stated = Proposition::condition_is(
-        OldConditionTerm::Compare {
-            format: MachineIntegerType::Int32,
-            relation: CompareRelation::Equal,
-            left: Box::new(OldMachineTerm::Variable(Variable(984_500))),
-            right: Box::new(OldMachineTerm::constant(1)),
-        },
+        raw_machine_comparison(
+            MachineIntegerType::Int32,
+            CompareRelation::Equal,
+            &OldMachineTerm::Variable(Variable(984_500)),
+            &OldMachineTerm::constant(1),
+        ),
         true,
     );
     let side = Proposition::condition_is(
-        OldConditionTerm::Compare {
-            format: MachineIntegerType::Int32,
-            relation: CompareRelation::LessThan,
-            left: Box::new(OldMachineTerm::Variable(Variable(984_501))),
-            right: Box::new(OldMachineTerm::constant(7)),
-        },
+        raw_machine_comparison(
+            MachineIntegerType::Int32,
+            CompareRelation::LessThan,
+            &OldMachineTerm::Variable(Variable(984_501)),
+            &OldMachineTerm::constant(7),
+        ),
         true,
     );
     let lowered = Proposition::And(Box::new(stated.clone()), Box::new(side.clone()));
@@ -5447,12 +5448,12 @@ fn a_conjunct_of_one_source_facts_lowering_finds_that_fact() {
         right: current_int(2),
     };
     let left_kernel = Proposition::condition_is(
-        OldConditionTerm::Compare {
-            format: MachineIntegerType::Int32,
-            relation: CompareRelation::Equal,
-            left: Box::new(OldMachineTerm::Variable(Variable(984_502))),
-            right: Box::new(OldMachineTerm::constant(2)),
-        },
+        raw_machine_comparison(
+            MachineIntegerType::Int32,
+            CompareRelation::Equal,
+            &OldMachineTerm::Variable(Variable(984_502)),
+            &OldMachineTerm::constant(2),
+        ),
         true,
     );
     let mut written = SurfacePropositionMap::default();
@@ -5516,11 +5517,13 @@ fn printed_machine_arithmetic_keeps_exact_transport_premises() {
 #[test]
 #[cfg_attr(feature = "fast-gate", ignore = "covered by surface_syntax_batch_34")]
 fn synthesized_signed_difference_preserves_its_type_without_literals() {
-    let less_equal = |left, right| OldConditionTerm::Compare {
-        format: MachineIntegerType::Int32,
-        relation: CompareRelation::LessEqual,
-        left: Box::new(left),
-        right: Box::new(right),
+    let less_equal = |left, right| {
+        raw_machine_comparison(
+            MachineIntegerType::Int32,
+            CompareRelation::LessEqual,
+            &left,
+            &right,
+        )
     };
     let hi = OldMachineTerm::Variable(Variable(984_600));
     let lo = OldMachineTerm::Variable(Variable(984_601));
@@ -5569,9 +5572,10 @@ fn synthesized_signed_difference_preserves_its_type_without_literals() {
     let Proposition::ConditionIs(condition, truth) = &original else {
         unreachable!()
     };
+    let (format, relation, operands) = condition.producer_view().comparison().unwrap();
     let retained = Proposition::condition_is(
-        crate::kernel::machine_integer::comparison::retained_arithmetic_comparison(
-            condition.old_form(),
+        crate::kernel::machine_integer::comparison::retained_operand_comparison(
+            format, relation, operands,
         )
         .unwrap(),
         *truth,
