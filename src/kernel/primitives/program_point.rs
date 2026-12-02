@@ -1916,13 +1916,14 @@ impl ProgramPoint {
     /// or the point a memory-named point is placed as true at. `None` when
     /// it is only walked from a read, or has no place.
     pub(crate) fn memory_point_id(&self) -> Option<ProgramPointId> {
-        if let Some(id) = self.path.id() {
-            return Some(id);
-        }
-        match &self.read {
-            ReadSelection::Legacy(LegacyPlace::TrueAt(node)) => Some(node.id),
+        Some(self.memory_node()?.id)
+    }
+
+    fn memory_node(&self) -> Option<&PointNode> {
+        self.path.0.as_deref().or_else(|| match &self.read {
+            ReadSelection::Legacy(LegacyPlace::TrueAt(node)) => Some(node.as_ref()),
             _ => None,
-        }
+        })
     }
 
     /// The point on a path a read through this point was made at: the
@@ -2138,11 +2139,11 @@ impl ProgramPoint {
 
     /// The point a read of `bytes` at `pointer` made at this point is named
     /// at: the newest point at or before the read's site after which nothing
-    /// on the path could have changed those bytes. `None` only for a point
-    /// with no place on a path.
+    /// on the path could have changed those bytes. A walked snapshot can
+    /// precede a store on the way to its read site. Only a node where the
+    /// snapshot is known to hold can supply the cell's version.
     pub(crate) fn unchanged_since(&self, pointer: &Address, bytes: u32) -> Option<Self> {
-        let site = self.read_site()?;
-        let node = site.0.as_ref()?;
+        let node = self.memory_node()?;
         // A cell reached through a pointer read is in the object that read's
         // defining store pointed at: the store's value names the object.
         let stored = pointer.as_loaded_value().and_then(|read| {
@@ -2890,6 +2891,45 @@ mod tests {
             .clone()
             .store(slot(), ProgramValue::Int32(OldMachineTerm::constant(value)));
         state.clone().with_memory(memory)
+    }
+
+    #[test]
+    fn a_walked_scalar_read_observes_the_cell_before_the_later_store() {
+        let _session = crate::kernel::VerificationSession::enter();
+        let start = ExecutionState::new().with_memory(memory_holding(0));
+        let address = slot();
+        let value = |n| ProgramValue::Int32(OldMachineTerm::constant(n));
+        // Two memory updates in a single execution transition. The walk can
+        // name the intermediate snapshot even though it has no path node.
+        let before = start.memory().clone().store(address.clone(), value(7));
+        let after = before.clone().store(address.clone(), value(9));
+        let site = start.with_memory(after).program_point();
+        let before = intern_memory(before);
+        let walked = ProgramPoint::walked(&before, &site);
+        assert!(walked.memory_point_id().is_none());
+        assert_eq!(walked.memory().known_value(&address), Some(value(7)));
+        assert_eq!(site.memory().known_value(&address), Some(value(9)));
+
+        let read = crate::kernel::KernelMemoryRead::at(walked, &address);
+        let native = read.written_scalar(LoadKind::Int32);
+        let shared = read.scalar_operand(MachineIntegerType::Int32, LoadKind::Int32);
+        let observed = [
+            MachineOperandView::Old(&native),
+            MachineOperandView::Shared(&shared),
+        ]
+        .map(|operand| {
+            let (point, cell, kind) = operand.written_read_point().unwrap();
+            assert_eq!(kind, LoadKind::Int32);
+            point.memory().known_value(&cell)
+        });
+        assert_eq!(observed, [Some(value(7)), Some(value(7))]);
+        let current =
+            crate::kernel::KernelMemoryRead::at(site, &address).written_scalar(LoadKind::Int32);
+        assert_ne!(
+            crate::kernel::eval::canonical_scalar_read(&native),
+            crate::kernel::eval::canonical_scalar_read(&current),
+            "a store changed the cell between the two reads",
+        );
     }
 
     /// A point at the state its node recorded holds no memory of its own,
