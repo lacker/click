@@ -1025,6 +1025,51 @@ mod tests {
     }
 
     #[test]
+    fn float_read_certification_distinguishes_selected_points_at_both_widths() {
+        use crate::kernel::{
+            Address, KernelFloatType, KernelTermNode, LoadKind, ProgramPoint, SymbolicMemory,
+        };
+
+        let _session = VerificationSession::enter();
+        let memory = SymbolicMemory::new();
+        let first = ProgramPoint::starting_at(&memory).for_exact_read();
+        let second = ProgramPoint::starting_at(&memory).for_exact_read();
+        assert_ne!(first.read_version_id(), second.read_version_id());
+        let cell = Address::symbolic(Variable(999970));
+        for (format, wrong_kind) in [
+            (KernelFloatType::Float32, LoadKind::Float64),
+            (KernelFloatType::Float64, LoadKind::Float32),
+        ] {
+            for (selected, other) in [(&first, &second), (&second, &first)] {
+                let read = KernelTerm::float_read(format, selected.clone(), cell.shared().clone());
+                let KernelTermNode::FloatRead(descriptor) = read.node() else {
+                    panic!("a retained floating read");
+                };
+                assert_eq!(
+                    descriptor.parts().0.read_version_id(),
+                    selected.read_version_id()
+                );
+                let kind = format.load_kind();
+                for (at, address, written_kind, expected) in [
+                    (selected, cell.clone(), kind, true),
+                    (other, cell.clone(), kind, false),
+                    (selected, cell.clone(), wrong_kind, false),
+                    (selected, Address::null(), kind, false),
+                ] {
+                    let old = OldMachineTerm::read_named(at.clone(), address, written_kind);
+                    assert_eq!(
+                        Comparison::default().machine(Operand::Shared(&read), Operand::Old(&old)),
+                        expected,
+                        "{format:?} at {at:?} as {written_kind:?}",
+                    );
+                }
+                assert!(!read.has_cached_native_argument());
+                assert!(!read.has_cached_machine_leaf());
+            }
+        }
+    }
+
+    #[test]
     fn shared_algebraic_read_certification_preserves_address_and_state_identity() {
         use crate::kernel::{Address, AlgebraicTermNode, AlgebraicType, SymbolicMemory};
         let _session = VerificationSession::enter();
