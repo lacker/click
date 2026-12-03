@@ -2097,10 +2097,25 @@ recorded region allocation carries its declared type. The merged
 revision passed the required queue checks.
 [Typed exact reads and region allocations](https://github.com/clicklang/click/pull/5349)
 
+On upstream `a6a856603b`, standalone aggregate proof inputs keep the
+pointer fields at a point recorded before synthetic input storage exists.
+Contract refinement starts from a shared recorded point on `10ef834cc1`,
+so both sides name the same entry read. Both revisions passed the required
+merge queue.
+[Aggregate proof inputs](https://github.com/clicklang/click/pull/5333),
+[contract refinement entry reads](https://github.com/clicklang/click/pull/5350)
+
+On upstream `943cedbbc1`, signed and unsigned address indices retain an
+unsized pure call's selected arguments through scaling. The selected read
+point and cell remain attached to the index. Cast proof selection accepts
+the same retained call by comparing its written argument slots. The
+required queue passed on that revision.
+[Retained scaled pure-call indices](https://github.com/clicklang/click/pull/5345)
+
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `426064bea9`. Step 23 owns the remaining production callers
+upstream `943cedbbc1`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
