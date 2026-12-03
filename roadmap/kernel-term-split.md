@@ -1761,6 +1761,26 @@ with eight matching lowerings, eight matching round trips and three passing
 expansion sites each.
 [Conditional equality](https://github.com/clicklang/click/pull/5210)
 
+An optimized audit on `59f60a7d55` held out
+`authority_pool_control_two_members.md` after its pipeline proof reached
+the 30-second containment limit with and without shadow lowering. The
+remaining 6,542 containers recorded zero differences in 1,345,207
+lowerings, 15,416 tracked refusals and 84 unexpected proof-container
+outcomes. This count covers the lowerings those proofs reached.
+
+On upstream `9966978eda`, the handoff and saved-point pointer casts proved
+in both mask orders. Each had zero differences in eight lowerings, eight
+matching round trips and three passing expansion sites. Omitting the alias
+or alignment premise still refused the handoff. The updated indexed proof
+`keep_masked_condition.contract` completed with zero differences in 4,313
+lowerings. Four of its 126 distinct round trips differed. A smaller
+comparison over an Int32 conditional with a cell read in the guard raised
+without its Integer observations and lowered to `IntegerLessEqual`. Both
+the explicit and bare comparisons proved with zero differences in five
+lowerings. Only the bare form matched all eight round trips.
+[Indexed proof](https://github.com/clicklang/click/pull/5220) ·
+[Combined revision](https://github.com/clicklang/click/pull/5223)
+
 A smaller successful proof still distinguishes reading through
 `identity(Cell::At(p))` from reading through `p`. Its unsigned goal
 `(load<uint64>(identity(Cell::At(p))) & 1u64) <= 1u64` has no alias
