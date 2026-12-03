@@ -2200,10 +2200,19 @@ expansions. Its baseline three Integer-observation round-trip differences
 and extra-byte refusal are unchanged. The required merge group passed.
 [Retained closed-range displacement raising](https://github.com/clicklang/click/pull/5370)
 
+On upstream `c45c20fcd1`, exact Boolean call arguments preserve their
+retained carrier and selected read. Directed matching uses stored mixed
+slots, and typed calls compare retained Boolean and floating identities.
+On `ca4472e67f`, program equality keeps the selected match in its
+same-carrier 32-bit branch fact. The existing signed and unsigned
+comparisons and the deep conditional stack regression passed the queue.
+[Retained mixed argument matching](https://github.com/clicklang/click/pull/5371)
+[Retained match program equality](https://github.com/clicklang/click/pull/5372)
+
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `ae56eac1e7`. Step 23 owns the remaining production callers
+upstream `ca4472e67f`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
