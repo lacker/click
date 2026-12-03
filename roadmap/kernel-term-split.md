@@ -2008,10 +2008,18 @@ native output until explicitly requested. The array-slot regression
 checks the original read point and cell in both insertion orders.
 [Unsized mixed-call raising](https://github.com/clicklang/click/pull/5309)
 
+On upstream `7e15f2371d`, Surface evaluates closed words directly from
+the retained operands and visits shared subexpressions once per query.
+Signed sum and difference cancellation keep the selected read version,
+the written operand order, and the existing refusal rules. The exact
+published head passed 1,981 focused tests, including 1,942 scaling
+checks, both low-word checked expansions, and the full merge queue.
+[Retained closed-word and signed-sum normalization](https://github.com/clicklang/click/pull/5310)
+
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `25f6ad2add`. Step 23 owns the remaining production callers
+upstream `7e15f2371d`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
