@@ -1871,6 +1871,22 @@ with search enabled. [Audit-mode regression](https://github.com/clicklang/click/
 [step25-pointer]: https://github.com/clicklang/click/pull/5161#issuecomment-7359863062
 [step25-word]: https://github.com/clicklang/click/pull/5158#issuecomment-7359152332
 
+### Step 24 compatibility entry points
+
+The following entry points still exist on upstream `4aa374b37b`. The
+frontend and certificate callers listed here belong to Step 23 until
+their removal is verified on master.
+
+| Compatibility entry point | Production caller or observable contract |
+| --- | --- |
+| `ExecutionValue::{native, into_native}`, `ExpressionPath<ExecutionValue>::into_native`, `StoredExecutionValue::into_native` | An explicit program-value result can reconstruct the whole selected word. The specification pointer-index caller consumes this output before calling `eval::pointer_index_term`. The shared evaluator result boundary belongs to Step 20. |
+| `StoredMachineTerm::{old_form, map_native}`, `StoredProgramValue::old_form`, `RetainedProgramValue::into_native_compat` | Surface normalization reads a whole word for unhandled machine operations. The loadability certificate reads a byte width and the sequence comparison fallback reads selected slots through these adapters. |
+| `StoredConditionTerm::{written_comparison_operands, written_machine_predicate_operands}` | The written comparison exposes both old operands. Compound guard certification in `retained_syntax::Comparison::condition` uses them even when it only needs one typed pair. |
+| `KernelTermExport::{machine, condition_machine_operand, float_machine}` | Explicit machine, predicate and floating output feeds the above adapters. A cold-cache and export-count regression must exercise the production caller before removing its exporter. |
+| `SharedMachineIntegerTerm::structural_value`, `AddressOffset::native_scaled_values_for_output` | These return the written word of an address index or all scaled operands of an offset. Test exact read points and user-written casts as well as numeric offset equality. |
+| `Global::initial_value`, `StaticLocal::initial_value`, `SequenceValues::{get, iter}` | Declaration and sequence APIs expose `ProgramValue` to callers. The C scalar declaration installers and finite sequence member/equality readers still use that representation at this revision. |
+| `StoredConditionTerm::from_written_machine_comparison` | This public input constructor accepts two explicitly written words. Audit external integration callers separately from callers that already hold a selected producer. |
+
 ## Validation for closure
 
 The `selected_both_sides` claim in [the bound-guards fixture][bound-guards]
