@@ -1993,16 +1993,24 @@ passed. Exact compound fact lookup and symbolic footprint registration still
 reach the storage and graph interfaces described below.
 [Retained range endpoints and widths](https://github.com/clicklang/click/pull/5305)
 
+On upstream `5bb3dcedd9`, Surface raising of a mixed machine-call
+match reads the retained argument slot. The call keeps its argument order,
+the Integer sibling's sort, and the signed or unsigned 128-bit match
+carrier. The matching regression compares the complete written call and
+checks that both the selected machine result and native call cache stay
+cold. This leaves the compound certificate comparator as a separate caller.
+[Retained mixed-call match raising](https://github.com/clicklang/click/pull/5307)
+
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `099598f9f3`. Step 23 owns the remaining production callers
+upstream `5bb3dcedd9`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
 | --- | --- |
 | `ExecutionValue::{native, into_native}`, `ExpressionPath<ExecutionValue>::into_native`, `StoredExecutionValue::into_native` | An explicit program-value result can reconstruct the whole selected word. Specification pointer-index lowering now borrows the selected operand. The shared evaluator result boundary belongs to Step 20. |
-| `StoredMachineTerm::{old_form, map_native}`, `StoredProgramValue::old_form`, `RetainedProgramValue::into_native_compat` | Surface normalization reads a whole word for unhandled machine operations. Finite membership uses `element.old_form()` after its retained machine, floating and wide-integer cases decline. The algebraic recorded-result index calls `RetainedProgramValue::old_form` before selecting a recorded result name. |
+| `StoredMachineTerm::{old_form, map_native}`, `StoredProgramValue::old_form`, `RetainedProgramValue::{old_form, into_native_compat}` | Surface normalization reads a whole word for unhandled machine operations. Finite membership uses `element.old_form()` after its retained machine, floating and wide-integer cases decline. The recorded-result index requests a whole word for raw Boolean matches and algebraic results. The unresolved-read and model-field diagnostics share the `diagnostic_bool_word` fallback. |
 | `StoredConditionTerm::{written_comparison_operands, written_machine_predicate_operands}` | The written comparison exposes both old operands. Compound guard certification now compares the retained ordered pair. Surface’s `normalize_condition_without_assumptions` still asks for written machine predicate operands. |
 | `SignedArithmeticNode::{IntervalFromAffine, IntervalFromAffineDirect, IntervalAtom, DefinedPremise}` | Surface interval planning asks `directed_word_comparison` for written predicate operands. The compound premise and goal scaling test reaches the unsigned probe on a signed predicate before admission. Admitted certificates still carry explicit word terms. Their planner and checker need a shared operand field for bounds, source selection, and definedness, with the same directed order and proof work limit. |
 | `KernelTermExport::argument` | `retained_syntax::Comparison::width_call_argument` still exports mixed-sort call slots after the two program-integer operands case. For example, a floating read paired with a mathematical Integer reaches the export before the Integer slot is refused. |
