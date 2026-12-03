@@ -2118,10 +2118,16 @@ cell walk is removed. The required merge queue passed. The packed-cast
 proof and fact-stability comparison for this revision is pending.
 [Touch-index versions for wide read values](https://github.com/clicklang/click/pull/5351)
 
+On upstream `7a71b59a29`, directed machine rewriting reads the retained
+match scrutinee and arm declarations in written order. Checked numeric
+carrier collection reads a constructor's retained fields before reducing
+the selected arm. The merged revision passed the required queue checks.
+[Retained match fields in checked rewriting](https://github.com/clicklang/click/pull/5354)
+
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `85a000768d`. Step 23 owns the remaining production callers
+upstream `7a71b59a29`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
