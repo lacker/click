@@ -2184,10 +2184,18 @@ when raised. This merge passed the required queue. The symbolic offset
 constructor and retained-read name fingerprint are separate interfaces.
 [Point-named reads in fresh states](https://github.com/clicklang/click/pull/5368)
 
+On upstream `c268530c4d`, the shared evaluator uses retained lvalue
+reads for ordinary typed Bool, 32-bit and 64-bit integer, and Float32
+and Float64 loads. Recorded access checks and qualifiers stay attached
+to the read. The stored match producer stays available in numeric
+mode, and complete-word mode keeps the pointer-integer representation.
+The verified queue passed on this revision.
+[Retained typed scalar load results](https://github.com/clicklang/click/pull/5369)
+
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `3d7e7fd278`. Step 23 owns the remaining production callers
+upstream `c268530c4d`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
