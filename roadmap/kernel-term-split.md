@@ -2141,6 +2141,7 @@ at those boundaries. Step 24 owns deletion of the compatibility forms.
 | `Global::initial_value`, `StaticLocal::initial_value`, `SequenceValues::{get, iter}` | Declaration and sequence APIs expose `ProgramValue` to callers. Scalar C initializers have used stored values since `d533bdffa9`. Array and aggregate initializer elements and selected finite sequence fallback slots still expose program values. |
 | `Address::element_index_from_base_with_width` | Surface named-range raising uses the written displacement to select a nonzero constant start and constructs the end with `OldMachineTerm::add`. A closed compound index can still carry its written expression. Preserve both ends when relowering, including the exclusive end and byte scale. |
 | `StoredConditionTerm::from_written_machine_comparison` | This public input constructor accepts two explicitly written words. Audit external integration callers separately from callers that already hold a selected producer. |
+| `MemoryRange::new` | `locked_cpp_artifact_lowers_directly_and_executes_reference_semantics` uses this public Int32 constructor for `[0, 1)` when providing the caller's owned region. `MemoryRange::from_retained_address_bounds` is crate-private. A replacement must accept typed bounds while preserving the caller's element width and range authority. |
 
 ## Validation for closure
 
