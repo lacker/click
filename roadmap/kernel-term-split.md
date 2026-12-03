@@ -1822,13 +1822,23 @@ has zero differences in 44 with two tracked refusals. Each has eight
 matching round trips in nine and three passing expansion sites. The
 written fact keeps `seen`. The differing generated rewrite goal uses `dst`
 and relowers to `address(target) == address(target)`. The previously
-accepted checked-only proof now refuses at its cast’s `close()`.
+accepted checked-only proof refused at its cast’s `close()`.
 Removing the alias or alignment premise also refuses. The checked caller
 is `spec::pointer_word_cast::checked_value`. The directly named cell
 reaches the `memory.known_value` branch in
 `canonicalized_retained_symbolic_load_value_with_identity` before the
 logical-cast scope check.
 [Checks on the merged touch-index change](https://github.com/clicklang/click/pull/5260#issuecomment-7372859868)
+
+On upstream `4df8c23afc`, the checked pointer cast recovers the complete
+stored word through the admitted address equality. The selected
+declaration and read point survive, and the immediately recorded
+complete store supplies the pointer's provenance and bounds. The written
+and saved proofs in both mask orders each had eight stable fact checks,
+eight matching round trips, and three passing checked expansions. The
+original handoff verifies after explicit expansion, and the checked-only
+fixture passes. Missing alias and alignment premises still refuse.
+[Complete stored-word replay](https://github.com/clicklang/click/pull/5294)
 
 The original empty-arm proof in `do_while_rebinds_exit_resources.md` still
 reported `old(*<pointer A>)` on upstream `4aa374b37b`. Its trace identifies
@@ -1967,7 +1977,7 @@ with search enabled. [Audit-mode regression](https://github.com/clicklang/click/
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `6ad9cfa904`. Step 23 owns the remaining production callers
+upstream `4df8c23afc`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
