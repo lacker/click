@@ -273,11 +273,17 @@ pub(super) fn normalize(root: &KernelTerm) -> Option<KernelTerm> {
                     _ if opaque_word(term) => term.clone(),
                     _ if let Some(leaf) = int32_identity_leaf(term) => leaf.clone(),
                     _ => {
-                        // Other operations have their own Surface normalization rules.
-                        let field =
-                            StoredMachineTerm::from_root(term.clone()).expect("machine operand");
-                        KernelTermImport::for_exact_field_inputs()
-                            .machine(format(term), &normalize_bitvector(field.old_form()))
+                        let normalize_written = |input: &OldMachineTerm| {
+                            KernelTermImport::for_exact_field_inputs()
+                                .machine(format(term), &normalize_bitvector(input))
+                        };
+                        if let Some(input) = term.retained_non_call_input() {
+                            normalize_written(input)
+                        } else {
+                            let field = StoredMachineTerm::from_root(term.clone())
+                                .expect("machine operand");
+                            normalize_written(field.old_form())
+                        }
                     }
                 };
                 (term, value)

@@ -1181,6 +1181,39 @@ mod tests {
     }
 
     #[test]
+    fn selected_written_observation_normalizes_without_building_output() {
+        use crate::kernel::{
+            KernelTermExport, KernelType, MachineBinaryOp, ProgramType, SharedMachineIntegerTerm,
+            VerificationSession,
+        };
+
+        let _session = VerificationSession::enter();
+        let format = MachineIntegerType::Int32;
+        let variable = Variable(983_405);
+        let word = OldMachineTerm::written_binary(
+            format,
+            MachineBinaryOp::Add,
+            OldMachineTerm::var(variable),
+            OldMachineTerm::constant(0),
+        );
+        let observed = KernelTerm::machine_observation_leaf(
+            format,
+            SharedMachineIntegerTerm::intern(format, word),
+        );
+        let guard = KernelTerm::boolean_literal(true);
+        let choice = KernelTerm::machine_if_shared(
+            format,
+            [guard, observed.clone(), KernelTerm::int32_literal(3)],
+        );
+        let exports = KernelTermExport::machine_export_count();
+        let output = normalize_stored_bitvector(&StoredMachineTerm::from_root(choice).unwrap());
+        let expected = KernelTerm::variable(KernelType::Program(ProgramType::Int32), variable);
+        assert_eq!(output.root(), Some(&expected));
+        assert_eq!(KernelTermExport::machine_export_count(), exports);
+        assert!(!observed.has_cached_native_argument());
+    }
+
+    #[test]
     fn machine_fold_normalization_preserves_outer_seed_and_both_callback_variables() {
         use crate::kernel::{
             KernelFold, KernelFoldIndex, KernelTermExport, KernelType, ProgramType,
