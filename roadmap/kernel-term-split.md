@@ -2259,10 +2259,17 @@ lowered let retains its written annotation field. The required merge
 group passed.
 [Value-typed native let binders](https://github.com/clicklang/click/pull/5385)
 
+On upstream `ad5a89e2fc`, inline array fields decay through their retained
+pointer operand. A selected read keeps its point and cell when the
+pointer is retyped, and the pointer retains its qualifiers. The
+Boolean-cast range helper reads the pointer type directly. The required
+merge group passed.
+[Retained inline array decay](https://github.com/clicklang/click/pull/5386)
+
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `b12ff7182c`. Step 23 owns the remaining production callers
+upstream `ad5a89e2fc`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
