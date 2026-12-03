@@ -2052,10 +2052,17 @@ expansions. The indexed claim had zero differences across 4,322
 fact-stability checks and retained its three existing differing round trips.
 [Retained Surface comparison normalization and raising](https://github.com/clicklang/click/pull/5320)
 
+On upstream `a3ca6154a2`, the certificate comparison reads Float32 and
+Float64 arguments at their selected point, cell and load kind. A slot
+paired with mathematical Integer refuses before requesting its native
+output in either order. The published head passed 2,046 focused tests,
+including all 1,942 scaling checks and both low-word replays.
+[Retained floating certificate arguments](https://github.com/clicklang/click/pull/5335)
+
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `403ca276fa`. Step 23 owns the remaining production callers
+upstream `8138b7a693`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
@@ -2065,7 +2072,7 @@ at those boundaries. Step 24 owns deletion of the compatibility forms.
 | `StoredAlgebraicTerm::old_form`, `ProgramValueBindings::{get, iter}` | Generic predicate unfolding reads the algebraic type from a native argument. Generic theorem argument inference and pure-function unfolding read the full program bindings to infer their types and pointer classes. |
 | `StoredConditionTerm::{written_comparison_operands, written_machine_predicate_operands}` | The written comparison exposes both old operands. Compound guard certification and Surface normalization read the retained ordered pair. The signed interval planner and proof equality rewrite still request written predicate operands. |
 | `SignedArithmeticNode::{IntervalFromAffine, IntervalFromAffineDirect, IntervalAtom, DefinedPremise}` | Surface interval planning rejects mismatched signedness before requesting written operands. Admitted certificates still carry explicit word terms. Their planner and checker need a shared operand field for bounds, source selection, and definedness, with the same directed order and proof work limit. |
-| `KernelTermExport::argument` | `retained_syntax::Comparison::width_call_argument` reads retained match slots through the program-integer comparison. A floating read paired with a mathematical Integer still reaches that certificate export before the Integer slot is refused. The typed-call graph and simplifier handle their retained arguments independently. [Typed call registration and checking](https://github.com/clicklang/click/pull/5324) |
+| `KernelTermExport::argument` | `retained_syntax::Comparison::width_call_argument` compares retained program words and pairs of floating reads directly. A mathematical Integer slot refuses before either output request. Other argument shapes still reach the written comparison when the slot holds a retained producer. [Retained floating certificate arguments](https://github.com/clicklang/click/pull/5335) |
 | `logical_pointer_read_term` | Surface proof traces and pointer diagnostic renderers still use a written scalar to name a pointer's defining read. The trace's ordinary read fallback now selects the whole pointer-cell version. Removing the written scalar output also requires preserving the selected point and cell when another point shares the memory. [Versioned trace read](https://github.com/clicklang/click/pull/5329) |
 | `StoredMachineTerm::hash → old_form` | Exact loadability matching inserts a `MemoryLoadable` proposition into `eval::ComparisonMemo`. Hashing an Int32 read multiplied by four still exports the descriptor. Written and retained widths need identical hashes and bidirectional map lookup while the selected read stays cold. [Storage handoff](https://github.com/clicklang/click/pull/5135#issuecomment-7374986828) |
 | `NumericWordKey::written` | `pointer_in_range_for_memory_resolution` takes written endpoints to key its recursion guard in `memory_resolution_refuses_a_wrapped_range`. The bounded branch enters the key builder for both endpoints, and the unbounded branch still refuses. The subsequent index comparison reads operand views. Moving the endpoints through the boundary also requires a numeric key that agrees for written and retained range bounds, including equal numeric reads with distinct spelling records. |
