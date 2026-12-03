@@ -2209,10 +2209,17 @@ comparisons and the deep conditional stack regression passed the queue.
 [Retained mixed argument matching](https://github.com/clicklang/click/pull/5371)
 [Retained match program equality](https://github.com/clicklang/click/pull/5372)
 
+On upstream `ddf05f8529`, proof index canonicalization keeps typed
+machine calls with canonicalized retained arguments and keeps mixed calls
+with their exact argument slots. Its regression checks both producers and
+the cold mixed-call cache. The evaluator's separate offset adapter still
+selects scalar reads from a written 32-bit index.
+[Retained pointer index call canonicalization](https://github.com/clicklang/click/pull/5373)
+
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `ca4472e67f`. Step 23 owns the remaining production callers
+upstream `ddf05f8529`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
