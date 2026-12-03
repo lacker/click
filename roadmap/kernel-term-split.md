@@ -2135,10 +2135,17 @@ the required queue checks.
 [Typed Surface state-field reads](https://github.com/clicklang/click/pull/5355)
 [Typed region-record reads](https://github.com/clicklang/click/pull/5359)
 
+On upstream `6a293622cd`, Surface reads retained struct displacements
+and compares retained symbolic range starts. A symbolic cell offset
+keeps its selected point, address and load kind when field spelling
+is unavailable. The tested head passed 1,953 focused cases, the
+additional scaling check, both low-word replays and the merge queue.
+[Retained displacements in loadable-range raising](https://github.com/clicklang/click/pull/5361)
+
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `19797cd85f`. Step 23 owns the remaining production callers
+upstream `6a293622cd`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
