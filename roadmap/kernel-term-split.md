@@ -2412,10 +2412,18 @@ both intended refusals. The same twelve round-trip misses remained.
 The required merge group passed.
 [Recorded Boolean and algebraic names](https://github.com/clicklang/click/pull/5411)
 
+On upstream `2f9842cc5c`, read producers record the access width by
+selected read, pointer and load kind. The lookup uses the address-keyed
+table when the point does not select a recorded read. Memory-named touch
+queries still use that fallback. Thread B owns selecting the read at
+those callers and deleting the address-keyed table. The required merge
+group passed.
+[Access widths for selected reads](https://github.com/clicklang/click/pull/5420)
+
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `8ba3cf7b19`. Step 23 owns the remaining production callers
+upstream `2f9842cc5c`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
