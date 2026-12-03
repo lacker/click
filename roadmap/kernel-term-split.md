@@ -2124,10 +2124,17 @@ carrier collection reads a constructor's retained fields before reducing
 the selected arm. The merged revision passed the required queue checks.
 [Retained match fields in checked rewriting](https://github.com/clicklang/click/pull/5354)
 
+On upstream `9b4ecc49ac`, a typed field selection over `old`, `at`,
+`exact`, or `result` lowers through the same state-field reader as its
+syntax form. The field keeps the selected base and state. Fields of a
+region's result and parameter still resolve through the execution access
+path. The merged revision passed the required queue checks.
+[Typed Surface state-field reads](https://github.com/clicklang/click/pull/5355)
+
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `7a71b59a29`. Step 23 owns the remaining production callers
+upstream `9b4ecc49ac`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
