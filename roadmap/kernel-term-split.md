@@ -2273,10 +2273,19 @@ published heads passed their required merge groups.
 [Wide match rewriting](https://github.com/clicklang/click/pull/5388),
 [Typed witness elaboration](https://github.com/clicklang/click/pull/5389)
 
+On upstream `26bb3d51f9`, the external condition-transport fixtures
+build comparisons from retained variables and literals. The disjoint
+store still transports between two distinct read observations. The C++
+reference fixture builds its owned range from retained Int32 endpoints
+at the original four-byte element width. The four default integration
+tests, the locked C++ reference test, the all-targets check and the
+required merge group passed.
+[Retained public fixtures](https://github.com/clicklang/click/pull/5393)
+
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `dc4d1f0c53`. Step 23 owns the remaining production callers
+upstream `26bb3d51f9`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
@@ -2307,7 +2316,7 @@ at those boundaries. Step 24 owns deletion of the compatibility forms.
 | `Global::initial_value`, `StaticLocal::initial_value`, `SequenceValues::{get, iter}` | Declaration and sequence APIs expose `ProgramValue` to callers. Scalar C initializers have used stored values since `d533bdffa9`. Array and aggregate initializer elements and selected finite sequence fallback slots still expose program values. |
 | `Address::element_index_from_base_with_width` | Closed named-range raising now reads the retained displacement. Surface still requests a written index in `with_diagnostic_pointer_index` when cancelling a base’s summands and in history separation when reading a saved footprint. Keep operand order, the signed byte scale, and the selected read point when moving those callers. |
 | `StoredConditionTerm::from_written_machine_comparison` | This public input constructor accepts two explicitly written words. Audit external integration callers separately from callers that already hold a selected producer. |
-| `MemoryRange::new` | `locked_cpp_artifact_lowers_directly_and_executes_reference_semantics` uses this public Int32 constructor for `[0, 1)` when providing the caller's owned region. `MemoryRange::from_retained_address_bounds` is crate-private. A replacement must accept typed bounds while preserving the caller's element width and range authority. |
+| `MemoryRange::new` | This public compatibility constructor accepts explicitly written Int32 bounds for a four-byte stride. The C++ reference fixture now passes two `StoredMachineTerm` bounds through `MemoryRange::from_int32_bounds`. |
 
 ## Validation for closure
 
@@ -2317,8 +2326,17 @@ containers. The fact-stability audit recorded zero differences across
 Separately, 40 nightly example files, 35 nightly Markdown fixtures and
 one quarantined Markdown fixture differed from their expected proof
 outcomes. The pinned authority control verified all four selected proofs
-with and without fact-stability recording. The closure run must use the
-final upstream revision.
+with and without fact-stability recording.
+
+The separate raise/lower census on the same revision checked 170,717
+distinct facts and reported 10,319 distinct misses. Its outcome counts
+include 4,021 unraised facts, 1,137 unlowered facts, 4,943 differing facts
+and 225 polarity differences. A fact can have multiple outcomes across
+its occurrences. The earlier complete run on `88b15397d5` reported 13,636
+misses across 172,866 distinct checked facts. The two runs share 6,987
+failure keys by container, claim and displayed proposition. This compares
+the recorded outcomes across two different corpora. The closure run must
+use the final upstream revision.
 
 The `selected_both_sides` claim in [the bound-guards fixture][bound-guards]
 checks that a rewritten algebraic equality retains a known-constructor match
