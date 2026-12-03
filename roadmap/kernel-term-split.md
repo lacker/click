@@ -2345,10 +2345,18 @@ merge groups passed.
 [Typed aggregate array fields](https://github.com/clicklang/click/pull/5404),
 [Retained 32-bit match operands](https://github.com/clicklang/click/pull/5405)
 
+On upstream `2f558dce39`, the changed-link refusal fixture cites the
+separation of the saved pointer fields and the intervening store and
+call. On the pinned `26fd353805` executable, the original proof stops
+at `p->right == 0`. The revised proof reaches the intended refusal of
+`q->left == p`. Fact-stability found zero differences in 99 original
+and 144 revised lowerings. The required merge group passed.
+[Changed-link refusal](https://github.com/clicklang/click/pull/5407)
+
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `1373c324a5`. Step 23 owns the remaining production callers
+upstream `2f558dce39`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
