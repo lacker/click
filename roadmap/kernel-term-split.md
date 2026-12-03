@@ -2222,10 +2222,16 @@ member offset and subobject rules as Syntax, including the resolved byte
 offset and the native pointer operand. The required merge group passed.
 [Typed C member and subobject elaboration](https://github.com/clicklang/click/pull/5375)
 
+On upstream `c7b1d449b1`, written machine-match comparison reads the
+retained scrutinee and processes each arm's variant, declarations and
+body in order. The early-arm regression compares the deterministic cost
+with two and 256 declarations in a later arm. The queue passed.
+[Retained machine match written order](https://github.com/clicklang/click/pull/5376)
+
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `80d9800ea7`. Step 23 owns the remaining production callers
+upstream `c7b1d449b1`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
