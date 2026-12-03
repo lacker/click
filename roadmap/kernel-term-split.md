@@ -2336,7 +2336,13 @@ one quarantined Markdown fixture differed from their expected proof
 outcomes. The pinned authority control verified all four selected proofs
 with and without fact-stability recording.
 
-The separate raise/lower census on the same revision checked 170,717
+The four nightly loop-alias fixtures revised in upstream `fc1cfaa309`
+also verified when replayed with the pinned baseline executable. All eight
+selected proofs passed, with zero differences in 284 fact-stability
+checks. The separate round-trip run matched 156 of 164 facts. Its eight
+misses were unraised. [Loop alias fixture repairs](https://github.com/clicklang/click/pull/5396)
+
+The full raise/lower census on `dd8c04da92` checked 170,717
 distinct facts and reported 10,319 distinct misses. Its outcome counts
 include 4,021 unraised facts, 1,137 unlowered facts, 4,943 differing facts
 and 225 polarity differences. A fact can have multiple outcomes across
