@@ -2314,10 +2314,17 @@ its update and passes the retained result to the local store. Its
 symbolic match regression checks the stored producer. The required merge
 group passed. [Retained compound assignment](https://github.com/clicklang/click/pull/5401)
 
+On upstream `16528c2474`, the nightly post-call refusal fixture checks
+the exact recorded effect point in the diagnostic. Both the earlier
+and revised fixture refused on the pinned `61cd0f8316` executable and
+printed `at(statement(0).effect, p[0]) == 0`. Each recorded zero
+differences in 1,025 fact-stability checks. The required merge group
+passed. [Recorded post-call refusal](https://github.com/clicklang/click/pull/5400)
+
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `cbddecccca`. Step 23 owns the remaining production callers
+upstream `16528c2474`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
