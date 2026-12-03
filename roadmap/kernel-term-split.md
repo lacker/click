@@ -2158,10 +2158,16 @@ filled the native cache. Both changes passed their merge groups.
 [Pure-call proof matching](https://github.com/clicklang/click/pull/5363)
 [Stored slice count proof selection](https://github.com/clicklang/click/pull/5362)
 
+On upstream `d5212a5270`, directed matching also accepts a captured mixed
+machine application and its typed call form. It preserves the call name,
+arity and ordered slot identity, including an Integer slot and a machine
+match. Reordering the slots or changing the Integer value still refuses.
+[Mixed machine call matching](https://github.com/clicklang/click/pull/5364)
+
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `bafa002cfe`. Step 23 owns the remaining production callers
+upstream `d5212a5270`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
@@ -2172,6 +2178,7 @@ at those boundaries. Step 24 owns deletion of the compatibility forms.
 | `StoredConditionTerm::{written_comparison_operands, written_machine_predicate_operands}` | The written comparison exposes both old operands. Compound guard certification and Surface normalization read the retained ordered pair. The signed interval planner and proof equality rewrite still request written predicate operands. |
 | `SignedArithmeticNode::{IntervalFromAffine, IntervalFromAffineDirect, IntervalAtom, DefinedPremise}` | Surface interval planning rejects mismatched signedness before requesting written operands. Machine operation selection and ordering read retained casts. Admitted certificates still carry explicit word terms. Their planner and checker need a shared operand field for bounds, source selection, and definedness, with the same directed order and proof work limit. [Retained casts in proof selection and ordering](https://github.com/clicklang/click/pull/5352) |
 | `KernelTermExport::argument` | `retained_syntax::Comparison::width_call_argument` compares retained program words and pairs of floating reads directly. A mathematical Integer slot refuses before either output request. Other argument shapes still reach the written comparison when the slot holds a retained producer. [Retained floating certificate arguments](https://github.com/clicklang/click/pull/5335) |
+| `TermRewrite::matches_machine_source` | The directed proof matcher still takes a written source word and a retained candidate operand. The mixed-call replay regression checks native/retained agreement, exact order, Integer value differences and cold outputs. Its retained source interface must preserve these decisions. |
 | `PureFactContext::{proves_memory_loadable_for_memory_resolution, proves_native_memory_loadable}` | `rewrite_through_a_loaded_pointer_field` reaches the narrow check through `execution_state_justifies_loadability_obligation`. `native_wide_viewable_does_not_extend_authority` and `solve_refuses_wide_viewable_past_a_constant_32_bit_range` reach the wide check through `unproved_loadable_range_goal_reason`. The retained checker inputs need exact lookups, narrow span reduction, unsigned wide window bounds, and the same memory retirement and refusal behavior. |
 | `logical_pointer_read_term` | Surface proof traces and pointer diagnostic renderers still use a written scalar to name a pointer's defining read. The trace's ordinary read fallback now selects the whole pointer-cell version. Removing the written scalar output also requires preserving the selected point and cell when another point shares the memory. [Versioned trace read](https://github.com/clicklang/click/pull/5329) |
 | `StoredMachineTerm::hash → old_form` | Exact loadability matching inserts a `MemoryLoadable` proposition into `eval::ComparisonMemo`. Hashing an Int32 read multiplied by four still exports the descriptor. Written and retained widths need identical hashes and bidirectional map lookup while the selected read stays cold. [Storage handoff](https://github.com/clicklang/click/pull/5135#issuecomment-7374986828) |
