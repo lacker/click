@@ -2246,10 +2246,17 @@ descriptors. The Float32 slot regression keeps both the selected word
 and the complete call cold. The required merge groups passed.
 [Selected scalar slots in typed call proof keys](https://github.com/clicklang/click/pull/5381)
 
+On upstream `94f3980e71`, machine-match diagnostics visit retained arm
+bodies in display order. Source spelling requests the declarations of
+the current arm, preserving binder names and tuple projections. The
+bounded renderer keeps the output cache cold with equal work for two
+and 256 declarations per arm. The required merge group passed.
+[Retained machine match diagnostic arms](https://github.com/clicklang/click/pull/5383)
+
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `f3f43b4b02`. Step 23 owns the remaining production callers
+upstream `94f3980e71`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
