@@ -2059,10 +2059,22 @@ output in either order. The published head passed 2,046 focused tests,
 including all 1,942 scaling checks and both low-word replays.
 [Retained floating certificate arguments](https://github.com/clicklang/click/pull/5335)
 
+On upstream `d633f37b31`, two atomic reads compare by their selected
+touch-index versions. The complete-word pointer-cast fixture preserves its
+pointer-typed cell across the intervening store and states the required
+separation. All Markdown shards passed for that merge. A separate audit
+checks fact stability and checked expansion for the cast fixtures.
+[Touch-index versions and the complete-word cast](https://github.com/clicklang/click/pull/5323)
+
+On upstream `974b4108bf`, machine match syntax compares the retained
+scrutinees before inspecting the arm declarations. The certificate slot
+comparison uses that same matcher.
+[Retained match scrutinee comparison](https://github.com/clicklang/click/pull/5339)
+
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `8138b7a693`. Step 23 owns the remaining production callers
+upstream `80b47b5bd3`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
@@ -2077,6 +2089,7 @@ at those boundaries. Step 24 owns deletion of the compatibility forms.
 | `StoredMachineTerm::hash → old_form` | Exact loadability matching inserts a `MemoryLoadable` proposition into `eval::ComparisonMemo`. Hashing an Int32 read multiplied by four still exports the descriptor. Written and retained widths need identical hashes and bidirectional map lookup while the selected read stays cold. [Storage handoff](https://github.com/clicklang/click/pull/5135#issuecomment-7374986828) |
 | `NumericWordKey::written` | `pointer_in_range_for_memory_resolution` takes written endpoints to key its recursion guard in `memory_resolution_refuses_a_wrapped_range`. The bounded branch enters the key builder for both endpoints, and the unbounded branch still refuses. The subsequent index comparison reads operand views. Moving the endpoints through the boundary also requires a numeric key that agrees for written and retained range bounds, including equal numeric reads with distinct spelling records. |
 | `KernelTerm::machine_read_leaf` | Registering the end of a symbolic loadability footprint reaches `TermClasses::intern_shared_machine` through `EqualityGraph::footprint_class`. An Int32 read at the entry point multiplied by four reproduces the leaf materialization. Thread I's retained class must agree with the written observation at the requested width and preserve the selected point, cell and kind. [Graph handoff](https://github.com/clicklang/click/pull/4949#issuecomment-7374637325) |
+| `MachineOperandView::read_source` into `PureFactContext::memory_loads_proven_equal` | `shared_contract_index_equality_keeps_read_states_and_sources` exercises `pointer_offsets_equal_with_resolved_atoms` with two retained read indices. The certificate requests written reads for recorded and origin equality, then the stored-value proof uses the Int32 graph only for four-byte integer loads. An operand interface needs the same checked evidence, selected point, cell and load kind in both comparison orders. The explicit touch-index comparison has a separate call in `pointer_offsets_match_from_memory_derivations`. |
 | `LocalEnvironment::names_holding_kernel_integer` | Raising a stored index subtraction asks `held_kernel_term_atom` to fingerprint the selected read. The shallow written key uses the read variant, and the candidate comparison checks the exact retained term. Written and retained read atoms need the same shallow fingerprint without filling the native read leaf. The two-version store-index regression at private `a738d744e2` kept the original cast and selected point and exposed this remaining storage dependency. |
 | `required_constructions::record_required_construction(&Pointer)` | `evaluate_spec_requires_paths_in` exports a constructed slice to key the subslice spelling registry. The Rust renderer queries the same map via `is_required_construction`. A retained key must match the complete written pointer, including the count, and keep the existing constant-work bounds with 0, 64 and 1,024 unrelated subslices. [Registry handoff](https://github.com/clicklang/click/pull/5135#issuecomment-7375731536) |
 | `Address::from_integer_address(OldMachineTerm)` | `eval::memory_loads::complete_loaded_word` and `eval::expression::cast_program_value_to_type_with_integer_origin` supply the whole numeric word. The constructor interns `$integer-address` with a `PureFunctionArgument::Value` slot. A `SharedMachine` descriptor currently supplies no `written_machine_argument(0)` to the checked cast. A retained constructor needs the original scalar slot, UInt64 zero folding and the complete word’s separate pointer metadata. |
