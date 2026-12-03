@@ -2363,10 +2363,19 @@ verifies all eight proofs with zero fact-stability differences across
 postcondition reproduces the pre-change debug refinement assertion.
 [Returned-slice point typing](https://github.com/clicklang/click/pull/5410)
 
+On upstream `bd036314a6`, the read migration design records how a
+verification session will own the path graph and how replay will restore
+it. On `79e2a6da8c`, Step 20 keeps the remaining machine match comparison
+operands retained. Int64 equality uses the selected unsigned-order
+premises, and an integer-address arm keeps the written null comparison's
+offset rule. Both required merge groups passed.
+[Read path-graph design](https://github.com/clicklang/click/pull/5409),
+[Retained match comparison operands](https://github.com/clicklang/click/pull/5412)
+
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `33ecf19053`. Step 23 owns the remaining production callers
+upstream `79e2a6da8c`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
