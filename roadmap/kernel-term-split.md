@@ -1800,6 +1800,15 @@ tests, including 1,937 scaling cases, and both low-word expansions passed on
 the published revision.
 [Sequence and compound certificate replay](https://github.com/clicklang/click/pull/5279)
 
+On upstream `cc10ee3d32`, an undecided do-while successor prints the
+checked pointer read at its recorded loop-test entry. The original loop,
+the explicit-arm control and the split copied from the diagnostic each
+verified with zero differences in 26 fact-stability checks and six
+successful checked expansions. A lone step still refused with both branch
+conditions. The three proofs had the same existing range and algebraic
+round-trip failures.
+[Recorded loop-test diagnostic](https://github.com/clicklang/click/pull/5290)
+
 The alias-cast handoff changed again on upstream `dfca30668d`. Its written
 and saved proofs still pass in both mask orders. The written form has zero
 fact differences in 39 checks with three tracked refusals. The saved form
@@ -1952,7 +1961,7 @@ with search enabled. [Audit-mode regression](https://github.com/clicklang/click/
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `9aad3cc2b0`. Step 23 owns the remaining production callers
+upstream `cc10ee3d32`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
