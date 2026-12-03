@@ -2336,10 +2336,19 @@ Materialized states still retain their distinct view. The required
 merge group passed.
 [Recorded-state read points](https://github.com/clicklang/click/pull/5403)
 
+On upstream `8777b8881e`, Surface types an indexed array field in a
+by-value aggregate and uses the existing entry-projection and current-read
+rules. On `1373c324a5`, Step 20 rewrites Int32 and UInt32 match
+comparisons from retained operands. Known constructors select a typed
+arm, and symbolic constructors keep the written arms. Both required
+merge groups passed.
+[Typed aggregate array fields](https://github.com/clicklang/click/pull/5404),
+[Retained 32-bit match operands](https://github.com/clicklang/click/pull/5405)
+
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `79ba7e0258`. Step 23 owns the remaining production callers
+upstream `1373c324a5`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
