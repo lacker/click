@@ -2290,10 +2290,15 @@ groups passed for both changes.
 [Float match read points](https://github.com/clicklang/click/pull/5394),
 [Recorded local types](https://github.com/clicklang/click/pull/5395)
 
+On upstream `ea256095bd`, the proof source matcher reads retained mixed
+call arguments in order. Its identity key preserves constructor payloads,
+pointer descriptors and an array's selected state. The required merge
+group passed. [Mixed-call proof identities](https://github.com/clicklang/click/pull/5398)
+
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `8ce641995f`. Step 23 owns the remaining production callers
+upstream `ea256095bd`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
