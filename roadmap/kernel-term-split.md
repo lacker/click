@@ -1770,6 +1770,15 @@ matching round trips. A focused cell guard still had one differing round trip
 in eight.
 [Historical cast and conditional raising](https://github.com/clicklang/click/pull/5261)
 
+The same head still reproduces the independent call-result observation
+difference in the masked `identity(Cell::At(p))` bound. One of two lowerings
+and one of eight round trips differ. Reading the cell directly gives two
+stable lowerings and eight matching round trips. Both proofs pass. The
+unbounded call and direct controls each give five stable lowerings and eight
+matching round trips. The bound still reaches the observation-identity
+normalizer described above.
+[Call-result observation reproduction][step25-word]
+
 On upstream `d533bdffa9`, C scalar global and static-local declarations
 carry their typed initializer into kernel storage. This includes implicit
 integer zero, signed and unsigned widths, both floating widths and the
