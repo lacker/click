@@ -2228,16 +2228,23 @@ body in order. The early-arm regression compares the deterministic cost
 with two and 256 declarations in a later arm. The queue passed.
 [Retained machine match written order](https://github.com/clicklang/click/pull/5376)
 
+On upstream `dd8c04da92`, finite membership borrows ordered algebraic
+operands and compatible non-null wide pointers with their full counts.
+The wide-pointer theorem verified with two matching fact-stability
+checks, one matching round trip and one checked expansion. The typed
+element mismatch still refused, and the required merge group passed.
+[Retained algebraic and wide-pointer membership](https://github.com/clicklang/click/pull/5377)
+
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `c7b1d449b1`. Step 23 owns the remaining production callers
+upstream `dd8c04da92`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
 | --- | --- |
 | `ExecutionValue::{native, into_native}`, `ExpressionPath<ExecutionValue>::into_native`, `StoredExecutionValue::into_native` | An explicit program-value result can reconstruct the whole selected word. Specification pointer-index lowering now borrows the selected operand. The shared evaluator result boundary belongs to Step 20. |
-| `StoredMachineTerm::{old_form, map_native}`, `StoredProgramValue::old_form`, `RetainedProgramValue::{old_form, into_native_compat}` | Surface normalization reads a whole word for unhandled machine operations. Finite membership uses `element.old_form()` after its retained machine, floating and wide-integer cases decline. The recorded-result index requests a whole word for raw Boolean matches and algebraic results. The unresolved-read and model-field diagnostics share the `diagnostic_bool_word` fallback. |
+| `StoredMachineTerm::{old_form, map_native}`, `StoredProgramValue::old_form`, `RetainedProgramValue::{old_form, into_native_compat}` | Surface normalization reads a whole word for unhandled machine operations. Finite membership uses `element.old_form()` for cases left after the retained machine, floating, wide-integer, algebraic and compatible non-null wide-pointer cases. The recorded-result index requests a whole word for raw Boolean matches and algebraic results. The unresolved-read and model-field diagnostics share the `diagnostic_bool_word` fallback. |
 | `StoredAlgebraicTerm::old_form`, `ProgramValueBindings::{get, iter}` | Generic predicate unfolding reads the algebraic type from a native argument. Generic theorem argument inference and pure-function unfolding read the full program bindings to infer their types and pointer classes. |
 | `StoredConditionTerm::{written_comparison_operands, written_machine_predicate_operands}` | The written comparison exposes both old operands. Compound guard certification and Surface normalization read the retained ordered pair. The signed interval planner and proof equality rewrite still request written predicate operands. |
 | `SignedArithmeticNode::{IntervalFromAffine, IntervalFromAffineDirect, IntervalAtom, DefinedPremise}` | Surface interval planning rejects mismatched signedness before requesting written operands. Machine operation selection and ordering read retained casts. Admitted certificates still carry explicit word terms. Their planner and checker need a shared operand field for bounds, source selection, and definedness, with the same directed order and proof work limit. [Retained casts in proof selection and ordering](https://github.com/clicklang/click/pull/5352) |
