@@ -2090,10 +2090,17 @@ checked expansions. Three production fixtures matched all 128 fact-stability
 checks and all 24 round trips. Their seven checked expansions passed.
 [Retained specification slice data](https://github.com/clicklang/click/pull/5347)
 
+On upstream `426064bea9`, typed Surface `exact(place)` and its syntax
+form share the exact-read lowering helper. It preserves the selected
+point, pointer and cell type, including the loop-entry selector. A
+recorded region allocation carries its declared type. The merged
+revision passed the required queue checks.
+[Typed exact reads and region allocations](https://github.com/clicklang/click/pull/5349)
+
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `8c19406607`. Step 23 owns the remaining production callers
+upstream `426064bea9`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
