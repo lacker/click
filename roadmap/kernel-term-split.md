@@ -2148,10 +2148,20 @@ is unavailable. The tested head passed 1,953 focused cases, the
 additional scaling check, both low-word replays and the merge queue.
 [Retained displacements in loadable-range raising](https://github.com/clicklang/click/pull/5361)
 
+On upstream `526ad2e9bd`, pure-call proof source matching and directed
+rewriting compare retained named slots in order. A recorded machine
+observation keeps its selected call and read source. On `bafa002cfe`,
+read-over-write proof selection takes the stored slice's count at the
+load's point and cell. Compound counts keep their conditional guard,
+arm order and written cast, including when an earlier pointer view has
+filled the native cache. Both changes passed their merge groups.
+[Pure-call proof matching](https://github.com/clicklang/click/pull/5363)
+[Stored slice count proof selection](https://github.com/clicklang/click/pull/5362)
+
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `6a293622cd`. Step 23 owns the remaining production callers
+upstream `bafa002cfe`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
@@ -2165,6 +2175,8 @@ at those boundaries. Step 24 owns deletion of the compatibility forms.
 | `PureFactContext::{proves_memory_loadable_for_memory_resolution, proves_native_memory_loadable}` | `rewrite_through_a_loaded_pointer_field` reaches the narrow check through `execution_state_justifies_loadability_obligation`. `native_wide_viewable_does_not_extend_authority` and `solve_refuses_wide_viewable_past_a_constant_32_bit_range` reach the wide check through `unproved_loadable_range_goal_reason`. The retained checker inputs need exact lookups, narrow span reduction, unsigned wide window bounds, and the same memory retirement and refusal behavior. |
 | `logical_pointer_read_term` | Surface proof traces and pointer diagnostic renderers still use a written scalar to name a pointer's defining read. The trace's ordinary read fallback now selects the whole pointer-cell version. Removing the written scalar output also requires preserving the selected point and cell when another point shares the memory. [Versioned trace read](https://github.com/clicklang/click/pull/5329) |
 | `StoredMachineTerm::hash → old_form` | Exact loadability matching inserts a `MemoryLoadable` proposition into `eval::ComparisonMemo`. Hashing an Int32 read multiplied by four still exports the descriptor. Written and retained widths need identical hashes and bidirectional map lookup while the selected read stays cold. [Storage handoff](https://github.com/clicklang/click/pull/5135#issuecomment-7374986828) |
+| `StoredMachineTerm::old_form` in `evaluate_entry_resource_context` | Provisional entry views read the full byte-width descriptor. `named_contract_resource_pointer_cast`, `pointer_range` and `memcpy_source_needs_a_covering_resource` reach this direct call. Preserve the two signed product orders, literal width reduction, the byte fallback and the uncovered-call refusal. The read-span index is a separate consumer of the provisional view. |
+| `ResourceFieldValues::{native_values, get}` | `synthesize_surface_resource_subject` requests the whole argument list before raising a declared resource. The named containment proof with `entry(k + 1, 251u8)` exercises declaration identity, ordered arguments and the narrow literal spelling. Individual compatibility fields also remain available through `get`. Preserve the existing Integer and algebraic declaration refusals. |
 | `MemoryRange::{int32_bounds, wide_bounds}` during read-span indexing | In `named_contract_resource_pointer_cast`, inserting the provisional read view reaches `MemoryAddresses::update`, `read_span`, and `int32_bounds`. The index needs retained endpoints with the same constant reductions, signed ordering, overflow cutoff, and unsupported-entry accounting. The read view still supplies only provisional reads while evaluating dependent entry arguments. |
 | `NumericWordKey::written` | `pointer_in_range_for_memory_resolution` takes written endpoints to key its recursion guard in `memory_resolution_refuses_a_wrapped_range`. The bounded branch enters the key builder for both endpoints, and the unbounded branch still refuses. The subsequent index comparison reads operand views. Moving the endpoints through the boundary also requires a numeric key that agrees for written and retained range bounds, including equal numeric reads with distinct spelling records. |
 | `KernelTerm::machine_read_leaf` | Registering the end of a symbolic loadability footprint reaches `TermClasses::intern_shared_machine` through `EqualityGraph::footprint_class`. An Int32 read at the entry point multiplied by four reproduces the leaf materialization. Thread I's retained class must agree with the written observation at the requested width and preserve the selected point, cell and kind. [Graph handoff](https://github.com/clicklang/click/pull/4949#issuecomment-7374637325) |
