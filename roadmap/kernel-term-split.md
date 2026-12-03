@@ -1746,6 +1746,21 @@ as a read keeps its variable identity. The cast regression covers two exact
 read versions of one memory with the stored word output cold.
 [Explicit pointer-cast operands](https://github.com/clicklang/click/pull/5239)
 
+On upstream `c59a1a5197`, the default public condition-transport test
+constructs both reads of byte 4 at their own execution states. A store to
+byte 0 preserves the checked condition across those distinct reads. All four
+external tests and the all-targets build passed.
+[Public read construction](https://github.com/clicklang/click/pull/5249)
+
+The original empty-arm proof in `do_while_rebinds_exit_resources.md` still
+reported `old(*<pointer A>)` on upstream `4aa374b37b`. Its trace identifies
+the address as the declaration `p` at `statement(0).statement(0).entry`.
+The fixture with a step in each arm verified. Its fact-stability audit found
+zero differences in 26 checks. Its raise/lower audit recorded a different
+loadable-range spelling and an unraised pointer in an algebraic model.
+[Do-while entry-read diagnostic](https://github.com/clicklang/click/pull/5244)
+
+
 On upstream `9a655ea192`, the selected-mask fixture reproduced 14 of 15
 round trips, up from nine on `b2dc2b3a75`, with zero fact-stability
 differences in 62 lowerings. The raiser reads the bitwise operands at their
