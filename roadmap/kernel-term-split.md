@@ -2253,10 +2253,16 @@ bounded renderer keeps the output cache cold with equal work for two
 and 256 declarations per arm. The required merge group passed.
 [Retained machine match diagnostic arms](https://github.com/clicklang/click/pull/5383)
 
+On upstream `b12ff7182c`, an unannotated native Surface let declares
+its binder at the type of its value while elaborating the body. The
+lowered let retains its written annotation field. The required merge
+group passed.
+[Value-typed native let binders](https://github.com/clicklang/click/pull/5385)
+
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `94f3980e71`. Step 23 owns the remaining production callers
+upstream `b12ff7182c`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
