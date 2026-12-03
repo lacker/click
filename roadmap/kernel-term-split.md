@@ -2394,16 +2394,34 @@ untouched sibling's point and cell, preserves the written symbolic
 arms and applies the existing scope check. The required merge group
 passed. [Selected reads through retained matches](https://github.com/clicklang/click/pull/5415)
 
+On upstream `0227e396fa`, the byte-view refusal fixture checks that
+the diagnostic names the recorded copy effect. Both fixture versions
+refuse the same `char` read on the pinned `26fd353805` executable.
+Each recorded zero differences across 245 fact-stability checks.
+The required merge group passed.
+[Recorded byte-view refusal](https://github.com/clicklang/click/pull/5416)
+
+On upstream `8ba3cf7b19`, recorded Boolean and algebraic declarations
+and call results are named from retained operands. The diagnostic
+printers keep compact non-Boolean reads cold, while retaining the raw
+Boolean spelling and the selected read point. The exact published
+head passed all 1,968 focused cases, including 1,932 active scaling
+tests. Its earlier production control found zero fact differences in
+90 checks, passed all eleven checked expansion sites and reproduced
+both intended refusals. The same twelve round-trip misses remained.
+The required merge group passed.
+[Recorded Boolean and algebraic names](https://github.com/clicklang/click/pull/5411)
+
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `b2e0b39d6e`. Step 23 owns the remaining production callers
+upstream `8ba3cf7b19`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
 | --- | --- |
 | `ExecutionValue::{native, into_native}`, `ExpressionPath<ExecutionValue>::into_native`, `StoredExecutionValue::into_native` | An explicit program-value result can reconstruct the whole selected word. Specification pointer-index lowering now borrows the selected operand. The shared evaluator result boundary belongs to Step 20. |
-| `StoredMachineTerm::{old_form, map_native}`, `StoredProgramValue::old_form`, `RetainedProgramValue::{old_form, into_native_compat}` | Surface normalization reads a whole word for unhandled machine operations. Finite membership uses `element.old_form()` for cases left after the retained machine, floating, wide-integer, algebraic and compatible non-null wide-pointer cases. The recorded-result index requests a whole word for raw Boolean matches and algebraic results. The unresolved-read and model-field diagnostics share the `diagnostic_bool_word` fallback. |
+| `StoredMachineTerm::{old_form, map_native}`, `StoredProgramValue::old_form`, `RetainedProgramValue::{old_form, into_native_compat}` | Surface normalization reads a whole word for unhandled machine operations. Finite membership uses `element.old_form()` for cases left after the retained machine, floating, wide-integer, algebraic and compatible non-null wide-pointer cases. Recorded Boolean matches and algebraic call results use retained keys. `RecordedStates::read_scalar_key` still requests `RetainedProgramValue::value()` for a compact numeric read before deriving the key, which can fill its written output. A retained lookup must keep the same load kind, selected version and spelling. |
 | `StoredAlgebraicTerm::old_form`, `ProgramValueBindings::{get, iter}` | Generic predicate unfolding reads the algebraic type from a native argument. Generic theorem argument inference and pure-function unfolding read the full program bindings to infer their types and pointer classes. |
 | `StoredConditionTerm::{written_comparison_operands, written_machine_predicate_operands}` | The written comparison exposes both old operands. Compound guard certification and Surface normalization read the retained ordered pair. The signed interval planner and proof equality rewrite still request written predicate operands. |
 | `SignedArithmeticNode::{IntervalFromAffine, IntervalFromAffineDirect, IntervalAtom, DefinedPremise}` | Surface interval planning rejects mismatched signedness before requesting written operands. Machine operation selection and ordering read retained casts. Admitted certificates still carry explicit word terms. Their planner and checker need a shared operand field for bounds, source selection, and definedness, with the same directed order and proof work limit. [Retained casts in proof selection and ordering](https://github.com/clicklang/click/pull/5352) |
