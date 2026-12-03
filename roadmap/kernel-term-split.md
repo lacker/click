@@ -2076,10 +2076,16 @@ expression result for its zero test. A match keeps its selected scrutinee
 and written arms, and a narrow comparison still uses its written width.
 [Retained Rust Boolean evaluation](https://github.com/clicklang/click/pull/5342)
 
+On upstream `6bd06ffbae`, substitution reserves bound variables by walking
+retained machine call slots. Nested matches contribute their declarations
+and folds contribute both binders. Some mixed and fallback slots still
+use their written payloads.
+[Retained call binder lookup](https://github.com/clicklang/click/pull/5344)
+
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `f94b7f5f5e`. Step 23 owns the remaining production callers
+upstream `6bd06ffbae`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
@@ -2092,6 +2098,7 @@ at those boundaries. Step 24 owns deletion of the compatibility forms.
 | `KernelTermExport::argument` | `retained_syntax::Comparison::width_call_argument` compares retained program words and pairs of floating reads directly. A mathematical Integer slot refuses before either output request. Other argument shapes still reach the written comparison when the slot holds a retained producer. [Retained floating certificate arguments](https://github.com/clicklang/click/pull/5335) |
 | `logical_pointer_read_term` | Surface proof traces and pointer diagnostic renderers still use a written scalar to name a pointer's defining read. The trace's ordinary read fallback now selects the whole pointer-cell version. Removing the written scalar output also requires preserving the selected point and cell when another point shares the memory. [Versioned trace read](https://github.com/clicklang/click/pull/5329) |
 | `StoredMachineTerm::hash → old_form` | Exact loadability matching inserts a `MemoryLoadable` proposition into `eval::ComparisonMemo`. Hashing an Int32 read multiplied by four still exports the descriptor. Written and retained widths need identical hashes and bidirectional map lookup while the selected read stays cold. [Storage handoff](https://github.com/clicklang/click/pull/5135#issuecomment-7374986828) |
+| `MemoryRange::{int32_bounds, wide_bounds}` during read-span indexing | In `named_contract_resource_pointer_cast`, inserting the provisional read view reaches `MemoryAddresses::update`, `read_span`, and `int32_bounds`. The index needs retained endpoints with the same constant reductions, signed ordering, overflow cutoff, and unsupported-entry accounting. The read view still supplies only provisional reads while evaluating dependent entry arguments. |
 | `NumericWordKey::written` | `pointer_in_range_for_memory_resolution` takes written endpoints to key its recursion guard in `memory_resolution_refuses_a_wrapped_range`. The bounded branch enters the key builder for both endpoints, and the unbounded branch still refuses. The subsequent index comparison reads operand views. Moving the endpoints through the boundary also requires a numeric key that agrees for written and retained range bounds, including equal numeric reads with distinct spelling records. |
 | `KernelTerm::machine_read_leaf` | Registering the end of a symbolic loadability footprint reaches `TermClasses::intern_shared_machine` through `EqualityGraph::footprint_class`. An Int32 read at the entry point multiplied by four reproduces the leaf materialization. Thread I's retained class must agree with the written observation at the requested width and preserve the selected point, cell and kind. [Graph handoff](https://github.com/clicklang/click/pull/4949#issuecomment-7374637325) |
 | `MachineOperandView::read_source` into `PureFactContext::memory_loads_proven_equal` | `shared_contract_index_equality_keeps_read_states_and_sources` exercises `pointer_offsets_equal_with_resolved_atoms` with two retained read indices. The certificate requests written reads for recorded and origin equality, then the stored-value proof uses the Int32 graph only for four-byte integer loads. An operand interface needs the same checked evidence, selected point, cell and load kind in both comparison orders. The explicit touch-index comparison has a separate call in `pointer_offsets_match_from_memory_derivations`. |
