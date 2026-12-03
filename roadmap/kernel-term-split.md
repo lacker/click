@@ -1752,6 +1752,14 @@ byte 0 preserves the checked condition across those distinct reads. All four
 external tests and the all-targets build passed.
 [Public read construction](https://github.com/clicklang/click/pull/5249)
 
+On upstream `e3c9653c5b`, resource diagnostics read only the displayed
+argument slots. The memory-transform trace uses the declared scalar name.
+Range-collision labels and missing-resource messages retain both written
+endpoints, including conditional bounds. The hidden-record refusal kept its
+field spelling. The explicit pointer-cast control verified with zero differences
+in eight lowerings, eight matching round trips and three passing expansions.
+[Resource arguments and range diagnostics](https://github.com/clicklang/click/pull/5258)
+
 The original empty-arm proof in `do_while_rebinds_exit_resources.md` still
 reported `old(*<pointer A>)` on upstream `4aa374b37b`. Its trace identifies
 the address as the declaration `p` at `statement(0).statement(0).entry`.
