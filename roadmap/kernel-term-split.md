@@ -1809,6 +1809,12 @@ conditions. The three proofs had the same existing range and algebraic
 round-trip failures.
 [Recorded loop-test diagnostic](https://github.com/clicklang/click/pull/5290)
 
+On upstream `6ad9cfa904`, mixed-call certification reads captured
+applications by name and ordered argument slot. The selected first-slot
+refusal keeps the later slots and the native call cold at arities 2, 32 and
+256. Typed calls still use the width-specific slot rules.
+[Captured mixed-call certification](https://github.com/clicklang/click/pull/5291)
+
 The alias-cast handoff changed again on upstream `dfca30668d`. Its written
 and saved proofs still pass in both mask orders. The written form has zero
 fact differences in 39 checks with three tracked refusals. The saved form
@@ -1961,7 +1967,7 @@ with search enabled. [Audit-mode regression](https://github.com/clicklang/click/
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `cc10ee3d32`. Step 23 owns the remaining production callers
+upstream `6ad9cfa904`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
