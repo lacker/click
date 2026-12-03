@@ -2112,10 +2112,16 @@ the same retained call by comparing its written argument slots. The
 required queue passed on that revision.
 [Retained scaled pure-call indices](https://github.com/clicklang/click/pull/5345)
 
+On upstream `85a000768d`, wide read-value checks compare their touch-index
+versions and read any stored value from the version's store. The bounded
+cell walk is removed. The required merge queue passed. The packed-cast
+proof and fact-stability comparison for this revision is pending.
+[Touch-index versions for wide read values](https://github.com/clicklang/click/pull/5351)
+
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `943cedbbc1`. Step 23 owns the remaining production callers
+upstream `85a000768d`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
