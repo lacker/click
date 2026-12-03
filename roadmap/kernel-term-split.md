@@ -1789,6 +1789,17 @@ one-time initialization of a static local. The public constructors and
 explicit program-value accessors continue to support existing callers.
 [Scalar C initializers](https://github.com/clicklang/click/pull/5265)
 
+On upstream `9aad3cc2b0`, finite sequence membership and equality read the
+selected machine slots in order. Membership at Float32 and Float64 retains
+the read point and applies IEEE equality, including for signed zeros and
+NaNs. Wide integer membership retains its bounded mathematical equality.
+Refinement retains the left scalar admission and the numeric projection of
+the right pointer-sized integer. Compound comparison certificates check the
+written pair in order and refuse unadmitted children. All 2,044 focused
+tests, including 1,937 scaling cases, and both low-word expansions passed on
+the published revision.
+[Sequence and compound certificate replay](https://github.com/clicklang/click/pull/5279)
+
 The alias-cast handoff changed again on upstream `dfca30668d`. Its written
 and saved proofs still pass in both mask orders. The written form has zero
 fact differences in 39 checks with three tracked refusals. The saved form
@@ -1940,15 +1951,17 @@ with search enabled. [Audit-mode regression](https://github.com/clicklang/click/
 
 ### Step 24 compatibility entry points
 
-The following entry points still exist on upstream `4aa374b37b`. The
-frontend and certificate callers listed here belong to Step 23 until
-their removal is verified on master.
+This inventory includes the frontend and certificate changes verified on
+upstream `9aad3cc2b0`. Step 23 owns the remaining production callers
+at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
 | --- | --- |
-| `ExecutionValue::{native, into_native}`, `ExpressionPath<ExecutionValue>::into_native`, `StoredExecutionValue::into_native` | An explicit program-value result can reconstruct the whole selected word. The specification pointer-index caller consumes this output before calling `eval::pointer_index_term`. The shared evaluator result boundary belongs to Step 20. |
-| `StoredMachineTerm::{old_form, map_native}`, `StoredProgramValue::old_form`, `RetainedProgramValue::into_native_compat` | Surface normalization reads a whole word for unhandled machine operations. The loadability certificate reads a byte width and the sequence comparison fallback reads selected slots through these adapters. |
-| `StoredConditionTerm::{written_comparison_operands, written_machine_predicate_operands}` | The written comparison exposes both old operands. Compound guard certification in `retained_syntax::Comparison::condition` uses them even when it only needs one typed pair. |
+| `ExecutionValue::{native, into_native}`, `ExpressionPath<ExecutionValue>::into_native`, `StoredExecutionValue::into_native` | An explicit program-value result can reconstruct the whole selected word. Specification pointer-index lowering now borrows the selected operand. The shared evaluator result boundary belongs to Step 20. |
+| `StoredMachineTerm::{old_form, map_native}`, `StoredProgramValue::old_form`, `RetainedProgramValue::into_native_compat` | Surface normalization reads a whole word for unhandled machine operations. The loadability certificate still reads the requested or cited byte width. Finite membership uses `element.old_form()` only after its retained machine, floating and wide-integer cases decline. |
+| `StoredConditionTerm::{written_comparison_operands, written_machine_predicate_operands}` | The written comparison exposes both old operands. Compound guard certification now compares the retained ordered pair. Surface’s `normalize_condition_without_assumptions` still asks for written machine predicate operands. |
+| `KernelTermExport::argument` | `retained_syntax::Comparison::width_call_argument` still exports mixed-sort call slots after the two program-integer operands case. For example, a floating read paired with a mathematical Integer reaches the export before the Integer slot is refused. |
+| `Address::from_integer_address(OldMachineTerm)` | `eval::memory_loads::complete_loaded_word` and `eval::expression::cast_program_value_to_type_with_integer_origin` supply the whole numeric word. The constructor interns `$integer-address` with a `PureFunctionArgument::Value` slot. A `SharedMachine` descriptor currently supplies no `written_machine_argument(0)` to the checked cast. A retained constructor needs the original scalar slot, UInt64 zero folding and the complete word’s separate pointer metadata. |
 | `KernelTermExport::{machine, condition_machine_operand, float_machine}` | Explicit machine, predicate and floating output feeds the above adapters. A cold-cache and export-count regression must exercise the production caller before removing its exporter. |
 | `SharedMachineIntegerTerm::structural_value`, `AddressOffset::native_scaled_values_for_output` | These return the written word of an address index or all scaled operands of an offset. Test exact read points and user-written casts as well as numeric offset equality. |
 | `Global::initial_value`, `StaticLocal::initial_value`, `SequenceValues::{get, iter}` | Declaration and sequence APIs expose `ProgramValue` to callers. Scalar C initializers have used stored values since `d533bdffa9`. Array and aggregate initializer elements and selected finite sequence fallback slots still expose program values. |
