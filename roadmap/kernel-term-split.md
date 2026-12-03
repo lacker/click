@@ -2235,10 +2235,21 @@ checks, one matching round trip and one checked expansion. The typed
 element mismatch still refused, and the required merge group passed.
 [Retained algebraic and wide-pointer membership](https://github.com/clicklang/click/pull/5377)
 
+On upstream `a04f704a9e`, load access-width lookup uses one address-keyed
+table. `load_term_access_width` still reads existing per-state observations
+when the recorded address width is absent.
+[Address-keyed load access widths](https://github.com/clicklang/click/pull/5379)
+
+On upstream `f3f43b4b02`, typed call proof keys borrow the selected
+scalar slot, including floating matches and complete pointer-integer
+descriptors. The Float32 slot regression keeps both the selected word
+and the complete call cold. The required merge groups passed.
+[Selected scalar slots in typed call proof keys](https://github.com/clicklang/click/pull/5381)
+
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `dd8c04da92`. Step 23 owns the remaining production callers
+upstream `f3f43b4b02`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
@@ -2248,7 +2259,7 @@ at those boundaries. Step 24 owns deletion of the compatibility forms.
 | `StoredAlgebraicTerm::old_form`, `ProgramValueBindings::{get, iter}` | Generic predicate unfolding reads the algebraic type from a native argument. Generic theorem argument inference and pure-function unfolding read the full program bindings to infer their types and pointer classes. |
 | `StoredConditionTerm::{written_comparison_operands, written_machine_predicate_operands}` | The written comparison exposes both old operands. Compound guard certification and Surface normalization read the retained ordered pair. The signed interval planner and proof equality rewrite still request written predicate operands. |
 | `SignedArithmeticNode::{IntervalFromAffine, IntervalFromAffineDirect, IntervalAtom, DefinedPremise}` | Surface interval planning rejects mismatched signedness before requesting written operands. Machine operation selection and ordering read retained casts. Admitted certificates still carry explicit word terms. Their planner and checker need a shared operand field for bounds, source selection, and definedness, with the same directed order and proof work limit. [Retained casts in proof selection and ordering](https://github.com/clicklang/click/pull/5352) |
-| `KernelTermExport::argument` | `retained_syntax::Comparison::width_call_argument` compares retained program words and pairs of floating reads directly. A mathematical Integer slot refuses before either output request. Other argument shapes still reach the written comparison when the slot holds a retained producer. [Retained floating certificate arguments](https://github.com/clicklang/click/pull/5335) |
+| `KernelTermExport::argument` | `retained_syntax::Comparison::width_call_argument` compares retained program words and pairs of floating reads directly. A mathematical Integer slot refuses before either output request. Other argument shapes still reach the written comparison when the slot holds a retained producer. The certificate adapter can borrow the typed scalar slot now used by proof keys, with the existing carrier and written-argument rules. [Retained floating certificate arguments](https://github.com/clicklang/click/pull/5335) |
 | `TermRewrite::matches_machine_source` | The directed proof matcher still takes a written source word and a retained candidate operand. The mixed-call replay regression checks native/retained agreement, exact order, Integer value differences and cold outputs. Its retained source interface must preserve these decisions. |
 | `PureFactContext::{proves_memory_loadable_for_memory_resolution, proves_native_memory_loadable}` | `rewrite_through_a_loaded_pointer_field` reaches the narrow check through `execution_state_justifies_loadability_obligation`. `native_wide_viewable_does_not_extend_authority` and `solve_refuses_wide_viewable_past_a_constant_32_bit_range` reach the wide check through `unproved_loadable_range_goal_reason`. The retained checker inputs need exact lookups, narrow span reduction, unsigned wide window bounds, and the same memory retirement and refusal behavior. |
 | `logical_pointer_read_term` | Surface proof traces and pointer diagnostic renderers still use a written scalar to name a pointer's defining read. The trace's ordinary read fallback now selects the whole pointer-cell version. Removing the written scalar output also requires preserving the selected point and cell when another point shares the memory. [Versioned trace read](https://github.com/clicklang/click/pull/5329) |
