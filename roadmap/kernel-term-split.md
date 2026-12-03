@@ -2388,10 +2388,16 @@ twelve matching round trips and two checked expansions. The required
 merge group passed.
 [Selected-version read points](https://github.com/clicklang/click/pull/5414)
 
+On upstream `b2e0b39d6e`, Step 20 can replace a selected comparison
+read through a retained machine match arm. The replacement keeps an
+untouched sibling's point and cell, preserves the written symbolic
+arms and applies the existing scope check. The required merge group
+passed. [Selected reads through retained matches](https://github.com/clicklang/click/pull/5415)
+
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `04a3a7690c`. Step 23 owns the remaining production callers
+upstream `b2e0b39d6e`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
