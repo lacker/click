@@ -1533,6 +1533,13 @@ with equal read keys keep their respective declarations, and naming them
 leaves the native output cold.
 [Boolean diagnostics](https://github.com/clicklang/click/pull/5213)
 
+A Float32 or Float64 parameter read keeps the name for its selected point,
+cell and load kind, including when two versions share an entry memory.
+A returned floating variable can take the name `result`. Naming a compound
+result leaves the names of its operands intact. Both widths keep native
+argument and machine-leaf output cold during naming.
+[Floating parameter and result names](https://github.com/clicklang/click/pull/5230)
+
 Comparison certification reads the relation, format and two operands from
 the retained guard. Literals, declared variables and read descriptors keep
 their written identities. Changing the cell, load kind or selected read
