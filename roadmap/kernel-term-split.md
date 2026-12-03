@@ -1783,6 +1783,17 @@ lowerings. Only the bare form matched all eight round trips.
 [Indexed proof](https://github.com/clicklang/click/pull/5220) ·
 [Combined revision](https://github.com/clicklang/click/pull/5223)
 
+At that revision, all eight marked-linked-list proofs verified. In
+`list_count_live.contract`, 261 lowerings had zero fact-stability differences
+and five tracked refusals. Two of 15 round trips differed on the packed
+`node->word` pointer cast and its enclosing conjunction. A smaller proof
+with a single store to a different parameter reproduced the distinction.
+A current cast after the store proved with zero differences in five lowerings,
+but its raiser moved the entire cast to function entry. Seven of eight
+round trips matched. Explicitly selecting entry gave eight of eight. With a
+mark between two stores, the cast at the mark also proved with five matching
+lowerings. Raising it at entry changed one of its eight round trips.
+
 A smaller successful proof still distinguishes reading through
 `identity(Cell::At(p))` from reading through `p`. Its unsigned goal
 `(load<uint64>(identity(Cell::At(p))) & 1u64) <= 1u64` has no alias
