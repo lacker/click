@@ -2062,8 +2062,14 @@ including all 1,942 scaling checks and both low-word replays.
 On upstream `d633f37b31`, two atomic reads compare by their selected
 touch-index versions. The complete-word pointer-cast fixture preserves its
 pointer-typed cell across the intervening store and states the required
-separation. All Markdown shards passed for that merge. A separate audit
-checks fact stability and checked expansion for the cast fixtures.
+separation. All Markdown shards passed for that merge. The production
+audit on descendant `7a05c0f3f3` matched all 17 fact-stability checks,
+all 11 round trips and seven checked expansions for that fixture. The
+selected-read fixture matched all eight fact-stability checks and round
+trips and all three checked expansions. The alias fixture passed checked-only
+verification. The prior fixture without separation refuses at the cast
+equality after the store to `out[0]`. Its audit reports that refusal as
+one unexpected proof, with zero differences in 82 fact checks.
 [Touch-index versions and the complete-word cast](https://github.com/clicklang/click/pull/5323)
 
 On upstream `974b4108bf`, machine match syntax compares the retained
