@@ -1760,6 +1760,23 @@ field spelling. The explicit pointer-cast control verified with zero differences
 in eight lowerings, eight matching round trips and three passing expansions.
 [Resource arguments and range diagnostics](https://github.com/clicklang/click/pull/5258)
 
+On upstream `7f96b52db2`, raising a complete-word cast at entry, an
+intermediate statement, or the current state retains the read that supplied
+the word. All three cast facts reproduced their written form. The fixture
+verified with zero differences in seven lowerings and eight matching round
+trips. Raising an observed conditional also retained the comparison's operand
+order. The marked linked-list control had 261 stable lowerings and fifteen
+matching round trips. A focused cell guard still had one differing round trip
+in eight.
+[Historical cast and conditional raising](https://github.com/clicklang/click/pull/5261)
+
+On upstream `d533bdffa9`, C scalar global and static-local declarations
+carry their typed initializer into kernel storage. This includes implicit
+integer zero, signed and unsigned widths, both floating widths and the
+one-time initialization of a static local. The public constructors and
+explicit program-value accessors continue to support existing callers.
+[Scalar C initializers](https://github.com/clicklang/click/pull/5265)
+
 The original empty-arm proof in `do_while_rebinds_exit_resources.md` still
 reported `old(*<pointer A>)` on upstream `4aa374b37b`. Its trace identifies
 the address as the declaration `p` at `statement(0).statement(0).entry`.
@@ -1907,7 +1924,7 @@ their removal is verified on master.
 | `StoredConditionTerm::{written_comparison_operands, written_machine_predicate_operands}` | The written comparison exposes both old operands. Compound guard certification in `retained_syntax::Comparison::condition` uses them even when it only needs one typed pair. |
 | `KernelTermExport::{machine, condition_machine_operand, float_machine}` | Explicit machine, predicate and floating output feeds the above adapters. A cold-cache and export-count regression must exercise the production caller before removing its exporter. |
 | `SharedMachineIntegerTerm::structural_value`, `AddressOffset::native_scaled_values_for_output` | These return the written word of an address index or all scaled operands of an offset. Test exact read points and user-written casts as well as numeric offset equality. |
-| `Global::initial_value`, `StaticLocal::initial_value`, `SequenceValues::{get, iter}` | Declaration and sequence APIs expose `ProgramValue` to callers. The C scalar declaration installers and finite sequence member/equality readers still use that representation at this revision. |
+| `Global::initial_value`, `StaticLocal::initial_value`, `SequenceValues::{get, iter}` | Declaration and sequence APIs expose `ProgramValue` to callers. Scalar C initializers have used stored values since `d533bdffa9`. Array and aggregate initializer elements and selected finite sequence fallback slots still expose program values. |
 | `StoredConditionTerm::from_written_machine_comparison` | This public input constructor accepts two explicitly written words. Audit external integration callers separately from callers that already hold a selected producer. |
 
 ## Validation for closure
