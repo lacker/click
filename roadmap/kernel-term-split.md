@@ -1739,6 +1739,13 @@ premise refuses the pointer equality.
 [Cast handoff][step25-pointer] · [Checked replay](https://github.com/clicklang/click/pull/5189) ·
 [Primitive read points](https://github.com/clicklang/click/pull/5209)
 
+Checked replay and Surface raising now read the UInt64 operand from the
+explicit pointer cast's retained application argument. A masked read keeps
+its point, cell, load kind and operand order. A declared scalar registered
+as a read keeps its variable identity. The cast regression covers two exact
+read versions of one memory with the stored word output cold.
+[Explicit pointer-cast operands](https://github.com/clicklang/click/pull/5239)
+
 On upstream `9a655ea192`, the selected-mask fixture reproduced 14 of 15
 round trips, up from nine on `b2dc2b3a75`, with zero fact-stability
 differences in 62 lowerings. The raiser reads the bitwise operands at their
