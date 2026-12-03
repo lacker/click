@@ -2266,10 +2266,17 @@ Boolean-cast range helper reads the pointer type directly. The required
 merge group passed.
 [Retained inline array decay](https://github.com/clicklang/click/pull/5386)
 
+On upstream `d13bf63096`, Step 20 keeps wide machine match operands
+retained during checked comparison rewriting. On `dc4d1f0c53`, Surface
+elaborates a resource witness body under the declared binder type. Both
+published heads passed their required merge groups.
+[Wide match rewriting](https://github.com/clicklang/click/pull/5388),
+[Typed witness elaboration](https://github.com/clicklang/click/pull/5389)
+
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `4927ceac88`. Step 23 owns the remaining production callers
+upstream `dc4d1f0c53`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
@@ -2303,6 +2310,15 @@ at those boundaries. Step 24 owns deletion of the compatibility forms.
 | `MemoryRange::new` | `locked_cpp_artifact_lowers_directly_and_executes_reference_semantics` uses this public Int32 constructor for `[0, 1)` when providing the caller's owned region. `MemoryRange::from_retained_address_bounds` is crate-private. A replacement must accept typed bounds while preserving the caller's element width and range authority. |
 
 ## Validation for closure
+
+The corpus baseline on optimized upstream `dd8c04da92` visited 6,547 proof
+containers. The fact-stability audit recorded zero differences across
+1,381,160 checked lowerings and tracked 14,087 refusals without facts.
+Separately, 40 nightly example files, 35 nightly Markdown fixtures and
+one quarantined Markdown fixture differed from their expected proof
+outcomes. The pinned authority control verified all four selected proofs
+with and without fact-stability recording. The closure run must use the
+final upstream revision.
 
 The `selected_both_sides` claim in [the bound-guards fixture][bound-guards]
 checks that a rewritten algebraic equality retains a known-constructor match
