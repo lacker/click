@@ -2330,10 +2330,16 @@ original and 181 revised lowerings. The same fourteen round-trip
 failure keys occurred in both runs.
 [Rust box proof fixtures](https://github.com/clicklang/click/pull/5402)
 
+On upstream `79ba7e0258`, four entry and indexed-write read paths
+construct points at the selected node's recorded state directly.
+Materialized states still retain their distinct view. The required
+merge group passed.
+[Recorded-state read points](https://github.com/clicklang/click/pull/5403)
+
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `5e9400047a`. Step 23 owns the remaining production callers
+upstream `79ba7e0258`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
