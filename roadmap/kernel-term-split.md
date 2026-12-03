@@ -2379,10 +2379,19 @@ ordinary refusal prints `tag(q) == 1` and the checked trace names
 state label. The required merge group passed.
 [Array read trace expectation](https://github.com/clicklang/click/pull/5406)
 
+On upstream `04a3a7690c`, the remaining selected-version constructors
+build points at the recorded node. The anchor index still carries
+materialized entry views for the existing refusal check. Before the
+change, the pinned `26fd353805` executable verifies both signed-object
+read proofs, with zero differences in eight fact-stability checks,
+twelve matching round trips and two checked expansions. The required
+merge group passed.
+[Selected-version read points](https://github.com/clicklang/click/pull/5414)
+
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `d0a0528487`. Step 23 owns the remaining production callers
+upstream `04a3a7690c`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
