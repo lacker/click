@@ -2127,14 +2127,18 @@ the selected arm. The merged revision passed the required queue checks.
 On upstream `9b4ecc49ac`, a typed field selection over `old`, `at`,
 `exact`, or `result` lowers through the same state-field reader as its
 syntax form. The field keeps the selected base and state. Fields of a
-region's result and parameter still resolve through the execution access
-path. The merged revision passed the required queue checks.
+region's result and parameter use the recorded execution access path.
+On upstream `375b9802dc`, typed elaboration and syntax lowering share
+that resolver for record results and by-value parameters. Aggregate
+results are read at the producing region's exit. Both revisions passed
+the required queue checks.
 [Typed Surface state-field reads](https://github.com/clicklang/click/pull/5355)
+[Typed region-record reads](https://github.com/clicklang/click/pull/5359)
 
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `5d25c2272a`. Step 23 owns the remaining production callers
+upstream `19797cd85f`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
