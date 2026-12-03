@@ -2372,10 +2372,17 @@ offset rule. Both required merge groups passed.
 [Read path-graph design](https://github.com/clicklang/click/pull/5409),
 [Retained match comparison operands](https://github.com/clicklang/click/pull/5412)
 
+On upstream `d0a0528487`, the trace regression checks the typed array
+reference after a rewrite. On the pinned `26fd353805` executable, the
+ordinary refusal prints `tag(q) == 1` and the checked trace names
+`array-ref<int32>(ptr<int32*>(q))`. Neither report includes a memory
+state label. The required merge group passed.
+[Array read trace expectation](https://github.com/clicklang/click/pull/5406)
+
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `79e2a6da8c`. Step 23 owns the remaining production callers
+upstream `d0a0528487`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
