@@ -2420,10 +2420,25 @@ those callers and deleting the address-keyed table. The required merge
 group passed.
 [Access widths for selected reads](https://github.com/clicklang/click/pull/5420)
 
+On upstream `62287f09bf`, Step 20 retains a simple written Int32
+comparison through a machine match. Its rewrite memo distinguishes
+written preservation from ordinary reduction. Exact source replacement
+takes precedence over arm rewriting. The required merge group passed.
+[Written match comparisons](https://github.com/clicklang/click/pull/5421)
+
+On upstream `0aaea74ded`, the proof fixtures repair framing after the
+retired history walk. Four revised files verified six proofs on the
+pinned optimized `dd8c04da92` executable. All four original files
+refused. The audit observed zero fact differences in 2,290 original
+and 1,410 revised checks. The different proof coverage produced 9/166
+original and 23/419 revised round-trip misses. The required merge
+group passed.
+[Nightly framing fixtures](https://github.com/clicklang/click/pull/5418)
+
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `2f9842cc5c`. Step 23 owns the remaining production callers
+upstream `0aaea74ded`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
