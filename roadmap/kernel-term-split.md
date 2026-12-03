@@ -2321,10 +2321,19 @@ printed `at(statement(0).effect, p[0]) == 0`. Each recorded zero
 differences in 1,025 fact-stability checks. The required merge group
 passed. [Recorded post-call refusal](https://github.com/clicklang/click/pull/5400)
 
+On upstream `5e9400047a`, two Rust box proofs omit the explicit
+read and rewrite steps for the boxed value just stored. The required
+merge group passed. With the pinned `dd8c04da92` executable and locked
+captures, the original and revised sidecars each verified all sixteen
+selected proofs. Fact-stability found zero differences across 191
+original and 181 revised lowerings. The same fourteen round-trip
+failure keys occurred in both runs.
+[Rust box proof fixtures](https://github.com/clicklang/click/pull/5402)
+
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `16528c2474`. Step 23 owns the remaining production callers
+upstream `5e9400047a`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
