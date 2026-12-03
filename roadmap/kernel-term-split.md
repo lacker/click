@@ -2216,10 +2216,16 @@ the cold mixed-call cache. The evaluator's separate offset adapter still
 selects scalar reads from a written 32-bit index.
 [Retained pointer index call canonicalization](https://github.com/clicklang/click/pull/5373)
 
+On upstream `80d9800ea7`, C member offsets and subobject unary
+operations elaborate to typed Surface forms. Lowering uses the same
+member offset and subobject rules as Syntax, including the resolved byte
+offset and the native pointer operand. The required merge group passed.
+[Typed C member and subobject elaboration](https://github.com/clicklang/click/pull/5375)
+
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `ddf05f8529`. Step 23 owns the remaining production callers
+upstream `80d9800ea7`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
