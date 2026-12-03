@@ -2282,10 +2282,18 @@ tests, the locked C++ reference test, the all-targets check and the
 required merge group passed.
 [Retained public fixtures](https://github.com/clicklang/click/pull/5393)
 
+On upstream `8afc76111f`, candidate collection reads retained floating
+match arms in written order and keeps each load's point and kind through
+nested conversions. On `8ce641995f`, Surface elaborates an `at(...)` local
+using its declaration type at the recorded point. The required merge
+groups passed for both changes.
+[Float match read points](https://github.com/clicklang/click/pull/5394),
+[Recorded local types](https://github.com/clicklang/click/pull/5395)
+
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `26bb3d51f9`. Step 23 owns the remaining production callers
+upstream `8ce641995f`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
