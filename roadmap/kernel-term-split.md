@@ -1619,12 +1619,15 @@ and read descriptor. The saved-state regression checks the selected point
 and keeps the predicate's native operand cache cold. A read equation with the
 wrong state still refuses. [PR 5178](https://github.com/clicklang/click/pull/5178)
 
-Accepted index arithmetic in `evaluate_spec_pointer_offset_paths_in` still
-passes the index to `eval::pointer_index_term`, which promotes it into a
-written word. Narrow indices then pass through `canonicalized_offset_index_term`
-before `Address::offset_by_typed_elements` builds the address. Replacing
-this interface must keep narrow signed promotion, wide unsigned scaling and
-the scalar read versions selected for a narrow index.
+On upstream `f1bac042de`, `evaluate_spec_pointer_offset_paths_in` passes
+the selected index to `pointer_index_displacement`. The narrow index keeps
+its signed promotion and read version. The unsigned wide index retains its
+scale. Surface normalizes signed 32-bit products, division, remainder,
+shifts, complement and bitwise binary operations from the written operands.
+Invalid operations retain their spelling. All 1,997 focused checks,
+including 1,942 deterministic scaling cases, and both low-word expansion
+tests passed on the published revision.
+[Specification indices and Surface normalization](https://github.com/clicklang/click/pull/5269)
 
 The slice-entry span and coverage expose two downstream dependencies.
 Filing the slice local reaches the native pointer through `held_address_base`.
@@ -1641,10 +1644,10 @@ width to `PureFactContext::proves_memory_loadable_for_memory_resolution`.
 interfaces still take `&OldMachineTerm`; the other certification paths read
 the retained widths directly.
 
-The C declaration boundary passes scalar initializers from
-`CGlobal::to_kernel_global_with_value` to `Global::new_with_kernel_name`
-and from `CStaticLocal::to_kernel_static_with_value` to `StaticLocal::new`.
-Both storage constructors require `ProgramValue`. Scoped preservation
+The C scalar declaration boundary passes the initializer from
+`CGlobal::to_kernel_global_with_value` and
+`CStaticLocal::to_kernel_static_with_value` to the corresponding
+`with_stored_initializer` constructor. Scoped preservation
 records retained indexed and exact specification reads through
 `typed_reads::record_execution_at`. The older logical read path passes
 its existing native result to `typed_reads::record_at`.
@@ -1785,6 +1788,21 @@ integer zero, signed and unsigned widths, both floating widths and the
 one-time initialization of a static local. The public constructors and
 explicit program-value accessors continue to support existing callers.
 [Scalar C initializers](https://github.com/clicklang/click/pull/5265)
+
+The alias-cast handoff changed again on upstream `dfca30668d`. Its written
+and saved proofs still pass in both mask orders. The written form has zero
+fact differences in 39 checks with three tracked refusals. The saved form
+has zero differences in 44 with two tracked refusals. Each has eight
+matching round trips in nine and three passing expansion sites. The
+written fact keeps `seen`. The differing generated rewrite goal uses `dst`
+and relowers to `address(target) == address(target)`. The previously
+accepted checked-only proof now refuses at its cast’s `close()`.
+Removing the alias or alignment premise also refuses. The checked caller
+is `spec::pointer_word_cast::checked_value`. The directly named cell
+reaches the `memory.known_value` branch in
+`canonicalized_retained_symbolic_load_value_with_identity` before the
+logical-cast scope check.
+[Checks on the merged touch-index change](https://github.com/clicklang/click/pull/5260#issuecomment-7372859868)
 
 The original empty-arm proof in `do_while_rebinds_exit_resources.md` still
 reported `old(*<pointer A>)` on upstream `4aa374b37b`. Its trace identifies
