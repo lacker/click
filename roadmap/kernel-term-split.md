@@ -1887,6 +1887,14 @@ outcomes. The same containers had 10,002 failing round trips in 166,758
 checks. The omitted authority fixture was restored at the same Git blob.
 These counts cover the lowerings and facts those proofs reached.
 
+On optimized upstream `98715235c1`, the authority fixture verified all
+four proofs. The selected `pipeline` claim at line 353 verified in ordinary
+and shadow modes within the 30-second bound. The whole fixture had zero
+fact-stability differences in 6,311 lowerings, and all 115 checked expansion
+sites passed. The separate raise/lower run found 14 differences and two
+unraised facts in 856 checks.
+[Retained call footprints](https://github.com/clicklang/click/pull/5302)
+
 On upstream `9966978eda`, the handoff and saved-point pointer casts proved
 in both mask orders. Each had zero differences in eight lowerings, eight
 matching round trips and three passing expansion sites. Omitting the alias
