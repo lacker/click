@@ -2303,10 +2303,21 @@ checks and all six checked expansion sites passing. The missing authority,
 missing bound and wrong total controls refused. The required merge group
 passed. [Retained resource-count operands](https://github.com/clicklang/click/pull/5399)
 
+On upstream `05fa36f684`, named reads use their exact version key. The
+read and equality paths removed unversioned width fallbacks, and Surface
+naming can use the point carried by the selected read. The required merge
+group passed. The separate address-keyed load access widths still have
+production callers. [Version-keyed reads](https://github.com/clicklang/click/pull/5374)
+
+On upstream `cbddecccca`, compound assignment reads the lvalue, computes
+its update and passes the retained result to the local store. Its
+symbolic match regression checks the stored producer. The required merge
+group passed. [Retained compound assignment](https://github.com/clicklang/click/pull/5401)
+
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `be7ee45128`. Step 23 owns the remaining production callers
+upstream `cbddecccca`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
