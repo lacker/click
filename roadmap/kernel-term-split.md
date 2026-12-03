@@ -2071,10 +2071,15 @@ scrutinees before inspecting the arm declarations. The certificate slot
 comparison uses that same matcher.
 [Retained match scrutinee comparison](https://github.com/clicklang/click/pull/5339)
 
+On upstream `f94b7f5f5e`, Rust Boolean value conversion uses the retained
+expression result for its zero test. A match keeps its selected scrutinee
+and written arms, and a narrow comparison still uses its written width.
+[Retained Rust Boolean evaluation](https://github.com/clicklang/click/pull/5342)
+
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `80b47b5bd3`. Step 23 owns the remaining production callers
+upstream `f94b7f5f5e`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
