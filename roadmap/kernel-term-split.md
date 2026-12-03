@@ -2120,8 +2120,15 @@ required queue passed on that revision.
 
 On upstream `85a000768d`, wide read-value checks compare their touch-index
 versions and read any stored value from the version's store. The bounded
-cell walk is removed. The required merge queue passed. The packed-cast
-proof and fact-stability comparison for this revision is pending.
+cell walk is removed. The required merge queue passed. The production
+audit on descendant `c592a11a77` used the same three fixture digests as
+the earlier comparison. The complete-word and selected-read proofs
+verified with zero differences in 17 and eight fact checks respectively,
+11 and eight matching round trips, and seven and three successful
+checked expansions. The checked-only alias fixture also verified.
+The original without separation still refuses after the store to
+`out[0]`, with zero differences in 82 fact checks and one unexpected
+proof outcome recorded by the audit.
 [Touch-index versions for wide read values](https://github.com/clicklang/click/pull/5351)
 
 On upstream `7a71b59a29`, directed machine rewriting reads the retained
@@ -2171,10 +2178,16 @@ written operand. The remaining machine operand shapes still use the
 written scan in `proposition_mentions_integer_variable`.
 [Retained fold guard scope](https://github.com/clicklang/click/pull/5365)
 
+On upstream `3d7e7fd278`, a fresh state has a starting path for exact
+read names. An unplaced pointer observation can retain its declaration
+when raised. This merge passed the required queue. The symbolic offset
+constructor and retained-read name fingerprint are separate interfaces.
+[Point-named reads in fresh states](https://github.com/clicklang/click/pull/5368)
+
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `ba1d6bef11`. Step 23 owns the remaining production callers
+upstream `3d7e7fd278`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
