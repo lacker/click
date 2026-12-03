@@ -2030,10 +2030,22 @@ binder is refused while the machine result, match arm and complete call
 outputs stay cold.
 [Retained match certification](https://github.com/clicklang/click/pull/5318)
 
+On upstream `11e716ac60`, Surface normalization reads the retained
+carrier and ordered operands for UInt32, Int64 and UInt64 operations and
+raw comparisons. The selected machine or Integer guard survives
+conditional raising. The signed-interval planner checks the relation
+before requesting its written operands. The exact published head passed
+2,153 focused tests, including 1,942 scaling checks and both low-word
+replays. Four production controls had zero differences across 22
+fact-stability checks, 32 matching round trips and 14 successful checked
+expansions. The indexed claim had zero differences across 4,322
+fact-stability checks and retained its three existing differing round trips.
+[Retained Surface comparison normalization and raising](https://github.com/clicklang/click/pull/5320)
+
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `1668062402`. Step 23 owns the remaining production callers
+upstream `11e716ac60`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
@@ -2041,8 +2053,8 @@ at those boundaries. Step 24 owns deletion of the compatibility forms.
 | `ExecutionValue::{native, into_native}`, `ExpressionPath<ExecutionValue>::into_native`, `StoredExecutionValue::into_native` | An explicit program-value result can reconstruct the whole selected word. Specification pointer-index lowering now borrows the selected operand. The shared evaluator result boundary belongs to Step 20. |
 | `StoredMachineTerm::{old_form, map_native}`, `StoredProgramValue::old_form`, `RetainedProgramValue::{old_form, into_native_compat}` | Surface normalization reads a whole word for unhandled machine operations. Finite membership uses `element.old_form()` after its retained machine, floating and wide-integer cases decline. The recorded-result index requests a whole word for raw Boolean matches and algebraic results. The unresolved-read and model-field diagnostics share the `diagnostic_bool_word` fallback. |
 | `StoredAlgebraicTerm::old_form`, `ProgramValueBindings::{get, iter}` | Generic predicate unfolding reads the algebraic type from a native argument. Generic theorem argument inference and pure-function unfolding read the full program bindings to infer their types and pointer classes. |
-| `StoredConditionTerm::{written_comparison_operands, written_machine_predicate_operands}` | The written comparison exposes both old operands. Compound guard certification now compares the retained ordered pair. Surface’s `normalize_condition_without_assumptions` still asks for written machine predicate operands. |
-| `SignedArithmeticNode::{IntervalFromAffine, IntervalFromAffineDirect, IntervalAtom, DefinedPremise}` | Surface interval planning asks `directed_word_comparison` for written predicate operands. The compound premise and goal scaling test reaches the unsigned probe on a signed predicate before admission. Admitted certificates still carry explicit word terms. Their planner and checker need a shared operand field for bounds, source selection, and definedness, with the same directed order and proof work limit. |
+| `StoredConditionTerm::{written_comparison_operands, written_machine_predicate_operands}` | The written comparison exposes both old operands. Compound guard certification and Surface normalization read the retained ordered pair. The signed interval planner and proof equality rewrite still request written predicate operands. |
+| `SignedArithmeticNode::{IntervalFromAffine, IntervalFromAffineDirect, IntervalAtom, DefinedPremise}` | Surface interval planning rejects mismatched signedness before requesting written operands. Admitted certificates still carry explicit word terms. Their planner and checker need a shared operand field for bounds, source selection, and definedness, with the same directed order and proof work limit. |
 | `KernelTermExport::argument` | `retained_syntax::Comparison::width_call_argument` reads retained match slots through the program-integer comparison. Remaining mixed sorts can be exported after that comparison. For example, a floating read paired with a mathematical Integer reaches the export before the Integer slot is refused. |
 | `logical_pointer_read_term`, `ProgramPoint::for_legacy_read` | Surface proof traces and pointer diagnostic renderers use a written scalar to name a pointer's defining read. `proof_trace::pointer_definition` also has a legacy-selection fallback. The retained interface must keep the selected point and cell even when another point shares the memory. |
 | `StoredMachineTerm::hash → old_form` | Exact loadability matching inserts a `MemoryLoadable` proposition into `eval::ComparisonMemo`. Hashing an Int32 read multiplied by four still exports the descriptor. Written and retained widths need identical hashes and bidirectional map lookup while the selected read stays cold. [Storage handoff](https://github.com/clicklang/click/pull/5135#issuecomment-7374986828) |
