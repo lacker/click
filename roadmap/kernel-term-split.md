@@ -1527,6 +1527,20 @@ a wide slice's parameter name also requires its written data and count.
 [specification capture](https://github.com/clicklang/click/pull/4955),
 [read and slice naming](https://github.com/clicklang/click/pull/4984)
 
+A Boolean refusal uses the parameter holding the selected producer. A byte
+can name a logical guard when it holds that guard's UInt8 cast. Two guards
+with equal read keys keep their respective declarations, and naming them
+leaves the native output cold.
+[Boolean diagnostics](https://github.com/clicklang/click/pull/5213)
+
+Comparison certification reads the relation, format and two operands from
+the retained guard. Literals, declared variables and read descriptors keep
+their written identities. Changing the cell, load kind or selected read
+version of the same memory refuses the comparison. The guard and read stay
+cold in both the successful and refused checks. Compound operands still
+reach `StoredConditionTerm::written_comparison_operands`.
+[Comparison certification](https://github.com/clicklang/click/pull/5223)
+
 Source and resource certificates pass retained machine arguments into checked
 replay. Theorem bindings, call maps, witnesses and loop ranges retain their
 selected producers. A refused resource clause can name the operand certification
@@ -1572,10 +1586,31 @@ Surface raising of a stored resource argument reads a captured logical
 Boolean directly. The typed Boolean load round trip preserves the exact
 read spelling and leaves the native argument cache cold.
 
+Surface composite resource substitution passes stored program arguments into
+the body without exporting their values. A Float64 regression checks the
+selected read from two points sharing one memory and keeps both native
+output caches cold. [Surface resource substitution](https://github.com/clicklang/click/pull/5143)
+
 Surface raising uses the declaration chosen for an equal read in its
 branch. Scaled pointer diagnostics retain the written casts in the index and
 the signedness of a wide displacement.
 [Selected indices and declarations](https://github.com/clicklang/click/pull/5077)
+
+A refusal selects relevant facts from the written variable or the named load
+and its decoding. Equal load keys from different declarations retain the
+name selected in each branch during raising and replay. The relevance check
+leaves both native machine leaves cold and excludes reads of a different
+cell, version or kind. [Diagnostic relevance](https://github.com/clicklang/click/pull/5200)
+
+Both proof diagnostic renderers read stored Integer observations through their
+written operands. Count arguments and fold scopes render directly. The
+count-argument regression checks that the native output stays cold.
+[Integer diagnostics](https://github.com/clicklang/click/pull/5182)
+
+Registered Int32 and UInt32 read equations raise from the retained variable
+and read descriptor. The saved-state regression checks the selected point
+and keeps the predicate's native operand cache cold. A read equation with the
+wrong state still refuses. [PR 5178](https://github.com/clicklang/click/pull/5178)
 
 Accepted index arithmetic in `evaluate_spec_pointer_offset_paths_in` still
 passes the index to `eval::pointer_index_term`, which promotes it into a
@@ -1602,33 +1637,52 @@ the retained widths directly.
 The C declaration boundary passes scalar initializers from
 `CGlobal::to_kernel_global_with_value` to `Global::new_with_kernel_name`
 and from `CStaticLocal::to_kernel_static_with_value` to `StaticLocal::new`.
-Both storage constructors require `ProgramValue`. An active preservation
-step also stores native values in `typed_reads::record_at`; ordinary
-indexed and exact specification reads can keep the selected cell directly.
+Both storage constructors require `ProgramValue`. Scoped preservation
+records retained indexed and exact specification reads through
+`typed_reads::record_execution_at`. The older logical read path passes
+its existing native result to `typed_reads::record_at`.
+[Scoped retained observations](https://github.com/clicklang/click/pull/5147)
 
 Surface normalization retains word calls and their ordered arguments.
-Its remaining arithmetic compatibility call is in the child visit in
-`checking::normalization::machine::normalize`, which passes
+It returns the selected signed Int32 variable or typed read for addition
+and subtraction of zero and multiplication by one. Other arithmetic inside
+`checking::normalization::machine::normalize` still passes
 `field.old_form()` to `normalize_bitvector` for the native operator rules.
+[Signed Int32 identities](https://github.com/clicklang/click/pull/5195)
 
-The graph and comparison interfaces still constrain three callers.
 Floating outcomes with different widths are refused before native output.
 Different outcomes at the same floating width in
-`retained_values_equal_for_memory_resolution` reach `bitvector_terms_proven_equal_for_memory_resolution`, whose memo key
-takes two native words. `materialized_load_is_unchanged` reaches
-`checked_atomic_load_equality` with two written read leaves. The checked
-sequence predicates in `sequence_member_comparisons` and
-`finite_sequence_equalities` use `program_value_comparison_proposition`,
-including the canonical 64-bit equality from `distinct_word64_equality`.
-A retained replacement must preserve the same reductions and refusals.
+`retained_values_equal_for_memory_resolution` reach
+`bitvector_terms_proven_equal_for_memory_resolution`, whose memo key takes
+two native words. Outcome certification compares the checked proof's
+memory and the path's memory through `memories_definitionally_equal`.
+That boundary now uses the same-heap and memory-resolution checks. Removing
+the unplaced cell-by-cell fallback also removes its
+`materialized_load_is_unchanged` caller of `checked_atomic_load_equality`.
+[PR 5175](https://github.com/clicklang/click/pull/5175)
 
-The regular raise/lower audit on master `7c6b09027c` also reproduces a
-proof traversal that requires a native condition. Run
-`click audit raise-lower examples/rust-bools/bools.click`.
-`condition_polarity_equivalent` rewrites a stored Integer comparison.
-`TermRewrite::rewrite_bool_cast_operand` then asks
-`StoredConditionTerm::old_form` for a guard with no native representation.
-The audit reports that the verifier thread panicked for this container.
+The checked sequence predicates in `sequence_member_comparisons` and
+`finite_sequence_equalities` pass retained UInt64 operands to the checked
+word comparison. The selected read point, cell, and load kind survive
+equal comparison keys, and the existing null, alignment and literal
+reductions still apply. Other element carriers still use
+`program_value_comparison_proposition`. [PR 5161](https://github.com/clicklang/click/pull/5161)
+
+Specification lowering keeps the signed Int32 comparison when a retained
+variable plus or minus a literal is compared to a written literal bound.
+The targeted audits found zero fact-stability differences in 4,970
+lowerings across `c_static_function.md`,
+`separation_elements_index_word_from_an_integer_fact.md` and
+`solve_reads_bounds_before_function_exit.md`. [PR 5157](https://github.com/clicklang/click/pull/5157)
+
+The Rust Boolean raise/lower audit formerly panicked while rewriting a
+stored comparison. The retained narrow raiser preserves typed Boolean
+cells and the written formats and order of narrow literals. On upstream
+`2d6faa140d`, all 85 entries round-trip and all 96 fact-stability checks
+match in `examples/rust-bools/bools.click`.
+[Proof traversal](https://github.com/clicklang/click/pull/5101),
+[retained Boolean bounds](https://github.com/clicklang/click/pull/5130),
+[narrow literal raising](https://github.com/clicklang/click/pull/5152)
 
 The regular fact-stability audit at master `88b15397d5` checked 1,425,032
 lowerings and reported 110 differences. The recorded differences occur at
@@ -1651,8 +1705,68 @@ bitwise expressions raised to a comparison whose lowering compared their
 Integer observations. The original post-store claim still received its
 expected refusal.
 
-Upstream `ec8d99a92f` reproduced seven differences in 748 lowerings of that
-fixture and the same 12 raise/lower failures in 32 checks.
+The displaced-loadability raiser and typed segment lowerer recovered both
+unraised facts. On upstream `b2dc2b3a75`, the stale-match proof still refused
+the post-overwrite claim. Seven of 819 lowerings differed and ten of 36
+round trips changed the word comparison. The wrong-copied-parent fixture
+had eight differences in 476 lowerings and two tracked refusals.
+[Displaced loadability](https://github.com/clicklang/click/pull/5174),
+[typed segments](https://github.com/clicklang/click/pull/5171)
+
+In both fixtures, the first difference is a masked UInt64 read through a
+pointer-valued call. The two lowerings agree on the read point, version, load
+kind and logical cell. The exact address keeps the payload of the call that
+produced it. `SharedMachineIntegerTerm::observe_shared` asks
+`integer::observation_identity::normalize` for the numeric key. Its written
+`MemoryLoad` arm copies that address, including the distinct call payload.
+The masked `identity(p)` reproducer differs in its single lowering. Dropping
+the mask or using `p` directly gives zero differences in one lowering.
+[Compound observation reproduction][step25-word]
+
+On upstream `9be9a804c0`, after the primitive read-point migration, the
+explicit packed-pointer cast and the saved read after an overwrite each
+verify with zero differences in eight lowerings,
+eight matching round trips and three passing expansion sites. Checked-only
+replay of the expanded handoff passes. Removing the alias or alignment
+premise refuses the pointer equality.
+[Cast handoff][step25-pointer] · [Checked replay](https://github.com/clicklang/click/pull/5189) ·
+[Primitive read points](https://github.com/clicklang/click/pull/5209)
+
+On upstream `9a655ea192`, the selected-mask fixture reproduced 14 of 15
+round trips, up from nine on `b2dc2b3a75`, with zero fact-stability
+differences in 62 lowerings. The raiser reads the bitwise operands at their
+written width and keeps the unsigned address expression. The remaining
+goal comes from `equality_rewrite::rebuild_goal_machine_comparison`.
+Its raw `address(target) | 0u64` lowers to `address(target)` in
+`spec::shared_machine::bitwise::binary`. Negated and mirrored AND, OR and
+XOR comparisons each matched 27 of 27 round trips, had zero differences
+in 20 lowerings and passed all 15 checked expansion sites.
+[Selected-mask rewrite](https://github.com/clicklang/click/pull/5191) ·
+[Packed address comparisons](https://github.com/clicklang/click/pull/5208)
+
+At the same revision the stale-match proof still had seven differences in
+819 lowerings. The wrong-copied-parent proof had eight in 462, with two
+tracked refusals. The indexed `keep_masked_condition.contract` had zero
+differences in 3,511 lowerings and one unexpected tactic budget exhaustion.
+The authority proof at `authority_pool_control_two_members.md:352:6`
+reached the 30-second containment limit in ordinary and shadow verification.
+
+On upstream `59f60a7d55`, after conditional Integer equality began using
+the checked alpha-equivalence comparison, the stale-match fixture had zero
+fact-stability differences in 819 lowerings. The wrong-copied-parent fixture
+had zero in 464 and the same two tracked refusals. Ten of the stale-match
+fixture's 36 round trips still differed. The selected-mask fixture matched
+14 of 15 round trips. The original and saved pointer casts each proved,
+with eight matching lowerings, eight matching round trips and three passing
+expansion sites each.
+[Conditional equality](https://github.com/clicklang/click/pull/5210)
+
+A smaller successful proof still distinguishes reading through
+`identity(Cell::At(p))` from reading through `p`. Its unsigned goal
+`(load<uint64>(identity(Cell::At(p))) & 1u64) <= 1u64` has no alias
+premise. One of its two lowerings and one of its eight round trips differ.
+The direct read proves the same bound with two matching lowerings and
+eight matching round trips.
 
 The Step 25 preparation run pinned upstream
 `2d6faa140deed069adced32eed570ee7184e0023`. From the repository root,
@@ -1714,7 +1828,9 @@ with search enabled. [Audit-mode regression](https://github.com/clicklang/click/
 
 The `selected_both_sides` claim in [the bound-guards fixture][bound-guards]
 checks that a rewritten algebraic equality retains a known-constructor match
-with a total guard when raised and lowered.
+with a total guard when raised and lowered. On upstream `ce429aad8f`,
+`selected_both_sides.ensures_0` matched all 54 fact-stability checks and
+all six round trips. Its single checked expansion site passed.
 
 - Check exact term round trips, successful and refused proofs, checked expansion
   and replay, binder scope, historical read identities and branch isolation.
