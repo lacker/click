@@ -1766,7 +1766,9 @@ An optimized audit on `59f60a7d55` held out
 the 30-second containment limit with and without shadow lowering. The
 remaining 6,542 containers recorded zero differences in 1,345,207
 lowerings, 15,416 tracked refusals and 84 unexpected proof-container
-outcomes. This count covers the lowerings those proofs reached.
+outcomes. The same containers had 10,002 failing round trips in 166,758
+checks. The omitted authority fixture was restored at the same Git blob.
+These counts cover the lowerings and facts those proofs reached.
 
 On upstream `9966978eda`, the handoff and saved-point pointer casts proved
 in both mask orders. Each had zero differences in eight lowerings, eight
