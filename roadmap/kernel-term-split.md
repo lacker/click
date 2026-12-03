@@ -2164,10 +2164,17 @@ arity and ordered slot identity, including an Integer slot and a machine
 match. Reordering the slots or changing the Integer value still refuses.
 [Mixed machine call matching](https://github.com/clicklang/click/pull/5364)
 
+On upstream `cd7565b07a`, fold accumulator scope can inspect a shared
+cast or conditional directly in a machine comparison. It keeps the
+existing scope rule for composite carriers without requesting the
+written operand. The remaining machine operand shapes still use the
+written scan in `proposition_mentions_integer_variable`.
+[Retained fold guard scope](https://github.com/clicklang/click/pull/5365)
+
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `d5212a5270`. Step 23 owns the remaining production callers
+upstream `cd7565b07a`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
