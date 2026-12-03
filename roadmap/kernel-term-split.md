@@ -2353,10 +2353,20 @@ at `p->right == 0`. The revised proof reaches the intended refusal of
 and 144 revised lowerings. The required merge group passed.
 [Changed-link refusal](https://github.com/clicklang/click/pull/5407)
 
+On upstream `33ecf19053`, declarations-only elaboration reads the
+declared type of a returned Rust slice at the selected point. The
+verified change includes the positive read and the false read and
+postcondition controls. The required merge group passed. On the
+pre-change `26fd353805` executable, the revised positive fixture
+verifies all eight proofs with zero fact-stability differences across
+22 checks. One of its 53 facts fails to round-trip. The false
+postcondition reproduces the pre-change debug refinement assertion.
+[Returned-slice point typing](https://github.com/clicklang/click/pull/5410)
+
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `2f558dce39`. Step 23 owns the remaining production callers
+upstream `33ecf19053`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
