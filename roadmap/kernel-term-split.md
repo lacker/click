@@ -1974,10 +1974,20 @@ with search enabled. [Audit-mode regression](https://github.com/clicklang/click/
 [step25-pointer]: https://github.com/clicklang/click/pull/5161#issuecomment-7359863062
 [step25-word]: https://github.com/clicklang/click/pull/5158#issuecomment-7359152332
 
+On upstream `b9d0897597`, comparison of return values for memory
+resolution borrows the retained integer, floating and pointer carriers.
+Float32 and Float64 compare the selected aliased bits. A different float
+format or a non-floating carrier refuses before producing a native value.
+Pointer equality still checks provenance and bounds. The focused preflight
+passed 1,966 cases, including 1,940 scaling checks. Both low-word
+expansion controls also passed. Compound floating operands still supply a written bit
+pattern to the equality graph.
+[Retained return-value resolution](https://github.com/clicklang/click/pull/5299)
+
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `4df8c23afc`. Step 23 owns the remaining production callers
+upstream `b9d0897597`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
@@ -1991,7 +2001,7 @@ at those boundaries. Step 24 owns deletion of the compatibility forms.
 | `KernelTerm::machine_read_leaf` | Registering the end of a symbolic loadability footprint reaches `TermClasses::intern_shared_machine` through `EqualityGraph::footprint_class`. An Int32 read at the entry point multiplied by four reproduces the leaf materialization. Thread I's retained class must agree with the written observation at the requested width and preserve the selected point, cell and kind. [Graph handoff](https://github.com/clicklang/click/pull/4949#issuecomment-7374637325) |
 | `required_constructions::record_required_construction(&Pointer)` | `evaluate_spec_requires_paths_in` exports a constructed slice to key the subslice spelling registry. The Rust renderer queries the same map via `is_required_construction`. A retained key must match the complete written pointer, including the count, and keep the existing constant-work bounds with 0, 64 and 1,024 unrelated subslices. [Registry handoff](https://github.com/clicklang/click/pull/5135#issuecomment-7375731536) |
 | `Address::from_integer_address(OldMachineTerm)` | `eval::memory_loads::complete_loaded_word` and `eval::expression::cast_program_value_to_type_with_integer_origin` supply the whole numeric word. The constructor interns `$integer-address` with a `PureFunctionArgument::Value` slot. A `SharedMachine` descriptor currently supplies no `written_machine_argument(0)` to the checked cast. A retained constructor needs the original scalar slot, UInt64 zero folding and the complete word’s separate pointer metadata. |
-| `KernelTermExport::{machine, condition_machine_operand, float_machine}` | Explicit machine, predicate and floating output feeds the above adapters. A cold-cache and export-count regression must exercise the production caller before removing its exporter. |
+| `KernelTermExport::{machine, condition_machine_operand, float_machine}` | Explicit machine, predicate and floating output feeds the above adapters. For compound floating outcomes, `contract_claims::float_bits_for_resolution` supplies a written operand to the equality graph. A retained graph input needs to compare the original bits at their precision, independent of IEEE value equality. |
 | `SharedMachineIntegerTerm::structural_value`, `AddressOffset::native_scaled_values_for_output` | These return the written word of an address index or all scaled operands of an offset. Test exact read points and user-written casts as well as numeric offset equality. |
 | `Global::initial_value`, `StaticLocal::initial_value`, `SequenceValues::{get, iter}` | Declaration and sequence APIs expose `ProgramValue` to callers. Scalar C initializers have used stored values since `d533bdffa9`. Array and aggregate initializer elements and selected finite sequence fallback slots still expose program values. |
 | `Address::element_index_from_base_with_width` | Surface named-range raising uses the written displacement to select a nonzero constant start and constructs the end with `OldMachineTerm::add`. A closed compound index can still carry its written expression. Preserve both ends when relowering, including the exclusive end and byte scale. |
