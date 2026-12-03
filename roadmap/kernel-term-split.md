@@ -2001,10 +2001,17 @@ checks that both the selected machine result and native call cache stay
 cold. This leaves the compound certificate comparator as a separate caller.
 [Retained mixed-call match raising](https://github.com/clicklang/click/pull/5307)
 
+On upstream `25f6ad2add`, the same Surface reader also raises mixed
+calls whose result width is unknown. It borrows the selected argument
+slot, keeps the Integer and 128-bit match arguments in order, and delays
+native output until explicitly requested. The array-slot regression
+checks the original read point and cell in both insertion orders.
+[Unsized mixed-call raising](https://github.com/clicklang/click/pull/5309)
+
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `5bb3dcedd9`. Step 23 owns the remaining production callers
+upstream `25f6ad2add`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
