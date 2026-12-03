@@ -2192,10 +2192,18 @@ mode, and complete-word mode keeps the pointer-integer representation.
 The verified queue passed on this revision.
 [Retained typed scalar load results](https://github.com/clicklang/click/pull/5369)
 
+On upstream `ae56eac1e7`, closed named-range raising selects its start
+using the numeric displacement and raises the original arithmetic at both
+endpoints. Relowering keeps the scaled address and exclusive end. The
+shifted-view proof matched 171 fact-stability checks and five checked
+expansions. Its baseline three Integer-observation round-trip differences
+and extra-byte refusal are unchanged. The required merge group passed.
+[Retained closed-range displacement raising](https://github.com/clicklang/click/pull/5370)
+
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `c268530c4d`. Step 23 owns the remaining production callers
+upstream `ae56eac1e7`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
@@ -2223,7 +2231,7 @@ at those boundaries. Step 24 owns deletion of the compatibility forms.
 | `KernelTermExport::{machine, condition_machine_operand, float_machine}` | Explicit machine, predicate and floating output feeds the above adapters. For compound floating outcomes, `contract_claims::float_bits_for_resolution` supplies a written operand to `bitvector_terms_proven_equal_for_memory_resolution`. That graph query builds its memo key through `NumericWordKey::written`. A retained graph input and memo key need to compare the original bits at their precision, including for distinct Float32 and Float64 negations in `program_function_outcomes_program_state_definitionally_equal`. An IEEE value comparison has different rules for zeros and NaNs. |
 | `SharedMachineIntegerTerm::structural_value`, `AddressOffset::native_scaled_values_for_output` | These return the written word of an address index or all scaled operands of an offset. Test exact read points and user-written casts as well as numeric offset equality. |
 | `Global::initial_value`, `StaticLocal::initial_value`, `SequenceValues::{get, iter}` | Declaration and sequence APIs expose `ProgramValue` to callers. Scalar C initializers have used stored values since `d533bdffa9`. Array and aggregate initializer elements and selected finite sequence fallback slots still expose program values. |
-| `Address::element_index_from_base_with_width` | Surface named-range raising uses the written displacement to select a nonzero constant start and constructs the end with `OldMachineTerm::add`. A closed compound index can still carry its written expression. Preserve both ends when relowering, including the exclusive end and byte scale. |
+| `Address::element_index_from_base_with_width` | Closed named-range raising now reads the retained displacement. Surface still requests a written index in `with_diagnostic_pointer_index` when cancelling a base’s summands and in history separation when reading a saved footprint. Keep operand order, the signed byte scale, and the selected read point when moving those callers. |
 | `StoredConditionTerm::from_written_machine_comparison` | This public input constructor accepts two explicitly written words. Audit external integration callers separately from callers that already hold a selected producer. |
 | `MemoryRange::new` | `locked_cpp_artifact_lowers_directly_and_executes_reference_semantics` uses this public Int32 constructor for `[0, 1)` when providing the caller's owned region. `MemoryRange::from_retained_address_bounds` is crate-private. A replacement must accept typed bounds while preserving the caller's element width and range authority. |
 
