@@ -2497,10 +2497,16 @@ and passed all 23 checked expansions. The prior round-trip outcomes were
 reproduced. Ordinary CI and the required merge group passed.
 [Retained Surface proof type inference](https://github.com/clicklang/click/pull/5470)
 
+On upstream `d266f83b53`, read access-width selection uses the named
+read, address and load kind. Memory resolution uses the two selected
+read widths for pairwise transport. The separate address-keyed table
+and its write helper were removed. The required merge group passed.
+[Selected read access widths](https://github.com/clicklang/click/pull/5463)
+
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `e3097371ce`. Step 23 owns the remaining production callers
+upstream `d266f83b53`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
