@@ -1572,6 +1572,14 @@ cell descriptor. Floating certificate comparisons retain the read's point,
 address and load kind and distinguish literal carriers with equal bits.
 [Specification cells](https://github.com/clicklang/click/pull/5041)
 
+An expanded fold premise can carry a symbolic member offset such as
+`offsetof(Node<T>, next)`. The parser resolves the written record and field
+through their declared layout and reconstructs the retained UInt64 query.
+Both generic C++ expansion fixtures replay with proof search disabled on
+upstream `b0e60b82eb`. Their selected claims have 2,191 stable lowerings and
+the same 194 raise/lower rows as the exact release parent.
+[Symbolic member offsets in expanded proofs](https://github.com/clicklang/click/pull/5682)
+
 Read-over-write replay keeps the captured outcome and diagnostic cell.
 Surface raising carries the stored integer and floating literal, and a
 sequence literal raises and renders each captured slot in order. Array
@@ -2998,7 +3006,7 @@ the read leaf itself to stay cold still needs a retained view.
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `64177d0dbb`. Step 23 owns the remaining production callers
+upstream `b0e60b82eb`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 Run each focused audit or expansion with the binary built from the
