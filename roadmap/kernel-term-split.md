@@ -2545,10 +2545,17 @@ keep the literal and match through admission and lookup. The required
 merge group passed.
 [Retained typed heap extents](https://github.com/clicklang/click/pull/5492)
 
+On upstream `055271a04a`, variable collection, substitution and
+alpha keys treat a point-named read as an address and a point.
+Freshness still uses the recorded ceiling of its state. The required
+merge group passed. Non-machine stored inputs in the bound-identity
+collector still request the written program value.
+[Point-named reads in term walkers](https://github.com/clicklang/click/pull/5489)
+
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `d5f48473ee`. Step 23 owns the remaining production callers
+upstream `055271a04a`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
