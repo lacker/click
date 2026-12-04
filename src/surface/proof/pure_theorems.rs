@@ -496,14 +496,21 @@ pub(super) fn pure_induction_hypothesis(
     spec_definitions: SpecDefinitions<'_>,
 ) -> Result<Proposition, ClickError> {
     use crate::kernel::{KernelTerm, KernelType};
-    let (format, word) = match context.values.get(&setup.parameter) {
-        Some(ProgramValue::Int32(word)) => (MachineIntegerType::Int32, word),
-        Some(ProgramValue::UInt64(word)) => (MachineIntegerType::UInt64, word),
-        _ => return Err(ClickError::new("invalid scalar induction parameter")),
+    let invalid_measure = || ClickError::new("invalid scalar induction parameter");
+    let measure = context
+        .values
+        .get_retained(&setup.parameter)
+        .ok_or_else(invalid_measure)?;
+    let format = match measure.program_type() {
+        ProgramType::Int32 => MachineIntegerType::Int32,
+        ProgramType::UInt64 => MachineIntegerType::UInt64,
+        _ => return Err(invalid_measure()),
     };
-    let Some(current_variable) = MachineOperandView::from(word).variable() else {
-        return Err(ClickError::new("invalid scalar induction parameter"));
-    };
+    let current = measure.producer_root().ok_or_else(invalid_measure)?;
+    let current_variable = MachineOperandView::Shared(&current)
+        .variable()
+        .copied()
+        .ok_or_else(invalid_measure)?;
     let unsigned = format == MachineIntegerType::UInt64;
     // Lower the hypothesis in its own requirement scope. These premises
     // are retained below as implications, so definedness is never granted
@@ -535,14 +542,13 @@ pub(super) fn pure_induction_hypothesis(
     propositions.push(opaque_goal.clone());
     // The decrease guard names the measure beside the binder, so the binder
     // avoids it even when neither the goal nor a requirement mentions it.
-    let variable = fresh_int32_variable_for_propositions(&propositions, &[*current_variable]);
+    let variable = fresh_int32_variable_for_propositions(&propositions, &[current_variable]);
     let ty = KernelType::Program(format.program_type());
-    let value = KernelTerm::variable(ty.clone(), variable);
-    let current = KernelTerm::variable(ty, *current_variable);
+    let value = KernelTerm::variable(ty, variable);
     let substitute = |proposition: &Proposition| {
         substitute_int32_variable_in_proposition(
             proposition,
-            *current_variable,
+            current_variable,
             OldMachineTerm::var(variable),
         )
     };

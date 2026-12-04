@@ -1556,14 +1556,18 @@ impl<'a> Proof<'a> {
         })?;
         if !matches!(
             (
-                context.theorem_context.values.get(&setup.parameter),
+                context
+                    .theorem_context
+                    .values
+                    .get_retained(&setup.parameter)
+                    .map(|measure| measure.program_type()),
                 value.written_machine()
             ),
             (
-                Some(ProgramValue::Int32(_)),
+                Some(ProgramType::Int32),
                 Some((MachineIntegerType::Int32, _))
             ) | (
-                Some(ProgramValue::UInt64(_)),
+                Some(ProgramType::UInt64),
                 Some((MachineIntegerType::UInt64, _))
             )
         ) {
