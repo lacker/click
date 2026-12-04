@@ -2471,10 +2471,15 @@ memory-name fallback and its load projection helper are deleted.
 The required merge group passed.
 [Point-read raising and refusal explanations](https://github.com/clicklang/click/pull/5427)
 
+On upstream `756543bf66`, a resource argument read through a model
+pointer uses the point shared by both live branches at their join.
+The restored interface resource regression and the required merge group passed.
+[Model-pointer resource argument](https://github.com/clicklang/click/pull/5439)
+
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `d560645173`. Step 23 owns the remaining production callers
+upstream `756543bf66`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
