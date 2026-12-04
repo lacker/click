@@ -2441,10 +2441,24 @@ with the read accessors and version selection preserved. The required
 merge group passed.
 [Session ownership of program-point nodes](https://github.com/clicklang/click/pull/5424)
 
+On upstream `13d945aadc`, Step 20 retains the exact application when
+widening a descriptor-only machine call. The selected UInt16 argument
+keeps its point and cell, and integer checking uses the application's
+semantic identity. The required merge group passed.
+[Descriptor-only call widening](https://github.com/clicklang/click/pull/5428)
+
+On upstream `e710438d08`, both diagnostic printers traverse retained
+pointer offsets. They preserve the selected declaration, read point,
+and written index width without requesting the whole offset. The
+published head passed all 1,941 focused cases, including 1,933 active
+scaling tests, and both low-word replay checks. The ordinary workflow
+and the required merge group passed.
+[Retained offset diagnostics](https://github.com/clicklang/click/pull/5429)
+
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `5d59fbc1b8`. Step 23 owns the remaining production callers
+upstream `e710438d08`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
@@ -2473,7 +2487,7 @@ at those boundaries. Step 24 owns deletion of the compatibility forms.
 | `SharedMachineIntegerTerm::structural_value` | `memory_access_element_bound` requests a written scaled index while describing the failed prerequisite for `values[x - 1u32]`. The retained operand must preserve the selected read and strip only the legacy UInt32-to-UInt64 offset widening for display. Surface segment checking and field-range diagnostics have separate offset consumers. [Unsigned-wrap refusal](../mdtests/an_unsigned_index_that_wraps_below_zero_is_refused.md) |
 | `AddressOffset::native_scaled_values_for_output` | The canonicalization, memory-reasoning and term-rewrite tests still inspect all scaled operands as written words. Their observations include operand spelling and numeric offset equality. |
 | `Global::initial_value`, `StaticLocal::initial_value`, `SequenceValues::{get, iter}` | Declaration and sequence APIs expose `ProgramValue` to callers. Scalar C initializers have used stored values since `d533bdffa9`. Array and aggregate initializer elements and selected finite sequence fallback slots still expose program values. |
-| `Address::element_index_from_base_with_width` | Closed named-range raising now reads the retained displacement. Surface still requests a written index in `with_diagnostic_pointer_index` when cancelling a base’s summands and in history separation when reading a saved footprint. Keep operand order, the signed byte scale, and the selected read point when moving those callers. |
+| `Address::element_index_from_base_with_width` | Closed named-range raising now reads the retained displacement. Surface still requests a written index in `with_diagnostic_pointer_index` when cancelling a base’s summands. History separation also requests it in `try_distinct_indexed_store_separation` and `try_loaded_array_frame`. Two pruned-store proofs and the one- and four-cell framed-field controls reach those callers on pinned `26fd353805`. Keep operand order, the signed byte scale, the selected read point and the missing-distinctness refusal. |
 | `StoredConditionTerm::from_written_machine_comparison` | This public input constructor accepts two explicitly written words. Audit external integration callers separately from callers that already hold a selected producer. |
 | `MemoryRange::new` | This public compatibility constructor accepts explicitly written Int32 bounds for a four-byte stride. The C++ reference fixture now passes two `StoredMachineTerm` bounds through `MemoryRange::from_int32_bounds`. |
 
