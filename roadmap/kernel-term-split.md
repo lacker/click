@@ -3025,6 +3025,16 @@ and point. The explicit integer-cast path still takes the complete word's
 read origin when the numeric read has a distinct point.
 [Pointer reads over cached prefixes](https://github.com/clicklang/click/pull/5721)
 
+The two additional C++ census cases pass on verified upstream
+`16f1c1b8e8`. The selected `Stack<T>::pop` proofs in
+`cpp_class_object_state_named_in_a_proof.md:122:13` and
+`cpp_generic_resource_checked_once.md:181:13` pass five and eleven checked
+expansion sites respectively. Both generated proofs pass locked checked-only
+verification with the template member offsets. Fact stability checks 449
+and 1,095 items with zero differences. The separate raise/lower reports
+record seven findings in each fixture.
+[Additional C++ census cases](https://github.com/clicklang/click/pull/5660#issuecomment-7417715586)
+
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
@@ -3039,6 +3049,7 @@ checkout. For Markdown fixtures, the position is in the Markdown file.
 | Compatibility entry point | Production caller or observable contract |
 | --- | --- |
 | `ExecutionValue::{native, into_native}`, `ExpressionPath<ExecutionValue>::into_native`, `StoredExecutionValue::into_native` | An explicit program-value result can reconstruct the whole selected word. Specification pointer-index lowering now borrows the selected operand. The shared evaluator result boundary belongs to Step 20. |
+| `evaluate_program_enum_field_paths → KernelTerm::program_value_native_compat` | The constructor projection groups `NativeDescriptor`, `ObservedArgument` and `ImportedScalar` under `requires_native_argument_input`. A program-valued native descriptor borrows its existing input envelope. An observed argument and a call-backed imported scalar request the selected call slot through `KernelCallArgument::value`. Exact and observed owned scalars read their written input at the original carrier. The replacement needs retained ordered slots and the same carrier and observation policy in the shared evaluator, including the existing explicit native mode. The unknown-variant witness check is a separate branch. [Step 24 projection handoff](https://github.com/clicklang/click/pull/5719) |
 | `StoredMachineTerm::{old_form, map_native}`, `StoredProgramValue::old_form`, `RetainedProgramValue::{old_form, into_native_compat}` | Surface normalization reads a whole word for unhandled machine operations. Finite membership uses `element.old_form()` for cases left after the retained machine, floating, wide-integer, algebraic and compatible non-null wide-pointer cases. Recorded Boolean matches and algebraic call results use retained keys. `RecordedStates::read_scalar_key` still requests `RetainedProgramValue::value()` for a compact numeric read before deriving the key, which can fill its written output. A retained lookup must keep the same load kind, selected version and spelling. `same_recorded_machine_value` separately probes both floating views before classifying the operands, filling compact integer read outputs even when it can compare the two retained producers. Its carrier dispatch must preserve distinct selected points, Float32 and Float64 read identity, and the existing result for mixed carriers. `RecordedStates::call_scalar_key` also asks for a compact complete pointer-sized integer before keying its numeric word. The numeric key must agree with the old output while complete-value transport keeps the pointer record. |
 | `ProgramValueBindings::get` | Scalar induction still asks for the full program binding to read the measure type and variable in `pure_induction_hypothesis`. The checked step also reads the signed measure when inspecting its nonnegative premise. `pure_theorem_array_refs` now borrows the selected pointer address from its retained binding. [Theorem and hosted entry addresses](https://github.com/clicklang/click/pull/5660) |
 | `integer_range_fold_body_obligation → proposition_mentions_integer_variable` | The accumulator-scope traversal still requests written output for stored program-value terms, sequence members and memory-load results. `fold_obligation_binds_an_integer_carried_only_by_a_slice_count` passes the count and literal controls and reaches `StoredProgramValue::old_form` three times from the scope query on tested revision `b2e89d8fa3`. The retained traversal must follow exact selected read dependencies and slice counts, distinguish a mathematical Integer accumulator from a machine item with the same identity, and keep the conservative quantifier for opaque payloads. |
