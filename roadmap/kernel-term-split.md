@@ -2633,10 +2633,17 @@ the original argument order and variable identity and keeps machine and
 call output cold. The required merge group passed.
 [Selected boxed word producers](https://github.com/clicklang/click/pull/5511)
 
+On upstream `80ad4f603a`, checked cached pointer loads carry the exact
+read identity into their certified equality. The merged regression
+distinguishes the original and replacement memory-only read points and
+checks alias, frame, and stale-value behavior. The required merge group
+passed.
+[Checked identity for cached pointer reads](https://github.com/clicklang/click/pull/5512)
+
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `103f060a18`. Step 23 owns the remaining production callers
+upstream `80ad4f603a`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
