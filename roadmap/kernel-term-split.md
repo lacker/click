@@ -2697,6 +2697,24 @@ the access width and exact read point, including a target cell with an
 earlier version. The required merge group passed.
 [Retained read substitution](https://github.com/clicklang/click/pull/5524)
 
+On upstream `3fbeaa35a3`, a 64-bit equality selects the declared type
+of a read before spelling its operands. Checked replay can use the
+declared unsigned place in an unsigned equality. The signed equality
+control preserves its existing spelling. The required merge group passed.
+[Declared unsigned read spelling](https://github.com/clicklang/click/pull/5483)
+
+On upstream `f37891be27`, guarded conjunctions carry their capped
+conjunct count on the lowering path. The merged controls retain the
+64-conjunct refusal and avoid walking the preceding guard when adding
+the next conjunct. The required merge group passed.
+[Guarded conjunction work](https://github.com/clicklang/click/pull/5532)
+
+On upstream `9b5f2d3078`, checked theorem application records what
+bare replay would require as it consumes the written premises. The
+generated certificate keeps the existing choice of bare application
+or `using`. The required merge group passed.
+[Checked theorem application spelling](https://github.com/clicklang/click/pull/5531)
+
 The terminal spelling control `may_hit_either.contract` passed all six
 checked expansion sites and all 130 fact-stability checks on exact
 upstream `c2f52e146e`. The generated guard compares `&loc[0]` and
@@ -2719,7 +2737,7 @@ after the program-point and memory migration.
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `8923077255`. Step 23 owns the remaining production callers
+upstream `9b5f2d3078`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
