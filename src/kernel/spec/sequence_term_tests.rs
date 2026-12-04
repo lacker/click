@@ -418,6 +418,59 @@ fn mixed_sequence_slots_keep_the_written_read_and_equality_reductions() {
 }
 
 #[test]
+fn compact_sequence_reads_keep_their_selected_points_and_written_outputs_cold() {
+    let _session = VerificationSession::enter();
+    let cell = SymbolicMemory::global_pointer("compact-sequence-read");
+    let before = ExecutionState::new();
+    let after = before.clone().with_memory(before.memory().clone().store(
+        cell.clone(),
+        ProgramValue::UInt16(OldMachineTerm::narrow_constant(
+            MachineIntegerType::UInt16,
+            1,
+        )),
+    ));
+    let reads = [&before, &after].map(|state| {
+        ProgramValue::UInt16(OldMachineTerm::read_named(
+            state.program_point().for_exact_read(),
+            cell.clone(),
+            LoadKind::UInt16,
+        ))
+    });
+    assert_ne!(reads[0], reads[1]);
+    let sequences = reads.each_ref().map(|read| SequenceTerm {
+        element_type: Some(ProgramType::UInt16),
+        node: std::sync::Arc::new(SequenceTermNode::Literal(SequenceValues::from_values([
+            ExecutionValue::Native(read.clone()),
+        ]))),
+    });
+    for i in 0..sequences.len() {
+        let j = 1 - i;
+        let member = StoredProgramValue::from(reads[i].clone());
+        assert!(member.retained().root().is_none());
+        let expected =
+            program_value_comparison_proposition(&reads[i], ComparisonOperator::Equal, &reads[j])
+                .unwrap();
+        assert_eq!(
+            sequence_membership_disjunction(&member, &sequences[j]),
+            expected
+        );
+        assert_eq!(
+            finite_sequence_equalities(&sequences[i], &sequences[j]),
+            Some(vec![expected])
+        );
+        assert!(!member.retained().has_written_machine_output());
+    }
+    for sequence in &sequences {
+        let SequenceTermNode::Literal(values) = sequence.node.as_ref() else {
+            unreachable!();
+        };
+        let value = values.retained_element(0).unwrap();
+        assert!(value.root().is_none());
+        assert!(!value.has_written_machine_output());
+    }
+}
+
+#[test]
 fn wide_sequence_membership_uses_integer_equality_and_refuses_unadmitted_calls() {
     use crate::kernel::{KernelMemoryRead, KernelTermExport, MachineIntegerType as T};
     let _session = VerificationSession::enter();

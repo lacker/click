@@ -3,7 +3,8 @@ use super::{ResourceDescription, ResourceFieldSchema};
 use crate::kernel::constant_u32;
 use crate::kernel::eval::SpecDivision;
 use crate::kernel::{
-    CompareRelation, MachineOperandView, OverflowOperation, ProgramPoint, StoredPointerOffset,
+    CompareRelation, MachineOperandView, OverflowOperation, ProgramPoint, RetainedProgramValue,
+    StoredPointerOffset,
 };
 use crate::kernel::{OffsetTree, OffsetView};
 
@@ -4990,6 +4991,29 @@ fn sequence_member_pointer(
     Some(pointer.shared())
 }
 
+/// Borrow a compact stored read before requesting its written value.
+fn sequence_compact_read_operand(
+    value: &RetainedProgramValue,
+) -> Option<(MachineIntegerType, MachineOperandView<'_>)> {
+    if value.root().is_some() {
+        return None;
+    }
+    let format = MachineIntegerType::from_program_type(value.program_type())?;
+    let operand = MachineOperandView::Shared(value.written_operand_root()?);
+    operand.read_kind()?;
+    Some((format, operand))
+}
+
+fn sequence_slot_machine_operand(
+    values: &SequenceValues,
+    index: usize,
+) -> Option<(MachineIntegerType, MachineOperandView<'_>)> {
+    values
+        .retained_element(index)
+        .and_then(sequence_compact_read_operand)
+        .or_else(|| values.machine_operand(index))
+}
+
 fn sequence_member_comparisons<'a>(
     element: &'a StoredProgramValue,
     sequence: &'a SequenceTerm,
@@ -4997,8 +5021,9 @@ fn sequence_member_comparisons<'a>(
     let mut members = sequence_elements(sequence);
     std::iter::from_fn(move || members.next_slot()).filter_map(move |(values, index)| {
         if let (Some(left), Some(right)) = (
-            element.value().written_machine(),
-            values.machine_operand(index),
+            sequence_compact_read_operand(element.retained())
+                .or_else(|| element.value().written_machine()),
+            sequence_slot_machine_operand(values, index),
         ) && left.0 == right.0
         {
             return sequence_machine_equality(Some(left), Some(right));
@@ -5341,11 +5366,11 @@ fn integer_sequence_slot_equality(
 ) -> Option<Proposition> {
     // The refinement rule admits a plain integer in its left slot. Once
     // admitted, program comparison projects the numeric value on the right.
-    let left = left.machine_operand(left_index)?;
+    let left = sequence_slot_machine_operand(left, left_index)?;
     if left.0.format().bits() > 64 {
         return None;
     }
-    if let Some(right) = right.machine_operand(right_index) {
+    if let Some(right) = sequence_slot_machine_operand(right, right_index) {
         return sequence_machine_equality(Some(left), Some(right));
     }
     let numeric = right.pointer_integer_numeric(right_index)?;
