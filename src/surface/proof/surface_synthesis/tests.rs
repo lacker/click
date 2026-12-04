@@ -12835,6 +12835,86 @@ fn a_pointer_into_a_slice_parameter_steps_by_its_element() {
 }
 
 #[test]
+fn memory_resource_raises_both_selected_bounds_without_export() {
+    use crate::kernel::{KernelTermExport, StoredMachineTerm};
+
+    let _session = crate::kernel::VerificationSession::enter();
+    let cell = Address::symbolic(Variable(1_083_335));
+    let data = Address::symbolic(Variable(1_083_336));
+    for (format, pointer_type) in [
+        (MachineIntegerType::Int32, ProgramType::Int32Pointer),
+        (MachineIntegerType::UInt64, ProgramType::UInt64Pointer),
+    ] {
+        let entry = ExecutionState::new()
+            .with_local(
+                "limit",
+                ProgramValue::typed_pointer(cell.clone(), pointer_type),
+            )
+            .with_local(
+                "data",
+                ProgramValue::typed_pointer(data.clone(), ProgramType::UInt8Pointer),
+            )
+            .begin_function_entry_memory();
+        let before = local_read_test_store(&entry, &cell, format.program_type(), 2);
+        let current = local_read_test_store(&before, &cell, format.program_type(), 7);
+        let selector = ProgramPointSelector::Mark("before_store".into());
+        let mut points = RecordedStates::new();
+        points.insert(selector.clone(), before.clone());
+        let _points = SynthesisRecordedPointsScope::enter(&points);
+        let start = StoredMachineTerm::read_at(&before, &cell, format);
+        let end = StoredMachineTerm::read_at(&current, &cell, format);
+        let range = MemoryRange::from_retained_address_bounds(
+            data.clone(),
+            start.clone().into_value(),
+            end.clone().into_value(),
+            1,
+        )
+        .expect("selected bounds form a byte range");
+        let exports = KernelTermExport::machine_export_count();
+        let Some(ResourceSubject::SavedMemory {
+            start: written_start,
+            end: Some(written_end),
+            ..
+        }) = synthesize_surface_resource_subject(
+            &Resource::Memory(range),
+            ParameterBinding::default(),
+            &current,
+            &BTreeMap::new(),
+        )
+        else {
+            panic!("the range should name the saved start and current end");
+        };
+        assert!(matches!(
+            &written_start,
+            SyntaxTerm::At { selector: actual, .. } if actual == &selector
+        ));
+        assert!(!matches!(&written_end, SyntaxTerm::At { .. }));
+        for (read, written) in [(&start, &written_start), (&end, &written_end)] {
+            let root = read.root().expect("retained bound");
+            let (point, address, kind) = root.written_read_descriptor().unwrap();
+            assert_eq!(
+                kind,
+                crate::kernel::LoadKind::of_type(format.program_type()).unwrap()
+            );
+            assert_eq!(
+                Some(written.clone()),
+                synthesize_point_read(
+                    point,
+                    &address,
+                    format.program_type(),
+                    ParameterBinding::default(),
+                    &current,
+                    &BTreeMap::new(),
+                ),
+            );
+            assert!(!root.has_cached_machine_leaf());
+            assert!(!root.has_cached_native_argument());
+        }
+        assert_eq!(KernelTermExport::machine_export_count(), exports);
+    }
+}
+
+#[test]
 fn declared_resource_raises_retained_machine_arguments() {
     use crate::kernel::{
         ExecutionValue, KernelTerm, KernelTermExport, KernelType, ResourceArguments,

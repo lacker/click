@@ -6578,15 +6578,17 @@ pub(super) fn synthesize_surface_resource_subject(
         }
         cast
     };
+    let wide = range.kind() == crate::kernel::RangeIndexKind::UInt64;
+    let (range_start, range_end) = range.retained_bounds();
+    let (range_start, range_end) = (range_start.operand_view(), range_end.operand_view());
     // One element whose index only a recorded point names is written
     // `p[at(L, i)]`, which the parser reads as a saved-memory subject over
     // the parameter at its own element width.
     if let SyntaxTerm::Add(element_base, index) = &surface_base
         && contract_expression_to_program_expression(index).is_none()
-        && range.wide_bounds().is_none()
-        && let (start, end) = range.bound_terms()
-        && start.as_const() == Some(0)
-        && end.as_const() == Some(1)
+        && !wide
+        && range_start.word32_constant() == Some(0)
+        && range_end.word32_constant() == Some(1)
         && parameter_binding
             .parameters
             .iter()
@@ -6621,10 +6623,9 @@ pub(super) fn synthesize_surface_resource_subject(
             // through that byte view; otherwise the base already carries the
             // range's carrier and is cast only to the element type. The whole object of an abstract type, `[p, p + sizeof(T))`,
             // is spelled over its own pointer, which lowers back to that object.
-            let abstract_object = range.wide_bounds().is_some_and(|(start, end)| {
-                start.uint64_as_const() == Some(0)
-                    && crate::kernel::TypeParameterName::of_size_term(end).is_some()
-            });
+            let abstract_object = wide
+                && range_start.uint64_constant() == Some(0)
+                && crate::kernel::TypeParameterName::of_size_operand(range_end).is_some();
             let element_pointer = match range.element_width() {
                 _ if abstract_object => None,
                 1 => Some(ProgramType::UInt8Pointer),
@@ -6660,24 +6661,22 @@ pub(super) fn synthesize_surface_resource_subject(
         };
     // A wide range reads its bounds as uint64. A point-named word read
     // carries the bits, so the range supplies the interpretation.
-    let wide = range.wide_bounds().is_some();
-    let raise_bound = |bound: &OldMachineTerm| {
+    let raise_bound = |bound: MachineOperandView<'_>| {
         if wide
-            && let OldMachineTerm::MemoryLoad(point, cell, crate::kernel::LoadKind::Bits64) = bound
+            && let Some((point, cell, crate::kernel::LoadKind::Bits64)) = bound.written_read_point()
             && point.read_version_id().is_some()
         {
             return synthesize_typed_word_read(
                 point,
-                cell,
+                &cell,
                 ProgramType::UInt64,
                 parameter_binding,
                 state,
                 bound_variables,
             );
         }
-        synthesize_surface_bitvector(bound, parameter_binding, state, bound_variables)
+        raise_written_word(bound, parameter_binding, state, bound_variables)
     };
-    let (range_start, range_end) = range.bound_terms();
     let Some(surface_start) = raise_bound(range_start) else {
         unspelled("start bound");
         return None;
