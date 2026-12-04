@@ -600,6 +600,57 @@ mod tests {
     }
 
     #[test]
+    fn normalizing_a_negated_float_read_through_a_low_word_keeps_the_conversion_cold() {
+        use crate::kernel::{
+            ExecutionState, KernelFloatType, KernelTermExport, MachineCastSpelling,
+        };
+        use MachineIntegerType as T;
+
+        let _session = crate::kernel::VerificationSession::enter();
+        let state = ExecutionState::new().begin_function_entry_memory();
+        let cell = Address::symbolic(Variable(985_687));
+        let name = StoredMachineTerm::read_at(&state, &cell, T::Int32);
+        let (point, _, _) = name.root().unwrap().borrowed_read_descriptor().unwrap();
+        for format in [KernelFloatType::Float32, KernelFloatType::Float64] {
+            let read = KernelTerm::float_read(format, point.clone(), cell.shared().clone());
+            let negated = KernelTerm::float_negate(format, read.clone()).unwrap();
+            let converted = KernelTerm::numeric_float_convert(
+                ProgramType::UInt64,
+                format.program_type(),
+                negated,
+            )
+            .unwrap();
+            let root = KernelTerm::machine_cast_shared(
+                MachineCastSpelling::UInt32From64,
+                T::UInt64,
+                T::UInt32,
+                converted,
+            );
+            let stored = StoredMachineTerm::from_root(root).unwrap();
+            let machine_exports = KernelTermExport::machine_export_count();
+            let float_exports = KernelTermExport::float_export_count();
+            let normalized = normalize_stored_bitvector(&stored);
+            assert_eq!(KernelTermExport::machine_export_count(), machine_exports);
+            assert_eq!(KernelTermExport::float_export_count(), float_exports);
+            let KernelTermNode::MachineCast { operand, .. } = normalized.root().unwrap().node()
+            else {
+                panic!("retained low-word cast");
+            };
+            let KernelTermNode::FloatConvert { operand, .. } = operand.node() else {
+                panic!("normalized floating conversion");
+            };
+            let KernelTermNode::FloatNegate { operand } = operand.node() else {
+                panic!("negated selected floating read");
+            };
+            assert_eq!(operand, &read);
+            assert_eq!(
+                normalized.old_form(),
+                &normalize_bitvector(stored.old_form())
+            );
+        }
+    }
+
+    #[test]
     fn normalizing_numeric_conversions_keeps_the_selected_float_read() {
         use crate::kernel::{ExecutionState, KernelFloatType, KernelTermExport, LoadKind};
 

@@ -14,9 +14,13 @@ pub(super) fn opaque_word(root: &KernelTerm) -> bool {
     use KernelTermNode as N;
     matches!(root.ty(), KernelType::Program(ty) if MachineIntegerType::from_program_type(*ty).is_some())
         && match root.node() {
-            // The only operand is an already-selected read. Normalizing
-            // the written spelling would reconstruct that same read.
-            N::FloatConvert { operand, .. } => matches!(operand.node(), N::FloatRead(_)),
+            // A selected floating read has no child for Surface to simplify.
+            // Its written negation also stays in place during normalization.
+            N::FloatConvert { operand, .. } => match operand.node() {
+                N::FloatRead(_) => true,
+                N::FloatNegate { operand } => matches!(operand.node(), N::FloatRead(_)),
+                _ => false,
+            },
             N::Call { .. }
             | N::MemoryLoad { .. }
             | N::IntegerAddress { .. }
