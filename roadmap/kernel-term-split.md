@@ -2652,6 +2652,18 @@ outcomes of an unknown guard and the default chosen by an exact signed
 bound. The required merge group passed.
 [Symbolic algebraic switch choices](https://github.com/clicklang/click/pull/5513)
 
+On upstream `b1cc37c9b0`, recording an observation leaves execution at
+its current program point. The merged controls distinguish observations
+from actual execution steps and preserve the read versions those steps
+select. The required merge group passed.
+[Observation steps and program points](https://github.com/clicklang/click/pull/5515)
+
+On upstream `0579161b74`, a parameter element can raise an index named
+only at a recorded point. The merged controls preserve the selected
+index in the pointer expression and in the parsed memory subject. The
+required merge group passed.
+[Recorded parameter element indices](https://github.com/clicklang/click/pull/5517)
+
 The `mutex_use_mixed` preservation proof depends on the runtime contract
 migration. The proof-only control establishes separation for the 40-byte
 mutex range before `preserve(memory(out[0]), statement(3))`. The modeled
@@ -2666,7 +2678,7 @@ after the program-point and memory migration.
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `c2f52e146e`. Step 23 owns the remaining production callers
+upstream `0579161b74`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
