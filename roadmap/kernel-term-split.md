@@ -2520,10 +2520,16 @@ algebraic match payloads also contribute their local names. The required
 merge group passed.
 [Pure proof binder names](https://github.com/clicklang/click/pull/5480)
 
+On upstream `029c48f736`, execution theorem facts raise the selected
+callback return using the `result` binder. The round-trip regression
+checks that `result == x` lowers back to the same fact after the
+callback step. The required merge group passed.
+[Execution theorem result names](https://github.com/clicklang/click/pull/5484)
+
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `866c147395`. Step 23 owns the remaining production callers
+upstream `029c48f736`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
