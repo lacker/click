@@ -2627,10 +2627,16 @@ reaches the bound. The flat proof verified and passed 28 expansion
 sites on the before-change executable. The required merge group passed.
 [Checked proof branch depth](https://github.com/clicklang/click/pull/5508)
 
+On upstream `103f060a18`, Surface raising reads the selected boxed word
+producer for captured and nested mixed calls. The merged control preserves
+the original argument order and variable identity and keeps machine and
+call output cold. The required merge group passed.
+[Selected boxed word producers](https://github.com/clicklang/click/pull/5511)
+
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `557f74eafd`. Step 23 owns the remaining production callers
+upstream `103f060a18`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
