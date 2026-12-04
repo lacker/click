@@ -2571,10 +2571,17 @@ The merged scaling regression checks that reading one state leaves
 unrelated tables unbuilt. The required merge group passed.
 [Lazy recorded-state naming](https://github.com/clicklang/click/pull/5497)
 
+On upstream `63fdc2ac37`, address terms are interned with their
+memory arena so that concurrent verification sessions use their own
+cached Integer observations. The required merge group passed. The
+before-change executable reproduced one cold expansion claim failure
+in the address-mask fixture with all 62 fact checks stable.
+[Address terms in separate memory arenas](https://github.com/clicklang/click/pull/5498)
+
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `e1565b35c8`. Step 23 owns the remaining production callers
+upstream `63fdc2ac37`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
