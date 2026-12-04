@@ -2761,6 +2761,19 @@ its declared cell. The raiser uses a per-function address index and
 keeps the existing fallback when the address has no matching declaration.
 [Static field read spelling](https://github.com/clicklang/click/pull/5541)
 
+Upstream `4b13128e48` reads a boxed mixed-call slot when collecting
+binders for substitution. The checked mixed and nested controls keep the
+selected argument's written output cold.
+[Retained boxed slot binder lookup](https://github.com/clicklang/click/pull/5543)
+
+Upstream `3d2ba01a22` raises the original term of a machine-integer
+constructor field and the captured application of a narrow library-call
+result. Upstream `77b04f8c6b` checks retained casts in signed arithmetic
+claims and replays selected reads inside machine conditional arms. The
+separate directed rewrite matcher still takes a written source operand.
+[Constructor fields and narrow library results](https://github.com/clicklang/click/pull/5545),
+[Signed arithmetic and conditional read replay](https://github.com/clicklang/click/pull/5544)
+
 The `mutex_use_mixed` preservation proof depends on the runtime contract
 migration. The proof-only control establishes separation for the 40-byte
 mutex range before `preserve(memory(out[0]), statement(3))`. The modeled
@@ -2775,7 +2788,7 @@ after the program-point and memory migration.
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `05d90407c8`. Step 23 owns the remaining production callers
+upstream `77b04f8c6b`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
