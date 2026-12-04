@@ -6724,7 +6724,7 @@ fn synthesize_member_array_range(
     bound_variables: &BTreeMap<Variable, SurfaceBinder>,
 ) -> Option<ResourceSubject> {
     let within = range.member_carrier_within()?;
-    if range.wide_bounds().is_some() {
+    if range.kind() != crate::kernel::RangeIndexKind::Int32 {
         return None;
     }
     let width = range.element_width();
@@ -6784,12 +6784,12 @@ fn synthesize_member_array_range(
             lowered: member.clone(),
             offset_bytes: field.offset(),
         };
-        let (start, end) = range.bound_terms();
+        let (start, end) = range.retained_bounds();
+        let (start, end) = (start.operand_view(), end.operand_view());
         if index == 0 {
             let start_surface =
-                synthesize_surface_bitvector(start, parameter_binding, state, bound_variables)?;
-            let end_surface =
-                synthesize_surface_bitvector(end, parameter_binding, state, bound_variables)?;
+                raise_written_word(start, parameter_binding, state, bound_variables)?;
+            let end_surface = raise_written_word(end, parameter_binding, state, bound_variables)?;
             return Some(ResourceSubject::Memory(ContractSegment {
                 uninitialized: false,
                 state: ContractSegmentState::Current,
@@ -6803,7 +6803,7 @@ fn synthesize_member_array_range(
                 },
             }));
         }
-        if start.as_const() != Some(0) || end.as_const() != Some(1) {
+        if start.word32_constant() != Some(0) || end.word32_constant() != Some(1) {
             return None;
         }
         // One element is its address, `&p->data[j]`, which the parser keeps
