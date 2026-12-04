@@ -2464,10 +2464,17 @@ passed. Before the change, the fresh-cell regression refused
 in 275 checks and one unexpected proof outcome.
 [Read versions across abstract loads and frees](https://github.com/clicklang/click/pull/5430)
 
+On upstream `d560645173`, read raising follows the read's version
+point through its recorded state. A refusal identifies the missing
+point name, missing state or different selected version. The old
+memory-name fallback and its load projection helper are deleted.
+The required merge group passed.
+[Point-read raising and refusal explanations](https://github.com/clicklang/click/pull/5427)
+
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `e98ee9894c`. Step 23 owns the remaining production callers
+upstream `d560645173`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
@@ -2496,7 +2503,7 @@ at those boundaries. Step 24 owns deletion of the compatibility forms.
 | `SharedMachineIntegerTerm::structural_value` | `memory_access_element_bound` requests a written scaled index while describing the failed prerequisite for `values[x - 1u32]`. The retained operand must preserve the selected read and strip only the legacy UInt32-to-UInt64 offset widening for display. Surface segment checking and field-range diagnostics have separate offset consumers. [Unsigned-wrap refusal](../mdtests/an_unsigned_index_that_wraps_below_zero_is_refused.md) |
 | `AddressOffset::native_scaled_values_for_output` | The canonicalization, memory-reasoning and term-rewrite tests still inspect all scaled operands as written words. Their observations include operand spelling and numeric offset equality. |
 | `Global::initial_value`, `StaticLocal::initial_value`, `SequenceValues::{get, iter}` | The scalar getters provide public `ProgramValue` output. Their 18 in-tree call sites on `e98ee9894c` are all in the C tests. Production scalar initialization has used `retained_initializer` since `d533bdffa9`. The C fixtures check the initializer's declared type, representation bits, pointer address and initialization behavior. Array and aggregate initializer elements and selected finite sequence fallback slots still expose program values. |
-| `Address::element_index_from_base_with_width` | Closed named-range raising now reads the retained displacement. Surface still requests a written index in `with_diagnostic_pointer_index` when cancelling a base’s summands. History separation also requests it in `try_distinct_indexed_store_separation` and `try_loaded_array_frame`. Two pruned-store proofs and the one- and four-cell framed-field controls reach those callers on pinned `26fd353805`. Keep operand order, the signed byte scale, the selected read point and the missing-distinctness refusal. `synthesize_surface_pointer_expression_routes` also requests the written index for a point-named pointer at its declared stride and at the stride of an explicit byte view. Preserve the selected pointer declaration, cast spelling and full-width index. Other pointer-expression callers use the result only to test whether a parameter stride applies or whether a byte displacement is constant. |
+| `Address::element_index_from_base_with_width` | Closed named-range raising now reads the retained displacement. Surface still requests a written index in `with_diagnostic_pointer_index` when cancelling a base’s summands. History separation also requests it in `try_distinct_indexed_store_separation` and `try_loaded_array_frame`. Two pruned-store proofs and the one- and four-cell framed-field controls reach those callers on pinned `26fd353805`. Keep operand order, the signed byte scale, the selected read point and the missing-distinctness refusal. `synthesize_surface_pointer_expression_routes` also requests the written index for a point-named pointer at its declared stride and at the stride of an explicit byte view. Preserve the selected pointer declaration, cast spelling and full-width index. Two parameter-type probes in `synthesize_surface_bitvector` run only through the written snapshot fallback after the selected-read branch. They ask whether an index can be recovered and discard it. Five pinned proof controls reach neither probe. Other pointer-expression callers still use the written result to check for a constant byte displacement. |
 | `StoredConditionTerm::from_written_machine_comparison` | This public input constructor accepts two explicitly written words. Audit external integration callers separately from callers that already hold a selected producer. |
 | `MemoryRange::new` | This public compatibility constructor accepts explicitly written Int32 bounds for a four-byte stride. The C++ reference fixture now passes two `StoredMachineTerm` bounds through `MemoryRange::from_int32_bounds`. |
 
