@@ -2476,10 +2476,18 @@ pointer uses the point shared by both live branches at their join.
 The restored interface resource regression and the required merge group passed.
 [Model-pointer resource argument](https://github.com/clicklang/click/pull/5439)
 
+On upstream `af9f90a60a`, Surface inspects the retained comparison format,
+relation and operands before selecting an arithmetic claim. The signed
+and unsigned production controls agreed on all 1,471 fact checks, passed
+11 checked expansions and preserved both missing-premise refusals. The
+round-trip comparison reproduced the same cast-spelling difference in
+`signed_pair_compound.ensures_0`. Ordinary CI and the required merge group
+passed. [Retained arithmetic claim admission](https://github.com/clicklang/click/pull/5451)
+
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `756543bf66`. Step 23 owns the remaining production callers
+upstream `af9f90a60a`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
