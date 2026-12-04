@@ -2913,16 +2913,18 @@ UInt64 index spelling differs on both revisions.
 [Allocation-carried range raising](https://github.com/clicklang/click/pull/5608),
 [Selected scalar and pointer read raising](https://github.com/clicklang/click/pull/5609)
 
-Upstream `659f96b966` names path nodes by session-owned IDs. An
-interned read still carries the point's memory because its term can
-outlive the session's node table. Step 4f of the point migration requires
-comparing interner keys by point ID and selection tag before that memory
-can be removed. Upstream `11412dfa3a` compares corresponding mixed calls
+Upstream `659f96b966` names path nodes by session-owned IDs.
+Upstream `770b21f333` compares point keys by node ID and view without
+looking up the session node. Unselected points on different paths stay
+distinct when they see equal memory. A recorded point holds the arena ID
+of its view and reads the memory through the session node table when a
+caller asks for it. Upstream `11412dfa3a` compares corresponding mixed calls
 by their captured application key, keeping each argument's selected
 point. Upstream `688f9af543` uses the declared struct width when raising
 a named struct-pointer range, including tactic and external-contract
 parameters.
 [Point IDs](https://github.com/clicklang/click/pull/5597),
+[Point keys](https://github.com/clicklang/click/pull/5646),
 [Captured mixed-call correspondence](https://github.com/clicklang/click/pull/5607),
 [Declared struct range width](https://github.com/clicklang/click/pull/5610)
 
