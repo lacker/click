@@ -2640,10 +2640,16 @@ checks alias, frame, and stale-value behavior. The required merge group
 passed.
 [Checked identity for cached pointer reads](https://github.com/clicklang/click/pull/5512)
 
+On upstream `db3b98ab1a`, point consumers obtain the memory seen by
+that point through `ProgramPoint::seen_memory`. The accessor preserves
+the existing memory selection and leaves the read point available to
+raising and diagnostics. The required merge group passed.
+[Point memory accessor](https://github.com/clicklang/click/pull/5437)
+
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `80ad4f603a`. Step 23 owns the remaining production callers
+upstream `db3b98ab1a`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
