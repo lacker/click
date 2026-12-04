@@ -2503,10 +2503,16 @@ read widths for pairwise transport. The separate address-keyed table
 and its write helper were removed. The required merge group passed.
 [Selected read access widths](https://github.com/clicklang/click/pull/5463)
 
+On upstream `46bf7ffac1`, retained resource segment bounds zero-extend
+UInt32 operands when constructing the wide range. Signed Int32 and Int64
+bounds keep their sign extension. The direct UInt32 segment-end fixture
+and the required merge group passed.
+[Retained UInt32 segment bound](https://github.com/clicklang/click/pull/5474)
+
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `d266f83b53`. Step 23 owns the remaining production callers
+upstream `46bf7ffac1`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
