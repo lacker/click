@@ -2646,10 +2646,16 @@ the existing memory selection and leaves the read point available to
 raising and diagnostics. The required merge group passed.
 [Point memory accessor](https://github.com/clicklang/click/pull/5437)
 
+On upstream `c2f52e146e`, a switch guard keeps the symbolic algebraic
+choice selected by a machine match. The merged controls preserve both
+outcomes of an unknown guard and the default chosen by an exact signed
+bound. The required merge group passed.
+[Symbolic algebraic switch choices](https://github.com/clicklang/click/pull/5513)
+
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `db3b98ab1a`. Step 23 owns the remaining production callers
+upstream `c2f52e146e`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
