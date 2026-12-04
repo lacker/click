@@ -2605,10 +2605,16 @@ keeps its selector and leaves written output cold. The required merge
 group passed.
 [Retained algebraic switch read guards](https://github.com/clicklang/click/pull/5505)
 
+On upstream `80e9403071`, Step 18 borrows a slice count from the
+complete word selected by the read point and address. Address-only
+rewrites carry the already-rewritten count through to the result. The
+required merge group passed.
+[Retained slice counts in pointer rewrites](https://github.com/clicklang/click/pull/5503)
+
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `d01d931fc1`. Step 23 owns the remaining production callers
+upstream `80e9403071`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
