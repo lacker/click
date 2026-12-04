@@ -2539,10 +2539,16 @@ expansion. A wrong-type byte write still refused. Ordinary CI and the
 required merge group passed.
 [Selected Boolean field reads](https://github.com/clicklang/click/pull/5490)
 
+On upstream `d5f48473ee`, Step 20 checks typed heap extents with
+the retained UInt32 or UInt64 byte operand. Exact lower-bound facts
+keep the literal and match through admission and lookup. The required
+merge group passed.
+[Retained typed heap extents](https://github.com/clicklang/click/pull/5492)
+
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `63ac5fbd7d`. Step 23 owns the remaining production callers
+upstream `d5f48473ee`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
