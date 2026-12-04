@@ -1636,13 +1636,15 @@ Indexing its comparison reaches the written operands through
 `StoredConditionTerm::written_comparison_operands`. Those storage and
 graph consumers still need their own retained inputs.
 
-Two loadability witnesses also cross into native proof traversal.
-`execution_state_justifies_loadability_obligation` passes the requested byte
-width to `PureFactContext::proves_memory_loadable_for_memory_resolution`.
 `loadable_covered_by_fact` passes the cited region width to
-`PureFactContext::proves_loadable_cell_from_region_elements`. Both proof
-interfaces still take `&OldMachineTerm`; the other certification paths read
-the retained widths directly.
+`PureFactContext::proves_loadable_cell_from_region_elements` as an operand
+view after upstream `099598f9f3`.
+`execution_state_justifies_loadability_obligation` still passes the requested
+byte width as `&OldMachineTerm` to
+`PureFactContext::proves_memory_loadable_for_memory_resolution`. That proof
+entry point reconstructs the exact lookup key and reads the cited span's
+written width when it checks symbolic coverage.
+[Retained range endpoints and widths](https://github.com/clicklang/click/pull/5305)
 
 The C scalar declaration boundary passes the initializer from
 `CGlobal::to_kernel_global_with_value` and
@@ -2888,6 +2890,12 @@ cold and still uses `ExecutionValue::pointer` to borrow a successful
 pointer for array-copy checking.
 [Retained scalar array copy pointer checks](https://github.com/clicklang/click/pull/5600)
 
+Upstream `68c6d1baa8` reserves written match declarations from their
+retained variables during proof scope walks. The unsized call argument
+regression keeps the selected scrutinee, both declared 128-bit carriers and
+the two written binding names without requesting native output.
+[Retained match declaration scope](https://github.com/clicklang/click/pull/5603)
+
 The `mutex_use_mixed` preservation proof depends on the runtime contract
 migration. The proof-only control establishes separation for the 40-byte
 mutex range before `preserve(memory(out[0]), statement(3))`. The modeled
@@ -2902,7 +2910,7 @@ after the program-point and memory migration.
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `ba51236d83`. Step 23 owns the remaining production callers
+upstream `68c6d1baa8`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
