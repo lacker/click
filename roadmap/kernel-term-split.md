@@ -2514,10 +2514,16 @@ literal-match truth against retained operands. The exact graph and bound
 checks use the original match producer. The required merge group passed.
 [Retained wide match truth](https://github.com/clicklang/click/pull/5476)
 
+On upstream `866c147395`, raising a pure proof's facts and goals uses
+its proof-local binder names alongside the theorem parameters. Retained
+algebraic match payloads also contribute their local names. The required
+merge group passed.
+[Pure proof binder names](https://github.com/clicklang/click/pull/5480)
+
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `e7e9db8bd3`. Step 23 owns the remaining production callers
+upstream `866c147395`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
