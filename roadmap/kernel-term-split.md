@@ -2774,6 +2774,19 @@ separate directed rewrite matcher still takes a written source operand.
 [Constructor fields and narrow library results](https://github.com/clicklang/click/pull/5545),
 [Signed arithmetic and conditional read replay](https://github.com/clicklang/click/pull/5544)
 
+Upstream `019cf99fe8` logs derived read definitions so resource-index
+checkpoint replay can reproduce them. Upstream `25b4999cbc` derives
+the pointee element width of an indexed saved memory base. The separate
+raising gap in `aggregate_parameter_cannot_return_a_view.md` still
+needs the segment base to use the typed-load pointer route without
+changing other segment spellings.
+[Read-definition checkpoint replay](https://github.com/clicklang/click/pull/5546),
+[Indexed saved memory bases](https://github.com/clicklang/click/pull/5547)
+
+Upstream `dccc66b176` preserves the written pointer and constant
+displacement of an offset in Integer composition.
+[Written offsets in Integer composition](https://github.com/clicklang/click/pull/5548)
+
 The `mutex_use_mixed` preservation proof depends on the runtime contract
 migration. The proof-only control establishes separation for the 40-byte
 mutex range before `preserve(memory(out[0]), statement(3))`. The modeled
@@ -2788,7 +2801,7 @@ after the program-point and memory migration.
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `77b04f8c6b`. Step 23 owns the remaining production callers
+upstream `dccc66b176`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
