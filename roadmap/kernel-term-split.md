@@ -2875,6 +2875,12 @@ operands directly before directed rewriting.
 [Retained C dereference operands](https://github.com/clicklang/click/pull/5594),
 [Nested retained call operands](https://github.com/clicklang/click/pull/5596)
 
+Upstream `ba51236d83` checks scalar array copy source and destination
+operands through retained execution paths. It keeps rejected match arms
+cold and still uses `ExecutionValue::pointer` to borrow a successful
+pointer for array-copy checking.
+[Retained scalar array copy pointer checks](https://github.com/clicklang/click/pull/5600)
+
 The `mutex_use_mixed` preservation proof depends on the runtime contract
 migration. The proof-only control establishes separation for the 40-byte
 mutex range before `preserve(memory(out[0]), statement(3))`. The modeled
@@ -2889,7 +2895,7 @@ after the program-point and memory migration.
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `10c0af459e`. Step 23 owns the remaining production callers
+upstream `ba51236d83`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
