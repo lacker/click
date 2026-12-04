@@ -2932,21 +2932,22 @@ ordinary, entry and pointer-read versions. An explicit exact read keeps
 its spelling when the plain choice would select a different version.
 [Pointer-place read version selection](https://github.com/clicklang/click/pull/5612)
 
-The `mutex_use_mixed` preservation proof depends on the runtime contract
-migration. The proof-only control establishes separation for the 40-byte
-mutex range before `preserve(memory(out[0]), statement(3))`. The modeled
-destroy call takes `with_storage_memory_havoc` without a resource bound,
-so `RegionFootprint::from_transition` cannot publish the containment
-fact that connects the separation to the recorded footprint. The agreed
-change is to express the four mutex functions as ordinary Click contracts
-after the program-point and memory migration.
+The original `mutex_use_mixed` preservation control establishes separation
+for the 40-byte mutex range before `preserve(memory(out[0]), statement(3))`.
+The modeled destroy call previously supplied no resource bound, so
+`RegionFootprint::from_transition` had no containment fact connecting
+separation to the recorded footprint. Upstream `75eb70c1d7` records the
+destroy write bound and uses the consumed lifetime authority for containment.
+The fixture proves containment and separation before explicitly preserving
+`out[0]`. The ordinary runtime-contract migration remains separate.
 [Preservation control](https://github.com/clicklang/click/pull/5335#issuecomment-7399896859),
+[Bounded modeled mutex destruction](https://github.com/clicklang/click/pull/5613),
 [Runtime contract decision](https://github.com/clicklang/click/pull/5514#issuecomment-7402586957)
 
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `13acb45458`. Step 23 owns the remaining production callers
+upstream `75eb70c1d7`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
