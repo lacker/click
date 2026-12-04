@@ -2970,11 +2970,14 @@ the store still refuses.
 Upstream `21dd1f110e` borrows the selected read atom in narrow
 symbolic comparisons. Other comparison inputs still use the
 compatibility form. Upstream `a21bcfc1e4` captures parameter reads at
-the fixed state of a composition argument. Specification dereference
-still requests the pointer's native address to select and validate a
-load.
+the fixed state of a composition argument. Upstream `3770163395`
+uses the retained lvalue reader for explicit evaluator dereferences and
+indices, preserving the load's selected point, cell and kind.
+Specification dereference still requests the pointer's native address
+to select and validate a load.
 [Selected narrow comparison reads](https://github.com/clicklang/click/pull/5636),
-[Fixed-state composition arguments](https://github.com/clicklang/click/pull/5638)
+[Fixed-state composition arguments](https://github.com/clicklang/click/pull/5638),
+[Selected indexed and dereferenced reads](https://github.com/clicklang/click/pull/5639)
 
 ### Step 24 compatibility entry points
 
