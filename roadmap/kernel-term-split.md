@@ -2946,9 +2946,17 @@ The modeled destroy call previously supplied no resource bound, so
 separation to the recorded footprint. Upstream `75eb70c1d7` records the
 destroy write bound and uses the consumed lifetime authority for containment.
 The fixture proves containment and separation before explicitly preserving
-`out[0]`. The ordinary runtime-contract migration remains separate.
+`out[0]`. An independent audit on that upstream commit verified all
+three proofs, four checked expansions, and 79 fact-stability checks.
+The representation-write separation control verified and kept all 18 facts.
+The old fixture and the missing-preserve control still refuse. The
+raise/lower audit reports six failures among 33 facts. Two containment
+facts need a Surface spelling that resolves the same initialized
+`MutexLive` identity at the selected point. Four separation or containment
+facts reconstruct a different representation of the mutex object range.
 [Preservation control](https://github.com/clicklang/click/pull/5335#issuecomment-7399896859),
 [Bounded modeled mutex destruction](https://github.com/clicklang/click/pull/5613),
+[Independent mutex audit](https://github.com/clicklang/click/pull/5335#issuecomment-7411680216),
 [Runtime contract decision](https://github.com/clicklang/click/pull/5514#issuecomment-7402586957)
 
 ### Step 24 compatibility entry points
@@ -2974,6 +2982,7 @@ at those boundaries. Step 24 owns deletion of the compatibility forms.
 | `StoredMachineTerm::hash → old_form` | Exact loadability matching inserts a `MemoryLoadable` proposition into `eval::ComparisonMemo`. Hashing an Int32 read multiplied by four still exports the descriptor. Written and retained widths need identical hashes and bidirectional map lookup while the selected read stays cold. [Storage handoff](https://github.com/clicklang/click/pull/5135#issuecomment-7374986828) |
 | `canonicalized_offset_index_term` | `lower_spec_memory_loadable_at_state_in` supplies a written narrow start to this evaluator adapter for a nonzero displacement. A breakpoint on tested revision `7a05c0f3f3` records this caller once in `rewrite_pointer_into_a_shifted_byte_view.md`, which verifies. Surface `offset_pointer_by_elements` also calls the adapter from `EvaluatedContractSegment::written_start_pointer` in `pointer_range.md` and `evaluated_segment_covers_resource_fact_read` in `named_contract_resource_pointer_cast.md`. Both proofs verify. The shifted view still refuses the extra-byte request. The shared evaluator interface needs a retained index input and result with the same signed 32-bit scaling, registered-read selection and normalized address identity. `index_producers_retain_structural_reads_despite_a_cached_written_name` checks the cached-name case. |
 | `ResourceFieldValues::native_values` | Declared resource raising stopped requesting the whole argument list in `216a5e259e`. `with_entry_arguments_resolved` and `bind_hosted_startup` still request it. On exact upstream `c2f52e146e`, the overwritten-key unfolding control traced two calls and the hosted stdout alias control traced one. `ResourceReference::map_captured_values` also requests the list through `CreationEvents::exact_count_key`, with 18 calls in `population_initialized_cleanup` and 23 in `shared_heap_detach_old_resource_handoff`. A retained count key needs to preserve address-only pointer identity, constant offset reduction and Int32 read-over-write selection. The separate substitution callback still accepts `AlgebraicValue`. |
+| `MemoryRange::{bound_terms, wide_bounds}` during resource subject raising | `synthesize_surface_resource_subject` requests native endpoints for zero/one and abstract-size checks and for rendering. The retained route must preserve the endpoint order and type, the selected cell and point of each load, and the existing spelling of an abstract whole object. |
 | `MemoryRange::{int32_bounds, wide_bounds}` during read-span indexing | In `named_contract_resource_pointer_cast`, inserting the provisional read view reaches `MemoryAddresses::update`, `read_span`, and `int32_bounds`. The index needs retained endpoints with the same constant reductions, signed ordering, overflow cutoff, and unsupported-entry accounting. The read view still supplies only provisional reads while evaluating dependent entry arguments. |
 | `NumericWordKey::written` | `pointer_in_range_for_memory_resolution` takes written endpoints to key its recursion guard in `memory_resolution_refuses_a_wrapped_range`. The bounded branch enters the key builder for both endpoints, and the unbounded branch still refuses. The subsequent index comparison reads operand views. Moving the endpoints through the boundary also requires a numeric key that agrees for written and retained range bounds, including equal numeric reads with distinct spelling records. |
 | `KernelTerm::machine_read_leaf` | Registering the end of a symbolic loadability footprint reaches `TermClasses::intern_shared_machine` through `EqualityGraph::footprint_class`. An Int32 read at the entry point multiplied by four reproduces the leaf materialization. Thread I's retained class must agree with the written observation at the requested width and preserve the selected point, cell and kind. [Graph handoff](https://github.com/clicklang/click/pull/4949#issuecomment-7374637325) |
