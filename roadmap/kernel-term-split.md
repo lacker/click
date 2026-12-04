@@ -1990,8 +1990,13 @@ Float32 and Float64 compare the selected aliased bits. A different float
 format or a non-floating carrier refuses before producing a native value.
 Pointer equality still checks provenance and bounds. The focused preflight
 passed 1,966 cases, including 1,940 scaling checks. Both low-word
-expansion controls also passed. Compound floating operands still supply a written bit
-pattern to the equality graph.
+expansion controls also passed. The private regression
+`compound_float_outcomes_still_require_written_graph_operands` at
+`434a590e41` verifies equality for the same retained root without export
+and refusal for distinct compound negations with no assumptions. The
+latter comparison emits four floating exports at each precision and fills
+both argument caches. The trace also reaches the written graph key. The
+aliased-read and cross-domain refusal controls passed on the same head.
 [Retained return-value resolution](https://github.com/clicklang/click/pull/5299)
 
 On upstream `099598f9f3`, resource ranges construct the start and end
