@@ -2715,6 +2715,18 @@ generated certificate keeps the existing choice of bare application
 or `using`. The required merge group passed.
 [Checked theorem application spelling](https://github.com/clicklang/click/pull/5531)
 
+On upstream `fd2ab65978`, `ProgramPoint::seen_memory` returns an owned
+memory handle. The accessor selects the same memory, while callers no
+longer borrow it from the point. The required merge group passed.
+[Owned point memory accessor](https://github.com/clicklang/click/pull/5534)
+
+On upstream `e525c16c30`, declared-scope elaboration types explicit
+`program::` bindings through their program declarations and the
+selected recorded point. The merged controls cover a local shadowed
+by a proof binder and a local named after its live scope. The required
+merge group passed.
+[Recorded program binding types](https://github.com/clicklang/click/pull/5535)
+
 The terminal spelling control `may_hit_either.contract` passed all six
 checked expansion sites and all 130 fact-stability checks on exact
 upstream `c2f52e146e`. The generated guard compares `&loc[0]` and
@@ -2737,7 +2749,7 @@ after the program-point and memory migration.
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `9b5f2d3078`. Step 23 owns the remaining production callers
+upstream `e525c16c30`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
