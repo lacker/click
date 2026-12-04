@@ -2652,6 +2652,17 @@ outcomes of an unknown guard and the default chosen by an exact signed
 bound. The required merge group passed.
 [Symbolic algebraic switch choices](https://github.com/clicklang/click/pull/5513)
 
+The `mutex_use_mixed` preservation proof depends on the runtime contract
+migration. The proof-only control establishes separation for the 40-byte
+mutex range before `preserve(memory(out[0]), statement(3))`. The modeled
+destroy call takes `with_storage_memory_havoc` without a resource bound,
+so `RegionFootprint::from_transition` cannot publish the containment
+fact that connects the separation to the recorded footprint. The agreed
+change is to express the four mutex functions as ordinary Click contracts
+after the program-point and memory migration.
+[Preservation control](https://github.com/clicklang/click/pull/5335#issuecomment-7399896859),
+[Runtime contract decision](https://github.com/clicklang/click/pull/5514#issuecomment-7402586957)
+
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
