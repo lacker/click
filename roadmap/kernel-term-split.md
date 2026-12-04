@@ -2802,6 +2802,13 @@ checked statement. Its early-return scaling control measures the
 statement-priority entries at 4, 8, 16 and 32 returns.
 [Checked statement case listing](https://github.com/clicklang/click/pull/5552)
 
+Upstream `ed77f13b86` selects the Integer observation spelling of a
+signed arithmetic comparison from its kernel operand. Upstream
+`8e616d47aa` raises named pointer elements through the declared
+element width, including a member displacement and nested index sums.
+[Signed arithmetic comparison spelling](https://github.com/clicklang/click/pull/5553),
+[Named pointer element routes](https://github.com/clicklang/click/pull/5555)
+
 The `mutex_use_mixed` preservation proof depends on the runtime contract
 migration. The proof-only control establishes separation for the 40-byte
 mutex range before `preserve(memory(out[0]), statement(3))`. The modeled
@@ -2816,7 +2823,7 @@ after the program-point and memory migration.
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `0c8adb603a`. Step 23 owns the remaining production callers
+upstream `8e616d47aa`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
