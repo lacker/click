@@ -708,3 +708,31 @@ fn wide_pointer_membership_keeps_both_counts_cold() {
         exports
     );
 }
+
+#[test]
+fn null_pointer_membership_uses_retained_addresses_in_both_orders() {
+    let _session = VerificationSession::enter();
+    let addresses = [Address::symbolic(Variable(10_993_440)), Address::null()];
+    let roots = addresses.clone().map(|address| {
+        let pointer = Pointer::new(address, ProgramType::UInt8Pointer);
+        KernelTerm::shared_pointer_value(pointer.shared().clone())
+    });
+    for [left, right] in [[0, 1], [1, 0]] {
+        let element = StoredProgramValue::from(ExecutionValue::Shared(roots[left].clone()));
+        let sequence = SequenceTerm {
+            element_type: Some(element.program_type()),
+            node: std::sync::Arc::new(SequenceTermNode::Literal(SequenceValues::from_values([
+                ExecutionValue::Shared(roots[right].clone()),
+            ]))),
+        };
+        let expected = Proposition::condition_is(
+            StoredConditionTerm::address_equal(&addresses[left], &addresses[right]),
+            true,
+        );
+        let mut comparisons = sequence_member_comparisons(&element, &sequence);
+        assert_eq!(comparisons.next(), Some(expected));
+        assert!(comparisons.next().is_none());
+        assert!(!roots[left].has_cached_native_argument());
+        assert!(!roots[right].has_cached_native_argument());
+    }
+}

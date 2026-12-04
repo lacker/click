@@ -4933,9 +4933,9 @@ fn sequence_member_algebraic(value: &ExecutionValue) -> Option<KernelTerm> {
     }
 }
 
-/// A non-null wide pointer participates as a complete value, including its
-/// count. The other pointer comparisons retain their existing address rules.
-fn sequence_member_wide_pointer_equality(
+/// A null pointer comparison uses just the addresses. Non-null wide pointers
+/// participate as complete values, including their counts.
+fn sequence_member_pointer_equality(
     element: &StoredProgramValue,
     values: &SequenceValues,
     index: usize,
@@ -4949,12 +4949,17 @@ fn sequence_member_wide_pointer_equality(
         };
         pointer.shared()
     };
-    if left.node().address.is_null()
-        || right.node().address.is_null()
-        || !left
-            .node()
-            .program_type
-            .pointer_types_compatible(right.node().program_type)
+    let addresses = [&left.node().address, &right.node().address];
+    if addresses.iter().any(|address| address.is_null()) {
+        return Some(Proposition::condition_is(
+            StoredConditionTerm::shared_address_equal(addresses.map(Clone::clone)),
+            true,
+        ));
+    }
+    if !left
+        .node()
+        .program_type
+        .pointer_types_compatible(right.node().program_type)
         || (left.element_count_operand().is_none() && right.element_count_operand().is_none())
     {
         return None;
@@ -5003,7 +5008,7 @@ fn sequence_member_comparisons<'a>(
                 true,
             ));
         }
-        if let Some(equality) = sequence_member_wide_pointer_equality(element, values, index) {
+        if let Some(equality) = sequence_member_pointer_equality(element, values, index) {
             return Some(equality);
         }
         program_value_comparison_proposition(
