@@ -2587,10 +2587,21 @@ requests from the changed caller across all three fixtures. Ordinary
 CI and the required merge group passed.
 [Provisional entry read ranges](https://github.com/clicklang/click/pull/5501)
 
+On upstream `a15dfa00be`, pointer-load origins keep their selected
+program point. Surface uses that point to spell reads and can name
+observe-only predecessors through the recorded read-point map.
+The required merge group passed.
+[Point-named pointer-load origins](https://github.com/clicklang/click/pull/5502)
+
+On upstream `a565ec33f2`, resource raising records audit reasons for
+a missing argument, binder or memory-range spelling. The required
+merge group passed.
+[Resource raising audit reasons](https://github.com/clicklang/click/pull/5504)
+
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `59dd1997bb`. Step 23 owns the remaining production callers
+upstream `a565ec33f2`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
