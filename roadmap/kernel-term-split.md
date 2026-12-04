@@ -2526,10 +2526,23 @@ checks that `result == x` lowers back to the same fact after the
 callback step. The required merge group passed.
 [Execution theorem result names](https://github.com/clicklang/click/pull/5484)
 
+On upstream `65c58b6573`, Step 20 retains opaque algebraic scrutinees
+in switch guards and condition decisions. The opaque switch regression
+and required merge group passed.
+[Retained opaque switch scrutinees](https://github.com/clicklang/click/pull/5486)
+
+On upstream `63ac5fbd7d`, Surface raises Boolean field reads through
+the selected observation point and preserves the written field
+expression. The production fixture agreed on all four fact-stability
+checks, round-tripped all ten raised expressions, and passed checked
+expansion. A wrong-type byte write still refused. Ordinary CI and the
+required merge group passed.
+[Selected Boolean field reads](https://github.com/clicklang/click/pull/5490)
+
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `029c48f736`. Step 23 owns the remaining production callers
+upstream `63ac5fbd7d`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
