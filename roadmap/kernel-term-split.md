@@ -2552,10 +2552,17 @@ merge group passed. Non-machine stored inputs in the bound-identity
 collector still request the written program value.
 [Point-named reads in term walkers](https://github.com/clicklang/click/pull/5489)
 
+On upstream `818229dacd`, Surface raises signed arithmetic
+comparisons as Integer observations when that spelling preserves their
+lowered operand order. The pre-change audit on the entry read-range
+head reproduced the old cast spelling in the signed-addition fixture.
+The required merge group passed.
+[Signed arithmetic observation spelling](https://github.com/clicklang/click/pull/5493)
+
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `055271a04a`. Step 23 owns the remaining production callers
+upstream `818229dacd`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
