@@ -2559,10 +2559,16 @@ head reproduced the old cast spelling in the signed-addition fixture.
 The required merge group passed.
 [Signed arithmetic observation spelling](https://github.com/clicklang/click/pull/5493)
 
+On upstream `e1565b35c8`, diagnostic rendering builds a recorded
+state's naming tables when a rendered term first reads that state.
+The merged scaling regression checks that reading one state leaves
+unrelated tables unbuilt. The required merge group passed.
+[Lazy recorded-state naming](https://github.com/clicklang/click/pull/5497)
+
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `818229dacd`. Step 23 owns the remaining production callers
+upstream `e1565b35c8`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
