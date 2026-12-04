@@ -2617,10 +2617,16 @@ its path restrictions through the existing check. The required merge
 group passed.
 [Unrestricted Integer observation domains](https://github.com/clicklang/click/pull/5507)
 
+On upstream `875927c4b0`, the checked proof driver reports the
+existing region-depth refusal when a nested expanded proof `if`
+reaches the bound. The flat proof verified and passed 28 expansion
+sites on the before-change executable. The required merge group passed.
+[Checked proof branch depth](https://github.com/clicklang/click/pull/5508)
+
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `55c2696c40`. Step 23 owns the remaining production callers
+upstream `875927c4b0`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
