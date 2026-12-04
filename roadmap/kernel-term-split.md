@@ -2926,6 +2926,12 @@ parameters.
 [Captured mixed-call correspondence](https://github.com/clicklang/click/pull/5607),
 [Declared struct range width](https://github.com/clicklang/click/pull/5610)
 
+Upstream `13acb45458` shares one read-version choice between pointer-place
+lowering and raising. It checks the cell's stored self-read before the
+ordinary, entry and pointer-read versions. An explicit exact read keeps
+its spelling when the plain choice would select a different version.
+[Pointer-place read version selection](https://github.com/clicklang/click/pull/5612)
+
 The `mutex_use_mixed` preservation proof depends on the runtime contract
 migration. The proof-only control establishes separation for the 40-byte
 mutex range before `preserve(memory(out[0]), statement(3))`. The modeled
@@ -2940,7 +2946,7 @@ after the program-point and memory migration.
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `688f9af543`. Step 23 owns the remaining production callers
+upstream `13acb45458`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
