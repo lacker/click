@@ -4933,6 +4933,50 @@ fn sequence_member_algebraic(value: &ExecutionValue) -> Option<KernelTerm> {
     }
 }
 
+/// Select the same equality as the written constructor for thin pointers
+/// whose addresses need no re-interning and whose domains have no member bounds.
+fn sequence_member_thin_pointer_equality(
+    left: &crate::kernel::SharedPointer,
+    right: &crate::kernel::SharedPointer,
+) -> Option<StoredConditionTerm> {
+    let written_address = |address: &crate::kernel::SharedAddress| {
+        let written = address.export().ok()?;
+        written.shared().same_handle(address).then_some(written)
+    };
+    let domain = |pointer: &crate::kernel::SharedPointer| {
+        let value = pointer.node();
+        if value.array.bounds().is_some() {
+            return None;
+        }
+        let owner = match value.array.owner() {
+            Some(owner) => Some(written_address(owner)?),
+            None => None,
+        };
+        let known = value.array.is_known();
+        Some((
+            written_address(&value.provenance)?,
+            known,
+            if known { None } else { owner },
+        ))
+    };
+
+    let [a, b] = [left.node(), right.node()];
+    if a.address.integer_address_operand().is_some()
+        || b.address.integer_address_operand().is_some()
+    {
+        return None;
+    }
+    let [a_address, b_address] = [written_address(&a.address)?, written_address(&b.address)?];
+    let same_domain = domain(left)? == domain(right)?;
+    let both_functions = matches!(a.program_type, ProgramType::FunctionPointer(_))
+        && matches!(b.program_type, ProgramType::FunctionPointer(_));
+    if same_domain || both_functions {
+        Some(StoredConditionTerm::address_equal(&a_address, &b_address))
+    } else {
+        StoredConditionTerm::from_root(KernelTerm::pointer_equal_raw([left.clone(), right.clone()]))
+    }
+}
+
 /// A null pointer comparison uses just the addresses. Non-null wide pointers
 /// participate as complete values, including their counts.
 fn sequence_member_pointer_equality(
@@ -4960,15 +5004,19 @@ fn sequence_member_pointer_equality(
         .node()
         .program_type
         .pointer_types_compatible(right.node().program_type)
-        || (left.element_count_operand().is_none() && right.element_count_operand().is_none())
     {
         return None;
     }
-    let equality = KernelTerm::pointer_equal_raw([left.clone(), right.clone()]);
-    Some(Proposition::condition_is(
-        StoredConditionTerm::from_root(equality)?,
-        true,
-    ))
+    let condition =
+        if left.element_count_operand().is_none() && right.element_count_operand().is_none() {
+            sequence_member_thin_pointer_equality(left, right)?
+        } else {
+            StoredConditionTerm::from_root(KernelTerm::pointer_equal_raw([
+                left.clone(),
+                right.clone(),
+            ]))?
+        };
+    Some(Proposition::condition_is(condition, true))
 }
 
 fn sequence_member_comparisons<'a>(

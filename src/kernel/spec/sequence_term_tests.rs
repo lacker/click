@@ -736,3 +736,40 @@ fn null_pointer_membership_uses_retained_addresses_in_both_orders() {
         assert!(!roots[right].has_cached_native_argument());
     }
 }
+
+#[test]
+fn thin_pointer_membership_keeps_written_domain_selection_without_export() {
+    let _session = VerificationSession::enter();
+    let base = Address::symbolic(Variable(10_993_441));
+    let left = Pointer::new(base.clone(), ProgramType::Int32Pointer);
+    let displaced = left
+        .clone()
+        .with_address(base.with_offset(AddressOffset::constant(4)));
+    let other = Pointer::new(
+        Address::symbolic(Variable(10_993_442)),
+        ProgramType::Int32Pointer,
+    );
+    for right in [displaced, other] {
+        for [left, right] in [[&left, &right], [&right, &left]] {
+            let expected = program_value_comparison_proposition(
+                &ProgramValue::Pointer(left.clone()),
+                ComparisonOperator::Equal,
+                &ProgramValue::Pointer(right.clone()),
+            )
+            .expect("written thin pointer equality");
+            let roots = [left, right]
+                .map(|pointer| KernelTerm::shared_pointer_value(pointer.shared().clone()));
+            let element = StoredProgramValue::from(ExecutionValue::Shared(roots[0].clone()));
+            let sequence = SequenceTerm {
+                element_type: Some(element.program_type()),
+                node: std::sync::Arc::new(SequenceTermNode::Literal(SequenceValues::from_values(
+                    [ExecutionValue::Shared(roots[1].clone())],
+                ))),
+            };
+            let mut comparisons = sequence_member_comparisons(&element, &sequence);
+            assert_eq!(comparisons.next(), Some(expected));
+            assert!(comparisons.next().is_none());
+            assert!(roots.iter().all(|root| !root.has_cached_native_argument()));
+        }
+    }
+}
