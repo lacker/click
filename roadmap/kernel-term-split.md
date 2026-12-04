@@ -2598,10 +2598,17 @@ a missing argument, binder or memory-range spelling. The required
 merge group passed.
 [Resource raising audit reasons](https://github.com/clicklang/click/pull/5504)
 
+On upstream `d01d931fc1`, Step 20 keeps machine switch guards
+over algebraic reads on the retained comparison path. The exact read
+can reduce to its selected constructor and payload. An unresolved read
+keeps its selector and leaves written output cold. The required merge
+group passed.
+[Retained algebraic switch read guards](https://github.com/clicklang/click/pull/5505)
+
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `a565ec33f2`. Step 23 owns the remaining production callers
+upstream `d01d931fc1`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
