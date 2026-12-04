@@ -2824,6 +2824,19 @@ constant false for reasoning. The recorded comparison keeps its
 written spelling for presentation and raising.
 [Closed comparison reasoning](https://github.com/clicklang/click/pull/5562)
 
+Upstream `59ea2040af` reads an exact retained match cell using the requested
+signedness. Upstream `77fc6571fb` raises Integer and algebraic quantifiers
+using their respective binder namespaces. The proof bindings introduced
+after a quantifier remain a separate producer-naming boundary.
+[Retained match cells](https://github.com/clicklang/click/pull/5565),
+[Integer and algebraic binders](https://github.com/clicklang/click/pull/5566)
+
+Upstream `3d35bdbb7a` passes the selected defining pointer cell and its exact
+program point into Surface traces. It distinguishes that point from another
+observation with equal memory. The alias and missing-separation controls
+preserve 24 facts, 19 round trips and ten checked expansions.
+[Defining pointer read traces](https://github.com/clicklang/click/pull/5567)
+
 The `mutex_use_mixed` preservation proof depends on the runtime contract
 migration. The proof-only control establishes separation for the 40-byte
 mutex range before `preserve(memory(out[0]), statement(3))`. The modeled
@@ -2838,7 +2851,7 @@ after the program-point and memory migration.
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `eccb2bb0d1`. Step 23 owns the remaining production callers
+upstream `3d35bdbb7a`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
