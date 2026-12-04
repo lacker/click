@@ -2837,6 +2837,19 @@ observation with equal memory. The alias and missing-separation controls
 preserve 24 facts, 19 round trips and ten checked expansions.
 [Defining pointer read traces](https://github.com/clicklang/click/pull/5567)
 
+Upstream `cd71830628` selects a stored word's read version uniformly
+through aliased spellings. It records tag checks during word construction
+and discharges them when the word is cast to a pointer.
+[Fact-stable tagged words](https://github.com/clicklang/click/pull/5506)
+
+Upstream `20c5735847` relates scalar reads through a call when the call
+keeps ownership of the exact cell. The graph proof admits equality while
+the Surface and certificate callers still carry each selected read point.
+Upstream `c4e8049d87` applies a 64-bit unsigned equality in a masked
+pointer goal and keeps the pointer's provenance and the goal's polarity.
+[Kept scalar reads](https://github.com/clicklang/click/pull/5573),
+[Unsigned equality in pointer goals](https://github.com/clicklang/click/pull/5574)
+
 The `mutex_use_mixed` preservation proof depends on the runtime contract
 migration. The proof-only control establishes separation for the 40-byte
 mutex range before `preserve(memory(out[0]), statement(3))`. The modeled
@@ -2851,7 +2864,7 @@ after the program-point and memory migration.
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `3d35bdbb7a`. Step 23 owns the remaining production callers
+upstream `20c5735847`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
