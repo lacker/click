@@ -2735,6 +2735,14 @@ reductions. The production controls passed 806 fact-stability checks,
 refusals. Ordinary CI and the required merge group passed.
 [Written and narrow normalization](https://github.com/clicklang/click/pull/5539)
 
+Retained Boolean guard, selected conditional read and whole-predicate
+replay are verified on upstream `590b4116b9`. The separate directed
+rewrite matcher still takes a written source operand. Upstream
+`0be137f259` also equates read versions across a call when kept ownership
+covers the cell. Its negative control requires that ownership.
+[Retained Boolean replay](https://github.com/clicklang/click/pull/5537),
+[Kept-cell read registration](https://github.com/clicklang/click/pull/5499)
+
 The terminal spelling control `may_hit_either.contract` passed all six
 checked expansion sites and all 130 fact-stability checks on exact
 upstream `c2f52e146e`. The generated guard compares `&loc[0]` and
@@ -2742,6 +2750,11 @@ upstream `c2f52e146e`. The generated guard compares `&loc[0]` and
 checks retain the two recorded differences.
 [Terminal address spelling](https://github.com/clicklang/click/pull/5467),
 [Checked replay on master](https://github.com/clicklang/click/pull/5335#issuecomment-7402935852)
+
+Upstream `bebd66a383` records terminal branch decisions when their
+splits open. Its early-return scaling control checks shared publication
+at 4, 8, 16 and 32 returns.
+[Terminal branch publication](https://github.com/clicklang/click/pull/5540)
 
 The `mutex_use_mixed` preservation proof depends on the runtime contract
 migration. The proof-only control establishes separation for the 40-byte
@@ -2757,7 +2770,7 @@ after the program-point and memory migration.
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `57228a54dc`. Step 23 owns the remaining production callers
+upstream `bebd66a383`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
