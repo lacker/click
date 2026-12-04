@@ -3035,10 +3035,16 @@ and 1,095 items with zero differences. The separate raise/lower reports
 record seven findings in each fixture.
 [Additional C++ census cases](https://github.com/clicklang/click/pull/5660#issuecomment-7417715586)
 
+Upstream `b499371fde` raises saved loadable ranges from the selected
+historical pointer read. The exact parent and candidate agree on 45
+fact-stability checks, six selected round trips and ten checked expansions.
+The expired-storage case still refuses.
+[Saved loadable range raising](https://github.com/clicklang/click/pull/5729)
+
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `caf95ecd81`. Step 23 owns the remaining production callers
+upstream `b499371fde`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 Run each focused audit or expansion with the binary built from the
