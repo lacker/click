@@ -2727,6 +2727,14 @@ by a proof binder and a local named after its live scope. The required
 merge group passed.
 [Recorded program binding types](https://github.com/clicklang/click/pull/5535)
 
+On upstream `57228a54dc`, Surface normalization reads retained operands
+for written reads, narrow operations and floating conversions. The
+selected read version, written cast and signedness survive the existing
+reductions. The production controls passed 806 fact-stability checks,
+33 checked expansions, and the wrong-signedness and missing-prerequisite
+refusals. Ordinary CI and the required merge group passed.
+[Written and narrow normalization](https://github.com/clicklang/click/pull/5539)
+
 The terminal spelling control `may_hit_either.contract` passed all six
 checked expansion sites and all 130 fact-stability checks on exact
 upstream `c2f52e146e`. The generated guard compares `&loc[0]` and
@@ -2749,7 +2757,7 @@ after the program-point and memory migration.
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `e525c16c30`. Step 23 owns the remaining production callers
+upstream `57228a54dc`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
