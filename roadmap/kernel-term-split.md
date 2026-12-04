@@ -2691,6 +2691,12 @@ constructor proof for checked-only replay. Reachable sibling paths
 continue with their own claims. The required merge group passed.
 [Checked refutation of all match constructors](https://github.com/clicklang/click/pull/5529)
 
+On upstream `8923077255`, address substitution keeps the selected read
+descriptor through a retained pointer index. The merged control checks
+the access width and exact read point, including a target cell with an
+earlier version. The required merge group passed.
+[Retained read substitution](https://github.com/clicklang/click/pull/5524)
+
 The terminal spelling control `may_hit_either.contract` passed all six
 checked expansion sites and all 130 fact-stability checks on exact
 upstream `c2f52e146e`. The generated guard compares `&loc[0]` and
@@ -2713,7 +2719,7 @@ after the program-point and memory migration.
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `09a9dd1b98`. Step 23 owns the remaining production callers
+upstream `8923077255`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
