@@ -2850,6 +2850,15 @@ pointer goal and keeps the pointer's provenance and the goal's polarity.
 [Kept scalar reads](https://github.com/clicklang/click/pull/5573),
 [Unsigned equality in pointer goals](https://github.com/clicklang/click/pull/5574)
 
+Upstream `9cb3935f65` borrows the producer held in a written machine call
+slot during execution and operand inspection. Upstream `17f3502d60`
+compares floating certificate literals using retained precision, written
+carrier and bits. The signed-zero and different-carrier controls still
+refuse. The Float32 and Float64 read controls preserve the selected point
+and load kind with cold native caches.
+[Selected machine call producers](https://github.com/clicklang/click/pull/5581),
+[Retained floating certificate literals](https://github.com/clicklang/click/pull/5583)
+
 The `mutex_use_mixed` preservation proof depends on the runtime contract
 migration. The proof-only control establishes separation for the 40-byte
 mutex range before `preserve(memory(out[0]), statement(3))`. The modeled
@@ -2864,7 +2873,7 @@ after the program-point and memory migration.
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `20c5735847`. Step 23 owns the remaining production callers
+upstream `17f3502d60`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
@@ -2875,7 +2884,7 @@ at those boundaries. Step 24 owns deletion of the compatibility forms.
 | `integer_range_fold_body_obligation → proposition_mentions_integer_variable` | The accumulator-scope traversal still requests written output for stored program-value terms, sequence members and memory-load results. `fold_obligation_binds_an_integer_carried_only_by_a_slice_count` passes the count and literal controls and reaches `StoredProgramValue::old_form` three times from the scope query on tested revision `b2e89d8fa3`. The retained traversal must follow exact selected read dependencies and slice counts, distinguish a mathematical Integer accumulator from a machine item with the same identity, and keep the conservative quantifier for opaque payloads. |
 | `StoredConditionTerm::{written_comparison_operands, written_machine_predicate_operands}` | Compound guard certification and Surface normalization read the retained ordered pair. `signed_arithmetic_planner::written_interval_operands` still requests both written operands after admitting the comparison. `signed_arithmetic::affine_claim` uses retained casts for its supported affine shapes and requests written operands for the remaining admitted shapes. The proof equality rewrite also requests written predicate operands. |
 | `SignedArithmeticNode::{IntervalFromAffine, IntervalFromAffineDirect, IntervalAtom, DefinedPremise}` | Surface interval planning rejects mismatched signedness before requesting written operands. Machine operation selection and ordering read retained casts. Admitted certificates still carry explicit word terms. Their planner and checker need a shared operand field for bounds, source selection, and definedness, with the same directed order and proof work limit. [Retained casts in proof selection and ordering](https://github.com/clicklang/click/pull/5352) |
-| `KernelTermExport::argument` | `retained_syntax::Comparison::width_call_argument` compares retained program words and pairs of floating reads directly. A mathematical Integer slot refuses before either output request. Other argument shapes still reach the written comparison when the slot holds a retained producer. The certificate adapter can borrow the typed scalar slot now used by proof keys, with the existing carrier and written-argument rules. [Retained floating certificate arguments](https://github.com/clicklang/click/pull/5335) |
+| `KernelTermExport::argument` | `retained_syntax::Comparison::width_call_argument` compares retained program words, floating reads and floating literals directly. A mathematical Integer slot refuses before either output request. Compound floating values and other unsupported retained argument shapes still reach the written comparison. The adapter needs borrowed comparison views that apply the existing carrier and written-argument rules. [Retained floating certificate arguments](https://github.com/clicklang/click/pull/5335), [Retained floating literals](https://github.com/clicklang/click/pull/5583) |
 | `StoredAlgebraicTerm::old_form` in `retained_syntax::stored_algebraic_equal` | Certification checks each operand's root first. Every `old_form` call in that comparison borrows an existing algebraic input. Pairs of shared roots and mixed input/root pairs compare through the retained algebraic rules. |
 | `TermRewrite::matches_machine_source` | The directed proof matcher still takes a written source word and a retained candidate operand. The mixed-call replay regression checks native/retained agreement, exact order, Integer value differences and cold outputs. Its retained source interface must preserve these decisions. |
 | `PureFactContext::{proves_memory_loadable_for_memory_resolution, proves_native_memory_loadable}` | `rewrite_through_a_loaded_pointer_field` reaches the narrow check through `execution_state_justifies_loadability_obligation`. `native_wide_viewable_does_not_extend_authority` and `solve_refuses_wide_viewable_past_a_constant_32_bit_range` reach the wide check through `unproved_loadable_range_goal_reason`. The retained checker inputs need exact lookups, narrow span reduction, unsigned wide window bounds, and the same memory retirement and refusal behavior. |
