@@ -4977,46 +4977,17 @@ fn sequence_member_thin_pointer_equality(
     }
 }
 
-/// A null pointer comparison uses just the addresses. Non-null wide pointers
-/// participate as complete values, including their counts.
-fn sequence_member_pointer_equality(
-    element: &StoredProgramValue,
+fn sequence_member_pointer(
     values: &SequenceValues,
     index: usize,
-) -> Option<Proposition> {
-    let left = element.value().shared_pointer()?;
-    let right = if let Some(value) = values.retained_value_ref(index) {
-        value.shared_pointer()?
-    } else {
-        let ProgramValue::Pointer(pointer) = values.get(index)? else {
-            return None;
-        };
-        pointer.shared()
-    };
-    let addresses = [&left.node().address, &right.node().address];
-    if addresses.iter().any(|address| address.is_null()) {
-        return Some(Proposition::condition_is(
-            StoredConditionTerm::shared_address_equal(addresses.map(Clone::clone)),
-            true,
-        ));
+) -> Option<&crate::kernel::SharedPointer> {
+    if let Some(value) = values.retained_value_ref(index) {
+        return value.shared_pointer();
     }
-    if !left
-        .node()
-        .program_type
-        .pointer_types_compatible(right.node().program_type)
-    {
+    let ProgramValue::Pointer(pointer) = values.get(index)? else {
         return None;
-    }
-    let condition =
-        if left.element_count_operand().is_none() && right.element_count_operand().is_none() {
-            sequence_member_thin_pointer_equality(left, right)?
-        } else {
-            StoredConditionTerm::from_root(KernelTerm::pointer_equal_raw([
-                left.clone(),
-                right.clone(),
-            ]))?
-        };
-    Some(Proposition::condition_is(condition, true))
+    };
+    Some(pointer.shared())
 }
 
 fn sequence_member_comparisons<'a>(
@@ -5056,8 +5027,36 @@ fn sequence_member_comparisons<'a>(
                 true,
             ));
         }
-        if let Some(equality) = sequence_member_pointer_equality(element, values, index) {
-            return Some(equality);
+        if let (Some(left), Some(right)) = (
+            element.value().shared_pointer(),
+            sequence_member_pointer(values, index),
+        ) {
+            let addresses = [&left.node().address, &right.node().address];
+            // Null compares by address. A non-null pointer must have an
+            // admissible carrier before any request for its complete value.
+            let condition = if addresses.iter().any(|address| address.is_null()) {
+                Some(StoredConditionTerm::shared_address_equal(
+                    addresses.map(Clone::clone),
+                ))
+            } else if !left
+                .node()
+                .program_type
+                .pointer_types_compatible(right.node().program_type)
+            {
+                return None;
+            } else if left.element_count_operand().is_none()
+                && right.element_count_operand().is_none()
+            {
+                sequence_member_thin_pointer_equality(left, right)
+            } else {
+                StoredConditionTerm::from_root(KernelTerm::pointer_equal_raw([
+                    left.clone(),
+                    right.clone(),
+                ]))
+            };
+            if let Some(condition) = condition {
+                return Some(Proposition::condition_is(condition, true));
+            }
         }
         program_value_comparison_proposition(
             element.old_form(),

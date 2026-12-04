@@ -773,3 +773,61 @@ fn thin_pointer_membership_keeps_written_domain_selection_without_export() {
         }
     }
 }
+
+#[test]
+fn incompatible_pointer_membership_refuses_with_cold_subobject_widths() {
+    use crate::kernel::{SharedPointer, primitives::KernelSubobjectBounds};
+
+    let _session = VerificationSession::enter();
+    let format = MachineIntegerType::Int32;
+    let address = Address::symbolic(Variable(10_993_450));
+    let make_pointer = |id, program_type| {
+        let guard = KernelTerm::variable(KernelType::Bool, Variable(id));
+        let width = KernelTerm::machine_if_shared(
+            format,
+            [
+                guard,
+                KernelTerm::written_machine_literal(format, 8),
+                KernelTerm::written_machine_literal(format, 16),
+            ],
+        );
+        let pointer = Pointer::new(address.clone(), program_type)
+            .with_provenance(Address::symbolic(Variable(id + 1)));
+        let mut payload = pointer.shared().node().clone();
+        payload.array = payload.array.with_bounds(Some(KernelSubobjectBounds::new(
+            payload.address.clone(),
+            width,
+        )));
+        SharedPointer::new(payload)
+    };
+    let pointers = [
+        make_pointer(10_993_451, ProgramType::UInt8Pointer),
+        make_pointer(10_993_453, ProgramType::UInt16Pointer),
+    ];
+    let [left, right] = pointers
+        .clone()
+        .map(|pointer| ExecutionValue::Shared(KernelTerm::shared_pointer_value(pointer)));
+    let element = StoredProgramValue::from(left);
+    let sequence = SequenceTerm {
+        element_type: Some(ProgramType::UInt16Pointer),
+        node: std::sync::Arc::new(SequenceTermNode::Literal(SequenceValues::from_values([
+            right,
+        ]))),
+    };
+    let exports = crate::kernel::KernelTermExport::machine_export_count();
+    assert!(
+        sequence_member_comparisons(&element, &sequence)
+            .next()
+            .is_none()
+    );
+    assert_eq!(
+        crate::kernel::KernelTermExport::machine_export_count(),
+        exports
+    );
+    for pointer in &pointers {
+        assert!(matches!(
+            pointer.node().array.bounds().unwrap().written_width(),
+            MachineOperandView::Shared(_)
+        ));
+    }
+}

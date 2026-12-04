@@ -257,6 +257,8 @@ pub(in crate::kernel) use kernel_term::{
     PredicateWord, WrittenCompoundPart, WrittenWordSlot, wrap_exact_machine_value,
 };
 // Prepared rewrite interface for the following scoped consumers.
+#[cfg(test)]
+pub(in crate::kernel) use kernel_term::KernelSubobjectBounds;
 pub use kernel_term::{
     Address, AddressOffset, AddressParts, KernelCallArgument, KernelFloatType,
     KernelImportedScalar, KernelIntegerOperator, KernelMachineLiteral, KernelNativeDescriptor,
