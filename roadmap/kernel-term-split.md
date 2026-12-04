@@ -2987,11 +2987,22 @@ pruned-store and framed-field controls. The missing-distinctness
 control gives the same refusal on both revisions.
 [Retained history indices](https://github.com/clicklang/click/pull/5643)
 
+Upstream `66aff45368` selects a narrow comparison's written read atom
+without exporting the whole observation. The read's point, cell,
+load format and comparison polarity are preserved. A caller that needs
+the read leaf itself to stay cold still needs a retained view.
+[Selected observation atoms](https://github.com/clicklang/click/pull/5644)
+
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
 upstream `46c391da48`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
+
+Run each focused audit or expansion with the binary built from the
+revision under test. Resolve `--claim PATH:LINE:COLUMN` in that same
+checkout. For Markdown fixtures, the position is in the Markdown file.
+[Source-position claim names](https://github.com/clicklang/click/pull/5641)
 
 | Compatibility entry point | Production caller or observable contract |
 | --- | --- |
