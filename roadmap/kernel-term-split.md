@@ -2875,6 +2875,13 @@ operands directly before directed rewriting.
 [Retained C dereference operands](https://github.com/clicklang/click/pull/5594),
 [Nested retained call operands](https://github.com/clicklang/click/pull/5596)
 
+Upstream `d5880c0fc8` keeps the selected state when raising an At or
+Old operand in a UInt32 comparison. Upstream `58bdcb3b9b` spells a held
+resource by its binder when the current state still holds that exact
+instance. Historical resource binders still need their own spelling.
+[State-relative UInt32 operands](https://github.com/clicklang/click/pull/5598),
+[Held resource instance binders](https://github.com/clicklang/click/pull/5586)
+
 Upstream `ba51236d83` checks scalar array copy source and destination
 operands through retained execution paths. It keeps rejected match arms
 cold and still uses `ExecutionValue::pointer` to borrow a successful
