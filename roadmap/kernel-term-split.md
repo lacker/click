@@ -2489,17 +2489,25 @@ round-trip comparison reproduced the same cast-spelling difference in
 `signed_pair_compound.ensures_0`. Ordinary CI and the required merge group
 passed. [Retained arithmetic claim admission](https://github.com/clicklang/click/pull/5451)
 
+On upstream `e3097371ce`, generic theorem and predicate type inference
+reads the retained binding and pointer class. Pure-function unfolding uses
+the same retained type collection. Conflicting argument inference still
+refuses. The production fixtures agreed on all 58 fact-stability checks
+and passed all 23 checked expansions. The prior round-trip outcomes were
+reproduced. Ordinary CI and the required merge group passed.
+[Retained Surface proof type inference](https://github.com/clicklang/click/pull/5470)
+
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `af9f90a60a`. Step 23 owns the remaining production callers
+upstream `e3097371ce`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
 | --- | --- |
 | `ExecutionValue::{native, into_native}`, `ExpressionPath<ExecutionValue>::into_native`, `StoredExecutionValue::into_native` | An explicit program-value result can reconstruct the whole selected word. Specification pointer-index lowering now borrows the selected operand. The shared evaluator result boundary belongs to Step 20. |
 | `StoredMachineTerm::{old_form, map_native}`, `StoredProgramValue::old_form`, `RetainedProgramValue::{old_form, into_native_compat}` | Surface normalization reads a whole word for unhandled machine operations. Finite membership uses `element.old_form()` for cases left after the retained machine, floating, wide-integer, algebraic and compatible non-null wide-pointer cases. Recorded Boolean matches and algebraic call results use retained keys. `RecordedStates::read_scalar_key` still requests `RetainedProgramValue::value()` for a compact numeric read before deriving the key, which can fill its written output. A retained lookup must keep the same load kind, selected version and spelling. `same_recorded_machine_value` separately probes both floating views before classifying the operands, filling compact integer read outputs even when it can compare the two retained producers. Its carrier dispatch must preserve distinct selected points, Float32 and Float64 read identity, and the existing result for mixed carriers. `RecordedStates::call_scalar_key` also asks for a compact complete pointer-sized integer before keying its numeric word. The numeric key must agree with the old output while complete-value transport keeps the pointer record. |
-| `StoredAlgebraicTerm::old_form`, `ProgramValueBindings::{get, iter}` | Generic predicate unfolding reads the algebraic type from a native argument. Generic theorem argument inference and pure-function unfolding read the full program bindings to infer their types and pointer classes. |
+| `ProgramValueBindings::get` | Scalar induction still asks for the full program binding to read the measure type and variable in `pure_induction_hypothesis`. The checked step also reads the signed measure when inspecting its nonnegative premise, and the array-reference binder borrows a written pointer in `pure_theorem_array_refs`. |
 | `StoredConditionTerm::{written_comparison_operands, written_machine_predicate_operands}` | The written comparison exposes both old operands. Compound guard certification and Surface normalization read the retained ordered pair. The signed interval planner and proof equality rewrite still request written predicate operands. |
 | `SignedArithmeticNode::{IntervalFromAffine, IntervalFromAffineDirect, IntervalAtom, DefinedPremise}` | Surface interval planning rejects mismatched signedness before requesting written operands. Machine operation selection and ordering read retained casts. Admitted certificates still carry explicit word terms. Their planner and checker need a shared operand field for bounds, source selection, and definedness, with the same directed order and proof work limit. [Retained casts in proof selection and ordering](https://github.com/clicklang/click/pull/5352) |
 | `KernelTermExport::argument` | `retained_syntax::Comparison::width_call_argument` compares retained program words and pairs of floating reads directly. A mathematical Integer slot refuses before either output request. Other argument shapes still reach the written comparison when the slot holds a retained producer. The certificate adapter can borrow the typed scalar slot now used by proof keys, with the existing carrier and written-argument rules. [Retained floating certificate arguments](https://github.com/clicklang/click/pull/5335) |
