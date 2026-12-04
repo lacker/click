@@ -2575,12 +2575,12 @@ On upstream `63fdc2ac37`, address terms are interned with their
 memory arena so that concurrent verification sessions use their own
 cached Integer observations. The required merge group passed. The
 before-change executable reproduced one cold expansion claim failure
-in the address-mask fixture with all 62 fact checks stable. With this
-merge in its ancestry, the resource-raising candidate `6440f4dcb6`
-verified the proof and passed all four checked expansion sites, with
-62 stable facts. Fourteen of the 15 raise/lower checks matched, with
-the same known difference as before.
-[Address terms in separate memory arenas](https://github.com/clicklang/click/pull/5498)
+in the address-mask fixture with all 62 fact checks stable. On exact
+upstream `c2f52e146e`, `pack.contract` verified and passed all four
+checked expansion sites, with 62 stable facts. Fourteen of the 15
+raise/lower checks matched, with the same recorded difference as before.
+[Address terms in separate memory arenas](https://github.com/clicklang/click/pull/5498),
+[Checked replay on master](https://github.com/clicklang/click/pull/5335#issuecomment-7402935852)
 
 On upstream `59dd1997bb`, provisional entry read ranges use the
 retained byte width. Both orders of the signed width product keep the
@@ -2664,6 +2664,20 @@ index in the pointer expression and in the parsed memory subject. The
 required merge group passed.
 [Recorded parameter element indices](https://github.com/clicklang/click/pull/5517)
 
+On upstream `c1919d53b1`, the float transport index borrows ordered
+word-call slots to find the selected Float32 or Float64 read. The merged
+control checks the address key and keeps the read and call outputs cold.
+The required merge group passed.
+[Retained float transport slots](https://github.com/clicklang/click/pull/5518)
+
+The terminal spelling control `may_hit_either.contract` passed all six
+checked expansion sites and all 130 fact-stability checks on exact
+upstream `c2f52e146e`. The generated guard compares `&loc[0]` and
+`&loc[u]` at the selected `region(4).entry` point. The 41 round-trip
+checks retain the two recorded differences.
+[Terminal address spelling](https://github.com/clicklang/click/pull/5467),
+[Checked replay on master](https://github.com/clicklang/click/pull/5335#issuecomment-7402935852)
+
 The `mutex_use_mixed` preservation proof depends on the runtime contract
 migration. The proof-only control establishes separation for the 40-byte
 mutex range before `preserve(memory(out[0]), statement(3))`. The modeled
@@ -2678,7 +2692,7 @@ after the program-point and memory migration.
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `0579161b74`. Step 23 owns the remaining production callers
+upstream `c1919d53b1`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
