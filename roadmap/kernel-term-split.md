@@ -2559,6 +2559,12 @@ head reproduced the old cast spelling in the signed-addition fixture.
 The required merge group passed.
 [Signed arithmetic observation spelling](https://github.com/clicklang/click/pull/5493)
 
+On upstream `0021630565`, Step 17 imports a boxed word argument
+in a mixed machine call through its retained producer. Nested argument
+order, the result format and unsized slots stay intact, and explicit
+output preserves the boxed argument. The required merge group passed.
+[Retained boxed word call arguments](https://github.com/clicklang/click/pull/5500)
+
 On upstream `e1565b35c8`, diagnostic rendering builds a recorded
 state's naming tables when a rendered term first reads that state.
 The merged scaling regression checks that reading one state leaves
