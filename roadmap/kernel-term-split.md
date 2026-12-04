@@ -2896,6 +2896,12 @@ regression keeps the selected scrutinee, both declared 128-bit carriers and
 the two written binding names without requesting native output.
 [Retained match declaration scope](https://github.com/clicklang/click/pull/5603)
 
+Upstream `db90bbc901` raises comparisons over supported C arithmetic
+formats from their kernel terms. The address-word closer reads
+point-observed UInt64 words and continues its search when a term stays
+opaque.
+[C arithmetic comparison raising](https://github.com/clicklang/click/pull/5604)
+
 The `mutex_use_mixed` preservation proof depends on the runtime contract
 migration. The proof-only control establishes separation for the 40-byte
 mutex range before `preserve(memory(out[0]), statement(3))`. The modeled
@@ -2910,7 +2916,7 @@ after the program-point and memory migration.
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `68c6d1baa8`. Step 23 owns the remaining production callers
+upstream `db90bbc901`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
@@ -2922,6 +2928,7 @@ at those boundaries. Step 24 owns deletion of the compatibility forms.
 | `StoredConditionTerm::{written_comparison_operands, written_machine_predicate_operands}` | Compound guard certification and Surface normalization read the retained ordered pair. `signed_arithmetic_planner::written_interval_operands` still requests both written operands after admitting the comparison. `signed_arithmetic::affine_claim` uses retained casts for its supported affine shapes and requests written operands for the remaining admitted shapes. The proof equality rewrite also requests written predicate operands. |
 | `SignedArithmeticNode::{IntervalFromAffine, IntervalFromAffineDirect, IntervalAtom, DefinedPremise}` | Surface interval planning rejects mismatched signedness before requesting written operands. Machine operation selection and ordering read retained casts. Admitted certificates still carry explicit word terms. Their planner and checker need a shared operand field for bounds, source selection, and definedness, with the same directed order and proof work limit. [Retained casts in proof selection and ordering](https://github.com/clicklang/click/pull/5352) |
 | `KernelTermExport::argument` | `retained_syntax::Comparison::width_call_argument` compares retained program words, floating reads and floating literals directly. A mathematical Integer slot refuses before either output request. Compound floating values and other unsupported retained argument shapes still reach the written comparison. The adapter needs borrowed comparison views that apply the existing carrier and written-argument rules. [Retained floating certificate arguments](https://github.com/clicklang/click/pull/5335), [Retained floating literals](https://github.com/clicklang/click/pull/5583) |
+| `normalize_bitvector(field.old_form())` in Surface machine normalization | The compound-float control at `c7fd1152fc` passes a Float32 or Float64 read through negation, numeric conversion to UInt64 and a separate low-word cast. The fallback produces both machine and floating output. The direct read in the same conversion stays retained. Normalization needs to preserve the selected read, negation, numeric conversion and narrowing spelling, with legacy handling for other floating expressions. |
 | `StoredAlgebraicTerm::old_form` in `retained_syntax::stored_algebraic_equal` | Certification checks each operand's root first. Every `old_form` call in that comparison borrows an existing algebraic input. Pairs of shared roots and mixed input/root pairs compare through the retained algebraic rules. |
 | `TermRewrite::matches_machine_source` | The directed proof matcher still takes a written source word and a retained candidate operand. The mixed-call replay regression checks native/retained agreement, exact order, Integer value differences and cold outputs. Its retained source interface must preserve these decisions. |
 | `PureFactContext::{proves_memory_loadable_for_memory_resolution, proves_native_memory_loadable}` | `rewrite_through_a_loaded_pointer_field` reaches the narrow check through `execution_state_justifies_loadability_obligation`. `native_wide_viewable_does_not_extend_authority` and `solve_refuses_wide_viewable_past_a_constant_32_bit_range` reach the wide check through `unproved_loadable_range_goal_reason`. The retained checker inputs need exact lookups, narrow span reduction, unsigned wide window bounds, and the same memory retirement and refusal behavior. |
