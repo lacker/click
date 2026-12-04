@@ -2611,10 +2611,16 @@ rewrites carry the already-rewritten count through to the result. The
 required merge group passed.
 [Retained slice counts in pointer rewrites](https://github.com/clicklang/click/pull/5503)
 
+On upstream `55c2696c40`, an unrestricted Integer observation
+contributes no domain obligation. A restricted observation still carries
+its path restrictions through the existing check. The required merge
+group passed.
+[Unrestricted Integer observation domains](https://github.com/clicklang/click/pull/5507)
+
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `80e9403071`. Step 23 owns the remaining production callers
+upstream `55c2696c40`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
