@@ -8185,6 +8185,50 @@ fn mixed_float_boolean_calls_round_trip_existing_surface_syntax() {
 }
 
 #[test]
+fn a_thin_constructor_field_raises_without_exporting_the_pointer_value() {
+    use crate::kernel::{KernelTerm, Pointer, Producer};
+
+    let _session = crate::kernel::VerificationSession::enter();
+    let variable = Variable::produced(Producer::AlgebraicBinder, 1_008_591);
+    let address = Address::symbolic(variable);
+    let payload = Pointer::new(address.clone(), ProgramType::Int32Pointer);
+    let other = Pointer::new(
+        Address::symbolic(Variable(1_008_592)),
+        ProgramType::Int32Pointer,
+    )
+    .with_address(address);
+    let [payload, foreign] = [&payload, &other]
+        .map(|pointer| KernelTerm::shared_pointer_value(pointer.shared().clone()));
+    let null = Pointer::new(Address::null(), ProgramType::Int32Pointer);
+    let null = KernelTerm::shared_pointer_value(null.shared().clone());
+    let names = BTreeMap::from([(variable, SurfaceBinder::from("payload"))]);
+    let empty_state = ExecutionState::new();
+    let unnamed = BTreeMap::new();
+    let state = empty_state
+        .clone()
+        .with_local("other", ProgramValue::Pointer(other));
+    let raise = |root, state, names| {
+        raise_constructor_field(root, ParameterBinding::default(), state, names)
+    };
+    let named = |name: &str| {
+        Some(SyntaxTerm::ProgramExpression(ProgramExpression::Variable(
+            name.into(),
+        )))
+    };
+
+    assert_eq!(raise(&payload, &state, &names), named("payload"));
+    assert!(!payload.has_cached_native_argument());
+    assert_eq!(raise(&foreign, &state, &names), named("other"));
+    assert!(raise(&foreign, &empty_state, &names).is_none());
+    assert!(raise(&payload, &state, &unnamed).is_none());
+    assert_eq!(
+        raise(&null, &state, &names),
+        Some(SyntaxTerm::IntegerLiteral("0".into()))
+    );
+    assert!(!null.has_cached_native_argument());
+}
+
+#[test]
 fn shared_pointer_call_arguments_keep_exact_native_name_policy() {
     let _session = crate::kernel::VerificationSession::enter();
     let pointer = crate::kernel::Pointer::new(

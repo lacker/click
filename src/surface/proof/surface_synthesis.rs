@@ -5044,17 +5044,16 @@ fn raise_constructor_field(
     if matches!(term.ty(), KernelType::Algebraic(_)) {
         return raise_kernel_term(term, parameter_binding, state, bound_variables);
     }
-    if let Some(ProgramValue::Pointer(pointer)) = term.old_pointer_value() {
-        if pointer.is_wide() {
-            return slices::raise_slice(pointer, parameter_binding, state, bound_variables);
+    if let Some(pointer) = term.pointer_payload() {
+        if pointer.node().metadata.is_some() {
+            return slices::raise_slice(
+                written_constructor_pointer(term)?,
+                parameter_binding,
+                state,
+                bound_variables,
+            );
         }
-        // A null pointer field is the literal `0` the field's pointer type
-        // reads, as source writes it and as a null call argument raises; an
-        // `int32` zero value does not fit the field.
-        if pointer.address() == &Address::null() {
-            return Some(SyntaxTerm::IntegerLiteral("0".into()));
-        }
-        return raise_constructor_pointer(pointer, parameter_binding, state, bound_variables);
+        return raise_constructor_pointer(term, pointer, parameter_binding, state, bound_variables);
     }
     if term.ty() == &KernelType::Integer {
         return raise_kernel_term(term, parameter_binding, state, bound_variables)
@@ -5156,47 +5155,84 @@ fn raise_whole_pointer(
     }
 }
 
+fn written_constructor_pointer(
+    term: &crate::kernel::KernelTerm,
+) -> Option<&crate::kernel::Pointer> {
+    let ProgramValue::Pointer(pointer) = term.old_pointer_value()? else {
+        return None;
+    };
+    Some(pointer)
+}
+
 fn raise_constructor_pointer(
-    pointer: &crate::kernel::Pointer,
+    term: &crate::kernel::KernelTerm,
+    pointer: &crate::kernel::SharedPointer,
     parameter_binding: ParameterBinding<'_>,
     state: &ExecutionState,
     bound_variables: &BTreeMap<Variable, SurfaceBinder>,
 ) -> Option<SyntaxTerm> {
-    raise_whole_pointer(pointer, parameter_binding, state, bound_variables)
-        .or_else(|| synthesize_loaded_pointer_value(pointer, parameter_binding, state))
-        .map(|expression| {
-            // Constructors implicitly retag object pointers
-            // without widening their views. A checked root view
-            // is the byte view a character conversion forms
-            // (C11 6.3.2.3p7), retagged to `void *`; adding it to
-            // a saved narrow view would change the value.
-            if pointer.program_type() == ProgramType::VoidPointer
-                && pointer.bounds_are_known()
-                && pointer.bounds().is_none()
-            {
-                let cast = |operand: SyntaxTerm, target_type| SyntaxTerm::CUnary {
-                    lowered: ProgramExpression::Cast {
-                        expression: Box::new(ProgramExpression::value(ProgramValue::Pointer(
-                            pointer.clone(),
-                        ))),
-                        target_type,
-                        integer_mode: crate::kernel::IntegerCastMode::Standard,
-                        pointee_struct: None,
-                        pointee_struct_size: None,
-                        pointee_volatile: false,
-                        pointee_constant: false,
-                        explicit_qualification: false,
-                    },
-                    operand: Box::new(operand),
-                };
-                cast(
-                    cast(expression, ProgramType::UInt8Pointer),
-                    ProgramType::VoidPointer,
-                )
-            } else {
-                expression
-            }
-        })
+    let pointer = pointer.node();
+    let address = match pointer.address.written() {
+        Ok(address) => std::borrow::Cow::Borrowed(address),
+        Err(_) => std::borrow::Cow::Owned(pointer.address.export().ok()?),
+    };
+    // A null pointer field is the literal `0` the declared pointer type reads.
+    if address.as_ref() == &Address::null() {
+        return Some(SyntaxTerm::IntegerLiteral("0".into()));
+    }
+    let expression = match binder_addressed_pointer_at_address(
+        &address,
+        || pointer.provenance == pointer.address,
+        bound_variables,
+    ) {
+        Some(BinderAddressed::Own(binder)) => Some(SyntaxTerm::ProgramExpression(binder)),
+        Some(BinderAddressed::Foreign | BinderAddressed::UnnamedOwn) => {
+            synthesize_pointer_equality_operand(
+                written_constructor_pointer(term)?,
+                parameter_binding,
+                state,
+                bound_variables,
+            )
+        }
+        None => synthesize_surface_pointer_expression(
+            &address,
+            parameter_binding,
+            state,
+            bound_variables,
+        ),
+    }
+    .or_else(|| {
+        synthesize_loaded_pointer_value(&address, pointer.program_type, parameter_binding, state)
+    })?;
+    // Constructors implicitly retag object pointers without widening their
+    // views. A checked root view is the byte view formed by a character
+    // conversion, retagged to `void *`. A saved narrow view stays narrow.
+    if pointer.program_type == ProgramType::VoidPointer
+        && pointer.array.is_known()
+        && pointer.array.bounds().is_none()
+    {
+        let cast = |operand: SyntaxTerm, target_type| SyntaxTerm::CUnary {
+            lowered: ProgramExpression::Cast {
+                expression: Box::new(ProgramExpression::value(
+                    crate::kernel::ExecutionValue::Shared(term.clone()),
+                )),
+                target_type,
+                integer_mode: crate::kernel::IntegerCastMode::Standard,
+                pointee_struct: None,
+                pointee_struct_size: None,
+                pointee_volatile: false,
+                pointee_constant: false,
+                explicit_qualification: false,
+            },
+            operand: Box::new(operand),
+        };
+        Some(cast(
+            cast(expression, ProgramType::UInt8Pointer),
+            ProgramType::VoidPointer,
+        ))
+    } else {
+        Some(expression)
+    }
 }
 
 // Keep recursive machine arithmetic out of the general Surface renderer’s
@@ -11447,13 +11483,14 @@ fn synthesize_entry_pointer_expression(
 /// state, or failing that the state state as `at(<selector>, ..)`,
 /// registers that read.
 fn synthesize_loaded_pointer_value(
-    pointer: &crate::kernel::Pointer,
+    pointer: &Address,
+    pointer_type: ProgramType,
     parameter_binding: ParameterBinding<'_>,
     state: &ExecutionState,
 ) -> Option<SyntaxTerm> {
     let at_state = |state: &ExecutionState| {
-        let address = pointer_read_address_in_state(pointer.address(), state)?;
-        synthesize_struct_field_load(&address, pointer.program_type(), parameter_binding, state)
+        let address = pointer_read_address_in_state(pointer, state)?;
+        synthesize_struct_field_load(&address, pointer_type, parameter_binding, state)
     };
     at_state(state)
         .or_else(|| {
@@ -11466,7 +11503,7 @@ fn synthesize_loaded_pointer_value(
             })
         })
         .or_else(|| {
-            let (selector, recorded) = recorded_point_of_pointer_read(pointer.address(), state)?;
+            let (selector, recorded) = recorded_point_of_pointer_read(pointer, state)?;
             Some(SyntaxTerm::At {
                 selector,
                 expression: Box::new(at_state(&recorded)?),
