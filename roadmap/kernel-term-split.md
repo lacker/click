@@ -2575,7 +2575,11 @@ On upstream `63fdc2ac37`, address terms are interned with their
 memory arena so that concurrent verification sessions use their own
 cached Integer observations. The required merge group passed. The
 before-change executable reproduced one cold expansion claim failure
-in the address-mask fixture with all 62 fact checks stable.
+in the address-mask fixture with all 62 fact checks stable. With this
+merge in its ancestry, the resource-raising candidate `6440f4dcb6`
+verified the proof and passed all four checked expansion sites, with
+62 stable facts. Fourteen of the 15 raise/lower checks matched, with
+the same known difference as before.
 [Address terms in separate memory arenas](https://github.com/clicklang/click/pull/5498)
 
 On upstream `59dd1997bb`, provisional entry read ranges use the
@@ -2626,7 +2630,7 @@ sites on the before-change executable. The required merge group passed.
 ### Step 24 compatibility entry points
 
 This inventory includes the frontend and certificate changes verified on
-upstream `875927c4b0`. Step 23 owns the remaining production callers
+upstream `557f74eafd`. Step 23 owns the remaining production callers
 at those boundaries. Step 24 owns deletion of the compatibility forms.
 
 | Compatibility entry point | Production caller or observable contract |
