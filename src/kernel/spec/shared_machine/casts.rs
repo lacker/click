@@ -120,10 +120,10 @@ pub(in crate::kernel) fn execution_machine_cast(
         return Some(KernelTerm::machine_word(destination, bits));
     }
     if source == destination {
-        return value
-            .shared()
-            .filter(|root| root.is_shared_machine_operand())
-            .cloned();
+        let MachineOperandView::Shared(root) = operand else {
+            return None;
+        };
+        return root.is_shared_machine_operand().then(|| root.clone());
     }
     cast_operand(operand, source, destination)
 }

@@ -269,10 +269,16 @@ impl ExecutionValue {
     /// the frontend, including the numeric part of a pointer-sized integer.
     pub(crate) fn matches_written_integer(&self, term: &OldMachineTerm) -> bool {
         match self {
-            Self::Native(value) => matches!(
-                value.numeric_value(),
-                ProgramValue::Bool(word) | crate::kernel::integer_c_value!(word) if word == term
-            ),
+            Self::Native(value) => match value.numeric_value() {
+                ProgramValue::Bool(word) => word == term,
+                value => match value.written_integer_operand() {
+                    Some((_, MachineOperandView::Old(word))) => word == term,
+                    Some((_, MachineOperandView::Shared(root))) => {
+                        Self::Shared(root.clone()).matches_written_integer(term)
+                    }
+                    None => false,
+                },
+            },
             Self::Shared(_) if self.program_type() == ProgramType::Bool => {
                 ProgramStorageKey::for_value(self)
                     == ProgramStorageKey::Boolean(storage_keys::BooleanStorageKey::native(term))

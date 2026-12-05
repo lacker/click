@@ -3705,6 +3705,11 @@ fn retained_uint64_program_value_loans_the_same_read_to_modular_casts() {
     let identity = read.identity();
     let root = root.clone();
     let value = ExecutionValue::Native(input);
+    assert_eq!(
+        crate::kernel::spec::execution_machine_cast(&value, carrier, IntegerCastMode::Modulo)
+            .as_ref(),
+        Some(&root)
+    );
     for dest in [MachineIntegerType::UInt32, MachineIntegerType::Int16] {
         let result =
             crate::kernel::spec::execution_machine_cast(&value, dest, IntegerCastMode::Modulo)
