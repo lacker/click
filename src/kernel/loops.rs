@@ -4152,7 +4152,8 @@ fn fresh_loop_local_value(
         ProgramType::UInt32 => uint32(OldMachineTerm::var(variable)),
         ProgramType::Int64 => ProgramValue::Int64(OldMachineTerm::var(variable))
             .complete_word(Address::symbolic(variable)),
-        ProgramType::UInt64 => ProgramValue::UInt64(OldMachineTerm::var(variable))
+        ProgramType::UInt64 => MachineIntegerType::UInt64
+            .symbolic_value(variable)
             .complete_word(Address::symbolic(variable)),
         ProgramType::Float32 => ProgramValue::Float32(OldMachineTerm::var(variable)),
         ProgramType::Float64 => ProgramValue::Float64(OldMachineTerm::var(variable)),

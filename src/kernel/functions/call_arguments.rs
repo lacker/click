@@ -647,7 +647,7 @@ pub(crate) fn symbolic_call_result(program_type: ProgramType, variable: Variable
         ProgramType::UInt16 => ProgramValue::UInt16(OldMachineTerm::var(variable)),
         ProgramType::UInt32 => ProgramValue::UInt32(OldMachineTerm::var(variable)),
         ProgramType::Int64 => ProgramValue::Int64(OldMachineTerm::var(variable)),
-        ProgramType::UInt64 => ProgramValue::UInt64(OldMachineTerm::var(variable)),
+        ProgramType::UInt64 => MachineIntegerType::UInt64.symbolic_value(variable),
         ProgramType::Int128 => ProgramValue::Int128(OldMachineTerm::var(variable)),
         ProgramType::UInt128 => ProgramValue::UInt128(OldMachineTerm::var(variable)),
         ProgramType::Float32 => ProgramValue::Float32(OldMachineTerm::var(variable)),

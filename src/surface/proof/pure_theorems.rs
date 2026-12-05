@@ -975,7 +975,7 @@ fn pure_theorem_parameter_values_with_generic_pointers(
                     ProgramValue::Int64(OldMachineTerm::var(Variable(index as u64)))
                 }
                 InterfaceType::UInt64(_) => {
-                    ProgramValue::UInt64(OldMachineTerm::var(Variable(index as u64)))
+                    crate::kernel::MachineIntegerType::UInt64.symbolic_value(Variable(index as u64))
                 }
                 InterfaceType::Float32 => {
                     ProgramValue::Float32(OldMachineTerm::var(Variable(index as u64)))

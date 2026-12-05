@@ -60,6 +60,39 @@ fn typed_uint64_literal_matches_written_word_without_opening_output() {
     assert_eq!(KernelTermExport::machine_export_count(), exports);
 }
 
+#[test]
+fn typed_uint64_declaration_preserves_the_written_name_and_numeric_observation() {
+    let _session = crate::kernel::VerificationSession::enter();
+    let format = MachineIntegerType::UInt64;
+    let reserved = Variable(crate::kernel::eval::LOAD_VARIABLE_RANGE.start);
+    assert!(RetainedUInt64::from_declared_variable(reserved).is_none());
+
+    let exports = KernelTermExport::machine_export_count();
+    for variable in [Variable(117), Variable(118)] {
+        let retained = RetainedUInt64::from_declared_variable(variable).unwrap();
+        let written = OldMachineTerm::var(variable);
+        let legacy = RetainedUInt64::from_exact_word(written.clone()).unwrap();
+        assert_eq!(retained, legacy);
+        assert!(retained.cmp(&legacy).is_eq());
+        assert_eq!(
+            MachineOperandView::Shared(retained.operand_root()).variable(),
+            Some(&variable)
+        );
+        let value = format.symbolic_value(variable);
+        assert_eq!(value.program_type(), ProgramType::UInt64);
+        assert_eq!(single_variable_of_program_value(&value), Some(variable));
+        assert_eq!(
+            PureFunctionArgument::Value(value).machine_identity(),
+            Some(SharedMachineIntegerTerm::intern(format, written))
+        );
+        assert!(matches!(
+            retained.operand_root().node().written_word_slot(),
+            Some(WrittenWordSlot::Leaf(_, output)) if output.get().is_none()
+        ));
+    }
+    assert_eq!(KernelTermExport::machine_export_count(), exports);
+}
+
 #[derive(Clone, Debug)]
 enum UInt64Producer {
     Read(KernelTerm),
@@ -77,16 +110,36 @@ impl RetainedUInt64 {
         Self(UInt64Producer::Atom(root, ExactWrittenKey::Word(leaf)))
     }
 
+    /// Admit the written name of a declared scalar without resolving it through
+    /// the load registry. Load names need their separately selected producer.
+    pub(in crate::kernel) fn from_declared_variable(variable: Variable) -> Option<Self> {
+        if crate::kernel::is_load_variable(&variable) {
+            return None;
+        }
+        let format = MachineIntegerType::UInt64;
+        let declaration = KernelTerm::variable(KernelType::Program(ProgramType::Int32), variable);
+        let leaf = WrittenOperandLeaf::Variable(RetainedMachineVariable(declaration));
+        let root = KernelTerm::from_owned_machine_leaf(format, leaf.clone());
+        Some(Self(UInt64Producer::Atom(
+            root,
+            ExactWrittenKey::Word(leaf),
+        )))
+    }
+
     fn accepts_read(point: &ProgramPoint, kind: LoadKind) -> bool {
         Some(kind) == LoadKind::of_type(ProgramType::UInt64) && point.read_version_id().is_some()
     }
 
-    pub(in crate::kernel) fn written_literal_producer(&self) -> Option<&KernelTerm> {
+    pub(in crate::kernel) fn written_numeric_leaf_producer(&self) -> Option<&KernelTerm> {
         match &self.0 {
             UInt64Producer::Atom(
                 _,
                 ExactWrittenKey::Word(WrittenOperandLeaf::Literal(literal)),
             ) => Some(literal.root()),
+            UInt64Producer::Atom(
+                _,
+                ExactWrittenKey::Word(WrittenOperandLeaf::Variable(variable)),
+            ) => Some(variable.root()),
             _ => None,
         }
     }

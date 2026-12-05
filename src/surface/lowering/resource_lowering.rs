@@ -445,7 +445,8 @@ fn input_arguments(
             }
             InterfaceType::UInt64(_) => {
                 arguments.push(ProgramExpression::value(
-                    ProgramValue::UInt64(OldMachineTerm::var(Variable(arguments.len() as u64)))
+                    crate::kernel::MachineIntegerType::UInt64
+                        .symbolic_value(Variable(arguments.len() as u64))
                         .complete_word(Address::symbolic(input_pointer_variable(scope, index)?)),
                 ));
             }

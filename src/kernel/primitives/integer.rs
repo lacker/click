@@ -959,19 +959,23 @@ pub enum MachineIntegerType {
 }
 
 impl MachineIntegerType {
+    /// Make a symbolic value for a fresh declaration or proof binder.
     pub fn symbolic_value(self, variable: Variable) -> ProgramValue {
-        let term = OldMachineTerm::var(variable);
+        let word = || OldMachineTerm::var(variable);
         match self {
-            Self::Int8 => ProgramValue::Int8(term),
-            Self::Int16 => ProgramValue::Int16(term),
-            Self::Int32 => ProgramValue::Int32(term),
-            Self::UInt8 => ProgramValue::UInt8(term),
-            Self::UInt16 => ProgramValue::UInt16(term),
-            Self::UInt32 => ProgramValue::UInt32(term),
-            Self::Int64 => ProgramValue::Int64(term),
-            Self::UInt64 => ProgramValue::UInt64(term),
-            Self::Int128 => ProgramValue::Int128(term),
-            Self::UInt128 => ProgramValue::UInt128(term),
+            Self::Int8 => ProgramValue::Int8(word()),
+            Self::Int16 => ProgramValue::Int16(word()),
+            Self::Int32 => ProgramValue::Int32(word()),
+            Self::UInt8 => ProgramValue::UInt8(word()),
+            Self::UInt16 => ProgramValue::UInt16(word()),
+            Self::UInt32 => ProgramValue::UInt32(word()),
+            Self::Int64 => ProgramValue::Int64(word()),
+            Self::UInt64 => ProgramValue::UInt64(
+                RetainedUInt64::from_declared_variable(variable)
+                    .expect("a symbolic declaration has no load identity"),
+            ),
+            Self::Int128 => ProgramValue::Int128(word()),
+            Self::UInt128 => ProgramValue::UInt128(word()),
         }
     }
 

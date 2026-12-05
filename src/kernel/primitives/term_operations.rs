@@ -3974,17 +3974,17 @@ impl ProgramType {
 /// The variable a scalar C value is, when it is exactly one: a symbolic
 /// binder's or a call result's value, not an expression over one.
 pub(crate) fn single_variable_of_program_value(value: &ProgramValue) -> Option<Variable> {
-    match value.numeric_value() {
-        ProgramValue::Bool(word)
-        | ProgramValue::Int8(word)
-        | ProgramValue::Int16(word)
-        | ProgramValue::Int32(word)
-        | ProgramValue::UInt8(word)
-        | ProgramValue::UInt16(word)
-        | ProgramValue::UInt32(word)
-        | ProgramValue::Int64(word)
-        | ProgramValue::UInt64(word) => word.written_variable().copied(),
-        _ => None,
+    let numeric = value.numeric_value();
+    if let ProgramValue::Bool(word) = numeric {
+        return word.written_variable().copied();
+    }
+    let (carrier, operand) = numeric.written_integer_operand()?;
+    if carrier.format().bits() > 64 {
+        return None;
+    }
+    match operand {
+        MachineOperandView::Old(word) => word.written_variable().copied(),
+        MachineOperandView::Shared(_) => operand.variable().copied(),
     }
 }
 

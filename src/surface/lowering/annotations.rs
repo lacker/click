@@ -5852,7 +5852,7 @@ impl AnnotationLowerer<'_> {
             self.quantifier_producer,
         )?;
         let item_carrier = if wide {
-            ProgramValue::UInt64(OldMachineTerm::var(variable))
+            crate::kernel::MachineIntegerType::UInt64.symbolic_value(variable)
         } else {
             ProgramValue::Int32(OldMachineTerm::var(variable))
         };

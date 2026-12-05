@@ -5717,10 +5717,10 @@ impl PureFunctionArgument {
                             format, read,
                         ));
                     }
-                    if let Some(literal) = word.written_literal_producer() {
+                    if let Some(leaf) = word.written_numeric_leaf_producer() {
                         return SharedMachineIntegerTerm::from_shared(
                             format,
-                            literal.with_machine_observation_type(format),
+                            leaf.with_machine_observation_type(format),
                         );
                     }
                 }

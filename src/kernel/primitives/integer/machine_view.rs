@@ -1350,6 +1350,16 @@ impl<'a> MachineOperandView<'a> {
     }
 
     pub(crate) fn variable(self) -> Option<&'a Variable> {
+        if let Self::Shared(root) = self
+            && let Some(WrittenWordSlot::Leaf(leaf, _)) = root.node().written_word_slot()
+        {
+            return match leaf {
+                crate::kernel::execution_value::WrittenOperandLeaf::Variable(variable) => {
+                    Some(variable.variable())
+                }
+                _ => None,
+            };
+        }
         if let Some(value) = self.retained_native_input() {
             return Self::Old(value).variable();
         }
