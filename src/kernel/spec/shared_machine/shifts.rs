@@ -26,6 +26,36 @@ pub(super) fn rust(
     left: &SpecValue,
     right: &SpecValue,
 ) -> Option<PreparedExpression> {
+    rust_with_count(op, left, |operand_format, operand, bits| {
+        with_count_width(
+            op,
+            (operand_format, MachineOperandView::Shared(&operand)),
+            right.machine()?,
+            Some(bits),
+        )
+    })
+}
+
+pub(super) fn rust_with_retained_uint64_count(
+    op: MachineBinaryOp,
+    left: &SpecValue,
+    count: KernelTerm,
+) -> Option<PreparedExpression> {
+    rust_with_count(op, left, |format, operand, bits| {
+        let operands = ShiftOperands::with_retained_uint64_count(
+            format,
+            MachineOperandView::Shared(&operand),
+            count,
+        );
+        Some(logical_shift(op, operands, Some(bits)))
+    })
+}
+
+fn rust_with_count(
+    op: MachineBinaryOp,
+    left: &SpecValue,
+    shift: impl FnOnce(MachineIntegerType, KernelTerm, u32) -> Option<PreparedExpression>,
+) -> Option<PreparedExpression> {
     let (format, view) = left.machine()?;
     let bits = format.format().bits();
     if bits > 64 {
@@ -41,12 +71,7 @@ pub(super) fn rust(
         format
     };
     let operand = convert(format, retained_operand(format, view), operand_format)?;
-    let mut result = with_count_width(
-        op,
-        (operand_format, MachineOperandView::Shared(&operand)),
-        right.machine()?,
-        Some(bits),
-    )?;
+    let mut result = shift(operand_format, operand, bits)?;
     let KernelType::Program(result_type) = result.value.ty() else {
         unreachable!()
     };
@@ -62,14 +87,22 @@ fn with_count_width(
     count_width: Option<u32>,
 ) -> Option<PreparedExpression> {
     let operands = ShiftOperands::new(left_format, left, right_format, right)?;
+    Some(logical_shift(op, operands, count_width))
+}
+
+fn logical_shift(
+    op: MachineBinaryOp,
+    operands: ShiftOperands,
+    count_width: Option<u32>,
+) -> PreparedExpression {
     let obligations = operands
         .logical_domain(op, count_width)
         .into_iter()
         .collect();
-    Some(PreparedExpression {
+    PreparedExpression {
         value: operands.logical_result(op),
         obligations,
-    })
+    }
 }
 
 /// The count is checked before narrowing to the shifted word's width.

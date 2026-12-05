@@ -169,6 +169,33 @@ pub(in crate::kernel) fn apply_spec_rust_shift(
         ProgramValue::UInt64(_) => (MachineIntegerType::UInt64, 64),
         _ => return None,
     };
+    if bits == 64
+        && let ProgramValue::UInt64(count) = right.numeric_value()
+    {
+        // Rust's unsigned intermediate is a producer of the shift, not a
+        // public result. Keep it typed through the final signed observation.
+        let left = match left {
+            ProgramValue::Int64(word) => KernelTerm::retained_native_machine_operand(format, word),
+            ProgramValue::UInt64(word) => word.clone().into_operator_root(),
+            _ => unreachable!("64-bit shift carrier"),
+        };
+        let count = count.clone().into_operator_root();
+        let (root, required) =
+            crate::kernel::spec::execution_rust_shift_with_uint64_count(op, &left.into(), count)?;
+        let result = match format {
+            MachineIntegerType::UInt64 => {
+                ProgramValue::UInt64(RetainedUInt64::from_operator_result(root).ok()?)
+            }
+            _ => written_mixed_shift_result(format, root)?,
+        };
+        let mut obligations = inherited.to_vec();
+        obligations.extend(required);
+        return Some(ExpressionPath {
+            outcome: ExpressionOutcome::Value(result),
+            facts: facts.clone(),
+            obligations,
+        });
+    }
     let operand = if op == MachineBinaryOp::ShiftLeft {
         convert_value(
             left.clone(),

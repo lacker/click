@@ -5409,6 +5409,18 @@ fn signed_and_narrow_shifts_keep_the_public_uint64_count_without_tree_export() {
         )
         .is_none()
     );
+    let one = RetainedUInt64::from_operator_result(KernelTerm::machine_word(T::UInt64, 1)).unwrap();
+    let one = ProgramValue::UInt64(one);
+    let mut left = ProgramValue::Int64(OldMachineTerm::var(Variable(997_650)));
+    for _ in 0..2 {
+        let shifted = apply_spec_rust_shift(MachineBinaryOp::ShiftLeft, &left, &one, &facts, &[])
+            .expect("Rust's unsigned intermediate stays within the shift");
+        assert!(shifted.obligations.is_empty());
+        let ExpressionOutcome::Value(result @ ProgramValue::Int64(_)) = shifted.outcome else {
+            panic!("a Rust shift keeps its signed result carrier");
+        };
+        left = result;
+    }
     assert_eq!(KernelTermExport::machine_export_count(), exports);
 }
 

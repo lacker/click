@@ -40,6 +40,15 @@ pub(in crate::kernel) fn execution_rust_shift(
     shifts::rust(op, left, right).map(|result| (result.value, result.obligations))
 }
 
+pub(in crate::kernel) fn execution_rust_shift_with_uint64_count(
+    op: MachineBinaryOp,
+    left: &SpecValue,
+    count: KernelTerm,
+) -> Option<(KernelTerm, Vec<ProofObligation>)> {
+    shifts::rust_with_retained_uint64_count(op, left, count)
+        .map(|result| (result.value, result.obligations))
+}
+
 pub(in crate::kernel) fn execution_narrow_binary(
     format: MachineIntegerType,
     op: MachineBinaryOp,
