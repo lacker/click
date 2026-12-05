@@ -3980,7 +3980,12 @@ impl ProgramValue {
         &self,
     ) -> Option<(MachineIntegerType, MachineOperandView<'_>)> {
         let word = match self {
-            Self::UInt64(word) => word,
+            Self::UInt64(word) => {
+                return Some((
+                    MachineIntegerType::UInt64,
+                    MachineOperandView::Shared(word.operand_root()),
+                ));
+            }
             Self::Int8(word)
             | Self::Int16(word)
             | Self::Int32(word)
@@ -4011,12 +4016,13 @@ impl ProgramValue {
     pub(in crate::kernel) fn machine_operand(
         &self,
     ) -> Option<(MachineIntegerType, MachineOperandView<'_>)> {
-        let integer_c_value!(word) = self else {
-            return None;
-        };
+        let (format, operand) = self.written_integer_operand()?;
         Some((
-            MachineIntegerType::from_program_type(self.program_type())?,
-            word.into(),
+            format,
+            match operand {
+                MachineOperandView::Old(word) => word.into(),
+                view => view,
+            },
         ))
     }
 

@@ -245,13 +245,7 @@ impl ExecutionValue {
                 return Some((format, MachineOperandView::Shared(producer)));
             }
             if let Some(PureFunctionArgument::Value(value)) = root.written_argument() {
-                let crate::kernel::integer_c_value!(word) = value else {
-                    return None;
-                };
-                return Some((
-                    MachineIntegerType::from_program_type(value.program_type())?,
-                    MachineOperandView::Old(word),
-                ));
+                return value.written_integer_operand();
             }
             if let KernelTermNode::ImportedScalar(input) = root.node() {
                 return Some((
@@ -312,10 +306,15 @@ impl ExecutionValue {
         {
             return Self::Shared(root);
         }
-        if let crate::kernel::integer_c_value!(term) = &value {
-            let format = MachineIntegerType::from_program_type(value.program_type()).unwrap();
-            if let Some(root) = KernelTermImport::default().machine_arithmetic(format, term) {
-                return Self::Shared(root);
+        if let Some((format, operand)) = value.written_integer_operand() {
+            match operand {
+                MachineOperandView::Shared(root) => return Self::Shared(root.clone()),
+                MachineOperandView::Old(term) => {
+                    if let Some(root) = KernelTermImport::default().machine_arithmetic(format, term)
+                    {
+                        return Self::Shared(root);
+                    }
+                }
             }
         }
         Self::Native(value)

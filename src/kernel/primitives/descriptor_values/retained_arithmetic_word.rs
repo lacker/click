@@ -53,6 +53,10 @@ impl RetainedArithmeticWord {
         Ok(Self { root, key })
     }
 
+    pub(super) fn root(&self) -> &KernelTerm {
+        &self.root
+    }
+
     pub(super) fn into_root(self) -> KernelTerm {
         self.root
     }

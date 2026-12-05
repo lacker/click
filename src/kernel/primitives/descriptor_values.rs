@@ -21,7 +21,7 @@ pub struct RetainedUInt64(UInt64Producer);
 
 #[derive(Clone, Debug)]
 enum UInt64Producer {
-    Read(WrittenMachineRead),
+    Read(KernelTerm),
     Call(KernelTerm),
     Arithmetic(RetainedArithmeticWord),
     Atom(KernelTerm, ExactWrittenKey<'static>),
@@ -42,7 +42,9 @@ impl RetainedUInt64 {
     pub(crate) fn from_read(read: WrittenMachineRead) -> Result<Self, WrittenMachineRead> {
         let (point, _, kind) = read.written_read_parts();
         if Self::accepts_read(point, kind) {
-            Ok(Self(UInt64Producer::Read(read)))
+            Ok(Self(UInt64Producer::Read(
+                KernelTerm::from_owned_machine_read(MachineIntegerType::UInt64, read),
+            )))
         } else {
             Err(read)
         }
@@ -62,13 +64,29 @@ impl RetainedUInt64 {
         RetainedArithmeticWord::from_root(root).map(|word| Self(UInt64Producer::Arithmetic(word)))
     }
 
+    pub(crate) fn operand_root(&self) -> &KernelTerm {
+        match &self.0 {
+            UInt64Producer::Read(root)
+            | UInt64Producer::Call(root)
+            | UInt64Producer::Atom(root, _) => root,
+            UInt64Producer::Arithmetic(word) => word.root(),
+        }
+    }
+
     pub(crate) fn into_operator_root(self) -> KernelTerm {
-        let format = MachineIntegerType::UInt64;
         match self.0 {
-            UInt64Producer::Read(read) => KernelTerm::from_owned_machine_read(format, read),
-            UInt64Producer::Call(root) | UInt64Producer::Atom(root, _) => root,
+            UInt64Producer::Read(root)
+            | UInt64Producer::Call(root)
+            | UInt64Producer::Atom(root, _) => root,
             UInt64Producer::Arithmetic(word) => word.into_root(),
         }
+    }
+
+    fn held_read(root: &KernelTerm) -> &WrittenMachineRead {
+        let Some(WrittenWordSlot::Read(read, _)) = root.node().written_word_slot() else {
+            unreachable!("an admitted read owns its registered word slot");
+        };
+        read
     }
 
     pub(crate) fn operator_binary(
@@ -112,6 +130,14 @@ impl RetainedUInt64 {
     pub(crate) fn from_operator_result(root: KernelTerm) -> Result<Self, KernelTerm> {
         let format = MachineIntegerType::UInt64;
         let root = root.with_machine_observation_type(format);
+        if let Some(WrittenWordSlot::Read(read, _)) = root.node().written_word_slot() {
+            let (point, _, kind) = read.written_read_parts();
+            return if Self::accepts_read(point, kind) {
+                Ok(Self(UInt64Producer::Read(root)))
+            } else {
+                Err(root)
+            };
+        }
         let root = match Self::from_written_operator(root) {
             Ok(word) => return Ok(word),
             Err(root) => root,
@@ -131,8 +157,8 @@ impl RetainedUInt64 {
 
     fn written_key(&self) -> ExactWrittenKey<'_> {
         match &self.0 {
-            UInt64Producer::Read(read) => {
-                let (load, kind) = read.identity();
+            UInt64Producer::Read(root) => {
+                let (load, kind) = Self::held_read(root).identity();
                 ExactWrittenKey::Read(load, kind)
             }
             UInt64Producer::Call(root) => {
@@ -146,9 +172,9 @@ impl RetainedUInt64 {
     pub(crate) fn into_stored(self) -> StoredMachineTerm {
         let carrier = MachineIntegerType::UInt64;
         match self.0 {
-            UInt64Producer::Read(read) => {
-                StoredMachineTerm(RetainedProgramValue::from_machine_read(carrier, read))
-            }
+            UInt64Producer::Read(root) => StoredMachineTerm(
+                RetainedProgramValue::from_machine_read(carrier, Self::held_read(&root).clone()),
+            ),
             UInt64Producer::Call(root) | UInt64Producer::Atom(root, _) => {
                 StoredMachineTerm::from_root(root).expect("UInt64 result")
             }
@@ -584,10 +610,11 @@ mod tests {
             .unwrap_or_else(|| site.clone().for_exact_read());
         let exports = KernelTermExport::machine_export_count();
         let retained = site.symbolic_uint64_read(&address);
-        let UInt64Producer::Read(read) = &retained.0 else {
+        let UInt64Producer::Read(root) = &retained.0 else {
             panic!("symbolic writer must supply its own registered read");
         };
-        let (point, written_address, written_kind) = read.written_read_parts();
+        let (point, written_address, written_kind) =
+            RetainedUInt64::held_read(root).written_read_parts();
         assert!(point.written_read_key() == selected.written_read_key());
         assert_eq!((written_address, written_kind), (&address, kind));
         assert_eq!(
