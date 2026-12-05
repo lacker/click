@@ -74,6 +74,9 @@ pub(in crate::kernel) fn execution_machine_cast(
             | KernelTermNode::MemoryLoad { .. } => {
                 Some(root.checking_machine_cast_preserving_sign_pairs(T::UInt64, T::Int64))
             }
+            node if owns_written_read(node) => {
+                Some(root.checking_machine_cast_preserving_sign_pairs(T::UInt64, T::Int64))
+            }
             KernelTermNode::MachineIf { arguments }
                 if crate::kernel::BooleanOperandView::Shared(&arguments[0])
                     .constant()
@@ -110,11 +113,11 @@ pub(in crate::kernel) fn execution_machine_cast(
     // C applies the conversion table directly, including its literal spelling.
     if mode == IntegerCastMode::Modulo
         && let Some(constant) = operand
-            .literal()
-            .and_then(|word| source.constant_from_term(&word))
+            .written_literal()
+            .and_then(|literal| literal.constant_at(source))
     {
-        let word = destination.constant_term(constant.convert_modulo(destination.format()))?;
-        return Some(KernelTermImport::for_exact_field_inputs().machine(destination, &word));
+        let bits = constant.convert_modulo(destination.format()).bits();
+        return Some(KernelTerm::machine_word(destination, bits));
     }
     if source == destination {
         return value
@@ -226,6 +229,13 @@ fn cast_operand(
         .then(|| cast_root(root, source, destination))
 }
 
+fn owns_written_read(node: &KernelTermNode) -> bool {
+    matches!(
+        node.written_word_slot(),
+        Some(crate::kernel::WrittenWordSlot::Read(..))
+    )
+}
+
 fn cast_root(
     root: &KernelTerm,
     source: MachineIntegerType,
@@ -234,6 +244,7 @@ fn cast_root(
     // Only explicit native leaves use the native constructor. Shared prefixes
     // never cross this boundary, including when their leaf is opaque.
     let native = match root.node() {
+        node if owns_written_read(node) || node.exact_written_call_key().is_some() => None,
         KernelTermNode::MachineObservationInput { .. } | KernelTermNode::WrittenMachine(_) => {
             root.machine_conversion_leaf().cloned()
         }
