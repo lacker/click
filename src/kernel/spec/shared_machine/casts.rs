@@ -219,6 +219,17 @@ fn cast_operand(
     let imported;
     let root = match operand {
         MachineOperandView::Shared(root) => root,
+        MachineOperandView::Old(word @ OldMachineTerm::MemoryLoad(point, cell, kind))
+            if source.format().bits() == 64
+                && *kind == crate::kernel::LoadKind::Bits64
+                && point.point().read_version_id().is_some()
+                && KernelTerm::scalar_read_address(cell.address()).is_some() =>
+        {
+            // At the owned cast boundary the written input already has its
+            // Load; importing only the descriptor would discard that handle.
+            imported = KernelTerm::owned_written_machine_operand(source, word.clone());
+            &imported
+        }
         MachineOperandView::Old(word) => {
             imported =
                 KernelTermImport::for_exact_field_inputs().machine_arithmetic(source, word)?;
@@ -359,6 +370,22 @@ fn execution_cast_keeps_the_registered_word_slot_cold() {
         assert_eq!(*encoding, spelling);
         assert_eq!(operand, &root);
     }
+    let signed = ExecutionValue::Native(ProgramValue::Int64(read.clone().into_word()));
+    let widened = execution_machine_cast(&signed, T::UInt64, IntegerCastMode::Modulo).unwrap();
+    let KernelTermNode::MachineCast {
+        operand,
+        encoding: E::UInt64FromInt64,
+        ..
+    } = widened.node()
+    else {
+        panic!("a signed read keeps its own producer in the unsigned conversion");
+    };
+    assert_eq!(operand.ty(), &KernelType::Program(ProgramType::Int64));
+    assert!(matches!(
+        operand.node().written_word_slot(),
+        Some(crate::kernel::WrittenWordSlot::Read(held, output))
+            if held.identity() == read.identity() && output.get().is_none()
+    ));
     assert!(matches!(
         root.node().written_word_slot(),
         Some(crate::kernel::WrittenWordSlot::Read(held, output))

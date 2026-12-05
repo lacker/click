@@ -3719,6 +3719,20 @@ fn retained_uint64_program_value_loans_the_same_read_to_modular_casts() {
         };
         assert_eq!(operand, &root);
     }
+    let signed = ProgramValue::Int64(RetainedUInt64::held_read(&root).clone().into_word());
+    let Some(ProgramValue::UInt64(converted)) =
+        crate::kernel::machine_integer::conversion::convert_value(signed, carrier)
+    else {
+        panic!("the owned unsigned conversion should admit the signed read's cast");
+    };
+    let KernelTermNode::MachineCast { operand, .. } = converted.operand_root().node() else {
+        panic!("the signed-to-unsigned conversion supplies a written cast");
+    };
+    assert!(matches!(
+        operand.node().written_word_slot(),
+        Some(WrittenWordSlot::Read(held, output))
+            if held.identity() == identity && output.get().is_none()
+    ));
     assert!(matches!(
         root.node().written_word_slot(),
         Some(WrittenWordSlot::Read(held, output))
