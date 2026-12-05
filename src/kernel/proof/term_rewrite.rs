@@ -342,6 +342,10 @@ pub(super) fn is_simple_int32_match(value: &OldMachineTerm) -> bool {
 }
 
 fn typed_program_replacement(value: &ProgramValue) -> Option<TypedProgramValueReplacement> {
+    if let Some((_, MachineOperandView::Shared(root))) = value.written_integer_operand() {
+        return StoredMachineTerm::from_root(root.clone())
+            .map(TypedProgramValueReplacement::Machine);
+    }
     match value {
         ProgramValue::PointerInteger(record) => typed_program_replacement(&record.numeric),
         ProgramValue::Int8(term) => Some(TypedProgramValueReplacement::Bitvector(term.clone())),
@@ -352,13 +356,13 @@ fn typed_program_replacement(value: &ProgramValue) -> Option<TypedProgramValueRe
         | ProgramValue::Int32(term)
         | ProgramValue::UInt32(term)
         | ProgramValue::Int64(term)
-        | ProgramValue::UInt64(term)
         | ProgramValue::Int128(term)
         | ProgramValue::UInt128(term)
         | ProgramValue::Float32(term)
         | ProgramValue::Float64(term) => {
             Some(TypedProgramValueReplacement::Bitvector(term.clone()))
         }
+        ProgramValue::UInt64(_) => unreachable!("retained integer handled above"),
         ProgramValue::Pointer(pointer) => {
             Some(TypedProgramValueReplacement::Pointer(pointer.clone()))
         }
@@ -496,13 +500,21 @@ pub(crate) fn program_declaration_variable(value: &ProgramValue) -> Option<Varia
 }
 
 fn program_value_declaration_variable(value: &ProgramValue) -> Option<Variable> {
+    if let Some((_, operand)) = value.written_integer_operand() {
+        return match operand.written_leaf() {
+            Some(WrittenMachineLeaf::Variable(variable)) => Some(variable),
+            _ => None,
+        };
+    }
     match value {
         ProgramValue::PointerInteger(record) => program_value_declaration_variable(&record.numeric),
         // A `Bool` binder (Stage 5), carried as its cast.
         ProgramValue::Bool(OldMachineTerm::BoolCast { value, .. }) => {
             value.operand_view().variable().copied()
         }
-        crate::kernel::arithmetic_c_value!(word) => word.written_variable().copied(),
+        ProgramValue::Bool(word) | ProgramValue::Float32(word) | ProgramValue::Float64(word) => {
+            word.written_variable().copied()
+        }
         ProgramValue::Pointer(pointer)
             if matches!(
                 &pointer.address().base,
@@ -521,6 +533,27 @@ fn program_value_declaration_variable(value: &ProgramValue) -> Option<Variable> 
 }
 
 fn replace_program_declaration_variable(value: &mut ProgramValue, variable: Variable) {
+    if let Some((format, operand)) = value.written_integer_operand() {
+        if matches!(
+            operand.written_leaf(),
+            Some(WrittenMachineLeaf::Variable(_))
+        ) {
+            *value = match operand {
+                MachineOperandView::Old(_) => {
+                    crate::kernel::wrap_exact_machine_value(format, OldMachineTerm::var(variable))
+                        .expect("written declaration")
+                }
+                MachineOperandView::Shared(_) => {
+                    let root =
+                        KernelTerm::variable(KernelType::Program(format.program_type()), variable);
+                    ProgramValue::UInt64(
+                        RetainedUInt64::from_operator_result(root).expect("retained declaration"),
+                    )
+                }
+            };
+        }
+        return;
+    }
     match value {
         ProgramValue::PointerInteger(record) => {
             replace_program_declaration_variable(&mut record.numeric, variable);
@@ -543,7 +576,9 @@ fn replace_program_declaration_variable(value: &mut ProgramValue, variable: Vari
                 .negated();
             }
         }
-        crate::kernel::arithmetic_c_value!(word) if word.written_variable().is_some() => {
+        ProgramValue::Bool(word) | ProgramValue::Float32(word) | ProgramValue::Float64(word)
+            if word.written_variable().is_some() =>
+        {
             *word = OldMachineTerm::var(variable);
         }
         ProgramValue::Pointer(pointer)
@@ -1382,11 +1417,16 @@ fn collect_program_value_carriers(value: &ProgramValue, variables: &mut CarrierV
         | ProgramValue::Int32(term)
         | ProgramValue::UInt32(term)
         | ProgramValue::Int64(term)
-        | ProgramValue::UInt64(term)
         | ProgramValue::Int128(term)
         | ProgramValue::UInt128(term)
         | ProgramValue::Float32(term)
         | ProgramValue::Float64(term) => collect_bitvector_carriers(term, variables),
+        ProgramValue::UInt64(term) => {
+            collect_machine_operand_carriers(
+                MachineOperandView::Shared(term.operand_root()),
+                variables,
+            );
+        }
         ProgramValue::Pointer(pointer) => {
             for component in pointer.pointers() {
                 collect_pointer_carriers(component, variables);
@@ -5131,10 +5171,14 @@ impl<'a> TermRewrite<'a> {
                 .map(|(index, argument)| match argument {
                     Argument::Unchanged => Some(application.argument(index).clone()),
                     Argument::Written(argument) => Some(argument),
+                    Argument::MachineMatch(root, MachineIntegerType::UInt64) => {
+                        let value = RetainedUInt64::from_operator_result(root).ok()?;
+                        Some(PureFunctionArgument::Value(ProgramValue::UInt64(value)))
+                    }
                     Argument::MachineMatch(root, format) => {
                         let word = KernelTermExport::machine(&root).ok()?;
-                        let value = crate::kernel::wrap_exact_machine_value(format, word);
-                        Some(PureFunctionArgument::Value(value))
+                        crate::kernel::wrap_exact_machine_value(format, word)
+                            .map(PureFunctionArgument::Value)
                     }
                 })
                 .collect::<Option<_>>()?;
@@ -5217,7 +5261,31 @@ impl<'a> TermRewrite<'a> {
             ProgramValue::Int32(v) => ProgramValue::Int32(self.bits(v)),
             ProgramValue::UInt32(v) => ProgramValue::UInt32(self.bits(v)),
             ProgramValue::Int64(v) => ProgramValue::Int64(self.bits(v)),
-            ProgramValue::UInt64(v) => ProgramValue::UInt64(self.bits(v)),
+            ProgramValue::UInt64(word) => {
+                let root = word.operand_root();
+                let rewritten = self.shared_machine_operand(root);
+                if rewritten.as_ref() == Some(root) || self.refusal_status().is_some() {
+                    v.clone()
+                } else if let Some(result) =
+                    rewritten.and_then(|root| RetainedUInt64::from_operator_result(root).ok())
+                {
+                    ProgramValue::UInt64(result)
+                } else {
+                    let original = MachineOperandView::Shared(root).written_predicate_operand();
+                    let rewritten = self.bits(&original);
+                    if rewritten == *original || self.refusal_status().is_some() {
+                        v.clone()
+                    } else if let Some(result) = crate::kernel::wrap_exact_machine_value(
+                        MachineIntegerType::UInt64,
+                        rewritten,
+                    ) {
+                        result
+                    } else {
+                        self.unsupported_integer_scope = true;
+                        v.clone()
+                    }
+                }
+            }
             ProgramValue::Int128(v) => ProgramValue::Int128(self.bits(v)),
             ProgramValue::UInt128(v) => ProgramValue::UInt128(self.bits(v)),
             ProgramValue::Float32(v) => ProgramValue::Float32(self.bits(v)),
@@ -12957,6 +13025,59 @@ mod pointer_integer_rewrite_tests {
     }
 
     #[test]
+    fn retained_uint64_replay_keeps_the_unselected_read_in_its_slot() {
+        let _session = VerificationSession::enter();
+        let format = MachineIntegerType::UInt64;
+        let variable =
+            |id| KernelTerm::variable(KernelType::Program(ProgramType::UInt64), Variable(id));
+        let source = variable(996_031);
+        let other = variable(996_032);
+        let replacement = variable(996_033);
+        let state = ExecutionState::new().begin_function_entry_memory();
+        let point = state.program_point().for_exact_read();
+        let address = Address::symbolic(Variable(996_034));
+        let sibling = RetainedUInt64::from_read(WrittenMachineRead::named(
+            point,
+            Box::new(address),
+            LoadKind::Bits64,
+        ))
+        .expect("registered UInt64 read");
+        let word = RetainedUInt64::from_operator_result(source.clone())
+            .unwrap()
+            .operator_binary(MachineBinaryOp::Subtract, sibling.operand_root().clone())
+            .unwrap();
+        let value = ProgramValue::UInt64(word);
+        let mut absent = TermRewrite::for_bits(
+            MachineOperandView::Shared(&other),
+            MachineOperandView::Shared(&replacement),
+        );
+        assert_eq!(absent.value(&value), value);
+        assert!(!absent.replaced_anything());
+        assert_eq!(absent.refusal(), None);
+
+        let mut rewrite = TermRewrite::for_bits(
+            MachineOperandView::Shared(&source),
+            MachineOperandView::Shared(&replacement),
+        );
+        let rewritten = rewrite.value(&value);
+        assert!(rewrite.replaced_anything());
+        assert_eq!(rewrite.refusal(), None);
+        let (actual, operand) = rewritten.written_integer_operand().unwrap();
+        assert_eq!(actual, format);
+        let (actual, op, operands) = operand.binary().unwrap();
+        assert_eq!((actual, op), (format, MachineBinaryOp::Subtract));
+        let [
+            MachineOperandView::Shared(left),
+            MachineOperandView::Shared(right),
+        ] = operands
+        else {
+            panic!("expected the retained ordered operands");
+        };
+        assert_eq!(left, &replacement);
+        assert_eq!(right.id(), sibling.operand_root().id());
+    }
+
+    #[test]
     fn numeric_rewriting_retains_the_existing_record_without_creating_one() {
         let context = PureFactContext::new();
         let pointer = Pointer::new(
@@ -12978,7 +13099,10 @@ mod pointer_integer_rewrite_tests {
             panic!("complete word")
         };
         assert_eq!(*record.pointer, pointer);
-        assert_eq!(*record.numeric, ProgramValue::UInt64(alias.clone()));
+        let alias_value =
+            crate::kernel::wrap_exact_machine_value(MachineIntegerType::UInt64, alias.clone())
+                .expect("written UInt64 alias");
+        assert_eq!(*record.numeric, alias_value);
         let back = crate::kernel::eval::cast_program_value_to_type(
             rewritten,
             ProgramType::Int32Pointer,
@@ -12989,7 +13113,7 @@ mod pointer_integer_rewrite_tests {
         .unwrap();
         assert_eq!(back, ProgramValue::Pointer(pointer));
         assert!(matches!(
-            TermRewrite::for_bits(&alias, &from).value(&ProgramValue::UInt64(alias.clone())),
+            TermRewrite::for_bits(&alias, &from).value(&alias_value),
             ProgramValue::UInt64(_)
         ));
     }

@@ -3321,11 +3321,16 @@ fn collect_program_value_bound_variables(value: &ProgramValue, variables: &mut B
         | ProgramValue::UInt16(bits)
         | ProgramValue::UInt32(bits)
         | ProgramValue::Int64(bits)
-        | ProgramValue::UInt64(bits)
         | ProgramValue::Int128(bits)
         | ProgramValue::UInt128(bits)
         | ProgramValue::Float32(bits)
         | ProgramValue::Float64(bits) => collect_bitvector_bound_variables(bits, variables),
+        ProgramValue::UInt64(bits) => {
+            collect_machine_bound_variables(
+                MachineOperandView::Shared(bits.operand_root()),
+                variables,
+            );
+        }
         ProgramValue::Pointer(pointer) => {
             for address in pointer.pointers() {
                 collect_pointer_bound_variables(address, variables);
@@ -7755,7 +7760,16 @@ pub(in crate::kernel) fn substitute_bitvector_variable_in_program_value<'r>(
         ProgramValue::UInt16(bits) => uint16(substitution.bitvector(bits)),
         ProgramValue::UInt32(bits) => uint32(substitution.bitvector(bits)),
         ProgramValue::Int64(bits) => ProgramValue::Int64(substitution.bitvector(bits)),
-        ProgramValue::UInt64(bits) => ProgramValue::UInt64(substitution.bitvector(bits)),
+        ProgramValue::UInt64(bits) => {
+            let root = bits.operand_root();
+            let stored = StoredMachineTerm::from_root(root.clone()).expect("retained UInt64");
+            let rewritten = substitution.stored_word(&stored);
+            rewritten
+                .producer_root()
+                .filter(|rewritten| rewritten != root)
+                .and_then(|rewritten| RetainedUInt64::from_operator_result(rewritten).ok())
+                .map_or_else(|| value.clone(), ProgramValue::UInt64)
+        }
         ProgramValue::Int128(bits) => ProgramValue::Int128(substitution.bitvector(bits)),
         ProgramValue::UInt128(bits) => ProgramValue::UInt128(substitution.bitvector(bits)),
         ProgramValue::Float32(bits) => ProgramValue::Float32(substitution.bitvector(bits)),
@@ -9436,7 +9450,7 @@ mod machine_integer_pointer_substitution_tests {
         );
         let expected = replacement.with_offset(AddressOffset::constant(12));
         let bits = OldMachineTerm::IntegerAddress(
-            Box::new(source),
+            Box::new(source.clone()),
             crate::kernel::AddressObjectClass::NONE,
         );
         let term =
@@ -9467,7 +9481,14 @@ mod machine_integer_pointer_substitution_tests {
 
         let spec = SpecProposition::IntegerComparison {
             left: SpecIntegerExpression::FromMachine(Box::new(SpecExpression::value(
-                ProgramValue::UInt64(bits),
+                ProgramValue::UInt64(
+                    RetainedUInt64::from_operator_result(KernelTerm::rewritten_integer_address(
+                        MachineIntegerType::UInt64,
+                        &source,
+                        None,
+                    ))
+                    .expect("written UInt64 address"),
+                ),
             ))),
             operator: IntegerComparisonOperator::Equal,
             right: SpecIntegerExpression::Term(IntegerTerm::constant_i64(0)),
@@ -9483,10 +9504,14 @@ mod machine_integer_pointer_substitution_tests {
         };
         assert_eq!(
             *value,
-            SpecExpression::value(ProgramValue::UInt64(OldMachineTerm::IntegerAddress(
-                Box::new(expected),
-                crate::kernel::AddressObjectClass::NONE,
-            )))
+            SpecExpression::value(ProgramValue::UInt64(
+                RetainedUInt64::from_operator_result(KernelTerm::rewritten_integer_address(
+                    MachineIntegerType::UInt64,
+                    &expected,
+                    None,
+                ))
+                .expect("written UInt64 address"),
+            ))
         );
     }
 }
@@ -9570,7 +9595,11 @@ mod integer_match_substitution_scope_tests {
             scrutinee.node = AlgebraicTermNode::Constructor {
                 variant: "Arm".into(),
                 fields: vec![
-                    AlgebraicValue::Program(carrier.value_from_term(nested)),
+                    AlgebraicValue::Program(
+                        carrier
+                            .value_from_term(nested)
+                            .expect("written 128-bit match"),
+                    ),
                     AlgebraicValue::Integer(IntegerTerm::Variable(Variable(996_473))),
                 ],
             };
@@ -10004,7 +10033,11 @@ mod integer_match_substitution_scope_tests {
             ProgramValue::UInt16(OldMachineTerm::var(replacement)),
             ProgramValue::UInt32(OldMachineTerm::var(replacement)),
             ProgramValue::Int64(OldMachineTerm::var(replacement)),
-            ProgramValue::UInt64(OldMachineTerm::var(replacement)),
+            crate::kernel::wrap_exact_machine_value(
+                MachineIntegerType::UInt64,
+                OldMachineTerm::var(replacement),
+            )
+            .expect("written UInt64 binder"),
         ];
         for carrier in carriers {
             let body = IntegerTerm::PureFunctionApplication(SharedPureApplication::intern(
@@ -11390,7 +11423,7 @@ mod checked_singleton_substitution_tests {
 fn float_conversion_substitution_matches_direct_constant_cast() {
     let _session = crate::kernel::VerificationSession::enter();
     let variable = Variable(999950);
-    let evaluate_cast = |value: ProgramValue, target_type: ProgramType| {
+    let evaluate_cast_value = |value: ProgramValue, target_type: ProgramType| {
         let state = ExecutionState::new();
         let expression = SpecExpression::ProgramExpression(ProgramExpression::Cast {
             expression: Box::new(ProgramExpression::value(value)),
@@ -11410,8 +11443,8 @@ fn float_conversion_substitution_matches_direct_constant_cast() {
         )
         .unwrap()
         .0
-        .into_native()
     };
+    let evaluate_cast = |value, target| evaluate_cast_value(value, target).into_native();
     let sources = [
         crate::kernel::int8(u32::MAX),
         crate::kernel::uint8(0xff),
@@ -11421,7 +11454,7 @@ fn float_conversion_substitution_matches_direct_constant_cast() {
         ProgramValue::Int32(OldMachineTerm::constant(i32::MIN as u32)),
         ProgramValue::UInt32(OldMachineTerm::uint32_constant(u32::MAX)),
         ProgramValue::Int64(OldMachineTerm::int64_constant(i64::MIN)),
-        ProgramValue::UInt64(OldMachineTerm::uint64_constant(u64::MAX)),
+        ProgramValue::uint64_literal(u64::MAX),
         ProgramValue::Float32(OldMachineTerm::constant(0x80000000)),
         ProgramValue::Float32(OldMachineTerm::constant(1)),
         ProgramValue::Float32(OldMachineTerm::constant(0x7f800000)),
@@ -11434,19 +11467,25 @@ fn float_conversion_substitution_matches_direct_constant_cast() {
     for value in sources {
         for target in [ProgramType::Float32, ProgramType::Float64] {
             let (symbolic_value, literal) = match &value {
-                ProgramValue::Float32(term) => {
-                    (ProgramValue::Float32(OldMachineTerm::var(variable)), term)
-                }
-                ProgramValue::Float64(term) => {
-                    (ProgramValue::Float64(OldMachineTerm::var(variable)), term)
-                }
-                crate::kernel::integer64_c_value!(term) => (
-                    MachineIntegerType::from_program_type(value.program_type())
-                        .unwrap()
-                        .value_from_term(OldMachineTerm::var(variable)),
-                    term,
+                ProgramValue::Float32(term) => (
+                    ProgramValue::Float32(OldMachineTerm::var(variable)),
+                    MachineOperandView::Old(term),
                 ),
-                _ => unreachable!(),
+                ProgramValue::Float64(term) => (
+                    ProgramValue::Float64(OldMachineTerm::var(variable)),
+                    MachineOperandView::Old(term),
+                ),
+                _ => {
+                    let (format, operand) = value
+                        .written_integer_operand()
+                        .expect("integer cast source");
+                    (
+                        format
+                            .value_from_term(OldMachineTerm::var(variable))
+                            .expect("written symbolic cast input"),
+                        operand,
+                    )
+                }
             };
             let symbolic = evaluate_cast(symbolic_value, target);
             let term = match symbolic {
@@ -11514,13 +11553,14 @@ fn float_conversion_substitution_matches_direct_constant_cast() {
                 }
                 _ => unreachable!(),
             };
-            let crate::kernel::integer64_c_value!(term) =
-                evaluate_cast(symbolic, target.program_type())
-            else {
-                unreachable!()
-            };
-            let actual =
-                target.value_from_term(substitute_bitvector_variable(&term, variable, literal));
+            let symbolic = evaluate_cast_value(symbolic, target.program_type());
+            let (_, operand) = symbolic
+                .machine()
+                .expect("written result of float-to-integer cast");
+            let term = operand.written_predicate_operand();
+            let actual = target
+                .value_from_term(substitute_bitvector_variable(&term, variable, literal))
+                .expect("written constant cast result");
             assert_eq!(actual, evaluate_cast(source.clone(), target.program_type()));
         }
     }
