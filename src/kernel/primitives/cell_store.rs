@@ -3835,11 +3835,78 @@ mod tests {
         assert_eq!(crate::kernel::interned_load_contents(), loads);
         assert_eq!(KernelTermExport::machine_export_count(), exports);
 
+        let name = crate::kernel::eval::mint_load_variable_at(&point, &address, kind, &point, 8);
+        assert!(crate::kernel::is_load_variable(&name));
+        assert!(checked_uint64_cell_run_value(OldMachineTerm::var(name)).is_none());
+        assert_eq!(crate::kernel::interned_load_contents(), loads);
+        assert_eq!(KernelTermExport::machine_export_count(), exports);
+
         let saved = super::super::load::capture_load_interner();
         super::super::load::clear_load_interner();
         assert!(checked_uint64_cell_run_value(selected.into_word()).is_none());
         assert_eq!(crate::kernel::interned_load_count(), 0);
         super::super::load::restore_load_interner(&saved);
+    }
+
+    #[test]
+    fn compact_uint64_runs_name_the_selected_source_slot() {
+        use crate::kernel::{ExecutionState, KernelTermExport, VerificationSession};
+
+        let _session = VerificationSession::enter();
+        let source = SymbolicMemory::local_pointer("run_source");
+        let destination = SymbolicMemory::local_pointer("run_destination");
+        let source_slot = source.offset_by_bytes(8);
+        let initial = ExecutionState::new()
+            .with_memory(
+                SymbolicMemory::new()
+                    .with_block(source.base.clone(), 16)
+                    .with_block(destination.base.clone(), 16),
+            )
+            .begin_function_entry_memory();
+        let memory = initial
+            .memory()
+            .clone()
+            .store(source_slot.clone(), ProgramValue::uint64_literal(7));
+        let point = initial.with_memory(memory).program_point();
+        let kind = LoadKind::of_type(ProgramType::UInt64).unwrap();
+        let selected = point.indexed_integer_version(&source_slot, kind).unwrap();
+        let exports = KernelTermExport::machine_export_count();
+        let load_count = crate::kernel::interned_load_count();
+        for (base, mode) in [
+            (source.clone(), RunValueMode::Load),
+            (
+                destination,
+                RunValueMode::Copy {
+                    source_base: source,
+                },
+            ),
+        ] {
+            let run = CellRun::new_at(
+                base,
+                8,
+                ProgramType::UInt64,
+                2,
+                point.clone(),
+                mode,
+                IndexIntervals::default(),
+            );
+            let ProgramValue::UInt64(word) = run.value(1) else {
+                panic!("retained UInt64 run slot");
+            };
+            let loads = crate::kernel::interned_load_contents();
+            let read = word.written_read().unwrap();
+            let (read_point, address, read_kind) = read.written_read_parts();
+            assert!(read.is_registered());
+            assert!(read_point.written_read_key() == selected.written_read_key());
+            assert_eq!((address, read_kind), (&source_slot, kind));
+            assert_eq!(
+                crate::kernel::eval::load_term_access_width_at(read_point, address, kind),
+                8
+            );
+            assert_eq!(crate::kernel::interned_load_contents(), loads);
+        }
+        assert_eq!(crate::kernel::interned_load_count(), load_count + 1);
+        assert_eq!(KernelTermExport::machine_export_count(), exports);
     }
 
     use super::*;
