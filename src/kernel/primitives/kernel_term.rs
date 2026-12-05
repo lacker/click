@@ -655,7 +655,7 @@ struct TermData {
     integer_reading: OnceLock<Option<SharedIntegerTerm>>,
     machine_leaf: MachineLeafCache,
     integer_output: OnceLock<Box<IntegerTerm>>,
-    argument_leaf: std::sync::OnceLock<Option<Box<PureFunctionArgument>>>,
+    argument_leaf: std::sync::OnceLock<Box<PureFunctionArgument>>,
 }
 
 thread_local! {
@@ -1390,7 +1390,10 @@ impl KernelTerm {
         if !matches!(self.ty(), KernelType::Program(ty) if *ty != ProgramType::UInt64) {
             return None;
         }
-        let cached = self.0.argument_leaf.get_or_init(|| {
+        let cached = &self.0.argument_leaf;
+        let argument = if let Some(argument) = cached.get() {
+            argument
+        } else {
             let value = match self.node() {
                 KernelTermNode::MachineLiteral(_) | KernelTermNode::Variable(_)
                     if let KernelType::Program(ty) = self.ty()
@@ -1416,9 +1419,9 @@ impl KernelTerm {
                 }
                 _ => crate::kernel::ExecutionValue::Shared(self.clone()).into_native(),
             };
-            Some(Box::new(PureFunctionArgument::Value(value)))
-        });
-        let PureFunctionArgument::Value(value) = cached.as_deref()? else {
+            cached.get_or_init(|| Box::new(PureFunctionArgument::Value(value)))
+        };
+        let PureFunctionArgument::Value(value) = argument.as_ref() else {
             unreachable!("program value output cache")
         };
         Some(value)
@@ -1509,8 +1512,7 @@ impl KernelTerm {
 
     #[cfg(test)]
     pub(crate) fn has_cached_native_argument(&self) -> bool {
-        self.0.argument_leaf.get().is_some_and(Option::is_some)
-            || self.0.integer_output.get().is_some()
+        self.0.argument_leaf.get().is_some() || self.0.integer_output.get().is_some()
     }
 
     pub(crate) fn id(&self) -> u64 {
