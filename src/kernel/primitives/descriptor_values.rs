@@ -3684,3 +3684,40 @@ fn exact_written_read_borrows_only_a_held_registration() {
     assert!(raw.machine_read_leaf().is_some());
     assert!(stored.exact_written_read().is_none());
 }
+
+#[test]
+fn retained_uint64_program_value_loans_the_same_read_to_modular_casts() {
+    let _session = crate::kernel::VerificationSession::enter();
+    let state = crate::kernel::ExecutionState::new().begin_function_entry_memory();
+    let point = state.program_point();
+    let address = Address::symbolic(Variable(997_662));
+    let input =
+        crate::kernel::eval::symbolic_load_value(&point, &address, ProgramType::UInt64).unwrap();
+    let exports = KernelTermExport::machine_export_count();
+    let (carrier, MachineOperandView::Shared(root)) = input.written_integer_operand().unwrap()
+    else {
+        panic!("the public field lends its admitted read");
+    };
+    assert_eq!(carrier, MachineIntegerType::UInt64);
+    let Some(WrittenWordSlot::Read(read, _)) = root.node().written_word_slot() else {
+        panic!("expected the owned read slot");
+    };
+    let identity = read.identity();
+    let root = root.clone();
+    let value = ExecutionValue::Native(input);
+    for dest in [MachineIntegerType::UInt32, MachineIntegerType::Int16] {
+        let result =
+            crate::kernel::spec::execution_machine_cast(&value, dest, IntegerCastMode::Modulo)
+                .unwrap();
+        let KernelTermNode::MachineCast { operand, .. } = result.node() else {
+            panic!("expected a typed cast");
+        };
+        assert_eq!(operand, &root);
+    }
+    assert!(matches!(
+        root.node().written_word_slot(),
+        Some(WrittenWordSlot::Read(held, output))
+            if held.identity() == identity && output.get().is_none()
+    ));
+    assert_eq!(KernelTermExport::machine_export_count(), exports);
+}

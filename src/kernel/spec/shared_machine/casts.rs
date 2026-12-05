@@ -244,7 +244,7 @@ fn cast_root(
     // Only explicit native leaves use the native constructor. Shared prefixes
     // never cross this boundary, including when their leaf is opaque.
     let native = match root.node() {
-        node if owns_written_read(node) || node.exact_written_call_key().is_some() => None,
+        node if owns_written_read(node) => None,
         KernelTermNode::MachineObservationInput { .. } | KernelTermNode::WrittenMachine(_) => {
             root.machine_conversion_leaf().cloned()
         }
@@ -321,4 +321,48 @@ fn cast_wide(value: &SpecValue, target: ProgramType) -> Option<KernelTerm> {
         ));
     }
     Some(root.checking_machine_cast_preserving_sign_pairs(source, destination))
+}
+
+#[test]
+fn execution_cast_keeps_the_registered_word_slot_cold() {
+    use crate::kernel::{Address, ExecutionValue, KernelMemoryRead, KernelTermExport, LoadKind};
+    use MachineIntegerType as T;
+
+    let _session = crate::kernel::VerificationSession::enter();
+    let point = crate::kernel::ExecutionState::new()
+        .begin_function_entry_memory()
+        .program_point()
+        .for_exact_read();
+    let address = Address::symbolic(Variable(997_660));
+    let kind = LoadKind::Bits64;
+    let read = KernelMemoryRead::at(point.clone(), &address).written_read(kind);
+    let root = KernelTerm::owned_written_machine_operand(T::UInt64, read.clone().into_word());
+    let input = ExecutionValue::Shared(root.clone());
+    let exports = KernelTermExport::machine_export_count();
+    for (destination, mode, spelling) in [
+        (T::UInt32, IntegerCastMode::Modulo, E::UInt32From64),
+        (T::Int32, IntegerCastMode::CConversion, E::UInt32From64),
+        (T::Int16, IntegerCastMode::ResultConversion, E::Generic),
+        (T::Int64, IntegerCastMode::UInt64BitsToInt64, E::Generic),
+    ] {
+        let result = execution_machine_cast(&input, destination, mode).unwrap();
+        assert_eq!(
+            result.ty(),
+            &KernelType::Program(destination.program_type())
+        );
+        let KernelTermNode::MachineCast {
+            operand, encoding, ..
+        } = result.node()
+        else {
+            panic!("a symbolic cast keeps its written operand");
+        };
+        assert_eq!(*encoding, spelling);
+        assert_eq!(operand, &root);
+    }
+    assert!(matches!(
+        root.node().written_word_slot(),
+        Some(crate::kernel::WrittenWordSlot::Read(held, output))
+            if held.identity() == read.identity() && output.get().is_none()
+    ));
+    assert_eq!(KernelTermExport::machine_export_count(), exports);
 }
