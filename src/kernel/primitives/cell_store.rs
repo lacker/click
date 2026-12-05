@@ -905,7 +905,17 @@ impl BlockKeyed for RunKey {
 /// load is `load`: the load itself for a scalar, the load's truth for a
 /// `bool`, and a complete typed read for object and function pointers.
 pub(crate) fn cell_run_value(element_type: ProgramType, load: OldMachineTerm) -> ProgramValue {
-    match element_type {
+    checked_cell_run_value(element_type, load)
+        .expect("a UInt64 run needs an admitted cell producer")
+}
+
+/// Admit a scalar cell word without treating a refused UInt64 producer as
+/// a missing cell. A name for a read is not a held registration.
+pub(crate) fn checked_cell_run_value(
+    element_type: ProgramType,
+    load: OldMachineTerm,
+) -> Option<ProgramValue> {
+    let value = match element_type {
         // The byte rule (Stage 5): the `Bool` `load != 0`.
         ProgramType::Bool => crate::kernel::bool_value(load),
         ProgramType::Int8 => ProgramValue::Int8(load),
@@ -916,8 +926,7 @@ pub(crate) fn cell_run_value(element_type: ProgramType, load: OldMachineTerm) ->
         ProgramType::UInt32 => ProgramValue::UInt32(load),
         ProgramType::Int64 => ProgramValue::Int64(load),
         ProgramType::Int128 => ProgramValue::Int128(load),
-        ProgramType::UInt64 => checked_uint64_cell_run_value(load)
-            .expect("a UInt64 run needs an admitted cell producer"),
+        ProgramType::UInt64 => return checked_uint64_cell_run_value(load),
         ProgramType::UInt128 => ProgramValue::UInt128(load),
         ProgramType::Float32 => ProgramValue::Float32(load),
         ProgramType::Float64 => ProgramValue::Float64(load),
@@ -939,17 +948,18 @@ pub(crate) fn cell_run_value(element_type: ProgramType, load: OldMachineTerm) ->
             {
                 crate::kernel::equality_graph::EqualityGraph::default()
                     .register_pointer_read_definition_at(&value, &retained_state, &address);
-                return ProgramValue::Pointer(crate::kernel::Pointer::from_read_at(
+                return Some(ProgramValue::Pointer(crate::kernel::Pointer::from_read_at(
                     value,
                     program_type,
                     &retained_state,
                     &address,
-                ));
+                )));
             }
             ProgramValue::typed_pointer(value, program_type)
         }
         _ => unreachable!("memory ranges cannot contain aggregate elements"),
-    }
+    };
+    Some(value)
 }
 
 fn checked_uint64_cell_run_value(load: OldMachineTerm) -> Option<ProgramValue> {
@@ -3821,8 +3831,8 @@ mod tests {
         let loads = crate::kernel::interned_load_contents();
         let exports = KernelTermExport::machine_export_count();
 
-        let ProgramValue::UInt64(word) =
-            cell_run_value(ProgramType::UInt64, selected.clone().into_word())
+        let Some(ProgramValue::UInt64(word)) =
+            checked_cell_run_value(ProgramType::UInt64, selected.clone().into_word())
         else {
             panic!("registered run word");
         };
@@ -3831,19 +3841,19 @@ mod tests {
         assert!(written_point.written_read_key() == point.written_read_key());
         assert_eq!((written_address, written_kind), (&address, kind));
         assert_eq!(read.identity(), selected.identity());
-        assert!(checked_uint64_cell_run_value(count.into_word()).is_none());
+        assert!(checked_cell_run_value(ProgramType::UInt64, count.into_word()).is_none());
         assert_eq!(crate::kernel::interned_load_contents(), loads);
         assert_eq!(KernelTermExport::machine_export_count(), exports);
 
         let name = crate::kernel::eval::mint_load_variable_at(&point, &address, kind, &point, 8);
         assert!(crate::kernel::is_load_variable(&name));
-        assert!(checked_uint64_cell_run_value(OldMachineTerm::var(name)).is_none());
+        assert!(checked_cell_run_value(ProgramType::UInt64, OldMachineTerm::var(name)).is_none());
         assert_eq!(crate::kernel::interned_load_contents(), loads);
         assert_eq!(KernelTermExport::machine_export_count(), exports);
 
         let saved = super::super::load::capture_load_interner();
         super::super::load::clear_load_interner();
-        assert!(checked_uint64_cell_run_value(selected.into_word()).is_none());
+        assert!(checked_cell_run_value(ProgramType::UInt64, selected.into_word()).is_none());
         assert_eq!(crate::kernel::interned_load_count(), 0);
         super::super::load::restore_load_interner(&saved);
     }
