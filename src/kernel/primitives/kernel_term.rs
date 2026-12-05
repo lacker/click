@@ -2417,8 +2417,8 @@ impl KernelTermImport {
                 .shared_operand()
                 .cloned()
                 .unwrap_or_else(|| self.machine(value.ty(), value.value())),
+            PureFunctionArgument::Value(ProgramValue::UInt64(word)) => word.operand_root().clone(),
             PureFunctionArgument::Value(value) => match value {
-                ProgramValue::UInt64(word) => word.operand_root().clone(),
                 integer_c_value!(_) => self.machine(
                     MachineIntegerType::from_program_type(value.program_type())?,
                     value.legacy_numeric_scalar_word()?,
