@@ -8,6 +8,7 @@ mod exact_key;
 mod predicate;
 use compound::WrittenCompound;
 pub(crate) use compound::WrittenCompoundPart;
+pub(in crate::kernel::primitives) use exact_key::ExactWrittenKey;
 pub(in crate::kernel) use predicate::PredicateWord;
 
 #[derive(Debug)]

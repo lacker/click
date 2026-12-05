@@ -2024,6 +2024,17 @@ impl StoredProgramPayload {
         Self::from_machine_word(carrier, word)
     }
 
+    fn from_machine_read(carrier: MachineIntegerType, read: WrittenMachineRead) -> Self {
+        Self::Machine {
+            carrier,
+            written: WrittenMachineProducer::Read {
+                read,
+                root: Default::default(),
+            },
+            output: Default::default(),
+        }
+    }
+
     fn from_machine_word(carrier: MachineIntegerType, word: OldMachineTerm) -> Self {
         if let Some(root) = KernelTerm::from_written_machine_leaf(carrier, &word) {
             return Self::Value(root.into());
@@ -2090,10 +2101,12 @@ impl StoredProgramPayload {
             OldMachineTerm::ClickFunctionApplication { name, arguments } => {
                 WrittenMachineProducer::MixedCall(SharedPureApplication::intern(name, arguments))
             }
-            read @ OldMachineTerm::MemoryLoad(..) => WrittenMachineProducer::Read {
-                read: WrittenMachineRead::from_word(read).expect("matched read"),
-                root: Default::default(),
-            },
+            read @ OldMachineTerm::MemoryLoad(..) => {
+                return Self::from_machine_read(
+                    carrier,
+                    WrittenMachineRead::from_word(read).expect("matched read"),
+                );
+            }
             OldMachineTerm::IntegerToMachine { value, destination } => {
                 WrittenMachineProducer::IntegerConversion(value, destination)
             }
@@ -2222,6 +2235,13 @@ impl RetainedProgramValue {
         word: OldMachineTerm,
     ) -> Self {
         Self::from_payload(StoredProgramPayload::from_machine_word(carrier, word))
+    }
+
+    pub(in crate::kernel) fn from_machine_read(
+        carrier: MachineIntegerType,
+        read: WrittenMachineRead,
+    ) -> Self {
+        Self::from_payload(StoredProgramPayload::from_machine_read(carrier, read))
     }
 
     pub(in crate::kernel) fn written_arithmetic(&self) -> Option<crate::kernel::PredicateWord<'_>> {

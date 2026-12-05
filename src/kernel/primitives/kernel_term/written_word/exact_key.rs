@@ -8,14 +8,14 @@ const READ_RANK: isize = 9;
 const CAST_RANK: isize = 12;
 
 #[derive(Clone, Debug)]
-pub(super) enum ExactWrittenKey<'a> {
+pub(in crate::kernel::primitives) enum ExactWrittenKey<'a> {
     Word(WrittenOperandLeaf),
     Read(Load, LoadKind),
     Cast(Cow<'a, ExactCastKey>),
 }
 
 #[derive(Clone, Debug)]
-pub(super) struct ExactCastKey {
+pub(in crate::kernel::primitives) struct ExactCastKey {
     casts: Box<[(MachineCastSpelling, MachineIntegerType, MachineIntegerType)]>,
     leaf: ExactLeaf,
 }

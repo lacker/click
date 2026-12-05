@@ -3,17 +3,22 @@
 //! producers own their common root and reuse its existing compatibility reader.
 use super::*;
 mod condition_facts;
-use crate::kernel::execution_value::storage_keys::ConditionStorageKey;
+use super::kernel_term::ExactWrittenKey;
+use crate::kernel::execution_value::{WrittenOperandLeaf, storage_keys::ConditionStorageKey};
 use crate::kernel::{ExecutionValue, RetainedProgramValue};
 pub(in crate::kernel) use condition_facts::{ConditionFacts, WrittenConditionKey};
 
 #[derive(Clone)]
 pub struct StoredMachineTerm(RetainedProgramValue);
 
-/// A checked UInt64 descriptor for ordinary literals and selected reads.
-/// The stored producer owns the spelling while its written key supplies identity.
-#[derive(Clone, Debug, Eq, PartialEq, Hash, Ord, PartialOrd)]
-struct RetainedUInt64(StoredMachineTerm);
+/// The admitted written UInt64 field owns its selected producer. Equality
+/// uses the written spelling, including the load identity and kind for reads.
+/// The producer's selected point is carried through independently.
+#[derive(Clone, Debug)]
+enum RetainedUInt64 {
+    Leaf(WrittenOperandLeaf),
+    Read(WrittenMachineRead),
+}
 
 impl RetainedUInt64 {
     fn accepts_read(point: &ProgramPoint, kind: LoadKind) -> bool {
@@ -26,6 +31,32 @@ impl RetainedUInt64 {
             carrier == MachineIntegerType::UInt64 && Self::accepts_read(point, kind)
         })
     }
+
+    fn written_key(&self) -> ExactWrittenKey<'static> {
+        match self {
+            Self::Leaf(leaf) => ExactWrittenKey::Word(leaf.clone()),
+            Self::Read(read) => {
+                let (load, kind) = read.identity();
+                ExactWrittenKey::Read(load, kind)
+            }
+        }
+    }
+
+    fn into_stored(self) -> StoredMachineTerm {
+        let carrier = MachineIntegerType::UInt64;
+        match self {
+            Self::Leaf(leaf) => {
+                let (_, MachineOperandView::Shared(root)) = leaf.argument() else {
+                    unreachable!("admitted UInt64 leaf");
+                };
+                StoredMachineTerm::from_root(root.with_machine_observation_type(carrier))
+                    .expect("UInt64 leaf")
+            }
+            Self::Read(read) => {
+                StoredMachineTerm(RetainedProgramValue::from_machine_read(carrier, read))
+            }
+        }
+    }
 }
 
 impl TryFrom<ProgramValue> for RetainedUInt64 {
@@ -35,20 +66,65 @@ impl TryFrom<ProgramValue> for RetainedUInt64 {
         let ProgramValue::UInt64(word) = value else {
             return Err(value);
         };
-        let supported = match &word {
-            OldMachineTerm::RetainedLiteral(_) => word
-                .written_literal_bits()
-                .is_some_and(|(format, _)| format.format().bits() <= 64),
-            OldMachineTerm::MemoryLoad(point, _, kind) => Self::accepts_read(point.point(), *kind),
-            _ => false,
-        };
-        if !supported {
-            return Err(ProgramValue::UInt64(word));
+        match &word {
+            OldMachineTerm::RetainedLiteral(leaf)
+                if leaf.literal_bits().0.format().bits() <= 64 => {}
+            OldMachineTerm::RetainedVariable(_) => {}
+            OldMachineTerm::SharedLeaf(leaf)
+                if matches!(leaf.written(), WrittenMachineLeaf::ThreadHandle(_)) => {}
+            OldMachineTerm::MemoryLoad(point, _, kind)
+                if Self::accepts_read(point.point(), *kind) =>
+            {
+                return Ok(Self::Read(
+                    WrittenMachineRead::from_word(word).expect("checked read"),
+                ));
+            }
+            OldMachineTerm::RetainedLiteral(_)
+            | OldMachineTerm::SharedLeaf(_)
+            | OldMachineTerm::MemoryLoad(..)
+            | OldMachineTerm::RetainedBinary { .. }
+            | OldMachineTerm::RetainedUnary(_)
+            | OldMachineTerm::If { .. }
+            | OldMachineTerm::RangeFold { .. }
+            | OldMachineTerm::PureFunctionApplication { .. }
+            | OldMachineTerm::ClickFunctionApplication { .. }
+            | OldMachineTerm::AlgebraicMatch { .. }
+            | OldMachineTerm::IntegerAddress(..)
+            | OldMachineTerm::IntegerToMachine { .. }
+            | OldMachineTerm::Cast { .. }
+            | OldMachineTerm::FloatArithmetic(_)
+            | OldMachineTerm::BoolCast { .. }
+            | OldMachineTerm::PureApplicationCount(_) => return Err(ProgramValue::UInt64(word)),
         }
-        Ok(Self(StoredMachineTerm::new(
-            MachineIntegerType::UInt64,
-            word,
-        )))
+        Ok(Self::Leaf(
+            WrittenOperandLeaf::from_word(&word).expect("checked leaf"),
+        ))
+    }
+}
+
+impl PartialEq for RetainedUInt64 {
+    fn eq(&self, other: &Self) -> bool {
+        self.cmp(other).is_eq()
+    }
+}
+
+impl Eq for RetainedUInt64 {}
+
+impl Ord for RetainedUInt64 {
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        self.written_key().cmp(&other.written_key())
+    }
+}
+
+impl PartialOrd for RetainedUInt64 {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl std::hash::Hash for RetainedUInt64 {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        self.written_key().hash(state);
     }
 }
 
@@ -116,7 +192,7 @@ impl StoredMachineTerm {
             ExecutionValue::Shared(root) => Self::from_root(root),
             ExecutionValue::Native(value) => {
                 let value = match RetainedUInt64::try_from(value) {
-                    Ok(RetainedUInt64(word)) => return Some(word),
+                    Ok(word) => return Some(word.into_stored()),
                     Err(value) => value,
                 };
                 let (crate::kernel::integer_c_value!(word)) = &value else {
@@ -251,7 +327,10 @@ impl Ord for StoredMachineTerm {
 }
 impl std::hash::Hash for StoredMachineTerm {
     fn hash<H: std::hash::Hasher>(&self, h: &mut H) {
-        if let Some(atom) = self.0.written_machine_atom() {
+        if let Some((MachineIntegerType::UInt64, read)) = self.0.written_machine_read() {
+            let (load, kind) = read.identity();
+            ExactWrittenKey::Read(load, kind).hash(h);
+        } else if let Some(atom) = self.0.written_machine_atom() {
             atom.hash(h);
         } else if let Some(arithmetic) = self.0.written_arithmetic() {
             arithmetic.hash(h);
@@ -275,12 +354,23 @@ mod tests {
         let state = crate::kernel::ExecutionState::new().begin_function_entry_memory();
         let point = state.program_point();
         let cell = Address::symbolic(Variable(997_574));
-        fn hash(value: &impl Hash) -> u64 {
-            let mut hasher = std::hash::DefaultHasher::new();
+        #[derive(Default)]
+        struct HashWrites(Vec<Vec<u8>>);
+        impl Hasher for HashWrites {
+            fn write(&mut self, bytes: &[u8]) {
+                self.0.push(bytes.to_vec());
+            }
+            fn finish(&self) -> u64 {
+                unreachable!("compare hasher writes directly")
+            }
+        }
+        fn hash_writes(value: &impl Hash) -> Vec<Vec<u8>> {
+            let mut hasher = HashWrites::default();
             value.hash(&mut hasher);
-            hasher.finish()
+            hasher.0
         }
         for exact_first in [false, true] {
+            let exports = KernelTermExport::machine_export_count();
             let points = [exact_first, !exact_first].map(|exact| {
                 if exact {
                     point.clone().for_exact_read()
@@ -289,40 +379,68 @@ mod tests {
                 }
             });
             let words = [
-                OldMachineTerm::uint32_constant(7),
-                OldMachineTerm::uint64_constant(7),
                 OldMachineTerm::read_named(points[0].clone(), cell.clone(), LoadKind::Bits64),
                 OldMachineTerm::read_named(points[1].clone(), cell.clone(), LoadKind::Bits64),
+                OldMachineTerm::uint32_constant(7),
+                OldMachineTerm::uint64_constant(7),
+                OldMachineTerm::var(Variable(997_575)),
+                OldMachineTerm::SharedLeaf(SharedMachineLeaf(KernelTerm::thread_handle(
+                    ThreadHandleId(7),
+                ))),
             ];
             let retained = words
                 .each_ref()
                 .map(|word| RetainedUInt64::try_from(ProgramValue::UInt64(word.clone())).unwrap());
             for (i, value) in retained.iter().enumerate() {
-                assert_eq!(value.0.format(), MachineIntegerType::UInt64);
-                assert_eq!(hash(value), hash(&words[i]));
+                assert_eq!(hash_writes(value), hash_writes(&words[i]));
                 for (j, other) in retained.iter().enumerate() {
                     assert_eq!(value == other, words[i] == words[j]);
                     assert_eq!(value.cmp(other), words[i].cmp(&words[j]));
                 }
-                assert!(!value.0.has_written_output());
             }
-            let roots = [&retained[2], &retained[3]].map(|value| value.0.producer_root().unwrap());
-            assert_ne!(roots[0], roots[1]);
-            assert_eq!(retained[2], retained[3]);
-            for value in [&retained[2], &retained[3]] {
-                let stored = StoredProgramValue::from(value.0.clone());
-                assert!(stored.machine_literal().is_none());
-                assert!(!value.0.has_written_output());
 
-                let (_, word) = stored.value().written_machine().unwrap();
-                assert!(word.written_input_view().written_literal().is_none());
-                assert!(value.0.has_written_output());
-            }
-            for (root, expected) in roots.iter().zip(&points) {
-                let (selected, address, kind) = root.written_read_descriptor().unwrap();
-                assert!(selected.written_read_key() == expected.written_read_key());
-                assert_eq!((address, kind), (cell.clone(), LoadKind::Bits64));
+            let stored = words.each_ref().map(|word| {
+                StoredMachineTerm::from_value(ProgramValue::UInt64(word.clone()).into())
+                    .expect("admitted descriptor")
+            });
+            assert!(
+                stored
+                    .iter()
+                    .all(|operand| operand.format() == MachineIntegerType::UInt64)
+            );
+            assert_eq!(stored[0].storage_key(), stored[1].storage_key());
+            let roots = [&stored[0], &stored[1]].map(|value| value.producer_root().unwrap());
+            assert_ne!(roots[0], roots[1]);
+            assert_eq!(retained[0], retained[1]);
+            let mut selections = std::collections::BTreeSet::new();
+            assert!(selections.insert(retained[0].clone()));
+            assert!(!selections.insert(retained[1].clone()));
+            let retained_first = selections.first().unwrap().clone().into_stored();
+            let retained_root = retained_first.producer_root().unwrap();
+            let (selected, _, _) = retained_root.borrowed_read_descriptor().unwrap();
+            assert!(selected.written_read_key() == points[0].written_read_key());
+
+            for (index, root) in roots.iter().enumerate() {
+                let (selected, address, kind) = root.borrowed_read_descriptor().unwrap();
+                assert!(selected.written_read_key() == points[index].written_read_key());
+                assert_eq!(
+                    (address, kind, kind.byte_width()),
+                    (&cell, LoadKind::Bits64, 8)
+                );
                 assert!(!root.has_cached_machine_leaf());
+                assert_eq!(hash_writes(&stored[index]), hash_writes(&words[index]));
+                assert!(
+                    StoredProgramValue::from(stored[index].clone())
+                        .machine_literal()
+                        .is_none()
+                );
+                assert!(!stored[index].has_written_output());
+            }
+            assert_eq!(KernelTermExport::machine_export_count(), exports);
+
+            for (index, value) in stored[..2].iter().enumerate() {
+                assert_eq!(value.old_form(), &words[index]);
+                assert!(value.has_written_output());
             }
         }
 
@@ -330,10 +448,16 @@ mod tests {
         for value in [
             ProgramValue::Int64(word.clone()),
             ProgramValue::UInt64(word).complete_word(cell.clone()),
+            ProgramValue::UInt64(OldMachineTerm::object_pointer_address(cell.clone(), None)),
+            ProgramValue::UInt64(OldMachineTerm::read_named(
+                point.clone().for_exact_read(),
+                cell.clone(),
+                LoadKind::Int32,
+            )),
             ProgramValue::UInt64(OldMachineTerm::read_named(
                 point.for_exact_read(),
                 cell,
-                LoadKind::Int32,
+                LoadKind::SliceCount,
             )),
         ] {
             assert_eq!(RetainedUInt64::try_from(value.clone()), Err(value));

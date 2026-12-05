@@ -28,6 +28,7 @@ pub use written_unary::StoredMachineUnary;
 mod written_word;
 pub(crate) use float::FloatOperandView;
 pub use float::{KernelFloatCall, KernelFloatType, StoredFloatArithmetic};
+pub(in crate::kernel::primitives) use written_word::ExactWrittenKey;
 pub(in crate::kernel) use written_word::PredicateWord;
 use written_word::WrittenWordInput;
 pub(crate) use written_word::{WrittenCompoundPart, WrittenMixedCall, WrittenWordSlot};
