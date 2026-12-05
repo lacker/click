@@ -319,12 +319,34 @@ impl StoredMachineTerm {
         self.0.root()
     }
 
+    /// Borrow a registered read only when the selected producer actually
+    /// carries its original Load. A descriptor or cached output is not a
+    /// registration source, and a cast is a different written producer.
+    pub(in crate::kernel) fn exact_written_read(
+        &self,
+    ) -> Option<(MachineIntegerType, &WrittenMachineRead)> {
+        let (carrier, read) = if let Some(read) = self.0.written_machine_read() {
+            read
+        } else {
+            let root = self.root()?;
+            let WrittenWordSlot::Read(read, _) = root.node().written_word_slot()? else {
+                return None;
+            };
+            (self.format(), read)
+        };
+        let (point, _, kind) = read.written_read_parts();
+        (point.read_version_id().is_some()
+            && (LoadKind::of_type(carrier.program_type()) == Some(kind)
+                || kind.written_integer_format() == Some(carrier)))
+        .then_some((carrier, read))
+    }
+
     /// Recover an exact retained producer, including an input read whose
     /// native compatibility result has not been requested.
     pub(in crate::kernel::primitives) fn owned_written_read_key(
         &self,
     ) -> Option<ExactWrittenKey<'static>> {
-        let (_, read) = self.0.written_machine_read()?;
+        let (_, read) = self.exact_written_read()?;
         let (load, kind) = read.identity();
         Some(ExactWrittenKey::Read(load, kind))
     }
@@ -3584,4 +3606,54 @@ mod term_payload_contract_tests {
             );
         }
     }
+}
+
+#[test]
+fn exact_written_read_borrows_only_a_held_registration() {
+    let _session = crate::kernel::VerificationSession::enter();
+    let format = MachineIntegerType::UInt64;
+    let kind = LoadKind::of_type(ProgramType::UInt64).unwrap();
+    let point = crate::kernel::ExecutionState::new()
+        .begin_function_entry_memory()
+        .program_point()
+        .for_exact_read();
+    let address = Address::symbolic(Variable(997_658));
+    crate::kernel::eval::record_read_access_width(&point, &address, kind, 16);
+    let read = WrittenMachineRead::named(point.clone(), Box::new(address.clone()), kind);
+    let root = KernelTerm::from_owned_machine_read(format, read.clone());
+    let raw = KernelTerm::scalar_read_descriptor(format, &point, &address, kind).unwrap();
+    let exports = KernelTermExport::machine_export_count();
+    for stored in [
+        StoredMachineTerm(RetainedProgramValue::from_machine_read(
+            format,
+            read.clone(),
+        )),
+        StoredMachineTerm::from_root(root.clone()).unwrap(),
+    ] {
+        let (carrier, held) = stored.exact_written_read().unwrap();
+        let (written_point, written_address, written_kind) = held.written_read_parts();
+        assert_eq!(carrier, format);
+        assert_eq!(held.identity(), read.identity());
+        assert!(written_point.written_read_key() == point.written_read_key());
+        assert_eq!((written_address, written_kind), (&address, kind));
+        assert_eq!(
+            crate::kernel::eval::read_access_width(written_point, written_address, written_kind),
+            Some(16)
+        );
+        assert!(!stored.has_written_output());
+    }
+    assert!(matches!(
+        root.node().written_word_slot(),
+        Some(WrittenWordSlot::Read(_, output)) if output.get().is_none()
+    ));
+    let stored = StoredMachineTerm::from_root(raw.clone()).unwrap();
+    assert!(stored.exact_written_read().is_none());
+    assert!(!raw.has_cached_machine_leaf());
+    let wrong_carrier =
+        StoredMachineTerm::from_root(root.with_machine_observation_type(MachineIntegerType::Int32))
+            .unwrap();
+    assert!(wrong_carrier.exact_written_read().is_none());
+    assert_eq!(KernelTermExport::machine_export_count(), exports);
+    assert!(raw.machine_read_leaf().is_some());
+    assert!(stored.exact_written_read().is_none());
 }
