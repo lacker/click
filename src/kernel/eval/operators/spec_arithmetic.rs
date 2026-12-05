@@ -175,7 +175,9 @@ pub(in crate::kernel) fn apply_spec_rust_shift(
         // Rust's unsigned intermediate is a producer of the shift, not a
         // public result. Keep it typed through the final signed observation.
         let left = match left {
-            ProgramValue::Int64(word) => KernelTerm::retained_native_machine_operand(format, word),
+            // The previous shift already owns its written children. A
+            // numeric re-import can export a cast inside that operation.
+            ProgramValue::Int64(word) => KernelTerm::written_machine_operand(format, word),
             ProgramValue::UInt64(word) => word.clone().into_operator_root(),
             _ => unreachable!("64-bit shift carrier"),
         };
