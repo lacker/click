@@ -722,7 +722,7 @@ impl Comparison {
             let Some(word) = boolean_argument_word(root) else {
                 return false;
             };
-            return self.call_argument(Scalar(ProgramType::Bool, &word), right);
+            return self.call_argument(Scalar(ProgramType::Bool, Operand::Old(&word)), right);
         }
         if let Shared(root) = right
             && matches!(
@@ -733,7 +733,7 @@ impl Comparison {
             let Some(word) = boolean_argument_word(root) else {
                 return false;
             };
-            return self.call_argument(left, Scalar(ProgramType::Bool, &word));
+            return self.call_argument(left, Scalar(ProgramType::Bool, Operand::Old(&word)));
         }
         if let Some(equal) = self.pointer_arguments(left, right) {
             return equal;
