@@ -5204,6 +5204,32 @@ pub(in crate::kernel) fn apply_program_shift_right(
     }
 }
 
+fn retained_uint64_shift_count(value: ProgramValue) -> Option<(KernelTerm, MachineIntegerType)> {
+    if let ProgramValue::UInt64(word) = value.numeric_value() {
+        return Some((
+            word.clone().into_operator_root(),
+            MachineIntegerType::UInt64,
+        ));
+    }
+    let (word, unsigned, wide) = promote_program_shift_count(value)?;
+    let format = if unsigned {
+        MachineIntegerType::UInt64
+    } else {
+        MachineIntegerType::Int64
+    };
+    let word = if wide {
+        word
+    } else if unsigned {
+        OldMachineTerm::uint64_from_32(word)
+    } else {
+        OldMachineTerm::int64_from_32(word)
+    };
+    Some((
+        KernelTerm::owned_written_machine_operand(format, word),
+        format,
+    ))
+}
+
 fn apply_retained_uint64_shift(
     left: RetainedUInt64,
     right: ProgramValue,
@@ -5212,32 +5238,8 @@ fn apply_retained_uint64_shift(
     obligations: Vec<ProofObligation>,
     assumptions: &PureFactContext,
 ) -> Vec<ExpressionPath> {
-    let (count, format) = match right.numeric_value() {
-        ProgramValue::UInt64(word) => (
-            word.clone().into_operator_root(),
-            MachineIntegerType::UInt64,
-        ),
-        _ => {
-            let Some((word, unsigned, wide)) = promote_program_shift_count(right) else {
-                return vec![program_type_mismatch_expression_path(facts, obligations)];
-            };
-            let format = if unsigned {
-                MachineIntegerType::UInt64
-            } else {
-                MachineIntegerType::Int64
-            };
-            let word = if wide {
-                word
-            } else if unsigned {
-                OldMachineTerm::uint64_from_32(word)
-            } else {
-                OldMachineTerm::int64_from_32(word)
-            };
-            (
-                KernelTerm::owned_written_machine_operand(format, word),
-                format,
-            )
-        }
+    let Some((count, format)) = retained_uint64_shift_count(right) else {
+        return vec![program_type_mismatch_expression_path(facts, obligations)];
     };
     let comparison = |relation, bits| {
         let endpoint = KernelTerm::machine_word(format, bits);

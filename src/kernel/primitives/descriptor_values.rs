@@ -5,7 +5,7 @@ use super::*;
 mod condition_facts;
 mod retained_arithmetic_word;
 use super::kernel_term::ExactWrittenKey;
-use crate::kernel::execution_value::{WrittenOperandLeaf, storage_keys::ConditionStorageKey};
+use crate::kernel::execution_value::storage_keys::ConditionStorageKey;
 use crate::kernel::{ExecutionValue, RetainedProgramValue};
 pub(in crate::kernel) use condition_facts::{ConditionFacts, WrittenConditionKey};
 use retained_arithmetic_word::RetainedArithmeticWord;
@@ -21,7 +21,6 @@ pub struct RetainedUInt64(UInt64Producer);
 
 #[derive(Clone, Debug)]
 enum UInt64Producer {
-    Leaf(WrittenOperandLeaf),
     Read(WrittenMachineRead),
     Call(KernelTerm),
     Arithmetic(RetainedArithmeticWord),
@@ -66,12 +65,6 @@ impl RetainedUInt64 {
     pub(crate) fn into_operator_root(self) -> KernelTerm {
         let format = MachineIntegerType::UInt64;
         match self.0 {
-            UInt64Producer::Leaf(leaf) => {
-                let (_, MachineOperandView::Shared(root)) = leaf.argument() else {
-                    unreachable!("admitted UInt64 leaf")
-                };
-                root.with_machine_observation_type(format)
-            }
             UInt64Producer::Read(read) => KernelTerm::from_owned_machine_read(format, read),
             UInt64Producer::Call(root) | UInt64Producer::Atom(root, _) => root,
             UInt64Producer::Arithmetic(word) => word.into_root(),
@@ -91,6 +84,18 @@ impl RetainedUInt64 {
             self.into_operator_root(),
             right,
         ))
+    }
+
+    pub(crate) fn operator_logical_binary(
+        self,
+        op: MachineBinaryOp,
+        right: KernelTerm,
+    ) -> Result<Self, KernelTerm> {
+        let left = self.into_operator_root();
+        if !retained_arithmetic_word::has_written_arithmetic_children(&right) {
+            return Err(right);
+        }
+        Self::from_operator_result(retained_arithmetic_word::logical_binary(op, left, right))
     }
 
     pub(crate) fn operator_complement(self) -> Result<Self, KernelTerm> {
@@ -126,7 +131,6 @@ impl RetainedUInt64 {
 
     fn written_key(&self) -> ExactWrittenKey<'_> {
         match &self.0 {
-            UInt64Producer::Leaf(leaf) => ExactWrittenKey::Word(leaf.clone()),
             UInt64Producer::Read(read) => {
                 let (load, kind) = read.identity();
                 ExactWrittenKey::Read(load, kind)
@@ -142,13 +146,6 @@ impl RetainedUInt64 {
     pub(crate) fn into_stored(self) -> StoredMachineTerm {
         let carrier = MachineIntegerType::UInt64;
         match self.0 {
-            UInt64Producer::Leaf(leaf) => {
-                let (_, MachineOperandView::Shared(root)) = leaf.argument() else {
-                    unreachable!("admitted UInt64 leaf");
-                };
-                StoredMachineTerm::from_root(root.with_machine_observation_type(carrier))
-                    .expect("UInt64 leaf")
-            }
             UInt64Producer::Read(read) => {
                 StoredMachineTerm(RetainedProgramValue::from_machine_read(carrier, read))
             }

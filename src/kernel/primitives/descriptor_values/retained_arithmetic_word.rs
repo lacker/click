@@ -179,6 +179,31 @@ fn symbolic_and_constant([left, right]: &[KernelTerm; 2]) -> Option<(&KernelTerm
     }
 }
 
+/// Specification arithmetic only computes a pair of written literals.
+pub(super) fn logical_binary(
+    op: MachineBinaryOp,
+    left: KernelTerm,
+    right: KernelTerm,
+) -> KernelTerm {
+    let literal = |root: &KernelTerm| {
+        matches!(
+            MachineOperandView::Shared(root).written_literal_bits(),
+            Some((
+                MachineIntegerType::Int32
+                    | MachineIntegerType::UInt32
+                    | MachineIntegerType::Int64
+                    | MachineIntegerType::UInt64,
+                _
+            ))
+        )
+    };
+    if literal(&left) && literal(&right) {
+        binary(op, left, right)
+    } else {
+        KernelTerm::machine_binary_shared(MachineIntegerType::UInt64, op, [left, right])
+    }
+}
+
 /// The written UInt64 reductions operate on typed producers. The caller
 /// supplies the existing execution guards for division and shifting.
 pub(super) fn binary(op: MachineBinaryOp, left: KernelTerm, right: KernelTerm) -> KernelTerm {
@@ -412,6 +437,30 @@ mod tests {
         let exports = KernelTermExport::machine_export_count();
         assert!(RetainedUInt64::from_written_operator(operation(unowned)).is_err());
         assert_eq!(KernelTermExport::machine_export_count(), exports);
+    }
+
+    #[test]
+    fn retained_operator_logical_results_keep_symbolic_spelling() {
+        let _session = VerificationSession::enter();
+        for op in OPS {
+            for left in [variable(998_454), KernelTerm::machine_word(FORMAT, 13)] {
+                for bits in [0, 1, 64] {
+                    let right = KernelTerm::machine_word(FORMAT, bits);
+                    let [old_left, old_right] =
+                        [&left, &right].map(|root| KernelTermExport::machine(root).unwrap());
+                    let native =
+                        OldMachineTerm::logical_machine_binary(FORMAT, op, old_left, old_right);
+                    let exports = KernelTermExport::machine_export_count();
+                    let result = RetainedUInt64::from_operator_result(left.clone())
+                        .unwrap()
+                        .operator_logical_binary(op, right)
+                        .unwrap()
+                        .into_operator_root();
+                    assert_eq!(KernelTermExport::machine_export_count(), exports);
+                    assert_eq!(KernelTermExport::machine(&result).unwrap(), native);
+                }
+            }
+        }
     }
 
     #[test]
