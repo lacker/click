@@ -1144,14 +1144,17 @@ impl From<ExecutionValue> for StoredExecutionValue {
             value
         };
         let held_word_fingerprint = match &value {
-            ExecutionValue::Native(value) => {
-                match value.numeric_value().written_integer_operand() {
+            ExecutionValue::Native(value) => match value.numeric_value() {
+                ProgramValue::UInt64(word) if word.written_read().is_some() => {
+                    Some(crate::kernel::held_read_fingerprint())
+                }
+                numeric => match numeric.written_integer_operand() {
                     Some((_, MachineOperandView::Old(word))) => {
                         Some(crate::kernel::held_term_fingerprint(word))
                     }
                     _ => None,
-                }
-            }
+                },
+            },
             ExecutionValue::Shared(_) => None,
         };
         Self(std::sync::Arc::new(StoredValueData {
@@ -2606,6 +2609,17 @@ mod owned_integer_tests {
                 let value = ProgramValue::UInt64(word.clone());
                 assert_eq!(&ProgramStorageKey::native(&value), owner.storage_key());
                 assert!(!owner.has_written_machine_output());
+                let local = StoredExecutionValue::from(value.clone());
+                assert_eq!(
+                    local.held_word_fingerprint(),
+                    Some(crate::kernel::held_term_fingerprint(
+                        &reads[index].clone().into_word()
+                    ))
+                );
+                let StoredProgramPayload::Machine { output, .. } = &local.0.value else {
+                    panic!("selected local read");
+                };
+                assert!(output.get().is_none());
 
                 let boxed = PureFunctionArgument::Value(value);
                 let plain_identity =

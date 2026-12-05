@@ -2362,6 +2362,13 @@ fn held_term_atom(term: &OldMachineTerm, hasher: &mut impl std::hash::Hasher) {
     shape.hash(hasher);
 }
 
+pub(crate) fn held_read_fingerprint() -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    HeldMachineShape::Read.hash(&mut hasher);
+    hasher.finish()
+}
+
 /// A constant-time fingerprint of a term: its root's variant and, for a
 /// variable, constant or opaque handle, its payload, and for a format-carrying operator its
 /// format and operator, and the same of a binary node's two
