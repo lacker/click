@@ -2630,13 +2630,14 @@ mod owned_integer_tests {
                     .is_none()
             );
             assert!(!raw.has_cached_machine_leaf());
-            let wrong_kind =
-                KernelMemoryRead::at(point.clone(), &address).written_read(LoadKind::Int32);
-            assert!(
-                RetainedProgramValue::from_machine_read(format, wrong_kind)
-                    .registered_read_value()
-                    .is_none()
-            );
+            for kind in [LoadKind::Int32, LoadKind::SliceCount] {
+                let wrong_kind = KernelMemoryRead::at(point.clone(), &address).written_read(kind);
+                assert!(
+                    RetainedProgramValue::from_machine_read(format, wrong_kind)
+                        .registered_read_value()
+                        .is_none()
+                );
+            }
 
             let owner = RetainedProgramValue::from_machine_read(format, reads[0].clone());
             let registry = capture_load_interner();
