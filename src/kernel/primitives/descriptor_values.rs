@@ -37,6 +37,21 @@ fn typed_uint64_literal_matches_written_word_without_opening_output() {
         assert_eq!(retained, written);
         assert!(retained.cmp(&written).is_eq());
         assert_eq!(hash(&retained), hash(&written));
+        let local =
+            crate::kernel::StoredExecutionValue::from(ProgramValue::UInt64(retained.clone()));
+        assert_eq!(
+            local.held_word_fingerprint(),
+            Some(crate::kernel::held_term_fingerprint(
+                &OldMachineTerm::uint64_constant(bits)
+            ))
+        );
+        assert_eq!(
+            local.written_machine_leaf(),
+            Some(WrittenMachineLeaf::Literal(
+                MachineIntegerType::UInt64,
+                u128::from(bits)
+            ))
+        );
         assert!(matches!(
             retained.operand_root().node().written_word_slot(),
             Some(WrittenWordSlot::Leaf(_, output)) if output.get().is_none()
@@ -64,6 +79,13 @@ impl RetainedUInt64 {
 
     fn accepts_read(point: &ProgramPoint, kind: LoadKind) -> bool {
         Some(kind) == LoadKind::of_type(ProgramType::UInt64) && point.read_version_id().is_some()
+    }
+
+    pub(in crate::kernel) fn written_leaf(&self) -> Option<WrittenMachineLeaf> {
+        match &self.0 {
+            UInt64Producer::Atom(_, ExactWrittenKey::Word(leaf)) => Some(leaf.leaf()),
+            _ => None,
+        }
     }
 
     pub(crate) fn written_read(&self) -> Option<&WrittenMachineRead> {

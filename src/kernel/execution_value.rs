@@ -1164,6 +1164,12 @@ impl From<ExecutionValue> for StoredExecutionValue {
                 ProgramValue::UInt64(word) if word.written_read().is_some() => {
                     Some(crate::kernel::held_read_fingerprint())
                 }
+                ProgramValue::UInt64(word) => word.written_leaf().map(|leaf| {
+                    use std::hash::{Hash, Hasher};
+                    let mut state = std::hash::DefaultHasher::new();
+                    leaf.hash(&mut state);
+                    state.finish()
+                }),
                 numeric => match numeric.written_integer_operand() {
                     Some((_, MachineOperandView::Old(word))) => {
                         Some(crate::kernel::held_term_fingerprint(word))
@@ -2263,6 +2269,7 @@ impl StoredProgramPayload {
             Self::Value(ExecutionValue::Shared(root)) => {
                 MachineOperandView::Shared(root.retained_observation_producer()).written_leaf()
             }
+            Self::Value(ExecutionValue::Native(ProgramValue::UInt64(word))) => word.written_leaf(),
             Self::Value(ExecutionValue::Native(_)) => None,
         }
     }
