@@ -32,6 +32,13 @@ impl RetainedUInt64 {
         Some(kind) == LoadKind::of_type(ProgramType::UInt64) && point.read_version_id().is_some()
     }
 
+    pub(crate) fn written_read(&self) -> Option<&WrittenMachineRead> {
+        match &self.0 {
+            UInt64Producer::Read(root) => Some(Self::held_read(root)),
+            _ => None,
+        }
+    }
+
     fn is_stored_read(value: &RetainedProgramValue) -> bool {
         value.written_machine_read().is_some_and(|(carrier, read)| {
             let (point, _, kind) = read.written_read_parts();

@@ -2098,7 +2098,7 @@ impl KernelTerm {
         )
     }
 
-    pub(in crate::kernel::primitives) fn from_owned_machine_read(
+    pub(in crate::kernel) fn from_owned_machine_read(
         format: MachineIntegerType,
         read: WrittenMachineRead,
     ) -> Self {

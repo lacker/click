@@ -278,10 +278,16 @@ impl ProgramStorageKey {
     }
 
     pub(in crate::kernel) fn native(value: &ProgramValue) -> Self {
+        if let Some((format, operand)) = value.written_integer_operand() {
+            let key = match operand {
+                MachineOperandView::Old(word) => ScalarStorageKey::native(word),
+                MachineOperandView::Shared(root) => root.scalar_storage_key(),
+            };
+            return Self::Scalar(format.program_type(), key);
+        }
         match value {
-            crate::kernel::integer_c_value!(word)
-            | ProgramValue::Float32(word)
-            | ProgramValue::Float64(word) => {
+            crate::kernel::integer_c_value!(_) => unreachable!("handled machine integer"),
+            ProgramValue::Float32(word) | ProgramValue::Float64(word) => {
                 Self::Scalar(value.program_type(), ScalarStorageKey::native(word))
             }
             ProgramValue::Bool(word) => Self::Boolean(BooleanStorageKey::native(word)),

@@ -4472,6 +4472,17 @@ impl Address {
         )
     }
 
+    pub(in crate::kernel) fn from_registered_word_address(bits: RetainedUInt64) -> Self {
+        debug_assert!(bits.written_read().is_some());
+        Address::new(
+            AddressBase::PureFunctionApplication(SharedPureApplication::intern(
+                "$integer-address".into(),
+                vec![PureFunctionArgument::Value(ProgramValue::UInt64(bits))],
+            )),
+            AddressOffset::constant(0),
+        )
+    }
+
     pub(crate) fn symbolic(variable: Variable) -> Self {
         Address::new(AddressBase::Symbolic(variable), AddressOffset::constant(0))
     }

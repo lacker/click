@@ -1341,6 +1341,27 @@ impl SharedMachineIntegerTerm {
         ))
     }
 
+    pub(super) fn registered_read_observation(
+        ty: MachineIntegerType,
+        read: &WrittenMachineRead,
+    ) -> Self {
+        let (load, kind) = read.identity();
+        let key = MachineIntegerKey {
+            ty,
+            source: MachineIntegerSourceKey::Scalar {
+                arena: super::memory_arena_token(),
+                value: ScalarAtom::Read(load, kind),
+            },
+        };
+        let identity = Self::intern_key(key, || MachineIntegerOperand::Selected {
+            identity: None,
+            producer: WrittenObservation::Read(read.clone()),
+            root: OnceLock::new(),
+            word: OnceLock::new(),
+        });
+        Self::with_written_observation(identity, WrittenObservation::Read(read.clone()))
+    }
+
     fn address_identity(
         ty: MachineIntegerType,
         address: &SharedAddress,

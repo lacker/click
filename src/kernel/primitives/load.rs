@@ -80,6 +80,15 @@ impl Load {
         std::ptr::NonNull::from(self.node.as_ref()).addr()
     }
 
+    pub(super) fn is_registered(&self) -> bool {
+        LOAD_INTERNER.with(|interner| {
+            interner
+                .borrow()
+                .get(&self.node.id)
+                .is_some_and(|registered| Arc::ptr_eq(&registered.node, &self.node))
+        })
+    }
+
     /// The load of `cell` at `point`. The one constructor: the identity is
     /// the point's read key and the cell; a later selection with the same
     /// key returns the load already interned, keeping its first point.

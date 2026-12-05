@@ -1,7 +1,7 @@
 use super::*;
 use crate::kernel::MachineCastSpelling;
 use crate::kernel::primitives::WrittenWordSlot;
-use crate::kernel::{BooleanOperandView, CompareRelation};
+use crate::kernel::{BooleanOperandView, CompareRelation, RetainedProgramValue};
 use crate::kernel::{OffsetTree, OffsetView};
 
 fn retained_cell_conversion(source: &ExecutionValue, value: ProgramValue) -> ExecutionValue {
@@ -687,13 +687,13 @@ pub(in crate::kernel) fn evaluate_retained_indexed_read(
         let equation = match value_type {
             ProgramType::Int128 => wide_integer_comparison_condition(
                 ComparisonOperator::Equal,
-                &format.value_from_term(cell.written_scalar(kind)),
+                &ProgramValue::Int128(cell.written_scalar(kind)),
                 &ProgramValue::Int128(stored),
             )
             .expect("typed signed 128-bit store"),
             ProgramType::UInt128 => wide_integer_comparison_condition(
                 ComparisonOperator::Equal,
-                &format.value_from_term(cell.written_scalar(kind)),
+                &ProgramValue::UInt128(cell.written_scalar(kind)),
                 &ProgramValue::UInt128(stored),
             )
             .expect("typed unsigned 128-bit store"),
@@ -713,18 +713,21 @@ pub(in crate::kernel) fn evaluate_retained_indexed_read(
     }
     // The selected entry supplies the numeric bits. A complete load still
     // carries the pointer representation of the observed cell.
-    let value = if entry_word {
-        complete_loaded_word(
-            format.value_from_term(cell.written_scalar(kind)),
-            origin,
-            &pointer,
-        )
-        .into()
+    let outcome = if entry_word {
+        let word = RetainedProgramValue::from_machine_read(format, cell.written_read(kind));
+        match complete_registered_loaded_word(&word, origin, &pointer) {
+            Some(value) => ExpressionOutcome::Value(value.into()),
+            None => ExpressionOutcome::RuntimeError(RuntimeError::LoadTypeMismatch {
+                pointer,
+                value_type,
+                stored: None,
+            }),
+        }
     } else {
-        ExecutionValue::Shared(read)
+        ExpressionOutcome::Value(ExecutionValue::Shared(read))
     };
     ExpressionPath {
-        outcome: ExpressionOutcome::Value(value),
+        outcome,
         facts,
         obligations,
     }
@@ -801,8 +804,8 @@ fn exact_logical_read_value(
     if matches!(value_type, ProgramType::Int64 | ProgramType::UInt64)
         && WordRepresentationScope::keeps_representation()
     {
-        let value = format.value_from_term(cell.written_scalar(kind));
-        return Some(complete_loaded_word(value, &point, pointer).into());
+        let word = RetainedProgramValue::from_machine_read(format, cell.written_read(kind));
+        return complete_registered_loaded_word(&word, &point, pointer).map(ExecutionValue::Native);
     }
     Some(cell.scalar_operand(format, kind).into())
 }
@@ -3046,6 +3049,31 @@ fn symbolic_index_run_load(
     )
 }
 
+fn complete_registered_loaded_word(
+    word: &RetainedProgramValue,
+    site: &ProgramPoint,
+    address: &Address,
+) -> Option<ProgramValue> {
+    let numeric = word.registered_read_value()?;
+    if !WordRepresentationScope::keeps_representation() {
+        return Some(numeric);
+    }
+    let bits = match &numeric {
+        ProgramValue::UInt64(bits) => bits.clone(),
+        ProgramValue::Int64(_) => {
+            let (_, read) = word.written_machine_read()?;
+            RetainedUInt64::from_read(read.clone()).ok()?
+        }
+        _ => return None,
+    };
+    Some(complete_loaded_word_with_address(
+        numeric,
+        Address::from_registered_word_address(bits),
+        site,
+        address,
+    ))
+}
+
 fn complete_loaded_word(
     value: ProgramValue,
     site: &ProgramPoint,
@@ -3061,12 +3089,16 @@ fn complete_loaded_word(
         return value;
     }
     let bits = crate::kernel::spec::program_value_bitvector_term(&value).expect("LP64 word");
-    let pointer = Pointer::from_read_at(
-        Address::from_integer_address(bits),
-        ProgramType::VoidPointer,
-        site,
-        address,
-    );
+    complete_loaded_word_with_address(value, Address::from_integer_address(bits), site, address)
+}
+
+fn complete_loaded_word_with_address(
+    value: ProgramValue,
+    numeric_address: Address,
+    site: &ProgramPoint,
+    address: &Address,
+) -> ProgramValue {
+    let pointer = Pointer::from_read_at(numeric_address, ProgramType::VoidPointer, site, address);
     ProgramValue::PointerInteger(PointerIntegerValue {
         numeric: Box::new(value),
         pointer: Box::new(pointer),

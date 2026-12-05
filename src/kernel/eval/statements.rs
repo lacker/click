@@ -7172,8 +7172,9 @@ fn refresh_scalar_local_binding(
             .program_point()
             .call_output_integer_version(&slot, kind)
     {
-        let read = scalar_read_for_exact_cell_at(&version, &slot, kind, kind.byte_width());
-        Some(format.value_from_term(read))
+        let read = super::memory_loads::select_exact_scalar_cell(&version, &slot, kind, kind.byte_width())
+            .written_read(kind);
+        crate::kernel::RetainedProgramValue::from_machine_read(format, read).registered_read_value()
     } else {
         crate::kernel::eval::symbolic_load_value(&state.program_point(), &slot, program_type)
     };

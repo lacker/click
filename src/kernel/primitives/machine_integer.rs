@@ -63,6 +63,10 @@ impl WrittenMachineRead {
         (self.point.point(), self.cell.address(), self.kind)
     }
 
+    pub(in crate::kernel) fn is_registered(&self) -> bool {
+        self.cell.load().is_registered()
+    }
+
     pub(crate) fn identity(&self) -> (super::Load, super::LoadKind) {
         (self.cell.load().clone(), self.kind)
     }

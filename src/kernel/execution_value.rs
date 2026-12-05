@@ -1144,12 +1144,14 @@ impl From<ExecutionValue> for StoredExecutionValue {
             value
         };
         let held_word_fingerprint = match &value {
-            ExecutionValue::Native(value) => match value.numeric_value() {
-                crate::kernel::integer_c_value!(word) => {
-                    Some(crate::kernel::held_term_fingerprint(word))
+            ExecutionValue::Native(value) => {
+                match value.numeric_value().written_integer_operand() {
+                    Some((_, MachineOperandView::Old(word))) => {
+                        Some(crate::kernel::held_term_fingerprint(word))
+                    }
+                    _ => None,
                 }
-                _ => None,
-            },
+            }
             ExecutionValue::Shared(_) => None,
         };
         Self(std::sync::Arc::new(StoredValueData {
@@ -1918,6 +1920,23 @@ impl WrittenLeafBinary {
 }
 
 impl WrittenMachineProducer {
+    fn registered_output(
+        carrier: MachineIntegerType,
+        read: &WrittenMachineRead,
+    ) -> Option<ProgramValue> {
+        let (point, _, kind) = read.written_read_parts();
+        if point.read_version_id().is_none()
+            || LoadKind::of_type(carrier.program_type()) != Some(kind)
+            || !read.is_registered()
+        {
+            return None;
+        }
+        if carrier == MachineIntegerType::UInt64 {
+            return RetainedUInt64::from_read(read.clone()).ok().map(ProgramValue::UInt64);
+        }
+        wrap_exact_machine_value(carrier, read.clone().into_word())
+    }
+
     fn output(&self, carrier: MachineIntegerType) -> ExecutionValue {
         let word = match self {
             Self::Leaf(leaf) => leaf.word(),
@@ -1928,12 +1947,26 @@ impl WrittenMachineProducer {
                 value: value.clone(),
                 destination: *destination,
             },
+            Self::Read { read, .. } if carrier == MachineIntegerType::UInt64 => {
+                return Self::registered_output(carrier, read).map_or_else(
+                    || KernelTerm::from_owned_machine_read(carrier, read.clone()).into(),
+                    ExecutionValue::Native,
+                );
+            }
             Self::Read { read, .. } => read.clone().into_word(),
             Self::Address(address, class) => {
                 OldMachineTerm::IntegerAddress(address.clone(), class.clone())
             }
         };
-        wrap_exact_machine_value(carrier, word).into()
+        if carrier == MachineIntegerType::UInt64 {
+            return wrap_exact_machine_value(carrier, word.clone()).map_or_else(
+                || KernelTerm::owned_written_machine_operand(carrier, word).into(),
+                ExecutionValue::Native,
+            );
+        }
+        wrap_exact_machine_value(carrier, word)
+            .expect("legacy machine carrier")
+            .into()
     }
 
     fn key(&self) -> storage_keys::ScalarStorageKey {
@@ -1967,12 +2000,17 @@ impl StoredProgramPayload {
             ProgramValue::PointerInteger(word) => return Self::pointer_integer(word),
             value => value,
         };
-        let program_type = value.program_type();
-        let (crate::kernel::integer_c_value!(word)) = value else {
-            return Self::Value(value.into());
+        let value = match value {
+            ProgramValue::UInt64(word) => return Self::from_retained_uint64(word),
+            value => value,
+        };
+        let (carrier, word) = match value.into_written_integer() {
+            Ok((carrier, OwnedIntegerOperand::Written(word))) => (carrier, word),
+            Ok((_, OwnedIntegerOperand::Retained(_))) => unreachable!("handled retained UInt64"),
+            Err(value) => return Self::Value(value.into()),
         };
         Self::Machine {
-            carrier: MachineIntegerType::from_program_type(program_type).expect("machine carrier"),
+            carrier,
             written: WrittenOperandLeaf::from_word(&word)
                 .map(WrittenMachineProducer::Leaf)
                 .unwrap_or_else(|| WrittenMachineProducer::Word(Box::new(word.into()))),
@@ -2031,12 +2069,22 @@ impl StoredProgramPayload {
             };
             return Self::Value(root.into());
         }
-        let program_type = native.program_type();
-        let (crate::kernel::integer_c_value!(word)) = native else {
-            return Self::Value(native.into());
+        let native = match native {
+            ProgramValue::UInt64(word) => return Self::from_retained_uint64(word),
+            other => other,
         };
-        let carrier = MachineIntegerType::from_program_type(program_type).expect("machine carrier");
-        Self::from_machine_word(carrier, word)
+        match native.into_written_integer() {
+            Ok((carrier, OwnedIntegerOperand::Written(word))) => Self::from_machine_word(carrier, word),
+            Ok((_, OwnedIntegerOperand::Retained(_))) => unreachable!("handled retained UInt64"),
+            Err(native) => Self::Value(native.into()),
+        }
+    }
+
+    fn from_retained_uint64(word: RetainedUInt64) -> Self {
+        match word.written_read() {
+            Some(read) => Self::from_machine_read(MachineIntegerType::UInt64, read.clone()),
+            None => Self::Value(ProgramValue::UInt64(word).into()),
+        }
     }
 
     fn from_machine_read(carrier: MachineIntegerType, read: WrittenMachineRead) -> Self {
@@ -2250,6 +2298,11 @@ impl RetainedProgramValue {
         word: OldMachineTerm,
     ) -> Self {
         Self::from_payload(StoredProgramPayload::from_machine_word(carrier, word))
+    }
+
+    pub(in crate::kernel) fn registered_read_value(&self) -> Option<ProgramValue> {
+        let (carrier, read) = self.written_machine_read()?;
+        WrittenMachineProducer::registered_output(carrier, read)
     }
 
     pub(in crate::kernel) fn from_machine_read(
