@@ -1,5 +1,6 @@
 //! Exact written serialization identity for reads and cast chains.
 //! This key never decides which read or operand producer an operation uses.
+use super::exact_call::ExactCallKey;
 use super::*;
 use std::borrow::Cow;
 use std::cmp::Ordering;
@@ -12,6 +13,7 @@ pub(in crate::kernel::primitives) enum ExactWrittenKey<'a> {
     Word(WrittenOperandLeaf),
     Read(Load, LoadKind),
     Cast(Cow<'a, ExactCastKey>),
+    Call(Cow<'a, ExactCallKey>),
 }
 
 #[derive(Clone, Debug)]
@@ -144,37 +146,104 @@ impl<'a> ExactWrittenKey<'a> {
         }
     }
 
-    pub(super) fn from_native(mut word: &OldMachineTerm) -> Option<Self> {
-        if let OldMachineTerm::MemoryLoad(_, cell, kind) = word {
-            return Some(Self::Read(cell.load().clone(), *kind));
+    pub(super) fn from_native(word: &OldMachineTerm) -> Option<Self> {
+        if let OldMachineTerm::PureFunctionApplication { name, arguments } = word {
+            return ExactCallKey::from_native(name, arguments)
+                .map(|key| Self::Call(Cow::Owned(key)));
         }
-        if !matches!(word, OldMachineTerm::Cast { .. }) {
-            return WrittenOperandLeaf::from_word(word).map(Self::Word);
-        }
-        let mut casts = Vec::new();
-        while let OldMachineTerm::Cast {
-            spelling,
-            value,
-            from,
-            to,
-        } = word
-        {
-            casts.push((*spelling, *from, *to));
-            word = value;
-        }
-        Some(Self::Cast(Cow::Owned(ExactCastKey {
-            casts: casts.into_boxed_slice(),
-            leaf: ExactLeaf::from_native(word)?,
-        })))
+        owned_atom_from_native(word)
     }
 }
 
+pub(super) fn owned_atom_from_native(
+    mut word: &OldMachineTerm,
+) -> Option<ExactWrittenKey<'static>> {
+    use ExactWrittenKey as Key;
+    if let OldMachineTerm::MemoryLoad(_, cell, kind) = word {
+        return Some(Key::Read(cell.load().clone(), *kind));
+    }
+    if !matches!(word, OldMachineTerm::Cast { .. }) {
+        return WrittenOperandLeaf::from_word(word).map(Key::Word);
+    }
+    let mut casts = Vec::new();
+    while let OldMachineTerm::Cast {
+        spelling,
+        value,
+        from,
+        to,
+    } = word
+    {
+        casts.push((*spelling, *from, *to));
+        word = value;
+    }
+    Some(Key::Cast(Cow::Owned(ExactCastKey {
+        casts: casts.into_boxed_slice(),
+        leaf: ExactLeaf::from_native(word)?,
+    })))
+}
+pub(super) fn owned_atom_from_slot(slot: &WrittenWordSlot) -> Option<ExactWrittenKey<'static>> {
+    match slot {
+        WrittenWordSlot::Leaf(leaf, _) => Some(ExactWrittenKey::Word(leaf.clone())),
+        _ => match ExactWrittenKey::from_slot(slot)? {
+            ExactWrittenKey::Read(load, kind) => Some(ExactWrittenKey::Read(load, kind)),
+            ExactWrittenKey::Cast(key) => Some(ExactWrittenKey::Cast(Cow::Owned(key.into_owned()))),
+            _ => None,
+        },
+    }
+}
+
+pub(super) fn owned_atom_from_root(mut root: &KernelTerm) -> Option<ExactWrittenKey<'static>> {
+    let mut casts = Vec::new();
+    while let KernelTermNode::MachineCast {
+        encoding,
+        source,
+        destination,
+        operand,
+    } = root.node()
+    {
+        casts.push((*encoding, *source, *destination));
+        root = operand;
+    }
+    let atom = match root.node() {
+        KernelTermNode::MachineLiteral(_) => {
+            ExactWrittenKey::Word(WrittenOperandLeaf::Literal(SharedMachineLeaf(root.clone())))
+        }
+        KernelTermNode::Variable(_) if root.is_machine_variable() => ExactWrittenKey::Word(
+            WrittenOperandLeaf::Variable(RetainedMachineVariable(root.clone())),
+        ),
+        KernelTermNode::ThreadHandle(_) => {
+            ExactWrittenKey::Word(WrittenOperandLeaf::Shared(SharedMachineLeaf(root.clone())))
+        }
+        KernelTermNode::WrittenMachine(_) => {
+            owned_atom_from_slot(root.node().written_word_slot()?)?
+        }
+        _ => return None,
+    };
+    if casts.is_empty() {
+        return Some(atom);
+    }
+    let leaf = match atom {
+        ExactWrittenKey::Word(leaf) => ExactLeaf::Word(leaf),
+        ExactWrittenKey::Read(load, kind) => ExactLeaf::Read(load, kind),
+        ExactWrittenKey::Cast(key) => {
+            casts.extend_from_slice(&key.casts);
+            key.into_owned().leaf
+        }
+        ExactWrittenKey::Call(_) => return None,
+    };
+    Some(ExactWrittenKey::Cast(Cow::Owned(ExactCastKey {
+        casts: casts.into_boxed_slice(),
+        leaf,
+    })))
+}
+
 impl ExactWrittenKey<'_> {
-    fn rank(&self) -> isize {
+    pub(super) fn rank(&self) -> isize {
         match self {
             Self::Word(leaf) => written_leaf_rank(leaf),
             Self::Read(..) => READ_RANK,
             Self::Cast(_) => CAST_RANK,
+            Self::Call(key) => key.rank(),
         }
     }
 }
@@ -184,6 +253,7 @@ impl Ord for ExactWrittenKey<'_> {
         match (self, other) {
             (Self::Read(left, a), Self::Read(right, b)) => (left, a).cmp(&(right, b)),
             (Self::Cast(left), Self::Cast(right)) => left.compare(right),
+            (Self::Call(left), Self::Call(right)) => left.compare(right),
             (Self::Word(left), Self::Word(right)) => left.cmp(right),
             _ => self.rank().cmp(&other.rank()),
         }
@@ -209,6 +279,7 @@ impl Hash for ExactWrittenKey<'_> {
             Self::Word(leaf) => leaf.hash(state),
             Self::Read(load, kind) => hash_read(load, kind, state),
             Self::Cast(key) => key.hash(state),
+            Self::Call(key) => key.hash(state),
         }
     }
 }
@@ -378,6 +449,166 @@ mod tests {
         assert_ne!(operands[9], operands[10]);
         assert_eq!(KernelTermExport::machine_export_count(), exports);
     }
+    #[test]
+    fn ordered_call_key_matches_native_and_preserves_selected_unsized_slots() {
+        let _session = VerificationSession::enter();
+        let state = crate::kernel::ExecutionState::new().begin_function_entry_memory();
+        let point = state.program_point();
+        let address = Address::symbolic(Variable(997_691));
+        let format = MachineIntegerType::UInt64;
+        let kind = LoadKind::of_type(format.program_type()).unwrap();
+        let signed = OldMachineTerm::constant(7);
+        let unsigned = OldMachineTerm::uint32_constant(7);
+        let leaf = OldMachineTerm::var(Variable(997_692));
+        let call = |name: &str, arguments| OldMachineTerm::PureFunctionApplication {
+            name: name.into(),
+            arguments,
+        };
+        let exact =
+            OldMachineTerm::read_named(point.clone().for_exact_read(), address.clone(), kind);
+        let indexed = OldMachineTerm::read_named(point.for_indexed_cell_read(), address, kind);
+        let words = [
+            call("f", vec![]),
+            call("f", vec![call("g", vec![exact]), signed.clone()]),
+            call("f", vec![call("g", vec![indexed]), signed.clone()]),
+            call("f", vec![call("g", vec![]), unsigned.clone()]),
+            call("f", vec![call("g", vec![leaf.clone()])]),
+            call("f", vec![call("g", vec![leaf.clone()]), unsigned.clone()]),
+            call("f", vec![unsigned, call("g", vec![leaf.clone()])]),
+            call("g", vec![signed.clone()]),
+            call(
+                "h",
+                vec![OldMachineTerm::Cast {
+                    spelling: MachineCastSpelling::Generic,
+                    value: Box::new(signed),
+                    from: MachineIntegerType::Int32,
+                    to: format,
+                }],
+            ),
+        ];
+        let mut roots = words
+            .each_ref()
+            .map(|word| KernelTerm::owned_written_machine_operand(format, word.clone()));
+        let cast = KernelTerm::machine_cast_shared(
+            MachineCastSpelling::Generic,
+            MachineIntegerType::Int32,
+            format,
+            KernelTerm::int32_literal(7),
+        );
+        roots[8] = KernelTerm::written_word_call(
+            format,
+            "h".into(),
+            [StoredMachineTerm::from_root(cast).unwrap().into()],
+        );
+        let admitted = roots
+            .each_ref()
+            .map(|root| RetainedUInt64::from_written_call(root.clone()).unwrap());
+        let same_predicate = |root: &KernelTerm| {
+            StoredConditionTerm::written_machine_comparison(
+                format,
+                CompareRelation::LessThan,
+                [
+                    MachineOperandView::Shared(root),
+                    MachineOperandView::from(&leaf),
+                ],
+            )
+        };
+        let exports = KernelTermExport::machine_export_count();
+        for (i, (root, word)) in roots.iter().zip(&words).enumerate() {
+            let key = root.node().exact_written_call_key().unwrap();
+            assert_eq!(hash_writes(word), hash_writes(&key));
+            assert_eq!(hash_writes(word), hash_writes(&admitted[i]));
+            for (j, other) in words.iter().enumerate() {
+                let expected = word.cmp(other);
+                assert_eq!(admitted[i].cmp(&admitted[j]), expected);
+                assert_eq!(
+                    PredicateWord::Root(root).cmp(&PredicateWord::Native(other)),
+                    expected
+                );
+            }
+        }
+        assert_eq!(admitted[1], admitted[2]);
+        for (root, exact_read) in [(&roots[1], true), (&roots[2], false)] {
+            let (_, slots) = MachineOperandView::Shared(root).word_call().unwrap();
+            assert!(matches!(slots.nested_call(0), Some((None, "g", _))));
+            assert_eq!(
+                slots.argument(1).unwrap().0,
+                Some(MachineIntegerType::Int32)
+            );
+            let Some(WrittenWordSlot::Call(inner)) = slots.retained_word_slot(0) else {
+                panic!("an unsized child call");
+            };
+            let [WrittenWordSlot::Read(read, output)] = inner.parts().1 else {
+                panic!("the selected read");
+            };
+            assert_eq!(read.written_read_parts().0.is_exact_read(), exact_read);
+            assert!(output.get().is_none());
+            assert!(!inner.has_native_output());
+        }
+
+        let stored = same_predicate(&roots[1]);
+        assert_eq!(stored, same_predicate(&roots[2]));
+        assert_eq!(
+            hash_writes(&stored),
+            hash_writes(&same_predicate(&roots[2]))
+        );
+        assert_eq!(
+            StoredConditionTerm::machine_comparison_lookup(
+                format,
+                CompareRelation::LessThan,
+                [
+                    MachineOperandView::Shared(&roots[2]),
+                    MachineOperandView::from(&leaf)
+                ],
+            )(&stored),
+            Ordering::Equal
+        );
+        assert!(
+            roots
+                .iter()
+                .all(|root| !root.node().written_call_has_native_output())
+        );
+        assert_eq!(KernelTermExport::machine_export_count(), exports);
+
+        // The existing explicit DTO output uses the same word. Warming the
+        // native output must not replace the selected key or affect the hash.
+        assert_eq!(
+            ExecutionValue::Shared(roots[1].clone()).into_native(),
+            ProgramValue::UInt64(words[1].clone())
+        );
+        assert_eq!(hash_writes(&words[1]), hash_writes(&admitted[1]));
+        assert_eq!(stored, same_predicate(&roots[2]));
+    }
+
+    #[test]
+    fn word_call_key_refuses_a_read_without_an_owned_identity_even_after_export() {
+        let _session = VerificationSession::enter();
+        let state = crate::kernel::ExecutionState::new().begin_function_entry_memory();
+        let site = state.program_point().for_exact_read();
+        let address = Address::symbolic(Variable(997_693));
+        let format = MachineIntegerType::UInt64;
+        let kind = LoadKind::of_type(format.program_type()).unwrap();
+        let read = KernelMemoryRead::at(site, &address).scalar_operand(format, kind);
+        let root = KernelTerm::written_word_call(
+            format,
+            "f".into(),
+            [StoredMachineTerm::from_root(read.clone()).unwrap().into()],
+        );
+        let exports = KernelTermExport::machine_export_count();
+        assert!(RetainedUInt64::from_written_call(root.clone()).is_err());
+        assert!(!read.has_cached_machine_leaf());
+        assert!(!root.node().written_call_has_native_output());
+        assert_eq!(KernelTermExport::machine_export_count(), exports);
+        read.machine_read_leaf().unwrap();
+        let warm = KernelTerm::written_word_call(
+            format,
+            "g".into(),
+            [StoredMachineTerm::from_root(read).unwrap().into()],
+        );
+        assert!(RetainedUInt64::from_written_call(warm.clone()).is_err());
+        assert!(!warm.node().written_call_has_native_output());
+    }
+
     #[test]
     fn cast_key_stream_and_cache_scale_with_the_written_chain() {
         let _session = VerificationSession::enter();

@@ -21,6 +21,7 @@ pub struct RetainedUInt64(UInt64Producer);
 enum UInt64Producer {
     Leaf(WrittenOperandLeaf),
     Read(WrittenMachineRead),
+    Call(KernelTerm),
 }
 
 impl RetainedUInt64 {
@@ -44,12 +45,25 @@ impl RetainedUInt64 {
         }
     }
 
-    fn written_key(&self) -> ExactWrittenKey<'static> {
+    pub(crate) fn from_written_call(root: KernelTerm) -> Result<Self, KernelTerm> {
+        if root.ty() == &KernelType::Program(ProgramType::UInt64)
+            && root.node().exact_written_call_key().is_some()
+        {
+            Ok(Self(UInt64Producer::Call(root)))
+        } else {
+            Err(root)
+        }
+    }
+
+    fn written_key(&self) -> ExactWrittenKey<'_> {
         match &self.0 {
             UInt64Producer::Leaf(leaf) => ExactWrittenKey::Word(leaf.clone()),
             UInt64Producer::Read(read) => {
                 let (load, kind) = read.identity();
                 ExactWrittenKey::Read(load, kind)
+            }
+            UInt64Producer::Call(root) => {
+                root.node().exact_written_call_key().expect("checked call")
             }
         }
     }
@@ -67,6 +81,7 @@ impl RetainedUInt64 {
             UInt64Producer::Read(read) => {
                 StoredMachineTerm(RetainedProgramValue::from_machine_read(carrier, read))
             }
+            UInt64Producer::Call(root) => StoredMachineTerm::from_root(root).expect("UInt64 call"),
         }
     }
 
@@ -74,6 +89,7 @@ impl RetainedUInt64 {
         match self.0 {
             UInt64Producer::Leaf(leaf) => leaf.word(),
             UInt64Producer::Read(read) => read.into_word(),
+            UInt64Producer::Call(root) => KernelTermExport::machine(&root).expect("checked call"),
         }
     }
 
@@ -251,6 +267,14 @@ impl StoredMachineTerm {
 
     /// Recover an exact retained producer, including an input read whose
     /// native compatibility result has not been requested.
+    pub(in crate::kernel::primitives) fn owned_written_read_key(
+        &self,
+    ) -> Option<ExactWrittenKey<'static>> {
+        let (_, read) = self.0.written_machine_read()?;
+        let (load, kind) = read.identity();
+        Some(ExactWrittenKey::Read(load, kind))
+    }
+
     pub(crate) fn producer_root(&self) -> Option<KernelTerm> {
         self.0.producer_root()
     }
@@ -2036,12 +2060,21 @@ impl std::fmt::Debug for StoredConditionTerm {
 }
 impl StoredConditionTerm {
     /// Compare this borrowed machine query with a stored fact key in index order.
-    pub(in crate::kernel) fn machine_comparison_lookup(
+    pub(in crate::kernel) fn machine_comparison_lookup<'a>(
         format: MachineIntegerType,
         relation: CompareRelation,
-        [left, right]: [&OldMachineTerm; 2],
-    ) -> impl Fn(&Self) -> std::cmp::Ordering + '_ {
-        let query = ConditionIdentity::comparison(format, relation, left, right);
+        operands: [impl Into<MachineOperandView<'a>>; 2],
+    ) -> impl Fn(&Self) -> std::cmp::Ordering + 'a {
+        let query = match operands.map(Into::into) {
+            [
+                MachineOperandView::Old(left),
+                MachineOperandView::Old(right),
+            ] => ConditionIdentity::comparison(format, relation, left, right),
+            operands => ConditionIdentity::retained_machine_predicate(
+                BitvectorComparisonOp::Compare(format, relation),
+                operands,
+            ),
+        };
         move |stored| {
             if stored.connective_key().is_some() {
                 return std::cmp::Ordering::Less;

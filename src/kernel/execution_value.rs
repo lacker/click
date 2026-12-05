@@ -490,6 +490,10 @@ impl ExecutionValue {
                 if let Some(value) = term.old_pointer_value() {
                     return value.clone();
                 }
+                let term = match RetainedUInt64::from_written_call(term) {
+                    Ok(call) => return ProgramValue::UInt64(call.into_word()),
+                    Err(term) => term,
+                };
                 if matches!(term.node(), KernelTermNode::Call { .. }) {
                     let KernelType::Program(ty) = term.ty() else {
                         unreachable!()

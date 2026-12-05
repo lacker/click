@@ -628,6 +628,19 @@ impl<'a> MachineCallWords<'a> {
         }
     }
 
+    /// Borrow an unsized written argument as selected by this call. Its
+    /// constructor and optional carrier remain available in the slot even
+    /// when making a machine operand view would require legacy output.
+    pub(in crate::kernel) fn retained_word_slot(
+        &self,
+        index: usize,
+    ) -> Option<&'a WrittenWordSlot> {
+        let Self::Written(slots) = self else {
+            return None;
+        };
+        slots.get(index)
+    }
+
     /// Borrow one written argument without preparing any sibling.
     pub(crate) fn get(&self, index: usize) -> Option<MachineOperandView<'a>> {
         self.argument(index).map(|(_, operand)| operand)
@@ -663,10 +676,7 @@ impl<'a> MachineCallWords<'a> {
 
     /// The selected retained call, with no attempt to read a native argument.
     pub(crate) fn retained_untyped_call(&self, index: usize) -> Option<(&'a str, Self)> {
-        let Self::Written(slots) = self else {
-            return None;
-        };
-        let WrittenWordSlot::Call(call) = slots.get(index)? else {
+        let WrittenWordSlot::Call(call) = self.retained_word_slot(index)? else {
             return None;
         };
         crate::instrumentation::record_deterministic_work(1);

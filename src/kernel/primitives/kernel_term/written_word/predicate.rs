@@ -42,6 +42,9 @@ impl<'a> PredicateWord<'a> {
                     return Some(Self::Arithmetic(root));
                 }
                 node => {
+                    if node.exact_written_call_key().is_some() {
+                        return Some(Self::Root(root));
+                    }
                     if let Some(WrittenWordSlot::Count(application, _)) = node.written_word_slot() {
                         return Some(Self::Count(application));
                     }
@@ -61,9 +64,10 @@ impl<'a> PredicateWord<'a> {
     fn exact_written_key(self) -> Option<ExactWrittenKey<'a>> {
         match self {
             Self::Native(word) => ExactWrittenKey::from_native(word),
-            Self::Root(root) if matches!(root.node(), KernelTermNode::WrittenMachine(_)) => {
-                ExactWrittenKey::from_slot(root.node().written_word_slot()?)
-            }
+            Self::Root(root) if matches!(root.node(), KernelTermNode::WrittenMachine(_)) => root
+                .node()
+                .exact_written_call_key()
+                .or_else(|| ExactWrittenKey::from_slot(root.node().written_word_slot()?)),
             _ => None,
         }
     }
