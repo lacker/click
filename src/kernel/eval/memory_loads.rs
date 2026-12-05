@@ -7848,7 +7848,9 @@ mod tests {
     #[test]
     fn registered_uint64_execution_handoff_preserves_indexed_and_complete_words() {
         let _session = crate::kernel::VerificationSession::enter();
-        let point = ExecutionState::new().begin_function_entry_memory().program_point();
+        let point = ExecutionState::new()
+            .begin_function_entry_memory()
+            .program_point();
         let address = Address::symbolic(Variable(1_047_042));
         let indexed = point.clone().for_indexed_cell_read();
         let exact = point.clone().for_exact_read();
@@ -7887,16 +7889,22 @@ mod tests {
             panic!("unsigned numeric projection");
         };
         let projected_read = projected.written_read().unwrap();
-        assert!(projected_read.written_read_parts().0.written_read_key() == exact.written_read_key());
+        assert!(
+            projected_read.written_read_parts().0.written_read_key() == exact.written_read_key()
+        );
         assert_eq!(projected_read.identity(), numeric.identity());
         let actual = complete.pointer.address();
-        let carrier = actual.shared().integer_address_operand().expect("written numeric address");
+        let carrier = actual
+            .shared()
+            .integer_address_operand()
+            .expect("written numeric address");
         let (format, held_read) = carrier.written_machine_read().unwrap();
         assert_eq!(format, MachineIntegerType::UInt64);
         assert_eq!(held_read.identity(), projected_read.identity());
         assert!(held_read.written_read_parts().0.written_read_key() == exact.written_read_key());
         assert!(!carrier.has_written_machine_output());
-        let expected = Pointer::from_read_at(actual.clone(), ProgramType::VoidPointer, &exact, &address);
+        let expected =
+            Pointer::from_read_at(actual.clone(), ProgramType::VoidPointer, &exact, &address);
         assert_eq!(*complete.pointer, expected);
         let output = ExecutionValue::Native(ProgramValue::PointerInteger(complete));
         assert!(output.into_written_integer().is_err());

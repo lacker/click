@@ -7130,17 +7130,41 @@ fn registered_uint64_call_refresh_keeps_the_call_output_in_the_local() {
     let ty = ProgramType::UInt64;
     let kind = LoadKind::Bits64;
     let start = ExecutionState::new().begin_function_entry_memory();
-    let declared = start.clone().with_memory(start.memory().clone().with_declared_scalar_block(
-        cell.base.clone(), cell.base.clone(), 8, ty,
-    ));
+    let declared = start
+        .clone()
+        .with_memory(
+            start
+                .memory()
+                .clone()
+                .with_declared_scalar_block(cell.base.clone(), 8, ty),
+        );
     let mut output = declared.clone().with_memory(
-        declared.memory().clone().with_initialized_call_output(&cell, 8),
+        declared
+            .memory()
+            .clone()
+            .with_initialized_call_output(&cell, 8),
     );
-    output.locals.set_uninitialized_with_all_qualifiers(name, ty, cell.clone(), false, false, false, false);
-    let selected = output.program_point().call_output_integer_version(&cell, kind).expect("indexed call output");
+    output.locals.set_uninitialized_with_all_qualifiers(
+        name,
+        ty,
+        cell.clone(),
+        false,
+        false,
+        false,
+        false,
+    );
+    let selected = output
+        .program_point()
+        .call_output_integer_version(&cell, kind)
+        .expect("indexed call output");
     let exports = KernelTermExport::machine_export_count();
     refresh_scalar_local_from_memory(&mut output, &cell, &PureFactContext::new());
-    let Some(LocalBinding::Object { value, program_type, .. }) = output.locals.binding(name) else {
+    let Some(LocalBinding::Object {
+        value,
+        program_type,
+        ..
+    }) = output.locals.binding(name)
+    else {
         panic!("initialized local");
     };
     assert_eq!(*program_type, ty);
@@ -7151,7 +7175,10 @@ fn registered_uint64_call_refresh_keeps_the_call_output_in_the_local() {
     let (point, address, actual_kind) = word.written_read().unwrap().written_read_parts();
     assert!(point.written_read_key() == selected.written_read_key());
     assert_eq!((address, actual_kind), (&cell, kind));
-    assert_eq!(super::memory_loads::read_access_width(point, address, kind), Some(8));
+    assert_eq!(
+        super::memory_loads::read_access_width(point, address, kind),
+        Some(8)
+    );
     assert!(matches!(root.node().written_word_slot(),
         Some(crate::kernel::primitives::WrittenWordSlot::Read(_, cached)) if cached.get().is_none()
     ));
@@ -7208,8 +7235,9 @@ fn refresh_scalar_local_binding(
             .program_point()
             .call_output_integer_version(&slot, kind)
     {
-        let read = super::memory_loads::select_exact_scalar_cell(&version, &slot, kind, kind.byte_width())
-            .written_read(kind);
+        let read =
+            super::memory_loads::select_exact_scalar_cell(&version, &slot, kind, kind.byte_width())
+                .written_read(kind);
         crate::kernel::RetainedProgramValue::from_machine_read(format, read).registered_read_value()
     } else {
         crate::kernel::eval::symbolic_load_value(&state.program_point(), &slot, program_type)

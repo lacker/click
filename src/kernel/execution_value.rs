@@ -1924,15 +1924,17 @@ impl WrittenMachineProducer {
         carrier: MachineIntegerType,
         read: &WrittenMachineRead,
     ) -> Option<ProgramValue> {
+        if carrier == MachineIntegerType::UInt64 {
+            return RetainedUInt64::from_read(read.clone())
+                .ok()
+                .map(ProgramValue::UInt64);
+        }
         let (point, _, kind) = read.written_read_parts();
         if point.read_version_id().is_none()
             || LoadKind::of_type(carrier.program_type()) != Some(kind)
             || !read.is_registered()
         {
             return None;
-        }
-        if carrier == MachineIntegerType::UInt64 {
-            return RetainedUInt64::from_read(read.clone()).ok().map(ProgramValue::UInt64);
         }
         wrap_exact_machine_value(carrier, read.clone().into_word())
     }
@@ -2074,7 +2076,9 @@ impl StoredProgramPayload {
             other => other,
         };
         match native.into_written_integer() {
-            Ok((carrier, OwnedIntegerOperand::Written(word))) => Self::from_machine_word(carrier, word),
+            Ok((carrier, OwnedIntegerOperand::Written(word))) => {
+                Self::from_machine_word(carrier, word)
+            }
             Ok((_, OwnedIntegerOperand::Retained(_))) => unreachable!("handled retained UInt64"),
             Err(native) => Self::Value(native.into()),
         }
@@ -2560,16 +2564,23 @@ mod owned_integer_tests {
 
     #[test]
     fn registered_uint64_owner_keeps_selection_and_refuses_missing_stale_and_wrong_kind() {
-        use crate::kernel::primitives::{capture_load_interner, clear_load_interner, restore_load_interner};
+        use crate::kernel::primitives::{
+            capture_load_interner, clear_load_interner, restore_load_interner,
+        };
         use std::hash::{DefaultHasher, Hash, Hasher};
 
         for indexed_first in [false, true] {
             let _session = crate::kernel::VerificationSession::enter();
-            let point = ExecutionState::new().begin_function_entry_memory().program_point();
+            let point = ExecutionState::new()
+                .begin_function_entry_memory()
+                .program_point();
             let address = Address::symbolic(Variable(1_047_041));
             let format = MachineIntegerType::UInt64;
             let kind = LoadKind::Bits64;
-            let mut selections = [point.clone().for_exact_read(), point.for_indexed_cell_read()];
+            let mut selections = [
+                point.clone().for_exact_read(),
+                point.for_indexed_cell_read(),
+            ];
             if indexed_first {
                 selections.swap(0, 1);
             }
@@ -2597,7 +2608,8 @@ mod owned_integer_tests {
                 assert!(!owner.has_written_machine_output());
 
                 let boxed = PureFunctionArgument::Value(value);
-                let plain_identity = SharedMachineIntegerTerm::intern(format, reads[index].clone().into_word());
+                let plain_identity =
+                    SharedMachineIntegerTerm::intern(format, reads[index].clone().into_word());
                 assert_eq!(boxed.machine_identity(), Some(plain_identity));
                 word
             });
@@ -2612,15 +2624,25 @@ mod owned_integer_tests {
 
             let point = &selections[0];
             let raw = KernelMemoryRead::at(point.clone(), &address).scalar_operand(format, kind);
-            assert!(RetainedProgramValue::from(ExecutionValue::Shared(raw.clone())).registered_read_value().is_none());
+            assert!(
+                RetainedProgramValue::from(ExecutionValue::Shared(raw.clone()))
+                    .registered_read_value()
+                    .is_none()
+            );
             assert!(!raw.has_cached_machine_leaf());
-            let wrong_kind = KernelMemoryRead::at(point.clone(), &address).written_read(LoadKind::Int32);
-            assert!(RetainedProgramValue::from_machine_read(format, wrong_kind).registered_read_value().is_none());
+            let wrong_kind =
+                KernelMemoryRead::at(point.clone(), &address).written_read(LoadKind::Int32);
+            assert!(
+                RetainedProgramValue::from_machine_read(format, wrong_kind)
+                    .registered_read_value()
+                    .is_none()
+            );
 
             let owner = RetainedProgramValue::from_machine_read(format, reads[0].clone());
             let registry = capture_load_interner();
             clear_load_interner();
             assert!(owner.registered_read_value().is_none());
+            assert!(RetainedUInt64::from_operator_result(words[0].operand_root().clone()).is_err());
             let new_occupant = KernelMemoryRead::at(point.clone(), &address).written_read(kind);
             assert_eq!(new_occupant.identity(), reads[0].identity());
             assert!(owner.registered_read_value().is_none());

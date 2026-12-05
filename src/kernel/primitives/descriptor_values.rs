@@ -48,7 +48,7 @@ impl RetainedUInt64 {
 
     pub(crate) fn from_read(read: WrittenMachineRead) -> Result<Self, WrittenMachineRead> {
         let (point, _, kind) = read.written_read_parts();
-        if Self::accepts_read(point, kind) {
+        if Self::accepts_read(point, kind) && read.is_registered() {
             Ok(Self(UInt64Producer::Read(
                 KernelTerm::from_owned_machine_read(MachineIntegerType::UInt64, read),
             )))
@@ -277,7 +277,7 @@ impl RetainedUInt64 {
         }
         if let Some(WrittenWordSlot::Read(read, _)) = root.node().written_word_slot() {
             let (point, _, kind) = read.written_read_parts();
-            return if Self::accepts_read(point, kind) {
+            return if Self::accepts_read(point, kind) && read.is_registered() {
                 Ok(Self(UInt64Producer::Read(root)))
             } else {
                 Err(root)

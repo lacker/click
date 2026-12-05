@@ -5714,7 +5714,9 @@ impl PureFunctionArgument {
                 if let ProgramValue::UInt64(word) = value
                     && let Some(read) = word.written_read()
                 {
-                    return Some(SharedMachineIntegerTerm::registered_read_observation(format, read));
+                    return Some(SharedMachineIntegerTerm::registered_read_observation(
+                        format, read,
+                    ));
                 }
                 match operand {
                     MachineOperandView::Old(bits) => {
