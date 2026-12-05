@@ -3564,7 +3564,7 @@ pub enum ProgramValue {
     UInt16(OldMachineTerm),
     UInt32(OldMachineTerm),
     Int64(OldMachineTerm),
-    UInt64(OldMachineTerm),
+    UInt64(RetainedUInt64),
     Int128(OldMachineTerm),
     UInt128(OldMachineTerm),
     /// IEEE-754 binary32 payload represented in the shared checked term arena.
