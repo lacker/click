@@ -173,7 +173,10 @@ impl ShiftOperands {
             left,
             checked_count: count,
             word_count: word_count.with_machine_observation_type(word_format),
-            exact_word_count_format: Some(word_format),
+            // A 32-bit literal still uses the result operator's spelling.
+            // A symbolic low-word cast has its own written format.
+            exact_word_count_format: (word_format == MachineIntegerType::UInt64)
+                .then_some(word_format),
         }
     }
 
