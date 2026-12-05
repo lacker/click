@@ -11,6 +11,25 @@ pub(in crate::kernel) enum OwnedIntegerOperand {
     Retained(StoredMachineTerm),
 }
 
+impl OwnedIntegerOperand {
+    /// Rewrap an integer already established to have a UInt64 result carrier.
+    /// The caller keeps the original operand on refusal and can diagnose the
+    /// missing written producer at its own boundary.
+    pub(in crate::kernel) fn into_checked_uint64(
+        self,
+        carrier: MachineIntegerType,
+    ) -> Result<RetainedUInt64, Self> {
+        if carrier != MachineIntegerType::UInt64 {
+            return Err(self);
+        }
+        let admitted = match &self {
+            Self::Written(word) => RetainedUInt64::from_exact_word(word.clone()),
+            Self::Retained(producer) => RetainedUInt64::from_stored(producer),
+        };
+        admitted.ok_or(self)
+    }
+}
+
 impl From<OldMachineTerm> for OwnedIntegerOperand {
     fn from(word: OldMachineTerm) -> Self {
         Self::Written(word)
@@ -2451,22 +2470,25 @@ impl RetainedProgramValue {
         self.0.value.root()
     }
 
-    /// The already admitted UInt64 producer of a boxed scalar. A selected
-    /// read keeps its registration rather than recovering a word from output.
-    pub(in crate::kernel) fn retained_uint64_operand(&self) -> Option<KernelTerm> {
+    /// The already admitted UInt64 payload of a boxed scalar, read directly
+    /// from its storage without opening the scalar's compatibility output.
+    pub(in crate::kernel) fn retained_uint64_payload(&self) -> Option<RetainedUInt64> {
         match &self.0.value {
             StoredProgramPayload::Value(ExecutionValue::Native(ProgramValue::UInt64(word))) => {
-                Some(word.operand_root().clone())
+                Some(word.clone())
             }
             StoredProgramPayload::Machine {
                 carrier: MachineIntegerType::UInt64,
                 written: WrittenMachineProducer::Read { read, .. },
                 ..
-            } => RetainedUInt64::from_read(read.clone())
-                .ok()
-                .map(RetainedUInt64::into_operator_root),
+            } => RetainedUInt64::from_read(read.clone()).ok(),
             _ => None,
         }
+    }
+
+    pub(in crate::kernel) fn retained_uint64_operand(&self) -> Option<KernelTerm> {
+        self.retained_uint64_payload()
+            .map(RetainedUInt64::into_operator_root)
     }
 
     pub(in crate::kernel) fn written_machine_read(

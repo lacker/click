@@ -332,7 +332,7 @@ impl RetainedUInt64 {
 
     /// Admit an already-written word without changing its constructor or the
     /// selected read. The word is consumed only at this compatibility ingress.
-    pub(in crate::kernel::primitives) fn from_exact_word(word: OldMachineTerm) -> Option<Self> {
+    pub(in crate::kernel) fn from_exact_word(word: OldMachineTerm) -> Option<Self> {
         let format = MachineIntegerType::UInt64;
         if let Some(leaf) = WrittenOperandLeaf::from_word(&word) {
             if !Self::accepts_exact_leaf(&leaf) {
@@ -367,6 +367,56 @@ impl RetainedUInt64 {
             _ => return None,
         }
         Self::from_operator_result(KernelTerm::owned_written_machine_operand(format, word)).ok()
+    }
+
+    /// Admit a selected producer at its existing carrier. In particular an
+    /// imported read carries its registered Load while a cold descriptor alone
+    /// cannot supply one.
+    pub(in crate::kernel) fn from_exact_root(root: &KernelTerm) -> Option<Self> {
+        if root.ty() != &KernelType::Program(ProgramType::UInt64) {
+            return None;
+        }
+        if let Some(slot) = root.written_scalar_slot() {
+            if slot.is_pointer_integer() {
+                return None;
+            }
+            if let Some(value) = slot.retained_uint64_payload() {
+                return Some(value);
+            }
+        }
+        if let KernelTermNode::ImportedScalar(input) = root.node()
+            && let Some((MachineIntegerType::UInt64, read)) = input.exact_machine_read()
+        {
+            return Self::from_read(read.clone()).ok();
+        }
+        if let Some(WrittenWordSlot::Leaf(WrittenOperandLeaf::Variable(variable), _)) =
+            root.node().written_word_slot()
+            && crate::kernel::is_load_variable(variable.variable())
+        {
+            return None;
+        }
+        if let KernelTermNode::Variable(variable) = root.node()
+            && crate::kernel::is_load_variable(variable)
+        {
+            return None;
+        }
+        Self::from_operator_result(root.clone()).ok()
+    }
+
+    pub(in crate::kernel) fn from_stored(producer: &StoredMachineTerm) -> Option<Self> {
+        if producer.format() != MachineIntegerType::UInt64 {
+            return None;
+        }
+        if let Some(value) = producer.0.retained_uint64_payload() {
+            return Some(value);
+        }
+        if let Some(root) = producer.root() {
+            return Self::from_exact_root(root);
+        }
+        let (MachineIntegerType::UInt64, read) = producer.exact_written_read()? else {
+            return None;
+        };
+        Self::from_read(read.clone()).ok()
     }
 
     pub(crate) fn from_operator_result(root: KernelTerm) -> Result<Self, KernelTerm> {
@@ -4133,6 +4183,60 @@ mod checked_uint64_constructor_tests {
             LoadKind::of_type(ProgramType::UInt32).unwrap(),
         );
         assert!(format.value_from_term(wrong.into_word()).is_none());
+    }
+
+    #[test]
+    fn checked_owned_rewrap_preserves_the_registered_selection_and_refuses_cold_reads() {
+        use crate::kernel::execution_value::OwnedIntegerOperand;
+
+        let _session = VerificationSession::enter();
+        let format = MachineIntegerType::UInt64;
+        let point = ExecutionState::new()
+            .begin_function_entry_memory()
+            .program_point()
+            .for_indexed_cell_read();
+        let address = Address::symbolic(Variable(1_044_397));
+        let kind = LoadKind::Bits64;
+        crate::kernel::eval::record_read_access_width(&point, &address, kind, 16);
+        let read = WrittenMachineRead::named(point.clone(), Box::new(address.clone()), kind);
+        let legacy = RetainedUInt64::from_exact_word(read.clone().into_word()).unwrap();
+        let root = legacy.operand_root().clone();
+        let stored = StoredMachineTerm::from_root(root.clone()).unwrap();
+        let exports = KernelTermExport::machine_export_count();
+        let admitted = OwnedIntegerOperand::from(stored)
+            .into_checked_uint64(format)
+            .ok()
+            .unwrap();
+        assert_eq!(root, *admitted.operand_root());
+        assert_eq!(legacy, admitted);
+        assert_eq!(legacy.cmp(&admitted), std::cmp::Ordering::Equal);
+        assert_eq!(hash(&legacy), hash(&admitted));
+        let held = admitted.written_read().unwrap();
+        let (at, cell, actual_kind) = held.written_read_parts();
+        assert_eq!(held.identity(), read.identity());
+        assert_eq!(cell, &address);
+        assert_eq!(actual_kind, kind);
+        assert!(at.written_read_key() == point.written_read_key());
+        assert_eq!(
+            crate::kernel::eval::read_access_width(at, cell, kind),
+            Some(16)
+        );
+
+        let cold = KernelTerm::scalar_read_descriptor(format, &point, &address, kind).unwrap();
+        let cold_input = StoredMachineTerm::from_root(cold.clone()).unwrap();
+        for carrier in [format, MachineIntegerType::Int64] {
+            let Err(OwnedIntegerOperand::Retained(returned)) =
+                OwnedIntegerOperand::from(cold_input.clone()).into_checked_uint64(carrier)
+            else {
+                panic!("a cold descriptor lacks an existing registered word")
+            };
+            assert_eq!(returned.root(), Some(&cold));
+        }
+        assert!(!cold.has_cached_native_argument());
+        assert!(
+            matches!(root.node().written_word_slot(), Some(WrittenWordSlot::Read(_, output)) if output.get().is_none())
+        );
+        assert_eq!(KernelTermExport::machine_export_count(), exports);
     }
 
     #[test]

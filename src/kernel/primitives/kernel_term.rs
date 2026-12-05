@@ -3299,23 +3299,9 @@ impl KernelTermExport {
         term: &KernelTerm,
     ) -> Result<PureFunctionArgument, &'static str> {
         if term.ty() == &KernelType::Program(ProgramType::UInt64) {
-            // The exact producer is already typed. In particular, opening a
-            // stored read's native word cannot supply a missing registration.
-            if let Some(slot) = term.written_scalar_slot()
-                && let ExecutionValue::Native(value @ ProgramValue::UInt64(_)) = slot.value()
-            {
-                return Ok(PureFunctionArgument::Value(value.clone()));
-            }
-            if let KernelTermNode::ImportedScalar(input) = term.node()
-                && let Some((MachineIntegerType::UInt64, read)) = input.exact_machine_read()
-            {
-                return RetainedUInt64::from_read(read.clone())
-                    .map(|value| PureFunctionArgument::Value(ProgramValue::UInt64(value)))
-                    .map_err(|_| "unsupported written UInt64 read");
-            }
-            return RetainedUInt64::from_operator_result(term.clone())
+            return RetainedUInt64::from_exact_root(term)
                 .map(|value| PureFunctionArgument::Value(ProgramValue::UInt64(value)))
-                .map_err(|_| "unsupported written UInt64 argument");
+                .ok_or("unsupported written UInt64 argument");
         }
         if let KernelTermNode::WrittenMachine(input) = term.node() {
             return machine::wrap_exact(input.format(), input.value().clone())
