@@ -201,6 +201,18 @@ fn apply_spec_shift_with_count_width(
     if let ProgramValue::UInt64(word) = left.numeric_value() {
         return retained_uint64_spec_shift(op, word.clone(), right, facts, inherited, count_width);
     }
+    if let ProgramValue::UInt64(count) = right.numeric_value() {
+        let operands = shift_operands_with_retained_count(left, count)?;
+        let format = operands.format;
+        let mut obligations = inherited.to_vec();
+        obligations.extend(operands.logical_domain(op, count_width));
+        let result = written_mixed_shift_result(format, operands.logical_result(op))?;
+        return Some(ExpressionPath {
+            outcome: ExpressionOutcome::Value(result),
+            facts: facts.clone(),
+            obligations,
+        });
+    }
     let width = scalar_width(left, left)?;
     let left = promote_program_path_value(left.clone(), width.format())?;
     let (right, unsigned_count, right_is_wide) = promote_program_shift_count(right.clone())?;

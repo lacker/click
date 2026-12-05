@@ -62,27 +62,8 @@ fn with_count_width(
     count_width: Option<u32>,
 ) -> Option<PreparedExpression> {
     let operands = ShiftOperands::new(left_format, left, right_format, right)?;
-    let mut domain = Vec::new();
-    let mut require_false = |condition: StoredConditionTerm| {
-        if PureFactContext::decide_intrinsic_operand(condition.producer_view()) != Some(false) {
-            domain.push(Proposition::condition_is(condition, false));
-        }
-    };
-    if let Some(negative) = operands.negative_count() {
-        require_false(negative);
-    }
-    require_false(operands.count_too_large(count_width.unwrap_or(operands.format.format().bits())));
-    if op == MachineBinaryOp::ShiftLeft && operands.format.format().is_signed() {
-        require_false(operands.negative_left());
-        domain.push(Proposition::condition_is(
-            operands.signed_result_fits(),
-            true,
-        ));
-    }
-    let obligations = Proposition::arithmetic_domain(domain)
-        .map(|domain| {
-            ProofObligation::evaluation_domain(domain).with_context("shift expression is defined")
-        })
+    let obligations = operands
+        .logical_domain(op, count_width)
         .into_iter()
         .collect();
     Some(PreparedExpression {
@@ -137,6 +118,52 @@ impl ShiftOperands {
             left,
             checked_count: count,
             word_count,
+        })
+    }
+
+    pub(in crate::kernel) fn with_retained_uint64_count(
+        format: MachineIntegerType,
+        left: MachineOperandView<'_>,
+        count: KernelTerm,
+    ) -> Self {
+        let left = retained_operand(format, left);
+        let word_count = if format.format().bits() == 32 {
+            count
+                .checking_low_word()
+                .with_machine_observation_type(MachineIntegerType::UInt32)
+        } else {
+            count.clone()
+        };
+        Self {
+            format,
+            count_format: MachineIntegerType::UInt64,
+            left,
+            checked_count: count,
+            word_count,
+        }
+    }
+
+    pub(in crate::kernel) fn logical_domain(
+        &self,
+        op: MachineBinaryOp,
+        count_width: Option<u32>,
+    ) -> Option<ProofObligation> {
+        let mut domain = Vec::new();
+        let mut require_false = |condition: StoredConditionTerm| {
+            if PureFactContext::decide_intrinsic_operand(condition.producer_view()) != Some(false) {
+                domain.push(Proposition::condition_is(condition, false));
+            }
+        };
+        if let Some(negative) = self.negative_count() {
+            require_false(negative);
+        }
+        require_false(self.count_too_large(count_width.unwrap_or(self.format.format().bits())));
+        if op == MachineBinaryOp::ShiftLeft && self.format.format().is_signed() {
+            require_false(self.negative_left());
+            domain.push(Proposition::condition_is(self.signed_result_fits(), true));
+        }
+        Proposition::arithmetic_domain(domain).map(|domain| {
+            ProofObligation::evaluation_domain(domain).with_context("shift expression is defined")
         })
     }
 
@@ -270,7 +297,7 @@ impl ShiftOperands {
         )
     }
 
-    fn logical_result(self, op: MachineBinaryOp) -> KernelTerm {
+    pub(in crate::kernel) fn logical_result(self, op: MachineBinaryOp) -> KernelTerm {
         logical_binary(self.format, op, self.left, self.word_count)
     }
 

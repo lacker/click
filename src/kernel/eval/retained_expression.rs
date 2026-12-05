@@ -614,7 +614,11 @@ fn evaluate_binary_paths(
                     },
                 );
                 if let Some(operands) = operands {
-                    paths.extend(c_shift_paths(op, operands, facts, obligations, assumptions));
+                    paths.extend(
+                        c_shift_paths(op, operands, facts, obligations, assumptions)
+                            .into_iter()
+                            .map(|path| path.map_value(ExecutionValue::from)),
+                    );
                 } else {
                     let apply = if op == Op::ShiftLeft {
                         apply_program_shift_left
@@ -1167,13 +1171,13 @@ pub(super) fn float_negate_paths(
     Ok(paths)
 }
 
-fn c_shift_paths(
+pub(super) fn c_shift_paths(
     op: Op,
     operands: crate::kernel::spec::ShiftOperands,
     facts: ExecutionFacts,
     obligations: Vec<ProofObligation>,
     assumptions: &PureFactContext,
-) -> Vec<ExecutionValuePath> {
+) -> Vec<ExpressionPath<KernelTerm>> {
     use super::operators::{
         signed_shift_fits_from_bounds, signed_shift_result_path, split_on_undefined_behavior,
     };
@@ -1187,8 +1191,8 @@ fn c_shift_paths(
             assumptions,
             |facts, obligations| {
                 if op != Op::ShiftLeft || !operands.format.format().is_signed() {
-                    return vec![ExecutionValuePath {
-                        outcome: ExpressionOutcome::Value(operands.execution_result(op).into()),
+                    return vec![ExpressionPath {
+                        outcome: ExpressionOutcome::Value(operands.execution_result(op)),
                         facts,
                         obligations,
                     }];
@@ -1214,7 +1218,7 @@ fn c_shift_paths(
                             operands.program_signed_result_fits()
                         };
                         signed_shift_result_path(fits, facts, obligations, assumptions, || {
-                            operands.execution_result(op).into()
+                            operands.execution_result(op)
                         })
                     },
                 )

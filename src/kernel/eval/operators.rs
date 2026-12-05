@@ -4926,7 +4926,8 @@ fn promote_program_shift_count(value: ProgramValue) -> Option<(OldMachineTerm, b
             false,
         )),
         ProgramValue::Int64(value) => Some((value, false, true)),
-        ProgramValue::UInt64(value) => Some((value, true, true)),
+        // Retained UInt64 counts enter through the typed shift contract.
+        ProgramValue::UInt64(_) => None,
         ProgramValue::Int128(_)
         | ProgramValue::UInt128(_)
         | ProgramValue::Void
@@ -5016,6 +5017,16 @@ pub(in crate::kernel) fn apply_program_shift_left(
             word.clone(),
             right,
             MachineBinaryOp::ShiftLeft,
+            facts,
+            obligations,
+            assumptions,
+        );
+    }
+    if let ProgramValue::UInt64(count) = right.numeric_value() {
+        return apply_program_shift_with_retained_count(
+            MachineBinaryOp::ShiftLeft,
+            &left,
+            count,
             facts,
             obligations,
             assumptions,
@@ -5117,6 +5128,16 @@ pub(in crate::kernel) fn apply_program_shift_right(
             assumptions,
         );
     }
+    if let ProgramValue::UInt64(count) = right.numeric_value() {
+        return apply_program_shift_with_retained_count(
+            MachineBinaryOp::ShiftRight,
+            &left,
+            count,
+            facts,
+            obligations,
+            assumptions,
+        );
+    }
     let facts = facts;
     let Some((right, unsigned_count, right_is_64_bit)) = promote_program_shift_count(right) else {
         return vec![program_type_mismatch_expression_path(facts, obligations)];
@@ -5202,6 +5223,179 @@ pub(in crate::kernel) fn apply_program_shift_right(
             vec![program_type_mismatch_expression_path(facts, obligations)]
         }
     }
+}
+
+/// Both C evaluation and logical shifts check the full unsigned count before
+/// selecting the low word for a 32-bit result. Callers choose explicitly
+/// whether the language permits projection of a complete pointer integer.
+fn shift_operands_with_retained_count(
+    left: &ProgramValue,
+    count: &RetainedUInt64,
+) -> Option<crate::kernel::spec::ShiftOperands> {
+    let width = scalar_width(left, left)?;
+    let format = width.format();
+    let left = promote_program_path_value(left.clone(), format)?;
+    let count = count.clone().into_operator_root();
+    Some(
+        crate::kernel::spec::ShiftOperands::with_retained_uint64_count(
+            format,
+            MachineOperandView::Old(&left),
+            count,
+        ),
+    )
+}
+
+/// Cross the still-native signed or 32-bit result field at its root. A
+/// binary word keeps typed child handles, including the checked count.
+fn written_mixed_shift_result(
+    format: MachineIntegerType,
+    result: KernelTerm,
+) -> Option<ProgramValue> {
+    let word = result
+        .written_operator()
+        .or_else(|| result.written_machine_atom())?;
+    Some(match format {
+        MachineIntegerType::Int32 => ProgramValue::Int32(word),
+        MachineIntegerType::UInt32 => uint32(word),
+        MachineIntegerType::Int64 => ProgramValue::Int64(word),
+        _ => unreachable!("mixed shift result carrier"),
+    })
+}
+
+fn apply_program_shift_with_retained_count(
+    op: MachineBinaryOp,
+    left: &ProgramValue,
+    count: &RetainedUInt64,
+    facts: ExecutionFacts,
+    obligations: Vec<ProofObligation>,
+    assumptions: &PureFactContext,
+) -> Vec<ExpressionPath> {
+    let Some(operands) = shift_operands_with_retained_count(left.numeric_value(), count) else {
+        return vec![program_type_mismatch_expression_path(facts, obligations)];
+    };
+    let format = operands.format;
+    super::retained_expression::c_shift_paths(op, operands, facts, obligations, assumptions)
+        .into_iter()
+        .map(|path| ExpressionPath {
+            outcome: match path.outcome {
+                ExpressionOutcome::Value(root) => match written_mixed_shift_result(format, root) {
+                    Some(value) => ExpressionOutcome::Value(value),
+                    None => ExpressionOutcome::RuntimeError(RuntimeError::TypeMismatch),
+                },
+                ExpressionOutcome::RuntimeError(error) => ExpressionOutcome::RuntimeError(error),
+                ExpressionOutcome::UndefinedBehavior(behavior) => {
+                    ExpressionOutcome::UndefinedBehavior(behavior)
+                }
+            },
+            facts: path.facts,
+            obligations: path.obligations,
+        })
+        .collect()
+}
+
+#[test]
+fn signed_and_narrow_shifts_keep_the_public_uint64_count_cold() {
+    use crate::kernel::KernelTermExport;
+    use MachineIntegerType as T;
+
+    let _session = crate::kernel::VerificationSession::enter();
+    let site = ExecutionState::new()
+        .begin_function_entry_memory()
+        .program_point();
+    let kind = LoadKind::of_type(ProgramType::UInt64).unwrap();
+    let assumptions = PureFactContext::new();
+    let facts = ExecutionFacts::default();
+    let exports = KernelTermExport::machine_export_count();
+    for id in [997_644, 997_646] {
+        let cell = Address::symbolic(Variable(id));
+        let read = symbolic_load_value(&site, &cell, ProgramType::UInt64).unwrap();
+        let point = site
+            .point_for_read(&cell, kind)
+            .unwrap_or_else(|| site.clone().for_exact_read());
+        for (left, result_format) in [
+            (
+                ProgramValue::Int64(OldMachineTerm::int64_constant(-8)),
+                T::Int64,
+            ),
+            (
+                ProgramValue::UInt8(OldMachineTerm::narrow_constant(T::UInt8, 8)),
+                T::Int32,
+            ),
+        ] {
+            let paths = apply_program_shift_right(
+                left.clone(),
+                read.clone(),
+                facts.clone(),
+                Vec::new(),
+                &assumptions,
+            );
+            assert_eq!(paths.len(), 2);
+            assert!(matches!(
+                paths[1].outcome,
+                ExpressionOutcome::UndefinedBehavior(UndefinedBehavior::InvalidShift)
+            ));
+            let ExpressionOutcome::Value(result) = &paths[0].outcome else {
+                panic!("expected a value path with the checked count");
+            };
+            assert_eq!(result.program_type(), result_format.program_type());
+            let (_, word) = result.written_integer_operand().unwrap();
+            let (_, MachineBinaryOp::ShiftRight, [_, count]) = word.binary().unwrap() else {
+                panic!("shift result must retain its count");
+            };
+            let read = if result_format == T::Int32 {
+                let MachineOperandView::Shared(root) = count else {
+                    panic!("the low word must hold the selected producer");
+                };
+                let KernelTermNode::MachineCast {
+                    encoding: MachineCastSpelling::UInt32From64,
+                    operand,
+                    ..
+                } = root.node()
+                else {
+                    panic!("expected a checked low word");
+                };
+                MachineOperandView::Shared(operand)
+            } else {
+                count
+            };
+            let (written, address, written_kind) = read.written_read_point().unwrap();
+            assert!(written.written_read_key() == point.written_read_key());
+            assert_eq!((address, written_kind), (cell.clone(), kind));
+            assert_eq!(read_access_width(written, &cell, kind), Some(8));
+        }
+    }
+
+    let big =
+        RetainedUInt64::from_operator_result(KernelTerm::machine_word(T::UInt64, 1 << 32)).unwrap();
+    // C makes an explicit numeric projection of a complete integer word.
+    let big = ProgramValue::UInt64(big).complete_word(Address::symbolic(Variable(997_648)));
+    let left = ProgramValue::Int32(OldMachineTerm::constant(1));
+    let outcome = apply_program_shift_left(
+        left.clone(),
+        big.clone(),
+        facts.clone(),
+        Vec::new(),
+        &assumptions,
+    )
+    .pop()
+    .unwrap()
+    .outcome;
+    assert!(matches!(
+        outcome,
+        ExpressionOutcome::UndefinedBehavior(UndefinedBehavior::InvalidShift)
+    ));
+    assert!(
+        apply_spec_machine_arithmetic(
+            MachineBinaryOp::ShiftLeft,
+            SpecDivision::Total,
+            &left,
+            &big,
+            &facts,
+            &[],
+        )
+        .is_none()
+    );
+    assert_eq!(KernelTermExport::machine_export_count(), exports);
 }
 
 fn retained_uint64_shift_count(value: ProgramValue) -> Option<(KernelTerm, MachineIntegerType)> {
