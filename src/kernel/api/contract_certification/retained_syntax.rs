@@ -10,7 +10,7 @@ mod pointers;
 enum CallArgument<'a> {
     Native(&'a A),
     Shared(&'a KernelTerm),
-    Scalar(ProgramType, &'a OldMachineTerm),
+    Scalar(ProgramType, Operand<'a>),
 }
 
 enum CallArguments<'a> {
@@ -32,10 +32,17 @@ impl<'a> CallArguments<'a> {
         match self {
             Self::Native(arguments) => CallArgument::Native(&arguments[index]),
             Self::Shared(arguments) => CallArgument::Shared(&arguments[index]),
-            Self::Captured(application) => application.retained_match_argument(index).map_or_else(
-                || CallArgument::Native(application.argument(index)),
-                CallArgument::Shared,
-            ),
+            Self::Captured(application) => {
+                if let Some(source) = application.written_machine_argument(index)
+                    && let Some(argument) = CallArgument::retained_uint64(source)
+                {
+                    return argument;
+                }
+                application.retained_match_argument(index).map_or_else(
+                    || CallArgument::Native(application.argument(index)),
+                    CallArgument::Shared,
+                )
+            }
         }
     }
 
@@ -45,13 +52,51 @@ impl<'a> CallArguments<'a> {
 }
 
 impl<'a> CallArgument<'a> {
+    fn retained_uint64(source: &'a crate::kernel::RetainedProgramValue) -> Option<Self> {
+        if source.program_type() != ProgramType::UInt64 || source.is_pointer_integer() {
+            return None;
+        }
+        Some(Self::Scalar(
+            ProgramType::UInt64,
+            Operand::Shared(source.written_operand_root()?),
+        ))
+    }
+
+    fn selected_uint64(self) -> Option<Self> {
+        let Self::Shared(root) = self else {
+            return None;
+        };
+        if root.ty() != &KernelType::Program(ProgramType::UInt64) {
+            return None;
+        }
+        if let Some(source) = root.written_scalar_slot() {
+            return Self::retained_uint64(source);
+        }
+        if let N::ImportedScalar(input) = root.node()
+            && input.exact_machine_read().is_some()
+        {
+            return Some(Self::Scalar(ProgramType::UInt64, Operand::Shared(root)));
+        }
+        None
+    }
+
+    fn is_boxed_word(self) -> bool {
+        matches!(
+            self,
+            Self::Native(A::Value(_)) | Self::Scalar(_, Operand::Shared(_))
+        )
+    }
+
     fn retained(self) -> Self {
+        if let Some(argument) = self.selected_uint64() {
+            return argument;
+        }
         let Self::Shared(root) = self else {
             return self;
         };
         match root.node() {
             N::ObservedPointer(value) => Self::Shared(value.source()).retained(),
-            N::ImportedScalar(input) => Self::Scalar(input.carrier(), input.value()),
+            N::ImportedScalar(input) => Self::Scalar(input.carrier(), Operand::Old(input.value())),
             _ => root.written_argument().map_or(self, Self::Native),
         }
     }
@@ -100,7 +145,7 @@ impl<'a> CallArgument<'a> {
 
     fn scalar_operand(self) -> Option<(ProgramType, Operand<'a>)> {
         match self {
-            Self::Scalar(ty, word) => Some((ty, Operand::Old(word))),
+            Self::Scalar(ty, word) => Some((ty, word)),
             Self::Native(A::Value(value)) => Some((value.program_type(), scalar(value)?)),
             Self::Native(A::SharedMachine(value)) => {
                 Some((value.ty().program_type(), value.operand_view()))
@@ -572,8 +617,15 @@ impl Comparison {
     /// width policy as their parent. Explicit mixed-sort slots keep the native
     /// argument admission rules, including the SharedMachine distinction.
     fn width_call_argument(&mut self, left: CallArgument<'_>, right: CallArgument<'_>) -> bool {
+        let (left, right) = (
+            left.selected_uint64().unwrap_or(left),
+            right.selected_uint64().unwrap_or(right),
+        );
         fn program_word(arg: CallArgument<'_>) -> Option<(ProgramType, Operand<'_>)> {
             match arg {
+                CallArgument::Scalar(ProgramType::UInt64, word) => {
+                    Some((ProgramType::UInt64, word))
+                }
                 CallArgument::Native(A::Value(value)) => {
                     let (format, word) = value.written_integer_operand()?;
                     Some((format.program_type(), word))
@@ -592,12 +644,16 @@ impl Comparison {
             }
         }
         if let (Some((at, a)), Some((bt, b))) = (program_word(left), program_word(right)) {
-            let boxed = [left, right].map(|slot| matches!(slot, CallArgument::Native(A::Value(_))));
+            let boxed = [left, right].map(CallArgument::is_boxed_word);
             return at == bt && self.machine_operands_at_boundary(a, b, boxed != [true; 2], boxed);
         }
         // The written comparison has no Integer argument rule. Refuse before
         // requesting the other slot's value, even when it is a complete call.
-        if left.is_mathematical_integer() || right.is_mathematical_integer() {
+        if left.is_mathematical_integer()
+            || right.is_mathematical_integer()
+            || matches!(left, CallArgument::Scalar(..))
+            || matches!(right, CallArgument::Scalar(..))
+        {
             return false;
         }
         if let (Some(left), Some(right)) = (left.floating_literal(), right.floating_literal()) {
@@ -689,7 +745,13 @@ impl Comparison {
                 else {
                     return false;
                 };
-                a_type == b_type && self.machine(a, b)
+                a_type == b_type
+                    && self.machine_operands_at_boundary(
+                        a,
+                        b,
+                        false,
+                        [left, right].map(CallArgument::is_boxed_word),
+                    )
             }
             (Native(a), Native(b)) => self.argument(a, b),
             (Shared(a), Shared(b)) if matches!(a.ty(), KernelType::Algebraic(_)) => {
@@ -899,6 +961,42 @@ mod tests {
     use super::*;
     use crate::kernel::MachineCastSpelling;
     use crate::kernel::{KernelTermExport, VerificationSession};
+
+    #[test]
+    fn captured_uint64_certification_does_not_assemble_the_boxed_read() {
+        use crate::kernel::{
+            Address, ExecutionState, LoadKind, RetainedUInt64, WrittenMachineRead,
+        };
+
+        let _session = VerificationSession::enter();
+        let point = ExecutionState::new()
+            .begin_function_entry_memory()
+            .program_point();
+        let cell = Address::symbolic(Variable(1_041_071));
+        let at = point.clone().for_indexed_cell_read();
+        let selected = WrittenMachineRead::named(at, Box::new(cell.clone()), LoadKind::Bits64);
+        let exact =
+            WrittenMachineRead::named(point.for_exact_read(), Box::new(cell), LoadKind::Bits64);
+        let boxed = |read| {
+            A::Value(ProgramValue::UInt64(
+                RetainedUInt64::from_read(read).unwrap(),
+            ))
+        };
+        let application = crate::kernel::SharedPureApplication::intern(
+            "certificate_boxed_word".into(),
+            vec![boxed(selected)],
+        );
+        let slot = CallArguments::Captured(&application).argument(0);
+        let native = boxed(exact);
+        assert!(!application.has_written_scalar_argument_output(0));
+        let exports = KernelTermExport::machine_export_count();
+        assert!(Comparison::default().call_argument(slot, CallArgument::Native(&native)));
+        assert!(Comparison::default().width_call_argument(CallArgument::Native(&native), slot));
+        let nonword = A::Value(ProgramValue::Void);
+        assert!(!Comparison::default().width_call_argument(slot, CallArgument::Native(&nonword)));
+        assert!(!application.has_written_scalar_argument_output(0));
+        assert_eq!(KernelTermExport::machine_export_count(), exports);
+    }
 
     #[test]
     fn boxed_registered_uint64_certification_keeps_the_written_comparison_policy() {
