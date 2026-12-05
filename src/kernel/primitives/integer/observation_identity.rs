@@ -16,6 +16,12 @@ pub(super) fn clear() {
 // are numeric observation leaves here, without changing the producer's node
 // or admitting arbitrary legacy payloads into the machine operand API.
 fn machine_payload(term: &KernelTerm) -> Option<&OldMachineTerm> {
+    if term
+        .written_machine_slot()
+        .is_some_and(|producer| producer.program_type() == ProgramType::UInt64)
+    {
+        return None;
+    }
     if matches!(term.node(), KernelTermNode::ImportedScalar(_)) || term.written_argument().is_some()
     {
         return term.written_machine_input();

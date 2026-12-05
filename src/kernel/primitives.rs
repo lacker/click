@@ -5711,12 +5711,18 @@ impl PureFunctionArgument {
             }),
             Self::Value(value) => {
                 let (format, operand) = value.written_integer_operand()?;
-                if let ProgramValue::UInt64(word) = value
-                    && let Some(read) = word.written_read()
-                {
-                    return Some(SharedMachineIntegerTerm::registered_read_observation(
-                        format, read,
-                    ));
+                if let ProgramValue::UInt64(word) = value {
+                    if let Some(read) = word.written_read() {
+                        return Some(SharedMachineIntegerTerm::registered_read_observation(
+                            format, read,
+                        ));
+                    }
+                    if let Some(literal) = word.written_literal_producer() {
+                        return SharedMachineIntegerTerm::from_shared(
+                            format,
+                            literal.with_machine_observation_type(format),
+                        );
+                    }
                 }
                 match operand {
                     MachineOperandView::Old(bits) => {

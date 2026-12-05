@@ -81,6 +81,16 @@ impl RetainedUInt64 {
         Some(kind) == LoadKind::of_type(ProgramType::UInt64) && point.read_version_id().is_some()
     }
 
+    pub(in crate::kernel) fn written_literal_producer(&self) -> Option<&KernelTerm> {
+        match &self.0 {
+            UInt64Producer::Atom(
+                _,
+                ExactWrittenKey::Word(WrittenOperandLeaf::Literal(literal)),
+            ) => Some(literal.root()),
+            _ => None,
+        }
+    }
+
     pub(in crate::kernel) fn written_leaf(&self) -> Option<WrittenMachineLeaf> {
         match &self.0 {
             UInt64Producer::Atom(_, ExactWrittenKey::Word(leaf)) => Some(leaf.leaf()),

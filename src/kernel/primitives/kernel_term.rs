@@ -2940,8 +2940,13 @@ mod tests {
     #[test]
     fn boxed_uint64_literal_keeps_its_slot_and_does_not_open_written_output() {
         let _session = crate::kernel::VerificationSession::enter();
-        let literal = ProgramValue::uint64_literal(u64::MAX);
-        let argument = PureFunctionArgument::Value(literal);
+        let payload = RetainedUInt64::literal(u64::MAX);
+        let argument = PureFunctionArgument::Value(ProgramValue::UInt64(payload.clone()));
+        let numeric = SharedMachineIntegerTerm::intern(
+            MachineIntegerType::UInt64,
+            OldMachineTerm::uint64_constant(u64::MAX),
+        );
+        assert_eq!(argument.machine_identity(), Some(numeric));
         let app = SharedPureApplication::intern("literal_argument".into(), vec![argument]);
         let root = KernelTerm::written_call_argument(&app, 0);
         let exports = KernelTermExport::machine_export_count();
@@ -2951,6 +2956,10 @@ mod tests {
             assert!(root.written_machine_input().is_none());
             assert!(!app.has_written_scalar_argument_output(0));
         }
+        assert!(matches!(
+            payload.operand_root().node().written_word_slot(),
+            Some(WrittenWordSlot::Leaf(_, output)) if output.get().is_none()
+        ));
         assert_eq!(KernelTermExport::machine_export_count(), exports);
     }
 
