@@ -2085,6 +2085,22 @@ impl KernelTerm {
         Self::from_written_word_input(format, WrittenWordInput::from_call(name, slots))
     }
 
+    pub(in crate::kernel::primitives) fn from_owned_machine_read(
+        format: MachineIntegerType,
+        read: WrittenMachineRead,
+    ) -> Self {
+        Self::from_written_word_input(
+            format,
+            WrittenWordInput::Word(WrittenWordSlot::Read(read, OnceLock::new())),
+        )
+    }
+
+    pub(in crate::kernel::primitives) fn exact_written_scalar_atom(
+        &self,
+    ) -> Option<ExactWrittenKey<'static>> {
+        written_word::exact_atom_from_root(self)
+    }
+
     fn from_written_word_input(format: MachineIntegerType, value: WrittenWordInput) -> Self {
         Self::intern(
             KernelType::Program(format.program_type()),

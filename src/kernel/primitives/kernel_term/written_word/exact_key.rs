@@ -133,7 +133,7 @@ impl ExactCastKey {
 }
 
 impl<'a> ExactWrittenKey<'a> {
-    pub(super) fn from_slot(slot: &'a WrittenWordSlot) -> Option<Self> {
+    pub(in crate::kernel::primitives) fn from_slot(slot: &'a WrittenWordSlot) -> Option<Self> {
         match slot {
             WrittenWordSlot::Read(read, _) => {
                 let (load, kind) = read.identity();
@@ -192,7 +192,9 @@ pub(super) fn owned_atom_from_slot(slot: &WrittenWordSlot) -> Option<ExactWritte
     }
 }
 
-pub(super) fn owned_atom_from_root(mut root: &KernelTerm) -> Option<ExactWrittenKey<'static>> {
+pub(in crate::kernel::primitives) fn owned_atom_from_root(
+    mut root: &KernelTerm,
+) -> Option<ExactWrittenKey<'static>> {
     let mut casts = Vec::new();
     while let KernelTermNode::MachineCast {
         encoding,
@@ -238,7 +240,7 @@ pub(super) fn owned_atom_from_root(mut root: &KernelTerm) -> Option<ExactWritten
 }
 
 impl ExactWrittenKey<'_> {
-    pub(super) fn rank(&self) -> isize {
+    pub(in crate::kernel::primitives) fn rank(&self) -> isize {
         match self {
             Self::Word(leaf) => written_leaf_rank(leaf),
             Self::Read(..) => READ_RANK,

@@ -1340,7 +1340,9 @@ fn uint64_constant(term: &OldMachineTerm) -> Option<u64> {
 
 /// The written unsigned reading used by the order constructor. A checked
 /// literal reading alone deliberately excludes unsized inputs.
-fn written_uint64_constant(mut word: MachineOperandView<'_>) -> Option<u64> {
+pub(in crate::kernel::primitives) fn written_uint64_constant(
+    mut word: MachineOperandView<'_>,
+) -> Option<u64> {
     use MachineCastSpelling as Cast;
     use MachineIntegerType::UInt64;
     use MachineOperandView as V;

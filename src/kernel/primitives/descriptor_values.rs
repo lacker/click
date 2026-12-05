@@ -3,10 +3,12 @@
 //! producers own their common root and reuse its existing compatibility reader.
 use super::*;
 mod condition_facts;
+mod retained_arithmetic_word;
 use super::kernel_term::ExactWrittenKey;
 use crate::kernel::execution_value::{WrittenOperandLeaf, storage_keys::ConditionStorageKey};
 use crate::kernel::{ExecutionValue, RetainedProgramValue};
 pub(in crate::kernel) use condition_facts::{ConditionFacts, WrittenConditionKey};
+use retained_arithmetic_word::RetainedArithmeticWord;
 
 #[derive(Clone)]
 pub struct StoredMachineTerm(RetainedProgramValue);
@@ -22,6 +24,8 @@ enum UInt64Producer {
     Leaf(WrittenOperandLeaf),
     Read(WrittenMachineRead),
     Call(KernelTerm),
+    Arithmetic(RetainedArithmeticWord),
+    Atom(KernelTerm, ExactWrittenKey<'static>),
 }
 
 impl RetainedUInt64 {
@@ -55,6 +59,71 @@ impl RetainedUInt64 {
         }
     }
 
+    pub(crate) fn from_written_operator(root: KernelTerm) -> Result<Self, KernelTerm> {
+        RetainedArithmeticWord::from_root(root).map(|word| Self(UInt64Producer::Arithmetic(word)))
+    }
+
+    pub(crate) fn into_operator_root(self) -> KernelTerm {
+        let format = MachineIntegerType::UInt64;
+        match self.0 {
+            UInt64Producer::Leaf(leaf) => {
+                let (_, MachineOperandView::Shared(root)) = leaf.argument() else {
+                    unreachable!("admitted UInt64 leaf")
+                };
+                root.with_machine_observation_type(format)
+            }
+            UInt64Producer::Read(read) => KernelTerm::from_owned_machine_read(format, read),
+            UInt64Producer::Call(root) | UInt64Producer::Atom(root, _) => root,
+            UInt64Producer::Arithmetic(word) => word.into_root(),
+        }
+    }
+
+    pub(crate) fn operator_binary(
+        self,
+        op: MachineBinaryOp,
+        right: KernelTerm,
+    ) -> Result<Self, KernelTerm> {
+        if !retained_arithmetic_word::has_written_arithmetic_children(&right) {
+            return Err(right);
+        }
+        Self::from_operator_result(retained_arithmetic_word::binary(
+            op,
+            self.into_operator_root(),
+            right,
+        ))
+    }
+
+    pub(crate) fn operator_complement(self) -> Result<Self, KernelTerm> {
+        let operand = self.into_operator_root();
+        let format = MachineIntegerType::UInt64;
+        let root = if let Some(bits) = retained_arithmetic_word::constant(&operand) {
+            KernelTerm::machine_word(format, (!bits).into())
+        } else {
+            KernelTerm::machine_unary_shared(format, MachineUnaryOp::BitwiseNot, operand)
+        };
+        Self::from_operator_result(root)
+    }
+
+    pub(crate) fn from_operator_result(root: KernelTerm) -> Result<Self, KernelTerm> {
+        let format = MachineIntegerType::UInt64;
+        let root = root.with_machine_observation_type(format);
+        let root = match Self::from_written_operator(root) {
+            Ok(word) => return Ok(word),
+            Err(root) => root,
+        };
+        let root = match Self::from_written_call(root) {
+            Ok(word) => return Ok(word),
+            Err(root) => root,
+        };
+        if !retained_arithmetic_word::has_written_arithmetic_children(&root) {
+            return Err(root);
+        }
+        let Some(key) = root.exact_written_scalar_atom() else {
+            return Err(root);
+        };
+        Ok(Self(UInt64Producer::Atom(root, key)))
+    }
+
     fn written_key(&self) -> ExactWrittenKey<'_> {
         match &self.0 {
             UInt64Producer::Leaf(leaf) => ExactWrittenKey::Word(leaf.clone()),
@@ -65,6 +134,8 @@ impl RetainedUInt64 {
             UInt64Producer::Call(root) => {
                 root.node().exact_written_call_key().expect("checked call")
             }
+            UInt64Producer::Atom(_, key) => key.clone(),
+            UInt64Producer::Arithmetic(_) => unreachable!("operator has its own key"),
         }
     }
 
@@ -81,14 +152,24 @@ impl RetainedUInt64 {
             UInt64Producer::Read(read) => {
                 StoredMachineTerm(RetainedProgramValue::from_machine_read(carrier, read))
             }
-            UInt64Producer::Call(root) => StoredMachineTerm::from_root(root).expect("UInt64 call"),
+            UInt64Producer::Call(root) | UInt64Producer::Atom(root, _) => {
+                StoredMachineTerm::from_root(root).expect("UInt64 result")
+            }
+
+            UInt64Producer::Arithmetic(word) => {
+                StoredMachineTerm::from_root(word.into_root()).expect("UInt64 operator")
+            }
         }
     }
 }
 
 impl PartialEq for RetainedUInt64 {
     fn eq(&self, other: &Self) -> bool {
-        self.cmp(other).is_eq()
+        match (&self.0, &other.0) {
+            (UInt64Producer::Arithmetic(left), UInt64Producer::Arithmetic(right)) => left == right,
+            (UInt64Producer::Arithmetic(_), _) | (_, UInt64Producer::Arithmetic(_)) => false,
+            _ => self.written_key() == other.written_key(),
+        }
     }
 }
 
@@ -96,7 +177,14 @@ impl Eq for RetainedUInt64 {}
 
 impl Ord for RetainedUInt64 {
     fn cmp(&self, other: &Self) -> std::cmp::Ordering {
-        self.written_key().cmp(&other.written_key())
+        match (&self.0, &other.0) {
+            (UInt64Producer::Arithmetic(left), UInt64Producer::Arithmetic(right)) => {
+                left.cmp(right)
+            }
+            (UInt64Producer::Arithmetic(left), _) => left.rank().cmp(&other.written_key().rank()),
+            (_, UInt64Producer::Arithmetic(right)) => self.written_key().rank().cmp(&right.rank()),
+            _ => self.written_key().cmp(&other.written_key()),
+        }
     }
 }
 
@@ -108,7 +196,10 @@ impl PartialOrd for RetainedUInt64 {
 
 impl std::hash::Hash for RetainedUInt64 {
     fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
-        self.written_key().hash(state);
+        match &self.0 {
+            UInt64Producer::Arithmetic(word) => word.hash(state),
+            _ => self.written_key().hash(state),
+        }
     }
 }
 

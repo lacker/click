@@ -10,6 +10,7 @@ mod predicate;
 use compound::WrittenCompound;
 pub(crate) use compound::WrittenCompoundPart;
 pub(in crate::kernel::primitives) use exact_key::ExactWrittenKey;
+pub(super) use exact_key::owned_atom_from_root as exact_atom_from_root;
 pub(in crate::kernel) use predicate::PredicateWord;
 
 #[derive(Debug)]

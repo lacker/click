@@ -3,7 +3,7 @@ use crate::kernel::OldMachineTerm;
 use crate::kernel::binary_term;
 use crate::kernel::constant_u32;
 use crate::kernel::machine_integer::comparison::condition_for_operand_views;
-use crate::kernel::{OffsetTree, OffsetView};
+use crate::kernel::{OffsetTree, OffsetView, RetainedUInt64};
 
 pub(super) mod division_domains;
 #[cfg(test)]
@@ -1010,6 +1010,16 @@ impl WideArithmetic {
         obligations: Vec<ProofObligation>,
         assumptions: &PureFactContext,
     ) -> Vec<ExpressionPath> {
+        if width == ScalarWidth::UInt64 {
+            let op = match self {
+                Self::Add => MachineBinaryOp::Add,
+                Self::Subtract => MachineBinaryOp::Subtract,
+                Self::Multiply => MachineBinaryOp::Multiply,
+                Self::Divide => MachineBinaryOp::Divide,
+                Self::Remainder => MachineBinaryOp::Remainder,
+            };
+            return apply_retained_uint64_binary(left, right, op, facts, obligations);
+        }
         let Some((left, right, _)) = apply_program_scalar_terms(left, right) else {
             return Vec::new();
         };
@@ -1063,40 +1073,76 @@ impl WideArithmetic {
                     result,
                 )
             }
-            ScalarWidth::UInt64 => {
-                let result: WideTermOperation = match self {
-                    WideArithmetic::Add => OldMachineTerm::uint64_add,
-                    WideArithmetic::Subtract => OldMachineTerm::uint64_subtract,
-                    WideArithmetic::Multiply => OldMachineTerm::uint64_multiply,
-                    WideArithmetic::Divide => {
-                        return apply_program_unsigned_division_like(
-                            ScalarWidth::UInt64,
-                            left,
-                            right,
-                            facts,
-                            obligations,
-                            OldMachineTerm::uint64_divide,
-                        );
-                    }
-                    WideArithmetic::Remainder => {
-                        return apply_program_unsigned_division_like(
-                            ScalarWidth::UInt64,
-                            left,
-                            right,
-                            facts,
-                            obligations,
-                            OldMachineTerm::uint64_remainder,
-                        );
-                    }
-                };
-                vec![ExpressionPath {
-                    outcome: ExpressionOutcome::Value(ProgramValue::UInt64(result(left, right))),
-                    facts,
-                    obligations,
-                }]
-            }
+            ScalarWidth::UInt64 => unreachable!("retained unsigned arithmetic"),
             ScalarWidth::Int32 | ScalarWidth::UInt32 => unreachable!(),
         }
+    }
+}
+
+/// Native lower-width inputs already use the usual arithmetic conversion.
+/// Its existing word is imported at that boundary. An admitted UInt64
+/// operand hands over its producer without a native reading.
+fn promote_uint64_operator_input(value: ProgramValue) -> Option<RetainedUInt64> {
+    if let ProgramValue::UInt64(word) = value {
+        return Some(word);
+    }
+    if matches!(value, ProgramValue::PointerInteger(_)) {
+        return None;
+    }
+    let format = MachineIntegerType::UInt64;
+    let written = promote_program_path_value(value, format)?;
+    RetainedUInt64::from_operator_result(KernelTerm::owned_written_machine_operand(format, written))
+        .ok()
+}
+
+fn apply_retained_uint64_binary(
+    left: ProgramValue,
+    right: ProgramValue,
+    op: MachineBinaryOp,
+    facts: ExecutionFacts,
+    mut obligations: Vec<ProofObligation>,
+) -> Vec<ExpressionPath> {
+    let (Some(left), Some(right)) = (
+        promote_uint64_operator_input(left),
+        promote_uint64_operator_input(right),
+    ) else {
+        return vec![program_type_mismatch_expression_path(facts, obligations)];
+    };
+    let right = right.into_operator_root();
+    if matches!(op, MachineBinaryOp::Divide | MachineBinaryOp::Remainder) {
+        #[cfg(test)]
+        let _fast = crate::kernel::search::FastOperationScope::enter("unsigned division domain");
+        let format = MachineIntegerType::UInt64;
+        let zero = KernelTerm::machine_word(format, 0);
+        let equals = |left, right| {
+            StoredConditionTerm::machine_compare_views(
+                format,
+                CompareRelation::Equal,
+                [left, right].map(MachineOperandView::Shared),
+            )
+        };
+        division_domains::unsigned_requirement(
+            &facts,
+            equals(&right, &zero),
+            || equals(&zero, &right),
+            &mut obligations,
+        );
+    }
+    retained_uint64_operator_path(left.operator_binary(op, right), facts, obligations)
+}
+
+fn retained_uint64_operator_path(
+    result: Result<RetainedUInt64, KernelTerm>,
+    facts: ExecutionFacts,
+    obligations: Vec<ProofObligation>,
+) -> Vec<ExpressionPath> {
+    match result {
+        Ok(word) => vec![ExpressionPath {
+            outcome: ExpressionOutcome::Value(ProgramValue::UInt64(word)),
+            facts,
+            obligations,
+        }],
+        Err(_) => vec![program_type_mismatch_expression_path(facts, obligations)],
     }
 }
 
@@ -1688,8 +1734,7 @@ pub(in crate::kernel) fn apply_program_divide(
         return Vec::new();
     };
     if matches!(width, ScalarWidth::UInt32) {
-        apply_program_unsigned_division_like(
-            ScalarWidth::UInt32,
+        apply_program_uint32_division_like(
             left,
             right,
             facts,
@@ -1742,8 +1787,7 @@ pub(in crate::kernel) fn apply_program_remainder(
         return Vec::new();
     };
     if matches!(width, ScalarWidth::UInt32) {
-        apply_program_unsigned_division_like(
-            ScalarWidth::UInt32,
+        apply_program_uint32_division_like(
             left,
             right,
             facts,
@@ -1795,14 +1839,15 @@ fn word_low_bits_clear(word: &OldMachineTerm, mask: u64, assumptions: &PureFactC
 
 /// Derive a tag-clearing equality for the graph; never rewrite the evaluated word.
 /// Addition also needs the original word's low-bit prefix proved clear.
-fn bounded_uint64_tag_equation(
-    value: &OldMachineTerm,
+fn bounded_uint64_tag_equation<'a>(
+    value: impl Into<MachineOperandView<'a>>,
     assumptions: &PureFactContext,
 ) -> Option<StoredConditionTerm> {
     use MachineBinaryOp::{Add, BitwiseAnd, BitwiseOr};
     use MachineIntegerType::UInt64;
 
-    let (UInt64, BitwiseAnd, [inner, mask]) = MachineOperandView::from(value).binary()? else {
+    let value = value.into();
+    let (UInt64, BitwiseAnd, [inner, mask]) = value.binary()? else {
         return None;
     };
     let mask = mask.uint64_constant()?;
@@ -1820,26 +1865,70 @@ fn bounded_uint64_tag_equation(
         if bits & mask != 0 {
             continue;
         }
-        // This program-path fact uses the written predicate's exact lookup.
-        let written = match word {
-            MachineOperandView::Old(word) => word.clone(),
-            MachineOperandView::Shared(root) => {
-                KernelTermExport::machine(root).expect("written tag operand")
-            }
-        };
-        if op == Add {
+        let clear_mask = if op == Add {
             let Some(alignment) = bits.checked_add(1).and_then(u64::checked_next_power_of_two)
             else {
                 continue;
             };
-            if !word_low_bits_clear(&written, alignment - 1, assumptions) {
-                continue;
+            Some(alignment - 1)
+        } else {
+            None
+        };
+        match (value, word) {
+            (MachineOperandView::Old(value), MachineOperandView::Old(written)) => {
+                if clear_mask.is_some_and(|mask| !word_low_bits_clear(written, mask, assumptions)) {
+                    continue;
+                }
+                return Some(StoredConditionTerm::uint64_equal(
+                    value.clone(),
+                    OldMachineTerm::uint64_bitwise_and(
+                        written.clone(),
+                        OldMachineTerm::uint64_constant(mask),
+                    ),
+                ));
             }
+            (value, MachineOperandView::Shared(root)) => {
+                let Some(word) = RetainedUInt64::from_operator_result(root.clone()).ok() else {
+                    continue;
+                };
+                if let Some(mask) = clear_mask {
+                    let cleared = word
+                        .clone()
+                        .operator_binary(BitwiseAnd, KernelTerm::machine_word(UInt64, mask.into()))
+                        .ok()?
+                        .into_operator_root();
+                    let zero = KernelTerm::machine_word(UInt64, 0);
+                    let clear = StoredConditionTerm::machine_compare_views(
+                        UInt64,
+                        CompareRelation::Equal,
+                        [&cleared, &zero].map(MachineOperandView::Shared),
+                    );
+                    if clear.producer_view().constant() != Some(true)
+                        && assumptions.condition_facts.stored_value(&clear) != Some(true)
+                        && !assumptions
+                            .condition_facts
+                            .retained_comparison_fact(
+                                UInt64,
+                                CompareRelation::Equal,
+                                [&zero, &cleared].map(MachineOperandView::Shared),
+                            )
+                            .is_some_and(|(_, truth)| truth)
+                    {
+                        continue;
+                    }
+                }
+                let masked = word
+                    .operator_binary(BitwiseAnd, KernelTerm::machine_word(UInt64, mask.into()))
+                    .ok()?
+                    .into_operator_root();
+                return Some(StoredConditionTerm::machine_compare_views(
+                    UInt64,
+                    CompareRelation::Equal,
+                    [value, MachineOperandView::Shared(&masked)],
+                ));
+            }
+            _ => continue,
         }
-        return Some(StoredConditionTerm::uint64_equal(
-            value.clone(),
-            OldMachineTerm::uint64_bitwise_and(written, OldMachineTerm::uint64_constant(mask)),
-        ));
     }
     None
 }
@@ -1923,47 +2012,43 @@ pub(in crate::kernel) fn apply_program_bitwise_binary(
     // Either operand can carry the pointer; a bounded tag may itself be an opaque word.
     let tag_sources = [tag_source(&left, &right), tag_source(&right, &left)];
     let (left, right) = promote_program_bool_scalar_operands(left, right);
-    if let Some(width @ (ScalarWidth::Int64 | ScalarWidth::UInt64)) = scalar_width(&left, &right) {
-        let mut facts = facts;
+    if scalar_width(&left, &right) == Some(ScalarWidth::UInt64) {
+        let op = match operation {
+            BitwiseOperation::And => MachineBinaryOp::BitwiseAnd,
+            BitwiseOperation::Or => MachineBinaryOp::BitwiseOr,
+            BitwiseOperation::Xor => MachineBinaryOp::BitwiseXor,
+        };
+        let mut paths = apply_retained_uint64_binary(left, right, op, facts, obligations);
+        if op == MachineBinaryOp::BitwiseAnd {
+            for path in &mut paths {
+                if let ExpressionOutcome::Value(ProgramValue::UInt64(word)) = &path.outcome {
+                    let root = word.clone().into_operator_root();
+                    if let Some(equation) =
+                        bounded_uint64_tag_equation(MachineOperandView::Shared(&root), assumptions)
+                    {
+                        path.facts
+                            .push(ExecutionPureFact::new(Proposition::condition_is(
+                                equation, true,
+                            )));
+                    }
+                }
+            }
+        }
+        return tag_sources.into_iter().fold(paths, |paths, source| {
+            retain_tagged_representation(paths, source)
+        });
+    }
+    if scalar_width(&left, &right) == Some(ScalarWidth::Int64) {
         let Some((left, right, _)) = apply_program_scalar_terms(left, right) else {
             return Vec::new();
         };
-        let value = match (width, operation) {
-            (ScalarWidth::Int64, BitwiseOperation::And) => {
-                OldMachineTerm::int64_bitwise_and(left, right)
-            }
-            (ScalarWidth::Int64, BitwiseOperation::Or) => {
-                OldMachineTerm::int64_bitwise_or(left, right)
-            }
-            (ScalarWidth::Int64, BitwiseOperation::Xor) => {
-                OldMachineTerm::int64_bitwise_xor(left, right)
-            }
-            (ScalarWidth::UInt64, BitwiseOperation::And) => {
-                OldMachineTerm::uint64_bitwise_and(left, right)
-            }
-            (ScalarWidth::UInt64, BitwiseOperation::Or) => {
-                OldMachineTerm::uint64_bitwise_or(left, right)
-            }
-            (ScalarWidth::UInt64, BitwiseOperation::Xor) => {
-                OldMachineTerm::uint64_bitwise_xor(left, right)
-            }
-            (ScalarWidth::Int32 | ScalarWidth::UInt32, _) => unreachable!(),
+        let value = match operation {
+            BitwiseOperation::And => OldMachineTerm::int64_bitwise_and(left, right),
+            BitwiseOperation::Or => OldMachineTerm::int64_bitwise_or(left, right),
+            BitwiseOperation::Xor => OldMachineTerm::int64_bitwise_xor(left, right),
         };
-        if matches!(
-            (width, operation),
-            (ScalarWidth::UInt64, BitwiseOperation::And)
-        ) && let Some(equation) = bounded_uint64_tag_equation(&value, assumptions)
-        {
-            facts.push(ExecutionPureFact::new(Proposition::condition_is(
-                equation, true,
-            )));
-        }
         let paths = vec![ExpressionPath {
-            outcome: ExpressionOutcome::Value(match width {
-                ScalarWidth::Int64 => ProgramValue::Int64(value),
-                ScalarWidth::UInt64 => ProgramValue::UInt64(value),
-                ScalarWidth::Int32 | ScalarWidth::UInt32 => unreachable!(),
-            }),
+            outcome: ExpressionOutcome::Value(ProgramValue::Int64(value)),
             facts,
             obligations,
         }];
@@ -2066,13 +2151,9 @@ pub(in crate::kernel) fn apply_program_bitwise_not(
             facts,
             obligations,
         }],
-        ProgramValue::UInt64(value) => vec![ExpressionPath {
-            outcome: ExpressionOutcome::Value(ProgramValue::UInt64(
-                OldMachineTerm::uint64_bitwise_not(value),
-            )),
-            facts,
-            obligations,
-        }],
+        ProgramValue::UInt64(value) => {
+            retained_uint64_operator_path(value.operator_complement(), facts, obligations)
+        }
         _ => vec![program_type_mismatch_expression_path(facts, obligations)],
     }
 }
@@ -4793,8 +4874,7 @@ fn apply_program_int64_division_like(
 }
 
 /// Keep the unsigned divisor domain unless it is already among the path facts.
-fn apply_program_unsigned_division_like(
-    width: ScalarWidth,
+fn apply_program_uint32_division_like(
     left: OldMachineTerm,
     right: OldMachineTerm,
     facts: ExecutionFacts,
@@ -4803,13 +4883,14 @@ fn apply_program_unsigned_division_like(
 ) -> Vec<ExpressionPath> {
     #[cfg(test)]
     let _fast = crate::kernel::search::FastOperationScope::enter("unsigned division domain");
-    let (zero, wrap): (_, fn(OldMachineTerm) -> ProgramValue) = match width {
-        ScalarWidth::UInt32 => (OldMachineTerm::constant(0), uint32),
-        ScalarWidth::UInt64 => (OldMachineTerm::uint64_constant(0), ProgramValue::UInt64),
-        _ => unreachable!("unsigned division width"),
-    };
+    let zero = OldMachineTerm::constant(0);
     let equals = |left, right| {
-        StoredConditionTerm::machine_compare(width.format(), CompareRelation::Equal, left, right)
+        StoredConditionTerm::machine_compare(
+            MachineIntegerType::UInt32,
+            CompareRelation::Equal,
+            left,
+            right,
+        )
     };
     let zero_divisor = equals(right.clone(), zero.clone());
     division_domains::unsigned_requirement(
@@ -4819,7 +4900,7 @@ fn apply_program_unsigned_division_like(
         &mut obligations,
     );
     vec![ExpressionPath {
-        outcome: ExpressionOutcome::Value(wrap(result(left, right))),
+        outcome: ExpressionOutcome::Value(uint32(result(left, right))),
         facts,
         obligations,
     }]
@@ -4930,6 +5011,16 @@ pub(in crate::kernel) fn apply_program_shift_left(
     obligations: Vec<ProofObligation>,
     assumptions: &PureFactContext,
 ) -> Vec<ExpressionPath> {
+    if let ProgramValue::UInt64(word) = left.numeric_value() {
+        return apply_retained_uint64_shift(
+            word.clone(),
+            right,
+            MachineBinaryOp::ShiftLeft,
+            facts,
+            obligations,
+            assumptions,
+        );
+    }
     let facts = facts;
     let Some((right, unsigned_count, right_is_64_bit)) = promote_program_shift_count(right) else {
         return vec![program_type_mismatch_expression_path(facts, obligations)];
@@ -4968,16 +5059,7 @@ pub(in crate::kernel) fn apply_program_shift_left(
             right_is_64_bit,
             apply_program_int64_shift_left_valid_count,
         ),
-        ProgramValue::UInt64(left) => apply_program_int64_with_valid_shift_count(
-            left,
-            right,
-            facts,
-            obligations,
-            assumptions,
-            unsigned_count,
-            right_is_64_bit,
-            apply_program_uint64_shift_left_valid_count,
-        ),
+        ProgramValue::UInt64(_) => unreachable!("retained unsigned shift"),
         ProgramValue::UInt32(left) => apply_program_int32_with_valid_shift_count(
             left,
             right,
@@ -5025,6 +5107,16 @@ pub(in crate::kernel) fn apply_program_shift_right(
     obligations: Vec<ProofObligation>,
     assumptions: &PureFactContext,
 ) -> Vec<ExpressionPath> {
+    if let ProgramValue::UInt64(word) = left.numeric_value() {
+        return apply_retained_uint64_shift(
+            word.clone(),
+            right,
+            MachineBinaryOp::ShiftRight,
+            facts,
+            obligations,
+            assumptions,
+        );
+    }
     let facts = facts;
     let Some((right, unsigned_count, right_is_64_bit)) = promote_program_shift_count(right) else {
         return vec![program_type_mismatch_expression_path(facts, obligations)];
@@ -5063,16 +5155,7 @@ pub(in crate::kernel) fn apply_program_shift_right(
             right_is_64_bit,
             apply_program_int64_shift_right_valid_count,
         ),
-        ProgramValue::UInt64(left) => apply_program_int64_with_valid_shift_count(
-            left,
-            right,
-            facts,
-            obligations,
-            assumptions,
-            unsigned_count,
-            right_is_64_bit,
-            apply_program_uint64_shift_right_valid_count,
-        ),
+        ProgramValue::UInt64(_) => unreachable!("retained unsigned shift"),
         ProgramValue::UInt32(left) => apply_program_int32_with_valid_shift_count(
             left,
             right,
@@ -5119,6 +5202,85 @@ pub(in crate::kernel) fn apply_program_shift_right(
             vec![program_type_mismatch_expression_path(facts, obligations)]
         }
     }
+}
+
+fn apply_retained_uint64_shift(
+    left: RetainedUInt64,
+    right: ProgramValue,
+    operation: MachineBinaryOp,
+    facts: ExecutionFacts,
+    obligations: Vec<ProofObligation>,
+    assumptions: &PureFactContext,
+) -> Vec<ExpressionPath> {
+    let (count, format) = match right.numeric_value() {
+        ProgramValue::UInt64(word) => (
+            word.clone().into_operator_root(),
+            MachineIntegerType::UInt64,
+        ),
+        _ => {
+            let Some((word, unsigned, wide)) = promote_program_shift_count(right) else {
+                return vec![program_type_mismatch_expression_path(facts, obligations)];
+            };
+            let format = if unsigned {
+                MachineIntegerType::UInt64
+            } else {
+                MachineIntegerType::Int64
+            };
+            let word = if wide {
+                word
+            } else if unsigned {
+                OldMachineTerm::uint64_from_32(word)
+            } else {
+                OldMachineTerm::int64_from_32(word)
+            };
+            (
+                KernelTerm::owned_written_machine_operand(format, word),
+                format,
+            )
+        }
+    };
+    let comparison = |relation, bits| {
+        let endpoint = KernelTerm::machine_word(format, bits);
+        StoredConditionTerm::machine_compare_views(
+            format,
+            relation,
+            [&count, &endpoint].map(MachineOperandView::Shared),
+        )
+    };
+    let too_large = comparison(CompareRelation::GreaterEqual, 64);
+    let negative =
+        (format == MachineIntegerType::Int64).then(|| comparison(CompareRelation::LessThan, 0));
+    let finish = move |facts, obligations| {
+        retained_uint64_operator_path(left.operator_binary(operation, count), facts, obligations)
+    };
+    let Some(negative) = negative else {
+        return split_on_undefined_behavior(
+            too_large,
+            UndefinedBehavior::InvalidShift,
+            facts,
+            obligations,
+            assumptions,
+            finish,
+        );
+    };
+    // Signed counts owe both bounds, in the same order as the native guard.
+    split_on_undefined_behavior(
+        negative,
+        UndefinedBehavior::InvalidShift,
+        facts,
+        obligations,
+        assumptions,
+        |facts, obligations| {
+            split_on_undefined_behavior(
+                too_large,
+                UndefinedBehavior::InvalidShift,
+                facts,
+                obligations,
+                assumptions,
+                finish,
+            )
+        },
+    )
 }
 
 fn apply_program_int64_with_valid_shift_count(
@@ -5308,23 +5470,6 @@ fn apply_program_int64_shift_left_nonnegative(
     })
 }
 
-fn apply_program_uint64_shift_left_valid_count(
-    left: OldMachineTerm,
-    right: OldMachineTerm,
-    facts: ExecutionFacts,
-    obligations: Vec<ProofObligation>,
-    _assumptions: &PureFactContext,
-    _unsigned_count: bool,
-) -> Vec<ExpressionPath> {
-    vec![ExpressionPath {
-        outcome: ExpressionOutcome::Value(ProgramValue::UInt64(OldMachineTerm::uint64_shift_left(
-            left, right,
-        ))),
-        facts,
-        obligations,
-    }]
-}
-
 fn apply_program_int64_shift_right_valid_count(
     left: OldMachineTerm,
     right: OldMachineTerm,
@@ -5336,23 +5481,6 @@ fn apply_program_int64_shift_right_valid_count(
     vec![ExpressionPath {
         outcome: ExpressionOutcome::Value(ProgramValue::Int64(
             OldMachineTerm::int64_arithmetic_shift_right(left, right),
-        )),
-        facts,
-        obligations,
-    }]
-}
-
-fn apply_program_uint64_shift_right_valid_count(
-    left: OldMachineTerm,
-    right: OldMachineTerm,
-    facts: ExecutionFacts,
-    obligations: Vec<ProofObligation>,
-    _assumptions: &PureFactContext,
-    _unsigned_count: bool,
-) -> Vec<ExpressionPath> {
-    vec![ExpressionPath {
-        outcome: ExpressionOutcome::Value(ProgramValue::UInt64(
-            OldMachineTerm::uint64_logical_shift_right(left, right),
         )),
         facts,
         obligations,
