@@ -221,7 +221,7 @@ fn cast_operand(
         MachineOperandView::Shared(root) => root,
         MachineOperandView::Old(word @ OldMachineTerm::MemoryLoad(point, cell, kind))
             if source.format().bits() == 64
-                && *kind == crate::kernel::LoadKind::Bits64
+                && Some(*kind) == crate::kernel::LoadKind::of_type(source.program_type())
                 && point.point().read_version_id().is_some()
                 && KernelTerm::scalar_read_address(cell.address()).is_some() =>
         {
@@ -345,7 +345,7 @@ fn execution_cast_keeps_the_registered_word_slot_cold() {
         .program_point()
         .for_exact_read();
     let address = Address::symbolic(Variable(997_660));
-    let kind = LoadKind::Bits64;
+    let kind = LoadKind::of_type(ProgramType::UInt64).unwrap();
     let read = KernelMemoryRead::at(point.clone(), &address).written_read(kind);
     let root = KernelTerm::owned_written_machine_operand(T::UInt64, read.clone().into_word());
     let input = ExecutionValue::Shared(root.clone());
