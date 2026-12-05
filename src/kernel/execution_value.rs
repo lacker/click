@@ -729,6 +729,37 @@ impl StoredMemoryValue {
         self.0.value.program_type()
     }
 
+    /// Borrow the registered read this cell already holds, keeping its
+    /// selected point and load kind. Descriptors and complete pointer words
+    /// do not supply a concrete read here.
+    pub(in crate::kernel) fn exact_written_read(
+        &self,
+    ) -> Option<(MachineIntegerType, &WrittenMachineRead)> {
+        let (carrier, read) = self.0.value.written_machine_read().or_else(|| {
+            let root = self.0.value.root()?;
+            match root.node() {
+                KernelTermNode::ImportedScalar(input) => input.exact_machine_read(),
+                KernelTermNode::WrittenMachine(_) => {
+                    let KernelType::Program(ty) = root.ty() else {
+                        return None;
+                    };
+                    let WrittenWordSlot::Read(read, _) = root.node().written_word_slot()? else {
+                        return None;
+                    };
+                    Some((MachineIntegerType::from_program_type(*ty)?, read))
+                }
+                _ => None,
+            }
+        })?;
+        let (point, _, kind) = read.written_read_parts();
+        (self.program_type() == carrier.program_type()
+            && read.is_registered()
+            && point.read_version_id().is_some()
+            && (LoadKind::of_type(carrier.program_type()) == Some(kind)
+                || kind.written_integer_format() == Some(carrier)))
+        .then_some((carrier, read))
+    }
+
     /// Read the literal of a whole integer cell without exporting a symbolic
     /// producer. A pointer's integer representation is a different payload.
     pub(in crate::kernel) fn written_integer_constant(
@@ -2255,6 +2286,20 @@ impl StoredProgramPayload {
         }
     }
 
+    fn written_machine_read(&self) -> Option<(MachineIntegerType, &WrittenMachineRead)> {
+        match self {
+            StoredProgramPayload::Machine {
+                carrier,
+                written: WrittenMachineProducer::Read { read, .. },
+                ..
+            } => Some((*carrier, read)),
+            StoredProgramPayload::Value(ExecutionValue::Native(ProgramValue::UInt64(word))) => {
+                Some((MachineIntegerType::UInt64, word.written_read()?))
+            }
+            _ => None,
+        }
+    }
+
     fn written_leaf(&self) -> Option<WrittenMachineLeaf> {
         match self {
             Self::Machine {
@@ -2472,17 +2517,7 @@ impl RetainedProgramValue {
     pub(in crate::kernel) fn written_machine_read(
         &self,
     ) -> Option<(MachineIntegerType, &WrittenMachineRead)> {
-        match &self.0.value {
-            StoredProgramPayload::Machine {
-                carrier,
-                written: WrittenMachineProducer::Read { read, .. },
-                ..
-            } => Some((*carrier, read)),
-            StoredProgramPayload::Value(ExecutionValue::Native(ProgramValue::UInt64(word))) => {
-                Some((MachineIntegerType::UInt64, word.written_read()?))
-            }
-            _ => None,
-        }
+        self.0.value.written_machine_read()
     }
 
     /// The thin pointer's written address and whether it is also its provenance.
