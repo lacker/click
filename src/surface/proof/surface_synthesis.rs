@@ -2249,7 +2249,7 @@ fn raise_written_word(
                 && root.ty() != &crate::kernel::KernelType::Program(format.program_type())
             {
                 return Some(SyntaxTerm::ProgramExpression(ProgramExpression::value(
-                    literal.value_at(format),
+                    literal.value_at(format)?,
                 )));
             }
             raise_kernel_term(root, parameter_binding, state, bound_variables)
@@ -5675,7 +5675,7 @@ fn raise_kernel_term_dispatch(
                     && term.ty() != &KernelType::Program(format.program_type())
                 {
                     return Some(SyntaxTerm::ProgramExpression(ProgramExpression::value(
-                        literal.value_at(format),
+                        literal.value_at(format)?,
                     )));
                 }
                 let expression = spell_bounded_wide_arithmetic_operand(term, recurse(term)?)?;
@@ -6423,7 +6423,7 @@ fn synthesize_unsigned_wide_operand(
             bound_variables,
         ),
         term if term.int64_as_const().is_some() => Some(SyntaxTerm::ProgramExpression(
-            ProgramExpression::value(MachineIntegerType::UInt64.value_from_term(term.clone())),
+            ProgramExpression::value(MachineIntegerType::UInt64.value_from_term(term.clone())?),
         )),
         // A call's `uint64` result is spelled as the call result it is,
         // already at the equality's unsigned format.
@@ -6640,9 +6640,12 @@ fn synthesize_surface_resource_argument(
             | ProgramValue::UInt16(value)
             | ProgramValue::Int32(value)
             | ProgramValue::UInt32(value)
-            | ProgramValue::Int64(value)
-            | ProgramValue::UInt64(value),
+            | ProgramValue::Int64(value),
         ) => synthesize_surface_bitvector(value, parameter_binding, state, bound_variables),
+        A::Program(value @ ProgramValue::UInt64(_)) => {
+            let (_, word) = value.written_integer_operand()?;
+            raise_written_word(word, parameter_binding, state, bound_variables)
+        }
         _ => {
             crate::surface::proof::raise_lower_audit::note_reason(|| {
                 format!(
@@ -8371,8 +8374,9 @@ fn synthesize_surface_sequence_element(
     bound: &BTreeMap<Variable, SurfaceBinder>,
 ) -> Option<SyntaxTerm> {
     match value {
-        ProgramValue::Int32(word) | ProgramValue::UInt64(word) => {
-            synthesize_surface_bitvector(word, parameter_binding, state, bound)
+        ProgramValue::Int32(_) | ProgramValue::UInt64(_) => {
+            let (_, word) = value.written_integer_operand()?;
+            raise_written_word(word, parameter_binding, state, bound)
         }
         _ => None,
     }
@@ -8623,7 +8627,7 @@ fn synthesize_surface_bitvector_unaudited(
             let (format, _) = term.written_literal_bits()?;
             let value = match format {
                 M::Int64 => ProgramValue::Int64(term.clone()),
-                M::UInt64 => ProgramValue::UInt64(term.clone()),
+                M::UInt64 => format.value_from_term(term.clone())?,
                 M::Int128 => ProgramValue::Int128(term.clone()),
                 M::UInt128 => ProgramValue::UInt128(term.clone()),
                 M::Int32 | M::UInt32 => unreachable!("constants returned above"),
@@ -9111,7 +9115,7 @@ fn synthesize_surface_bitvector_unaudited(
         )) = word.written_literal_bits() =>
         {
             Some(SyntaxTerm::ProgramExpression(ProgramExpression::value(
-                format.value_from_term(word.clone()),
+                format.value_from_term(word.clone())?,
             )))
         }
         cast_term!(Int64From32, value)
@@ -9388,10 +9392,13 @@ fn synthesize_legacy_call_argument(
             ProgramValue::Int32(value)
             | ProgramValue::UInt32(value)
             | ProgramValue::Int64(value)
-            | ProgramValue::UInt64(value)
             | ProgramValue::Int128(value)
             | ProgramValue::UInt128(value),
         ) => synthesize_surface_bitvector(value, parameter_binding, state, bound_variables)?,
+        crate::kernel::PureFunctionArgument::Value(value @ ProgramValue::UInt64(_)) => {
+            let (_, word) = value.written_integer_operand()?;
+            raise_written_word(word, parameter_binding, state, bound_variables)?
+        }
         crate::kernel::PureFunctionArgument::SharedMachine(value)
             if value.ty().format().bits() >= 32 =>
         {
