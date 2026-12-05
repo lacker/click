@@ -5294,7 +5294,7 @@ fn apply_program_shift_with_retained_count(
 }
 
 #[test]
-fn signed_and_narrow_shifts_keep_the_public_uint64_count_cold() {
+fn signed_and_narrow_shifts_keep_the_public_uint64_count_without_tree_export() {
     use crate::kernel::KernelTermExport;
     use MachineIntegerType as T;
 
@@ -5334,34 +5334,48 @@ fn signed_and_narrow_shifts_keep_the_public_uint64_count_cold() {
                 paths[1].outcome,
                 ExpressionOutcome::UndefinedBehavior(UndefinedBehavior::InvalidShift)
             ));
-            let ExpressionOutcome::Value(result) = &paths[0].outcome else {
-                panic!("expected a value path with the checked count");
-            };
-            assert_eq!(result.program_type(), result_format.program_type());
-            let (_, word) = result.written_integer_operand().unwrap();
-            let (_, MachineBinaryOp::ShiftRight, [_, count]) = word.binary().unwrap() else {
-                panic!("shift result must retain its count");
-            };
-            let read = if result_format == T::Int32 {
+            let logical = apply_spec_machine_arithmetic(
+                MachineBinaryOp::ShiftRight,
+                SpecDivision::Total,
+                &left,
+                &read,
+                &facts,
+                &[],
+            )
+            .expect("a logical result with a retained count");
+            assert_eq!(logical.obligations.len(), 1);
+            for outcome in [&paths[0].outcome, &logical.outcome] {
+                let ExpressionOutcome::Value(result) = outcome else {
+                    panic!("expected a value path with the checked count");
+                };
+                assert_eq!(result.program_type(), result_format.program_type());
+                let (_, word) = result.written_integer_operand().unwrap();
+                let (_, MachineBinaryOp::ShiftRight, [_, count]) = word.binary().unwrap() else {
+                    panic!("shift result must retain its count");
+                };
                 let MachineOperandView::Shared(root) = count else {
-                    panic!("the low word must hold the selected producer");
+                    panic!("the result must borrow the selected producer");
                 };
-                let KernelTermNode::MachineCast {
-                    encoding: MachineCastSpelling::UInt32From64,
-                    operand,
-                    ..
-                } = root.node()
-                else {
-                    panic!("expected a checked low word");
+                let read = if result_format == T::Int32 {
+                    assert_eq!(root.ty(), &KernelType::Program(ProgramType::UInt32));
+                    let KernelTermNode::MachineCast {
+                        encoding: MachineCastSpelling::UInt32From64,
+                        operand,
+                        ..
+                    } = root.node()
+                    else {
+                        panic!("expected a checked low word");
+                    };
+                    MachineOperandView::Shared(operand)
+                } else {
+                    assert_eq!(root.ty(), &KernelType::Program(ProgramType::UInt64));
+                    count
                 };
-                MachineOperandView::Shared(operand)
-            } else {
-                count
-            };
-            let (written, address, written_kind) = read.written_read_point().unwrap();
-            assert!(written.written_read_key() == point.written_read_key());
-            assert_eq!((address, written_kind), (cell.clone(), kind));
-            assert_eq!(read_access_width(written, &cell, kind), Some(8));
+                let (written, address, written_kind) = read.written_read_point().unwrap();
+                assert!(written.written_read_key() == point.written_read_key());
+                assert_eq!((address, written_kind), (cell.clone(), kind));
+                assert_eq!(read_access_width(written, &cell, kind), Some(8));
+            }
         }
     }
 

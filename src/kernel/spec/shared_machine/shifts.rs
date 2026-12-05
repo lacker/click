@@ -79,6 +79,7 @@ pub(in crate::kernel) struct ShiftOperands {
     left: KernelTerm,
     checked_count: KernelTerm,
     word_count: KernelTerm,
+    exact_word_count_format: Option<MachineIntegerType>,
 }
 
 impl ShiftOperands {
@@ -118,6 +119,7 @@ impl ShiftOperands {
             left,
             checked_count: count,
             word_count,
+            exact_word_count_format: None,
         })
     }
 
@@ -127,19 +129,18 @@ impl ShiftOperands {
         count: KernelTerm,
     ) -> Self {
         let left = retained_operand(format, left);
-        let word_count = if format.format().bits() == 32 {
-            count
-                .checking_low_word()
-                .with_machine_observation_type(MachineIntegerType::UInt32)
+        let (word_count, word_format) = if format.format().bits() == 32 {
+            (count.checking_low_word(), MachineIntegerType::UInt32)
         } else {
-            count.clone()
+            (count.clone(), MachineIntegerType::UInt64)
         };
         Self {
             format,
             count_format: MachineIntegerType::UInt64,
             left,
             checked_count: count,
-            word_count,
+            word_count: word_count.with_machine_observation_type(word_format),
+            exact_word_count_format: Some(word_format),
         }
     }
 
@@ -298,7 +299,17 @@ impl ShiftOperands {
     }
 
     pub(in crate::kernel) fn logical_result(self, op: MachineBinaryOp) -> KernelTerm {
-        logical_binary(self.format, op, self.left, self.word_count)
+        if let Some(count_format) = self.exact_word_count_format {
+            logical_binary_with_right_format(
+                self.format,
+                op,
+                self.left,
+                self.word_count,
+                count_format,
+            )
+        } else {
+            logical_binary(self.format, op, self.left, self.word_count)
+        }
     }
 
     pub(in crate::kernel) fn execution_result(self, op: MachineBinaryOp) -> KernelTerm {

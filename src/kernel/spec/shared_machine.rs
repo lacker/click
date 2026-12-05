@@ -411,6 +411,16 @@ fn logical_binary(
     } else {
         count_format
     };
+    logical_binary_with_right_format(format, op, left, right, right_format)
+}
+
+fn logical_binary_with_right_format(
+    format: MachineIntegerType,
+    op: MachineBinaryOp,
+    left: KernelTerm,
+    right: KernelTerm,
+    right_format: MachineIntegerType,
+) -> KernelTerm {
     if let (KernelTermNode::MachineLiteral(a), KernelTermNode::MachineLiteral(b)) =
         (left.node(), right.node())
     {
