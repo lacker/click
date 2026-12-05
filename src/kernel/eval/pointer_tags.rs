@@ -933,9 +933,23 @@ pub(in crate::kernel) fn cast_tagged_address_to_pointer(
     obligations: &mut Vec<ProofObligation>,
     target_type: ProgramType,
 ) -> Result<Option<Pointer>, String> {
+    cast_tagged_address_to_pointer_view(
+        MachineOperandView::Old(term),
+        assumptions,
+        obligations,
+        target_type,
+    )
+}
+
+pub(in crate::kernel) fn cast_tagged_address_to_pointer_view(
+    term: MachineOperandView<'_>,
+    assumptions: &PureFactContext,
+    obligations: &mut Vec<ProofObligation>,
+    target_type: ProgramType,
+) -> Result<Option<Pointer>, String> {
     let mut used = UsedFacts::new();
     let form = match form_of(
-        MachineOperandView::Old(term),
+        term,
         assumptions,
         &mut Undecided::Oblige(obligations),
         &mut used,

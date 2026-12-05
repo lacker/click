@@ -107,7 +107,7 @@ pub(in crate::kernel) fn checked_value(
     };
     let mut obligations = Vec::new();
     let value = if let Some((format, mask, reversed)) = mask {
-        let mask = format.value_from_term(mask);
+        let mask = format.value_from_term(mask)?;
         let (left, right) = if reversed {
             (mask, value)
         } else {

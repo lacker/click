@@ -2727,7 +2727,12 @@ fn literal_completion_key(outcome: &FunctionOutcome) -> Option<(bool, Completion
                 {
                     // Retagged words follow the execution carrier's existing
                     // 32-bit and narrow constant conventions.
-                    native_literal_completion_key(&carrier.value_from_term(literal.old_term()))?
+                    let written = literal
+                        .old_term()
+                        .in_format32(carrier)
+                        .in_narrow_format(carrier);
+                    let (format, bits) = written.written_literal_bits()?;
+                    CompletionLiteral::Word(carrier.program_type(), format, bits)
                 } else {
                     CompletionLiteral::Word(carrier.program_type(), format, bits)
                 }

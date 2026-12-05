@@ -6,6 +6,8 @@ use std::borrow::Cow;
 use std::cmp::Ordering;
 
 const READ_RANK: isize = 9;
+const ADDRESS_RANK: isize = 10;
+const BOOL_CAST_RANK: isize = 17;
 const CAST_RANK: isize = 12;
 
 #[derive(Clone, Debug)]
@@ -14,6 +16,8 @@ pub(in crate::kernel::primitives) enum ExactWrittenKey<'a> {
     Read(Load, LoadKind),
     Cast(Cow<'a, ExactCastKey>),
     Call(Cow<'a, ExactCallKey>),
+    ProjectedAddress(Address),
+    BooleanCast(MachineIntegerType, StoredConditionTerm),
 }
 
 #[derive(Clone, Debug)]
@@ -231,7 +235,7 @@ pub(in crate::kernel::primitives) fn owned_atom_from_root(
             casts.extend_from_slice(&key.casts);
             key.into_owned().leaf
         }
-        ExactWrittenKey::Call(_) => return None,
+        _ => return None,
     };
     Some(ExactWrittenKey::Cast(Cow::Owned(ExactCastKey {
         casts: casts.into_boxed_slice(),
@@ -246,6 +250,8 @@ impl ExactWrittenKey<'_> {
             Self::Read(..) => READ_RANK,
             Self::Cast(_) => CAST_RANK,
             Self::Call(key) => key.rank(),
+            Self::ProjectedAddress(_) => ADDRESS_RANK,
+            Self::BooleanCast(..) => BOOL_CAST_RANK,
         }
     }
 }
@@ -257,6 +263,8 @@ impl Ord for ExactWrittenKey<'_> {
             (Self::Cast(left), Self::Cast(right)) => left.compare(right),
             (Self::Call(left), Self::Call(right)) => left.compare(right),
             (Self::Word(left), Self::Word(right)) => left.cmp(right),
+            (Self::ProjectedAddress(left), Self::ProjectedAddress(right)) => left.cmp(right),
+            (Self::BooleanCast(a, left), Self::BooleanCast(b, right)) => (a, left).cmp(&(b, right)),
             _ => self.rank().cmp(&other.rank()),
         }
     }
@@ -282,6 +290,15 @@ impl Hash for ExactWrittenKey<'_> {
             Self::Read(load, kind) => hash_read(load, kind, state),
             Self::Cast(key) => key.hash(state),
             Self::Call(key) => key.hash(state),
+            Self::ProjectedAddress(address) => {
+                ADDRESS_RANK.hash(state);
+                address.hash(state);
+            }
+            Self::BooleanCast(format, guard) => {
+                BOOL_CAST_RANK.hash(state);
+                format.hash(state);
+                guard.hash(state);
+            }
         }
     }
 }

@@ -127,6 +127,60 @@ impl RetainedUInt64 {
         Self::from_operator_result(root)
     }
 
+    /// Explicit LP64 projection of an already written pointer's address.
+    /// The caller still owns the pointer and its full representation record.
+    pub(in crate::kernel) fn from_pointer_address(pointer: &Pointer) -> Self {
+        let format = MachineIntegerType::UInt64;
+        let address = pointer.address();
+        if address == &Address::null() {
+            let zero = KernelTerm::machine_word(format, 0);
+            return Self::from_operator_result(zero).expect("UInt64 literal");
+        }
+        let root = KernelTerm::numeric_address_term(
+            format,
+            address,
+            AddressObjectClass::new(pointer.object_class()),
+        );
+        Self(UInt64Producer::Atom(
+            root,
+            ExactWrittenKey::ProjectedAddress(address.clone()),
+        ))
+    }
+
+    /// Rule C1 on the selected truth of a Boolean byte.
+    pub(in crate::kernel) fn from_boolean_word(word: &OldMachineTerm) -> Option<Self> {
+        let guard = StoredConditionTerm::truth_of_bool_word(word);
+        let root = KernelTerm::boolean_cast(MachineIntegerType::UInt64, guard.kernel_operand());
+        Self::from_operator_result(root).ok()
+    }
+
+    fn accepts_boolean_guard(guard: &KernelTerm) -> bool {
+        let mut pending = vec![guard];
+        let mut visited = std::collections::HashSet::new();
+        while let Some(node) = pending.pop() {
+            if !visited.insert(node.id()) {
+                continue;
+            }
+            crate::instrumentation::record_deterministic_work(1);
+            match node.node() {
+                KernelTermNode::BoolLiteral(_) | KernelTermNode::Variable(_) => {}
+                KernelTermNode::BoolIf { arguments } => pending.extend(arguments),
+                KernelTermNode::BoolEqual { arguments } => pending.extend(arguments),
+                _ if node.machine_predicate_roots().is_some_and(|(_, operands)| {
+                    operands.iter().all(|operand| match operand.node() {
+                        KernelTermNode::MachineLiteral(_) => true,
+                        KernelTermNode::Variable(variable) => {
+                            !crate::kernel::is_load_variable(variable)
+                        }
+                        _ => false,
+                    })
+                }) => {}
+                _ => return false,
+            }
+        }
+        true
+    }
+
     fn accepts_exact_leaf(leaf: &WrittenOperandLeaf) -> bool {
         match leaf.leaf() {
             WrittenMachineLeaf::Literal(carrier, _) => carrier.format().bits() <= 64,
@@ -164,6 +218,13 @@ impl RetainedUInt64 {
                 ExactWrittenKey::Word(leaf),
             )));
         }
+        if let OldMachineTerm::BoolCast { to, value } = &word {
+            if *to != format {
+                return None;
+            }
+            let root = KernelTerm::bool_cast(*to, value.kernel_operand()).ok()?;
+            return Self::from_operator_result(root).ok();
+        }
         if matches!(word, OldMachineTerm::MemoryLoad(..)) {
             return Self::from_read(WrittenMachineRead::from_word(word).ok()?).ok();
         }
@@ -185,6 +246,28 @@ impl RetainedUInt64 {
     pub(crate) fn from_operator_result(root: KernelTerm) -> Result<Self, KernelTerm> {
         let format = MachineIntegerType::UInt64;
         let root = root.with_machine_observation_type(format);
+        if let KernelTermNode::IntegerAddress { address, .. } = root.node() {
+            let Ok(address) = address.written() else {
+                return Err(root);
+            };
+            let key = ExactWrittenKey::ProjectedAddress(address.clone());
+            return Ok(Self(UInt64Producer::Atom(root, key)));
+        }
+        if let KernelTermNode::BoolCast {
+            destination,
+            operand,
+        } = root.node()
+        {
+            if *destination != format || !Self::accepts_boolean_guard(operand) {
+                return Err(root);
+            }
+            let guard =
+                StoredConditionTerm::from_root(operand.clone()).expect("Boolean cast guard");
+            return Ok(Self(UInt64Producer::Atom(
+                root,
+                ExactWrittenKey::BooleanCast(format, guard),
+            )));
+        }
         if let Some(WrittenWordSlot::Read(read, _)) = root.node().written_word_slot() {
             let (point, _, kind) = read.written_read_parts();
             return if Self::accepts_read(point, kind) {

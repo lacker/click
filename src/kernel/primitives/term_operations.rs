@@ -87,6 +87,13 @@ impl IntegerTerm {
     }
 }
 
+impl MachineOperandView<'_> {
+    /// Read UInt64 using its written spelling, including a selected arm.
+    pub(in crate::kernel) fn written_unsigned64_constant(self) -> Option<u64> {
+        written_uint64_constant(self)
+    }
+}
+
 impl StoredConditionTerm {
     pub(in crate::kernel) fn integer_alignment_sides(&self) -> Option<[&IntegerTerm; 2]> {
         let (IntegerComparisonOperator::Equal, roots) =
@@ -3293,6 +3300,37 @@ impl StoredConditionTerm {
                 &right,
             ),
         }
+    }
+
+    /// The written zero test used by an LP64 integer-to-pointer cast.
+    pub(in crate::kernel) fn pointer_word_is_zero(word: MachineOperandView<'_>) -> Self {
+        let zero = OldMachineTerm::uint64_constant(0);
+        if let MachineOperandView::Old(word) = word {
+            return Self::uint64_equal(word.clone(), zero);
+        }
+        if let Some(address) = word
+            .integer_address()
+            .and_then(|address| address.written().ok())
+        {
+            return Self::address_equal(address, &Address::null());
+        }
+        if let Some(bits) = word
+            .int64_constant()
+            .map(|bits| bits as u64)
+            .or_else(|| written_uint64_constant(word))
+        {
+            return Self::constant(bits == 0);
+        }
+        let zero = MachineOperandView::Old(&zero);
+        if let Some((address, alignment)) = word64_alignment([word, zero]) {
+            return Self::from_root(KernelTerm::word64_pointer_alignment(address, alignment))
+                .expect("alignment is Boolean");
+        }
+        Self::written_machine_comparison(
+            MachineIntegerType::Int64,
+            CompareRelation::Equal,
+            [word, zero],
+        )
     }
 
     /// 64-bit equality reads no sign, so it is [`Self::int64_equal`].

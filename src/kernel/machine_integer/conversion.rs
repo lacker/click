@@ -285,6 +285,9 @@ pub(crate) fn convert_value(
     // destination's format, 1 when it holds and 0 otherwise. It owes
     // nothing under either policy.
     if let ProgramValue::Bool(word) = &value {
+        if destination == MachineIntegerType::UInt64 {
+            return RetainedUInt64::from_boolean_word(word).map(ProgramValue::UInt64);
+        }
         return ProgramValue::from_bitvector_term(
             destination.program_type(),
             crate::kernel::OldMachineTerm::bool_word_as(destination, word),

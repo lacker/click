@@ -68,12 +68,13 @@ impl SpecValue {
         if let Some((format, MachineOperandView::Old(word))) = self.written_machine()
             && self.shared().is_some()
         {
-            return Ok(
-                StoredConditionTerm::nonzero_test(&format.value_from_term(word.clone()))
-                    .ok_or(ExecutionLimit::Paths)?
-                    .producer_view()
-                    .truth_claim(true),
-            );
+            let value = format
+                .value_from_term(word.clone())
+                .ok_or(ExecutionLimit::Paths)?;
+            return Ok(StoredConditionTerm::nonzero_test(&value)
+                .ok_or(ExecutionLimit::Paths)?
+                .producer_view()
+                .truth_claim(true));
         }
         Ok(
             StoredConditionTerm::nonzero_test(self.native().numeric_value())
@@ -638,14 +639,20 @@ impl SpecCallArgument {
                 };
                 let format =
                     MachineIntegerType::from_program_type(*ty).expect("address observation type");
-                Self::Native(PureFunctionArgument::Value(
-                    format.value_from_term(
-                        value
-                            .machine_conversion_leaf()
-                            .expect("address observation")
-                            .clone(),
-                    ),
-                ))
+                if format == MachineIntegerType::UInt64 {
+                    return match RetainedUInt64::from_operator_result(value) {
+                        Ok(word) => {
+                            Self::Native(PureFunctionArgument::Value(ProgramValue::UInt64(word)))
+                        }
+                        Err(root) => Self::Shared(root),
+                    };
+                }
+                Self::Native(PureFunctionArgument::Value(ProgramValue::Int64(
+                    value
+                        .machine_conversion_leaf()
+                        .expect("address observation")
+                        .clone(),
+                )))
             }
             SpecValue::Shared(value) => Self::Shared(value),
         }

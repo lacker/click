@@ -144,7 +144,10 @@ fn integer_constant_as_sign_magnitude(value: &ProgramValue) -> Option<(bool, u12
             let value = bits.int64_as_const()?;
             Some((value < 0, u128::from(value.unsigned_abs())))
         }
-        ProgramValue::UInt64(bits) => Some((false, u128::from(bits.uint64_as_const()?))),
+        value @ ProgramValue::UInt64(_) => {
+            let (_, operand) = value.written_integer_operand()?;
+            Some((false, u128::from(operand.written_unsigned64_constant()?)))
+        }
         ProgramValue::Int128(_)
         | ProgramValue::UInt128(_)
         | ProgramValue::Void
@@ -336,7 +339,7 @@ pub(in crate::kernel) fn fold_numeric_conversion(
         )),
         (source, ProgramType::Float32 | ProgramType::Float64) => {
             let format = MachineIntegerType::from_program_type(source)?;
-            let value = format.value_from_term(operand.clone());
+            let value = format.value_from_term(operand.clone())?;
             let (negative, magnitude) = integer_constant_as_sign_magnitude(&value)?;
             Some(if target == ProgramType::Float32 {
                 OldMachineTerm::constant(integer_to_float32_bits(negative, magnitude))
