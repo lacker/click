@@ -68,7 +68,7 @@ impl RetainedUInt64 {
         }
     }
 
-    fn into_stored(self) -> StoredMachineTerm {
+    pub(crate) fn into_stored(self) -> StoredMachineTerm {
         let carrier = MachineIntegerType::UInt64;
         match self.0 {
             UInt64Producer::Leaf(leaf) => {
@@ -83,46 +83,6 @@ impl RetainedUInt64 {
             }
             UInt64Producer::Call(root) => StoredMachineTerm::from_root(root).expect("UInt64 call"),
         }
-    }
-
-    pub(crate) fn into_word(self) -> OldMachineTerm {
-        match self.0 {
-            UInt64Producer::Leaf(leaf) => leaf.word(),
-            UInt64Producer::Read(read) => read.into_word(),
-            UInt64Producer::Call(root) => KernelTermExport::machine(&root).expect("checked call"),
-        }
-    }
-
-    fn from_written_word(word: OldMachineTerm) -> Result<Self, OldMachineTerm> {
-        if let Some(leaf) = WrittenOperandLeaf::from_word(&word) {
-            let supported = match leaf.leaf() {
-                WrittenMachineLeaf::Literal(format, _) => {
-                    matches!(leaf, WrittenOperandLeaf::Literal(_)) && format.format().bits() <= 64
-                }
-                WrittenMachineLeaf::Variable(_) => matches!(leaf, WrittenOperandLeaf::Variable(_)),
-                WrittenMachineLeaf::ThreadHandle(_) => {
-                    matches!(leaf, WrittenOperandLeaf::Shared(_))
-                }
-            };
-            return if supported {
-                Ok(Self(UInt64Producer::Leaf(leaf)))
-            } else {
-                Err(word)
-            };
-        }
-        let read = WrittenMachineRead::from_word(word)?;
-        Self::from_read(read).map_err(WrittenMachineRead::into_word)
-    }
-}
-
-impl TryFrom<ProgramValue> for RetainedUInt64 {
-    type Error = ProgramValue;
-
-    fn try_from(value: ProgramValue) -> Result<Self, Self::Error> {
-        let ProgramValue::UInt64(word) = value else {
-            return Err(value);
-        };
-        Self::from_written_word(word).map_err(ProgramValue::UInt64)
     }
 }
 
@@ -215,12 +175,18 @@ impl StoredMachineTerm {
         match value {
             ExecutionValue::Shared(root) => Self::from_root(root),
             ExecutionValue::Native(value) => {
-                let value = match RetainedUInt64::try_from(value) {
-                    Ok(word) => return Some(word.into_stored()),
-                    Err(value) => value,
-                };
-                let (crate::kernel::integer_c_value!(word)) = &value else {
-                    return None;
+                let word = match &value {
+                    ProgramValue::UInt64(payload) => return Some(payload.clone().into_stored()),
+                    ProgramValue::Int8(word)
+                    | ProgramValue::UInt8(word)
+                    | ProgramValue::Int16(word)
+                    | ProgramValue::UInt16(word)
+                    | ProgramValue::Int32(word)
+                    | ProgramValue::UInt32(word)
+                    | ProgramValue::Int64(word)
+                    | ProgramValue::Int128(word)
+                    | ProgramValue::UInt128(word) => word,
+                    _ => return None,
                 };
                 let format = MachineIntegerType::from_program_type(value.program_type())?;
                 if let Some(root) = KernelTerm::from_written_machine_leaf(format, word) {
@@ -518,15 +484,17 @@ mod tests {
             crate::kernel::eval::read_access_width(point, &address, kind),
             Some(8)
         );
-        assert_eq!(
-            &retained,
-            &RetainedUInt64::try_from(
-                crate::kernel::eval::symbolic_load_value(&site, &address, ProgramType::UInt64)
-                    .unwrap()
-            )
-            .unwrap()
-        );
-        let stored = retained.into_stored();
+        let value =
+            crate::kernel::eval::symbolic_load_value(&site, &address, ProgramType::UInt64).unwrap();
+        let ProgramValue::UInt64(payload) = &value else {
+            panic!("symbolic writer must wrap the retained UInt64 directly");
+        };
+        assert_eq!(payload, &retained);
+        let (format, operand) = value.into_written_integer().ok().unwrap();
+        assert_eq!(format, MachineIntegerType::UInt64);
+        let crate::kernel::execution_value::OwnedIntegerOperand::Retained(stored) = operand else {
+            panic!("the writer must hand the descriptor through extraction");
+        };
         assert_eq!(stored.format(), MachineIntegerType::UInt64);
         assert!(!stored.has_written_output());
         assert_eq!(KernelTermExport::machine_export_count(), exports);

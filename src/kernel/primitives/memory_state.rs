@@ -9177,7 +9177,7 @@ impl ProgramPoint {
 
     #[cfg_attr(test, track_caller)]
     pub(in crate::kernel) fn symbolic_uint64_load(&self, pointer: &Address) -> ProgramValue {
-        ProgramValue::UInt64(self.symbolic_uint64_read(pointer).into_word())
+        ProgramValue::UInt64(self.symbolic_uint64_read(pointer))
     }
 
     #[cfg_attr(test, track_caller)]

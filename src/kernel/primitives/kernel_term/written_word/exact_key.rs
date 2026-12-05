@@ -574,8 +574,9 @@ mod tests {
         // native output must not replace the selected key or affect the hash.
         assert_eq!(
             ExecutionValue::Shared(roots[1].clone()).into_native(),
-            ProgramValue::UInt64(words[1].clone())
+            ProgramValue::UInt64(admitted[1].clone())
         );
+        assert_eq!(KernelTermExport::machine_export_count(), exports);
         assert_eq!(hash_writes(&words[1]), hash_writes(&admitted[1]));
         assert_eq!(stored, same_predicate(&roots[2]));
     }

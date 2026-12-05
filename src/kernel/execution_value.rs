@@ -66,7 +66,9 @@ impl ProgramValue {
     ) -> Result<(MachineIntegerType, OwnedIntegerOperand), Self> {
         let ty = self.program_type();
         let word = match self {
-            Self::UInt64(word) => return Ok((MachineIntegerType::UInt64, word.into())),
+            Self::UInt64(value) => {
+                return Ok((MachineIntegerType::UInt64, value.into_stored().into()));
+            }
             Self::Int8(word)
             | Self::Int16(word)
             | Self::Int32(word)
@@ -491,7 +493,7 @@ impl ExecutionValue {
                     return value.clone();
                 }
                 let term = match RetainedUInt64::from_written_call(term) {
-                    Ok(call) => return ProgramValue::UInt64(call.into_word()),
+                    Ok(call) => return ProgramValue::UInt64(call),
                     Err(term) => term,
                 };
                 if matches!(term.node(), KernelTermNode::Call { .. }) {
