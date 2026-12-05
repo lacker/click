@@ -385,7 +385,7 @@ mod descriptor_values;
 pub(in crate::kernel) use descriptor_values::{ConditionFacts, WrittenConditionKey};
 pub(crate) use descriptor_values::{PointerEquality, WrittenPointerEquality};
 pub use descriptor_values::{
-    StoredAlgebraicTerm, StoredConditionTerm, StoredIntegerTerm, StoredMachineTerm,
+    RetainedUInt64, StoredAlgebraicTerm, StoredConditionTerm, StoredIntegerTerm, StoredMachineTerm,
     StoredPointerOffset, StoredProgramValue,
 };
 mod resource_fields;

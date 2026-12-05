@@ -9096,16 +9096,27 @@ impl SymbolicMemory {
 impl ProgramPoint {
     /// A `kind` read of `pointer` made at this point: named at the version
     /// the touch index selects, else exactly at this point.
+    #[cfg_attr(test, track_caller)]
+    fn symbolic_scalar_read_descriptor(
+        &self,
+        pointer: &Address,
+        kind: LoadKind,
+    ) -> WrittenMachineRead {
+        let point = self
+            .point_for_read(pointer, kind)
+            .unwrap_or_else(|| self.clone().for_exact_read());
+        crate::kernel::eval::record_read_access_width(&point, pointer, kind, kind.byte_width());
+        crate::kernel::KernelMemoryRead::at(point, pointer).written_read(kind)
+    }
+
+    #[cfg_attr(test, track_caller)]
     pub(in crate::kernel) fn symbolic_scalar_read(
         &self,
         pointer: &Address,
         kind: LoadKind,
     ) -> OldMachineTerm {
-        let point = self
-            .point_for_read(pointer, kind)
-            .unwrap_or_else(|| self.clone().for_exact_read());
-        crate::kernel::eval::record_read_access_width(&point, pointer, kind, kind.byte_width());
-        crate::kernel::KernelMemoryRead::at(point, pointer).written_scalar(kind)
+        self.symbolic_scalar_read_descriptor(pointer, kind)
+            .into_word()
     }
 
     #[cfg_attr(test, track_caller)]
@@ -9166,7 +9177,14 @@ impl ProgramPoint {
 
     #[cfg_attr(test, track_caller)]
     pub(in crate::kernel) fn symbolic_uint64_load(&self, pointer: &Address) -> ProgramValue {
-        ProgramValue::UInt64(self.symbolic_scalar_read(pointer, LoadKind::Bits64))
+        ProgramValue::UInt64(self.symbolic_uint64_read(pointer).into_word())
+    }
+
+    #[cfg_attr(test, track_caller)]
+    pub(super) fn symbolic_uint64_read(&self, pointer: &Address) -> RetainedUInt64 {
+        let kind = LoadKind::of_type(ProgramType::UInt64).expect("UInt64 load kind");
+        RetainedUInt64::from_read(self.symbolic_scalar_read_descriptor(pointer, kind))
+            .expect("versioned UInt64 read")
     }
 
     #[cfg_attr(test, track_caller)]
