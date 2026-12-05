@@ -664,6 +664,18 @@ impl CellRun {
             }
             RunValueMode::Constant(value) => return value.clone(),
         };
+        if self.element_type == ProgramType::UInt64 {
+            // This producer names the slot now and carries that registration
+            // in a structural read. A generic word or read-naming variable
+            // cannot stand in for that producer.
+            let load = crate::kernel::eval::canonical_cell_load(
+                self.reading_source(),
+                &pointer,
+                self.element_type,
+            );
+            let read = super::WrittenMachineRead::from_word(load).ok();
+            return require_cell_run_value(read.and_then(admit_uint64_cell_read));
+        }
         crate::kernel::eval::canonical_cell_value(
             self.reading_source(),
             &pointer,
@@ -905,8 +917,11 @@ impl BlockKeyed for RunKey {
 /// load is `load`: the load itself for a scalar, the load's truth for a
 /// `bool`, and a complete typed read for object and function pointers.
 pub(crate) fn cell_run_value(element_type: ProgramType, load: OldMachineTerm) -> ProgramValue {
-    checked_cell_run_value(element_type, load)
-        .expect("a UInt64 run needs an admitted cell producer")
+    require_cell_run_value(checked_cell_run_value(element_type, load))
+}
+
+fn require_cell_run_value(value: Option<ProgramValue>) -> ProgramValue {
+    value.expect("a UInt64 run needs an admitted cell producer")
 }
 
 /// Admit a scalar cell word without treating a refused UInt64 producer as
@@ -965,10 +980,15 @@ pub(crate) fn checked_cell_run_value(
 fn checked_uint64_cell_run_value(load: OldMachineTerm) -> Option<ProgramValue> {
     let carrier = super::MachineIntegerType::UInt64;
     match super::WrittenMachineRead::from_word(load) {
-        Ok(read) => crate::kernel::RetainedProgramValue::from_machine_read(carrier, read)
-            .registered_read_value(),
+        Ok(read) => admit_uint64_cell_read(read),
         Err(word) => super::wrap_exact_machine_value(carrier, word),
     }
+}
+
+fn admit_uint64_cell_read(read: super::WrittenMachineRead) -> Option<ProgramValue> {
+    super::RetainedUInt64::from_read(read)
+        .ok()
+        .map(ProgramValue::UInt64)
 }
 
 /// Where two cell stores differ: concrete pointers, and slot intervals of
@@ -3841,6 +3861,7 @@ mod tests {
         assert!(written_point.written_read_key() == point.written_read_key());
         assert_eq!((written_address, written_kind), (&address, kind));
         assert_eq!(read.identity(), selected.identity());
+        assert!(admit_uint64_cell_read(count.clone()).is_none());
         assert!(checked_cell_run_value(ProgramType::UInt64, count.into_word()).is_none());
         assert_eq!(crate::kernel::interned_load_contents(), loads);
         assert_eq!(KernelTermExport::machine_export_count(), exports);
@@ -3853,9 +3874,21 @@ mod tests {
 
         let saved = super::super::load::capture_load_interner();
         super::super::load::clear_load_interner();
-        assert!(checked_cell_run_value(ProgramType::UInt64, selected.into_word()).is_none());
+        assert!(admit_uint64_cell_read(selected.clone()).is_none());
+        assert!(
+            checked_cell_run_value(ProgramType::UInt64, selected.clone().into_word()).is_none()
+        );
         assert_eq!(crate::kernel::interned_load_count(), 0);
         super::super::load::restore_load_interner(&saved);
+        let Some(ProgramValue::UInt64(restored)) = admit_uint64_cell_read(selected.clone()) else {
+            panic!("restored registration");
+        };
+        assert_eq!(
+            restored.written_read().unwrap().identity(),
+            selected.identity()
+        );
+        assert_eq!(crate::kernel::interned_load_contents(), loads);
+        assert_eq!(KernelTermExport::machine_export_count(), exports);
     }
 
     #[test]
