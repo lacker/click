@@ -1172,6 +1172,11 @@ impl NodeKey {
         // Generic arguments can own a native tree. Read it only when this
         // descriptor is actually used as a machine operand.
         let machine_constant = match &node {
+            // An exact read is never a constant. A cast can query this
+            // metadata without opening the selected word's native cache.
+            _ if matches!(node.written_word_slot(), Some(WrittenWordSlot::Read(..))) => {
+                OnceLock::from(None)
+            }
             _ if node.written_word_slots().is_some() => OnceLock::from(None),
             _ if node.written_word_slot().is_some() => OnceLock::new(),
             KernelTermNode::ImportedScalar(_)
