@@ -388,9 +388,14 @@ impl GuardedTermRaiser<'_, '_> {
             }
             return operand.same_predicate_operand(held);
         }
-        matches!(fields.get(index), Some(crate::kernel::ResourceFieldValue::Program(
-            crate::kernel::integer64_c_value!(word))) if
-            operand.same_predicate_operand(crate::kernel::MachineOperandView::Old(word)))
+        let Some(crate::kernel::ResourceFieldValue::Program(value)) = fields.get(index) else {
+            return false;
+        };
+        value
+            .written_integer_operand()
+            .is_some_and(|(format, held)| {
+                format.format().bits() <= 64 && operand.same_predicate_operand(held)
+            })
     }
 
     /// A model field the goal names, read at the current state, at function

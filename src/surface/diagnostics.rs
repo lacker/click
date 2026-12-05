@@ -6613,10 +6613,10 @@ pub(super) fn describe_program_value(
             describe_bitvector_with_context(value, parameter_binding),
             "i64",
         ),
-        ProgramValue::UInt64(value) => typed_literal_spelling(
-            describe_bitvector_with_context(value, parameter_binding),
-            "u64",
-        ),
+        value @ ProgramValue::UInt64(_) => {
+            let (_, word) = value.written_integer_operand().expect("UInt64 word");
+            typed_literal_spelling(describe_machine_operand(word, parameter_binding), "u64")
+        }
         value @ (ProgramValue::Float32(_) | ProgramValue::Float64(_))
             if exact_float_literal_spelling(value).is_some() =>
         {

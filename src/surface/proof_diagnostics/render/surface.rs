@@ -3072,12 +3072,10 @@ impl Printer<'_> {
         }
         let depth = depth + 1;
         use crate::kernel::ProgramValue;
-        if let crate::kernel::integer_c_value!(word) = value.numeric_value() {
-            let format =
-                MachineIntegerType::from_program_type(value.numeric_value().program_type())?;
-            if self.source_mode() || !matches!(value, ProgramValue::PointerInteger(_)) {
-                return self.machine_cvalue(format, MachineOperandView::Old(word), depth);
-            }
+        if (self.source_mode() || !matches!(value, ProgramValue::PointerInteger(_)))
+            && let Some((format, word)) = value.numeric_value().written_integer_operand()
+        {
+            return self.machine_cvalue(format, word, depth);
         }
         if !self.source_mode() {
             return match value {
@@ -4868,10 +4866,8 @@ fn binding_variable(binding: &crate::kernel::AlgebraicValue) -> Option<Variable>
                 AlgebraicTermNode::Variable(variable) => Some(variable),
                 _ => None,
             },
-            crate::kernel::arithmetic_c_value!(OldMachineTerm::RetainedVariable(variable)) => {
-                Some(*variable.variable())
-            }
-            _ => None,
+            value => super::diagnostic_arithmetic_word(value)
+                .and_then(super::diagnostic_written_variable),
         },
         V::Integer(IntegerTerm::Variable(variable)) => Some(*variable),
         V::Algebraic(term) => match term.node {

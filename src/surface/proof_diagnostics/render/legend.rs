@@ -288,13 +288,14 @@ impl MemoryStateLabels {
     }
 
     fn legend_value(&mut self, value: &ProgramValue) -> String {
-        match value {
-            ProgramValue::Pointer(pointer) => self.pointer_value_name(pointer.address()),
-            ProgramValue::Int32(bits)
-            | ProgramValue::UInt32(bits)
-            | ProgramValue::Int64(bits)
-            | ProgramValue::UInt64(bits) => self.legend_bits(bits),
-            _ => self.render_legend_value(|renderer| renderer.cvalue(value)),
+        if let ProgramValue::Pointer(pointer) = value {
+            self.pointer_value_name(pointer.address())
+        } else if let Some((format, word)) = value.written_integer_operand()
+            && matches!(format.format().bits(), 32 | 64)
+        {
+            self.legend_word(word)
+        } else {
+            self.render_legend_value(|renderer| renderer.cvalue(value))
         }
     }
 

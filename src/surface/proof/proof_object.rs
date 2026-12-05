@@ -1568,10 +1568,10 @@ impl Proof<'_> {
             if let Some((_, word)) = value.value().written_machine() {
                 return word.written_input_view().variable().copied();
             }
+            use crate::surface::proof_diagnostics::render::{
+                diagnostic_arithmetic_word, diagnostic_written_variable,
+            };
             match value.old_form().numeric_value() {
-                crate::kernel::arithmetic_c_value!(OldMachineTerm::RetainedVariable(variable)) => {
-                    Some(*variable.variable())
-                }
                 // Only the variable's own pointer: a read at its address keeps
                 // the read's provenance, and the binding's name lowers to it.
                 ProgramValue::Pointer(pointer) => {
@@ -1585,7 +1585,7 @@ impl Proof<'_> {
                         _ => None,
                     }
                 }
-                _ => None,
+                value => diagnostic_arithmetic_word(value).and_then(diagnostic_written_variable),
             }
         }
         // A goal's `intro` binder shadows a proof local of the same name:
@@ -1658,9 +1658,6 @@ fn diagnostic_value_variable(value: &ProgramValue) -> Option<Variable> {
             crate::kernel::AlgebraicTermNode::Variable(variable) => Some(variable),
             _ => None,
         },
-        crate::kernel::arithmetic_c_value!(term) => {
-            crate::surface::proof_diagnostics::render::diagnostic_machine_binder(term.into())
-        }
         ProgramValue::Pointer(pointer) => match pointer.address().offset.view() {
             OffsetView::Variable(variable) => Some(variable),
             // C pointers to sized elements keep their direct symbolic offset
@@ -1671,7 +1668,16 @@ fn diagnostic_value_variable(value: &ProgramValue) -> Option<Variable> {
             }
             _ => None,
         },
-        ProgramValue::Void => None,
+        value => {
+            use crate::surface::proof_diagnostics::render::{
+                diagnostic_arithmetic_word, diagnostic_machine_binder,
+            };
+            let word = match diagnostic_arithmetic_word(value)? {
+                crate::kernel::MachineOperandView::Old(term) => term.into(),
+                word => word,
+            };
+            diagnostic_machine_binder(word)
+        }
     }
 }
 
@@ -1791,18 +1797,19 @@ impl DiagnosticSourceValue {
                 _ => {}
             }
         }
-        match value.native().numeric_value() {
-            crate::kernel::arithmetic_c_value!(OldMachineTerm::RetainedVariable(v)) => {
-                Some(Self::Variable(*v.variable(), value.program_type()))
-            }
-            crate::kernel::arithmetic_c_value!(read @ OldMachineTerm::MemoryLoad(..)) => {
-                crate::kernel::MachineOperandView::Old(read)
-                    .written_cell()
-                    .map(Self::Read)
-            }
-            ProgramValue::Pointer(pointer) => Some(Self::Pointer(pointer.clone())),
-            _ => None,
+        use crate::surface::proof_diagnostics::render::{
+            diagnostic_arithmetic_word, diagnostic_written_variable,
+        };
+        let native = value.native();
+        let numeric = native.numeric_value();
+        if let ProgramValue::Pointer(pointer) = numeric {
+            return Some(Self::Pointer(pointer.clone()));
         }
+        let word = diagnostic_arithmetic_word(numeric)?;
+        if let Some(variable) = diagnostic_written_variable(word) {
+            return Some(Self::Variable(variable, value.program_type()));
+        }
+        word.written_cell().map(Self::Read)
     }
 }
 

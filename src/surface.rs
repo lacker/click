@@ -4732,12 +4732,8 @@ impl RecordedStates {
             let value @ ProgramValue::PointerInteger(_) = written? else {
                 return None;
             };
-            let crate::kernel::integer_c_value!(word) = value.numeric_value() else {
-                return None;
-            };
-            Some(RecordedScalar::of(crate::kernel::MachineOperandView::Old(
-                word,
-            )))
+            let (_, word) = value.numeric_value().written_integer_operand()?;
+            Some(RecordedScalar::of(word))
         })
     }
 

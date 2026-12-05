@@ -123,14 +123,28 @@ pub(crate) struct MemoryStateLabels {
 /// A memory's label and the version point a read of it is named at.
 type ReadLabelKey = (usize, Option<crate::kernel::program_point::ProgramPointId>);
 
-/// The word a narrow value widened into 32 bits has (rule K8, a relation): a local
-/// or parameter holding a promoted value is named, and typed, as the word
-/// it holds, as it was when promotion reused the word. Only the widening is
-/// read through; a σ keeps its own node.
-fn widened_word(term: &OldMachineTerm) -> &OldMachineTerm {
-    match term.narrow_widening32_operand() {
-        Some((_, word)) => word,
-        None => term,
+/// The written word for diagnostics, including native Bool and float syntax.
+/// A complete pointer word is only projected at a caller that requests it.
+pub(in crate::surface) fn diagnostic_arithmetic_word(
+    value: &ProgramValue,
+) -> Option<MachineOperandView<'_>> {
+    match value {
+        ProgramValue::Bool(word) | ProgramValue::Float32(word) | ProgramValue::Float64(word) => {
+            Some(MachineOperandView::Old(word))
+        }
+        _ => value.written_integer_operand().map(|(_, word)| word),
+    }
+}
+
+pub(in crate::surface) fn diagnostic_written_variable(
+    word: MachineOperandView<'_>,
+) -> Option<Variable> {
+    match word {
+        MachineOperandView::Old(OldMachineTerm::RetainedVariable(variable)) => {
+            Some(*variable.variable())
+        }
+        MachineOperandView::Shared(_) => word.variable().copied(),
+        MachineOperandView::Old(_) => None,
     }
 }
 
@@ -191,10 +205,15 @@ impl MemoryStateLabels {
         self.source_types.insert(variable, interface_type);
     }
     pub(crate) fn source_value_type(&mut self, value: &crate::kernel::ProgramValue) {
-        if let crate::kernel::arithmetic_c_value!(term) = value
-            && let Some(variable) = widened_word(term).written_variable()
-        {
-            self.source_type(*variable, value.program_type());
+        if let Some(word) = diagnostic_arithmetic_word(value) {
+            // Only widening changes the operand named by a promoted local.
+            // A signedness observation retains its own spelling.
+            let widened = word
+                .narrow_widening32_operand()
+                .map_or(word, |(_, child)| child);
+            if let Some(variable) = widened.variable() {
+                self.source_type(*variable, value.program_type());
+            }
         }
     }
 
@@ -254,20 +273,18 @@ impl MemoryStateLabels {
     /// value itself is named; a part of it keeps its own spelling.
     pub(crate) fn source_result(&mut self, value: &crate::kernel::ProgramValue) {
         self.source_value_type(value);
-        match value {
-            crate::kernel::arithmetic_c_value!(OldMachineTerm::RetainedVariable(variable)) => {
-                self.name_result_variable(*variable.variable());
-            }
-            crate::kernel::ProgramValue::Pointer(pointer) => {
-                // A reference result's carrier is the address of `result`.
-                let name = if crate::surface::diagnostics::reference_result_source() {
-                    "&result"
-                } else {
-                    "result"
-                };
-                self.fallback_pointer_name(pointer.address(), name.into());
-            }
-            _ => {}
+        if let Some(variable) =
+            diagnostic_arithmetic_word(value).and_then(diagnostic_written_variable)
+        {
+            self.name_result_variable(variable);
+        } else if let ProgramValue::Pointer(pointer) = value {
+            // A reference result's carrier is the address of `result`.
+            let name = if crate::surface::diagnostics::reference_result_source() {
+                "&result"
+            } else {
+                "result"
+            };
+            self.fallback_pointer_name(pointer.address(), name.into());
         }
     }
 
@@ -3571,61 +3588,23 @@ impl Renderer<'_> {
         self.push(")");
     }
     fn cvalue(&mut self, value: &crate::kernel::ProgramValue) {
-        match value.numeric_value() {
+        let value = value.numeric_value();
+        if let Some((format, word)) = value.written_integer_operand() {
+            self.push(format.name());
+            self.push("(");
+            match word {
+                MachineOperandView::Old(word) => self.bitvector(word),
+                word => self.bitvector_operand(word),
+            }
+            self.push(")");
+            return;
+        }
+        match value {
             crate::kernel::ProgramValue::PointerInteger(_) => unreachable!("numeric projection"),
             crate::kernel::ProgramValue::Parameter(term) => self.algebraic(term),
             crate::kernel::ProgramValue::Void => self.push("void"),
             crate::kernel::ProgramValue::Bool(v) => self.bool_word(MachineOperandView::Old(v)),
-            crate::kernel::ProgramValue::Int128(v) => {
-                self.push("int128(");
-                self.bitvector(v);
-                self.push(")");
-            }
-            crate::kernel::ProgramValue::UInt128(v) => {
-                self.push("uint128(");
-                self.bitvector(v);
-                self.push(")");
-            }
-            crate::kernel::ProgramValue::Int8(v) => {
-                self.push("int8(");
-                self.bitvector(v);
-                self.push(")");
-            }
-            crate::kernel::ProgramValue::Int16(v) => {
-                self.push("int16(");
-                self.bitvector(v);
-                self.push(")");
-            }
-            crate::kernel::ProgramValue::Int32(v) => {
-                self.push("int32(");
-                self.bitvector(v);
-                self.push(")");
-            }
-            crate::kernel::ProgramValue::UInt8(v) => {
-                self.push("uint8(");
-                self.bitvector(v);
-                self.push(")");
-            }
-            crate::kernel::ProgramValue::UInt16(v) => {
-                self.push("uint16(");
-                self.bitvector(v);
-                self.push(")");
-            }
-            crate::kernel::ProgramValue::UInt32(v) => {
-                self.push("uint32(");
-                self.bitvector(v);
-                self.push(")");
-            }
-            crate::kernel::ProgramValue::Int64(v) => {
-                self.push("int64(");
-                self.bitvector(v);
-                self.push(")");
-            }
-            crate::kernel::ProgramValue::UInt64(v) => {
-                self.push("uint64(");
-                self.bitvector(v);
-                self.push(")");
-            }
+            crate::kernel::integer_c_value!(_) => unreachable!("integer rendered above"),
             crate::kernel::ProgramValue::Float32(v) => {
                 self.push("float32(");
                 self.bitvector(v);

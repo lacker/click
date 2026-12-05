@@ -11776,10 +11776,14 @@ fn synthesize_scalar_model_field(variable: Variable, state: &ExecutionState) -> 
                     state: &ExecutionState| {
         let owner = holder.owner.as_ref()?;
         let instance = state.resource_instance_at_path(holder.identity, &[])?;
-        matches!(
-            instance.fields().get(holder.field_index),
-            Some(crate::kernel::ResourceFieldValue::Program(crate::kernel::integer_c_value!(OldMachineTerm::RetainedVariable(held)))) if *held.variable() == variable
-        )
+        let crate::kernel::ResourceFieldValue::Program(value) =
+            instance.fields().get(holder.field_index)?
+        else {
+            return None;
+        };
+        let (_, word) = value.written_integer_operand()?;
+        (crate::surface::proof_diagnostics::render::diagnostic_written_variable(word)
+            == Some(variable))
         .then_some(())?;
         // The field's declared C type, as the parser's elaboration records it.
         let crate::kernel::ResourceFieldType::Program(interface_type) =
