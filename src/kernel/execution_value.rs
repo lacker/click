@@ -147,7 +147,8 @@ impl ExecutionValue {
         match self {
             Self::Native(value) => value,
             Self::Shared(root)
-                if root.is_machine_variable()
+                if root.ty() == &KernelType::Program(ProgramType::UInt64)
+                    || root.is_machine_variable()
                     || matches!(
                         root.node(),
                         KernelTermNode::ThreadHandle(_) | KernelTermNode::MachineLiteral(_)
@@ -230,7 +231,10 @@ impl ExecutionValue {
         let count = self.shared_pointer()?.selected_element_count_operand()?;
         Some(match count {
             MachineOperandView::Shared(root) => Self::Shared(root.clone()),
-            MachineOperandView::Old(word) => Self::Native(ProgramValue::UInt64(word.clone())),
+            MachineOperandView::Old(word) => Self::Native(wrap_exact_machine_value(
+                MachineIntegerType::UInt64,
+                word.clone(),
+            )?),
         })
     }
 
@@ -497,15 +501,9 @@ impl ExecutionValue {
                 if let Some(value) = term.old_pointer_value() {
                     return value.clone();
                 }
-                let term = if term.ty() == &KernelType::Program(ProgramType::UInt64) {
-                    match RetainedUInt64::from_operator_result(term) {
-                        Ok(word) => return ProgramValue::UInt64(word),
-                        Err(term) => term,
-                    }
-                } else {
-                    term
-                };
-                if matches!(term.node(), KernelTermNode::Call { .. }) {
+                if term.ty() != &KernelType::Program(ProgramType::UInt64)
+                    && matches!(term.node(), KernelTermNode::Call { .. })
+                {
                     let KernelType::Program(ty) = term.ty() else {
                         unreachable!()
                     };
@@ -514,11 +512,13 @@ impl ExecutionValue {
                     // The native result carrier needs only this call root.
                     // Keep numeric argument DAGs shared across the handoff;
                     // explicit KernelTermExport remains the structural export.
-                    return format.value_from_term(
-                        term.machine_conversion_leaf()
-                            .expect("machine call root")
-                            .clone(),
-                    );
+                    return format
+                        .value_from_term(
+                            term.machine_conversion_leaf()
+                                .expect("machine call root")
+                                .clone(),
+                        )
+                        .expect("call result carrier outside retained UInt64");
                 }
                 let PureFunctionArgument::Value(value) = KernelTermExport::default()
                     .argument(&term)

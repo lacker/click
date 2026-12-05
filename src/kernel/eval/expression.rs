@@ -376,17 +376,47 @@ fn convert_program_integer(
     if !to.contains(from) && (to.bits() < 32 || (to.is_signed() && !sign_cast)) {
         return narrow_integer(value, target, conversion, obligations, assumptions);
     }
-    let term = match value {
-        crate::kernel::integer_c_value!(term) => term,
-        _ => return None,
-    };
-    Some(
-        destination.value_from_term(crate::kernel::machine_integer::conversion::convert_term(
-            source,
-            destination,
-            term,
-        )),
-    )
+    checked_c_integer_value(&value, source, destination)
+}
+
+fn checked_c_integer_value(
+    value: &ProgramValue,
+    source: MachineIntegerType,
+    destination: MachineIntegerType,
+) -> Option<ProgramValue> {
+    use crate::kernel::machine_integer::conversion;
+    let (_, operand) = value.written_integer_operand()?;
+    match operand {
+        MachineOperandView::Old(word) => {
+            if destination == MachineIntegerType::UInt64
+                && let Some(root) = crate::kernel::spec::execution_machine_cast(
+                    &ExecutionValue::Native(value.clone()),
+                    destination,
+                    IntegerCastMode::CConversion,
+                )
+            {
+                return RetainedUInt64::from_operator_result(root)
+                    .ok()
+                    .map(ProgramValue::UInt64);
+            }
+            destination.value_from_term(conversion::convert_term(source, destination, word.clone()))
+        }
+        MachineOperandView::Shared(_) if source == destination => Some(value.clone()),
+        MachineOperandView::Shared(_) => {
+            let converted = crate::kernel::spec::execution_machine_cast(
+                &ExecutionValue::Native(value.clone()),
+                destination,
+                IntegerCastMode::CConversion,
+            )?;
+            if destination == MachineIntegerType::UInt64 {
+                return RetainedUInt64::from_operator_result(converted)
+                    .ok()
+                    .map(ProgramValue::UInt64);
+            }
+            // Other result carriers still store a written word.
+            destination.value_from_term(KernelTermExport::machine(&converted).ok()?)
+        }
+    }
 }
 
 /// The rule an integer conversion to a narrower type, or to the other
@@ -685,10 +715,7 @@ fn narrow_integer(
 ) -> Option<ProgramValue> {
     let source = MachineIntegerType::from_program_type(value.program_type())?;
     let destination = MachineIntegerType::from_program_type(target)?;
-    let term = match value {
-        crate::kernel::integer_c_value!(term) => term,
-        _ => return None,
-    };
+    let (_, operand) = value.written_integer_operand()?;
     use crate::kernel::machine_integer::conversion;
     // The conversion table says what this conversion owes; its term is the
     // table's whatever the policy.
@@ -697,9 +724,10 @@ fn narrow_integer(
         StoredConditionTerm::written_machine_comparison(
             format,
             relation,
-            [&term, &right].map(MachineOperandView::Old),
+            [operand, MachineOperandView::Old(&right)],
         )
     };
+    let finish = || checked_c_integer_value(&value, source, destination);
     match destination {
         MachineIntegerType::Int32 => {
             if checked {
@@ -736,11 +764,7 @@ fn narrow_integer(
                     add_narrowing_bound_obligation(obligations, assumptions, condition, context)?;
                 }
             }
-            Some(ProgramValue::Int32(conversion::convert_term(
-                source,
-                destination,
-                term,
-            )))
+            finish()
         }
         MachineIntegerType::Int64 => {
             if checked {
@@ -755,23 +779,22 @@ fn narrow_integer(
                     "int64 narrowing upper bound",
                 )?;
             }
-            Some(ProgramValue::Int64(conversion::convert_term(
-                source,
-                destination,
-                term,
-            )))
+            finish()
         }
-        _ if source == destination => Some(destination.value_from_term(term)),
+        _ if source == destination => finish(),
         // The node is the same whatever the context knows, so a smart search
         // and the checked trace of its steps produce one term; the identity
         // inside the range is reasoning (`narrowed_cast_identity`), never a
         // context-dependent choice of representation here.
-        _ if !checked => {
-            Some(destination.value_from_term(conversion::convert_term(source, destination, term)))
-        }
+        _ if !checked => finish(),
         _ => {
+            // The narrow range identity still takes its written operand.
+            let term = match operand {
+                MachineOperandView::Old(term) => term,
+                MachineOperandView::Shared(_) => return None,
+            };
             let (bounds, _) =
-                crate::kernel::assumptions::narrowed_cast_identity(&term, source, destination)?;
+                crate::kernel::assumptions::narrowed_cast_identity(term, source, destination)?;
             for bound in bounds {
                 let condition = bound.conditions.into_iter().next()?;
                 add_narrowing_bound_obligation(
@@ -785,7 +808,7 @@ fn narrow_integer(
             // destination. Inside the range the obligations above require,
             // it denotes its operand; the caller files that identity
             // (`checked_narrowing_identity`).
-            Some(destination.value_from_term(conversion::convert_term(source, destination, term)))
+            finish()
         }
     }
 }
@@ -1157,12 +1180,17 @@ fn cast_program_value_to_type_with_integer_origin(
             ));
         }
         let format = MachineIntegerType::from_program_type(target_type).expect("LP64 pointer cast");
-        let numeric =
-            format.value_from_term(crate::kernel::KernelTerm::written_object_pointer_word(
+        let numeric = format
+            .value_from_term(crate::kernel::KernelTerm::written_object_pointer_word(
                 format,
                 pointer.address(),
                 pointer.object_class(),
-            ));
+            ))
+            .ok_or_else(|| {
+                RuntimeError::PointerConversion(
+                    "unsupported retained pointer address word".to_string(),
+                )
+            })?;
         return Ok(ProgramValue::PointerInteger(PointerIntegerValue {
             numeric: Box::new(numeric),
             pointer: Box::new(pointer.clone()),
@@ -3581,7 +3609,7 @@ fn record_call_output_read(
         if format.format().bits() == 128 {
             let Some(comparison) = wide_integer_comparison_condition(
                 ComparisonOperator::Equal,
-                &format.value_from_term(read),
+                &format.value_from_term(read).unwrap(),
                 value,
             ) else {
                 return;

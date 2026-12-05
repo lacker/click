@@ -902,7 +902,7 @@ impl KernelMachineLiteral {
     }
 
     /// An atomic literal output, preserving its written carrier exactly.
-    pub(crate) fn value_at(&self, format: MachineIntegerType) -> ProgramValue {
+    pub(crate) fn value_at(&self, format: MachineIntegerType) -> Option<ProgramValue> {
         wrap_exact(format, self.old_term())
     }
 
@@ -1123,10 +1123,10 @@ impl MachineCastSpelling {
 pub(in crate::kernel) fn wrap_exact(
     format: MachineIntegerType,
     term: OldMachineTerm,
-) -> ProgramValue {
+) -> Option<ProgramValue> {
     // value_from_term applies the word-format convention. This adapter must
     // preserve the payload exactly, including constants inside operations.
-    match format {
+    Some(match format {
         MachineIntegerType::Int8 => ProgramValue::Int8(term),
         MachineIntegerType::UInt8 => ProgramValue::UInt8(term),
         MachineIntegerType::Int16 => ProgramValue::Int16(term),
@@ -1134,10 +1134,12 @@ pub(in crate::kernel) fn wrap_exact(
         MachineIntegerType::Int32 => ProgramValue::Int32(term),
         MachineIntegerType::UInt32 => ProgramValue::UInt32(term),
         MachineIntegerType::Int64 => ProgramValue::Int64(term),
-        MachineIntegerType::UInt64 => ProgramValue::UInt64(term),
+        MachineIntegerType::UInt64 => {
+            ProgramValue::UInt64(super::super::RetainedUInt64::from_exact_word(term)?)
+        }
         MachineIntegerType::Int128 => ProgramValue::Int128(term),
         MachineIntegerType::UInt128 => ProgramValue::UInt128(term),
-    }
+    })
 }
 
 impl KernelTermImport {
@@ -2105,7 +2107,9 @@ impl KernelTerm {
             // A literal can be observed through a different carrier. Lower
             // those conversions with the existing wrapper normalization.
             let value = convert_value(
-                source.value_from_term(self.retained_machine_leaf().expect("literal")),
+                source
+                    .value_from_term(self.retained_machine_leaf().expect("literal"))
+                    .expect("supported legacy literal carrier"),
                 destination,
             )
             .expect("integer conversion");

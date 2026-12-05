@@ -255,7 +255,14 @@ fn cast_root(
     // Only explicit native leaves use the native constructor. Shared prefixes
     // never cross this boundary, including when their leaf is opaque.
     let native = match root.node() {
-        node if owns_written_read(node) => None,
+        node if owns_written_read(node)
+            || matches!(
+                node.written_word_slot(),
+                Some(crate::kernel::WrittenWordSlot::Leaf(..))
+            ) =>
+        {
+            None
+        }
         KernelTermNode::MachineObservationInput { .. } | KernelTermNode::WrittenMachine(_) => {
             root.machine_conversion_leaf().cloned()
         }

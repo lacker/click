@@ -5,7 +5,7 @@ use super::*;
 mod condition_facts;
 mod retained_arithmetic_word;
 use super::kernel_term::ExactWrittenKey;
-use crate::kernel::execution_value::storage_keys::ConditionStorageKey;
+use crate::kernel::execution_value::{WrittenOperandLeaf, storage_keys::ConditionStorageKey};
 use crate::kernel::{ExecutionValue, RetainedProgramValue};
 pub(in crate::kernel) use condition_facts::{ConditionFacts, WrittenConditionKey};
 use retained_arithmetic_word::RetainedArithmeticWord;
@@ -125,6 +125,61 @@ impl RetainedUInt64 {
             KernelTerm::machine_unary_shared(format, MachineUnaryOp::BitwiseNot, operand)
         };
         Self::from_operator_result(root)
+    }
+
+    fn accepts_exact_leaf(leaf: &WrittenOperandLeaf) -> bool {
+        match leaf.leaf() {
+            WrittenMachineLeaf::Literal(carrier, _) => carrier.format().bits() <= 64,
+            WrittenMachineLeaf::Variable(variable) => !crate::kernel::is_load_variable(&variable),
+            WrittenMachineLeaf::ThreadHandle(_) => true,
+        }
+    }
+
+    fn accepts_exact_cast(word: &OldMachineTerm) -> bool {
+        let mut child = word;
+        let mut source = MachineIntegerType::UInt64;
+        while let OldMachineTerm::Cast { value, from, .. } = child {
+            source = *from;
+            child = value;
+        }
+        if let OldMachineTerm::MemoryLoad(point, _, kind) = child {
+            return point.point().read_version_id().is_some()
+                && (LoadKind::of_type(source.program_type()) == Some(*kind)
+                    || kind.written_integer_format() == Some(source));
+        }
+        WrittenOperandLeaf::from_word(child).is_some_and(|leaf| Self::accepts_exact_leaf(&leaf))
+    }
+
+    /// Admit an already-written word without changing its constructor or the
+    /// selected read. The word is consumed only at this compatibility ingress.
+    pub(in crate::kernel::primitives) fn from_exact_word(word: OldMachineTerm) -> Option<Self> {
+        let format = MachineIntegerType::UInt64;
+        if let Some(leaf) = WrittenOperandLeaf::from_word(&word) {
+            if !Self::accepts_exact_leaf(&leaf) {
+                return None;
+            }
+            let root = KernelTerm::from_owned_machine_leaf(format, leaf.clone());
+            return Some(Self(UInt64Producer::Atom(
+                root,
+                ExactWrittenKey::Word(leaf),
+            )));
+        }
+        if matches!(word, OldMachineTerm::MemoryLoad(..)) {
+            return Self::from_read(WrittenMachineRead::from_word(word).ok()?).ok();
+        }
+        match &word {
+            OldMachineTerm::RetainedBinary { format, .. } if format.format().bits() == 64 => {}
+            OldMachineTerm::RetainedUnary(unary)
+                if matches!(
+                    unary.root().ty(),
+                    KernelType::Program(ProgramType::Int64 | ProgramType::UInt64)
+                ) => {}
+            OldMachineTerm::Cast { to, .. }
+                if to.format().bits() == 64 && Self::accepts_exact_cast(&word) => {}
+            OldMachineTerm::PureFunctionApplication { .. } => {}
+            _ => return None,
+        }
+        Self::from_operator_result(KernelTerm::owned_written_machine_operand(format, word)).ok()
     }
 
     pub(crate) fn from_operator_result(root: KernelTerm) -> Result<Self, KernelTerm> {
@@ -3739,4 +3794,167 @@ fn retained_uint64_program_value_loans_the_same_read_to_modular_casts() {
             if held.identity() == identity && output.get().is_none()
     ));
     assert_eq!(KernelTermExport::machine_export_count(), exports);
+}
+
+#[cfg(test)]
+mod checked_uint64_constructor_tests {
+    use super::*;
+    use crate::kernel::{ExecutionState, VerificationSession};
+    use std::hash::{DefaultHasher, Hash, Hasher};
+
+    fn hash(value: &impl Hash) -> u64 {
+        let mut hasher = DefaultHasher::new();
+        value.hash(&mut hasher);
+        hasher.finish()
+    }
+
+    #[test]
+    fn checked_uint64_constructor_spelling_and_carrier() {
+        let _session = VerificationSession::enter();
+        let format = MachineIntegerType::UInt64;
+        let raw = OldMachineTerm::uint32_constant(19);
+        let OldMachineTerm::RetainedLiteral(leaf) = &raw else {
+            panic!("unsigned literal");
+        };
+        let shared = OldMachineTerm::SharedLeaf(leaf.clone());
+        let exports = KernelTermExport::machine_export_count();
+        let exact_key = RetainedUInt64::from_exact_word(raw.clone()).unwrap();
+        let shared_key = RetainedUInt64::from_exact_word(shared.clone()).unwrap();
+        assert_eq!(hash(&exact_key), hash(&raw));
+        assert_eq!(hash(&shared_key), hash(&shared));
+        assert_eq!(exact_key.cmp(&shared_key), raw.cmp(&shared));
+        assert_ne!(exact_key, shared_key);
+
+        let exact =
+            super::super::kernel_term::wrap_exact_machine_value(format, raw.clone()).unwrap();
+        let normalized = format.value_from_term(raw.clone()).unwrap();
+        let (carrier, exact_view) = exact.written_integer_operand().unwrap();
+        let (normalized_carrier, normalized_view) = normalized.written_integer_operand().unwrap();
+        assert_eq!((carrier, normalized_carrier), (format, format));
+        assert_eq!(
+            exact_view.written_literal_bits(),
+            Some((MachineIntegerType::UInt32, 19))
+        );
+        assert_eq!(
+            normalized_view.written_literal_bits(),
+            Some((MachineIntegerType::Int32, 19))
+        );
+        assert_ne!(exact, normalized);
+        let complete = exact.complete_word(Address::symbolic(Variable(1_033_918)));
+        assert!(complete.written_integer_operand().is_none());
+        assert_eq!(
+            complete
+                .numeric_value()
+                .written_integer_operand()
+                .unwrap()
+                .0,
+            format
+        );
+        assert_eq!(KernelTermExport::machine_export_count(), exports);
+
+        let wide = OldMachineTerm::machine_constant(
+            MachineIntegerConstant::from_bits(MachineIntegerType::UInt128.format(), 19).unwrap(),
+        );
+        assert!(
+            super::super::kernel_term::wrap_exact_machine_value(format, wide.clone()).is_none()
+        );
+        assert!(format.value_from_term(wide).is_none());
+    }
+
+    #[test]
+    fn checked_uint64_constructor_keeps_existing_selected_read() {
+        let _session = VerificationSession::enter();
+        let format = MachineIntegerType::UInt64;
+        let kind = LoadKind::of_type(format.program_type()).unwrap();
+        let point = ExecutionState::new()
+            .begin_function_entry_memory()
+            .program_point();
+        let exact = point.clone().for_exact_read();
+        let indexed = point.for_indexed_cell_read();
+        let address = Address::symbolic(Variable(1_033_915));
+        for selected in [&exact, &indexed] {
+            crate::kernel::eval::record_read_access_width(selected, &address, kind, 16);
+        }
+        let exact_read = WrittenMachineRead::named(exact.clone(), Box::new(address.clone()), kind);
+        let indexed_read =
+            WrittenMachineRead::named(indexed.clone(), Box::new(address.clone()), kind);
+        let exports = KernelTermExport::machine_export_count();
+        let first = RetainedUInt64::from_exact_word(exact_read.clone().into_word()).unwrap();
+        let second = RetainedUInt64::from_exact_word(indexed_read.clone().into_word()).unwrap();
+        assert_eq!(first, second);
+        let written_cast = OldMachineTerm::Cast {
+            spelling: MachineCastSpelling::UInt64FromInt64,
+            value: Box::new(indexed_read.clone().into_word()),
+            from: MachineIntegerType::Int64,
+            to: format,
+        };
+        let retained_cast = RetainedUInt64::from_exact_word(written_cast.clone()).unwrap();
+        assert_eq!(hash(&retained_cast), hash(&written_cast));
+
+        for (selected, read, producer) in [
+            (exact, exact_read, first),
+            (indexed.clone(), indexed_read, second),
+        ] {
+            let stored = producer.clone().into_stored();
+            let (outer, held) = stored.exact_written_read().unwrap();
+            let (actual, actual_address, actual_kind) = held.written_read_parts();
+            assert_eq!(outer, format);
+            assert_eq!(held.identity(), read.identity());
+            assert!(actual.written_read_key() == selected.written_read_key());
+            assert_eq!(actual.is_exact_read(), selected.is_exact_read());
+            assert_eq!(actual_address, &address);
+            assert_eq!(actual_kind, kind);
+            assert_eq!(
+                crate::kernel::eval::read_access_width(actual, actual_address, actual_kind),
+                Some(16)
+            );
+            assert!(matches!(producer.operand_root().node().written_word_slot(),
+                Some(WrittenWordSlot::Read(_, output)) if output.get().is_none()));
+            assert!(!producer.operand_root().has_cached_native_argument());
+        }
+        let cold = KernelTerm::scalar_read_descriptor(format, &indexed, &address, kind).unwrap();
+        assert!(RetainedUInt64::from_operator_result(cold.clone()).is_err());
+        assert!(KernelTermExport::default().argument(&cold).is_err());
+        assert!(!cold.has_cached_native_argument());
+        assert_eq!(KernelTermExport::machine_export_count(), exports);
+
+        let wrong = WrittenMachineRead::named(
+            indexed,
+            Box::new(address),
+            LoadKind::of_type(ProgramType::UInt32).unwrap(),
+        );
+        assert!(format.value_from_term(wrong.into_word()).is_none());
+    }
+
+    #[test]
+    fn checked_uint64_constructor_preserves_arithmetic_child_order() {
+        let _session = VerificationSession::enter();
+        let format = MachineIntegerType::UInt64;
+        let a = KernelTerm::variable(
+            KernelType::Program(ProgramType::UInt64),
+            Variable(1_033_916),
+        );
+        let b = KernelTerm::machine_word(format, 9);
+        let subtract = |children| {
+            KernelTerm::machine_binary_shared(format, MachineBinaryOp::Subtract, children)
+                .written_operator()
+                .unwrap()
+        };
+        let left = subtract([a.clone(), b.clone()]);
+        let right = subtract([b, a]);
+        let exports = KernelTermExport::machine_export_count();
+        let retained_left = RetainedUInt64::from_exact_word(left.clone()).unwrap();
+        let retained_right = RetainedUInt64::from_exact_word(right.clone()).unwrap();
+        assert_ne!(retained_left, retained_right);
+        assert_eq!(hash(&retained_left), hash(&left));
+        assert_eq!(retained_left.cmp(&retained_right), left.cmp(&right));
+        assert_eq!(KernelTermExport::machine_export_count(), exports);
+
+        let address_word = KernelTerm::written_object_pointer_word(
+            format,
+            &Address::symbolic(Variable(1_033_917)),
+            None,
+        );
+        assert!(RetainedUInt64::from_exact_word(address_word).is_none());
+    }
 }

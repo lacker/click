@@ -529,23 +529,15 @@ impl MachineIntegerType {
                 .ok()
                 .map(ProgramValue::UInt64);
         }
-        Some(self.value_from_term(self.constant_term(value)?))
+        self.value_from_term(self.constant_term(value)?)
     }
 
-    pub(crate) fn value_from_term(self, term: OldMachineTerm) -> ProgramValue {
-        let term = term.in_format32(self).in_narrow_format(self);
-        match self {
-            Self::Int8 => ProgramValue::Int8(term),
-            Self::UInt8 => ProgramValue::UInt8(term),
-            Self::Int16 => ProgramValue::Int16(term),
-            Self::UInt16 => ProgramValue::UInt16(term),
-            Self::Int32 => ProgramValue::Int32(term),
-            Self::UInt32 => ProgramValue::UInt32(term),
-            Self::Int64 => ProgramValue::Int64(term),
-            Self::UInt64 => ProgramValue::UInt64(term),
-            Self::Int128 => ProgramValue::Int128(term),
-            Self::UInt128 => ProgramValue::UInt128(term),
-        }
+    /// Apply the scalar root-format conventions before admitting the word.
+    pub(crate) fn value_from_term(self, term: OldMachineTerm) -> Option<ProgramValue> {
+        super::kernel_term::wrap_exact_machine_value(
+            self,
+            term.in_format32(self).in_narrow_format(self),
+        )
     }
 
     pub(crate) fn constant_from_term(

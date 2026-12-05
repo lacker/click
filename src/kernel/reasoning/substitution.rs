@@ -63,8 +63,8 @@ trait VariableSubstitution {
         if let Some(root) = rewritten.shared()
             && let KernelTermNode::MachineLiteral(literal) = root.node()
             && let Some(format) = MachineIntegerType::from_program_type(rewritten.program_type())
+            && let Some(raw) = literal.value_at(format)
         {
-            let raw = literal.value_at(format);
             let normalized = self.program_value(&raw);
             if normalized != raw {
                 return KernelTermImport::default()

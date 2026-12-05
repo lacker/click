@@ -273,7 +273,12 @@ impl crate::kernel::ProgramValue {
             ProgramType::UInt16 => crate::kernel::uint16(term),
             ProgramType::UInt32 => crate::kernel::uint32(term),
             ProgramType::Int64 => Self::Int64(term),
-            ProgramType::UInt64 => Self::UInt64(term),
+            ProgramType::UInt64 => {
+                return super::kernel_term::wrap_exact_machine_value(
+                    super::MachineIntegerType::UInt64,
+                    term,
+                );
+            }
             ProgramType::Int128 => Self::Int128(term),
             ProgramType::UInt128 => Self::UInt128(term),
             ProgramType::Float32 => Self::Float32(term),

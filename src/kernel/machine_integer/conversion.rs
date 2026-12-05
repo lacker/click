@@ -319,7 +319,7 @@ pub(crate) fn convert_value(
                     .written_machine_atom()
                     .or_else(|| result.written_operator())
                     .or_else(|| KernelTermExport::machine(&result).ok())?;
-                Some(destination.value_from_term(word))
+                destination.value_from_term(word)
             };
         }
         let ExecutionValue::Native(value) = value else {
@@ -350,13 +350,7 @@ fn convert_written_value(
         return None;
     }
     let result = convert_term(source, destination, word);
-    if destination == MachineIntegerType::UInt64 {
-        let producer = KernelTerm::owned_written_machine_operand(destination, result);
-        return RetainedUInt64::from_operator_result(producer)
-            .ok()
-            .map(ProgramValue::UInt64);
-    }
-    Some(destination.value_from_term(result))
+    destination.value_from_term(result)
 }
 
 /// The candidate operands a cast identity for `observed` may name: each
@@ -527,7 +521,7 @@ fn cast_of_written_sign_cast(
         return (exact || numeric).then(|| machine.ty().format());
     }
     let converted = convert_value(
-        written.ty().value_from_term(written.value().clone()),
+        written.ty().value_from_term(written.value().clone())?,
         machine.ty(),
     )?;
     (matches_converted_value(machine, &converted)
@@ -637,10 +631,10 @@ fn cast_through_readings(
     };
     let promoted_unsigned_source = masked_unsigned_source && machine.ty().format().bits() == 32;
     if (legacy_type(operand.ty()) && legacy_type(machine.ty())) || promoted_unsigned_source {
-        let legacy = convert_value(
-            operand.ty().value_from_term(operand.value().clone()),
-            machine.ty(),
-        );
+        let legacy = operand
+            .ty()
+            .value_from_term(operand.value().clone())
+            .and_then(|value| convert_value(value, machine.ty()));
         if legacy.as_ref().is_some_and(|value| matches_converted_value(machine, value))
             || legacy.as_ref().is_some_and(|value| {
                 matches!(
@@ -711,7 +705,7 @@ fn matches_converted_value(
     value: &ProgramValue,
 ) -> bool {
     if let Some(literal) = machine.operand_view_preserving_casts().literal() {
-        return *value == machine.ty().value_from_term(literal);
+        return machine.ty().value_from_term(literal).as_ref() == Some(value);
     }
     matches!(value, crate::kernel::integer_c_value!(word) if value.program_type() == machine.ty().program_type() && matches_word(machine, word))
 }

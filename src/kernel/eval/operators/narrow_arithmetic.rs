@@ -72,7 +72,7 @@ pub(in crate::kernel) fn native_narrow_binary(
     } else {
         narrow_operand(format, right)?
     };
-    Some(format.value_from_term(OldMachineTerm::machine_binary(format, op, left, right)))
+    format.value_from_term(OldMachineTerm::machine_binary(format, op, left, right))
 }
 
 /// `~value` at the narrow `format`, when `value` is a value of that format.
@@ -83,11 +83,11 @@ pub(in crate::kernel) fn native_narrow_not(
     if !is_narrow_format(format) {
         return None;
     }
-    Some(format.value_from_term(OldMachineTerm::machine_unary(
+    format.value_from_term(OldMachineTerm::machine_unary(
         format,
         MachineUnaryOp::BitwiseNot,
         narrow_operand(format, value)?,
-    )))
+    ))
 }
 
 /// Rust retains the promoted operation's term. The narrow MIN/-1 exclusion
@@ -134,11 +134,13 @@ pub(in crate::kernel) fn apply_rust_narrow_signed_division(
                 .with_statement_entry_required(true)
                 .with_context(label),
         );
-        let result = format.value_from_term(conversion::convert_term(
-            MachineIntegerType::Int32,
-            format,
-            term.clone(),
-        ));
+        let result = format
+            .value_from_term(conversion::convert_term(
+                MachineIntegerType::Int32,
+                format,
+                term.clone(),
+            ))
+            .expect("checked narrow division carrier");
         path.facts.extend(
             super::super::expression::checked_narrowing_identity(source, &result)
                 .into_iter()
