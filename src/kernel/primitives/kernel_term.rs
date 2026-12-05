@@ -390,11 +390,8 @@ impl KernelImportedScalar {
             return None;
         };
         let word = match value {
-            integer_c_value!(word)
-            | ProgramValue::Bool(word)
-            | ProgramValue::Float32(word)
-            | ProgramValue::Float64(word) => word,
-            _ => return None,
+            ProgramValue::Bool(word) => word,
+            _ => value.legacy_numeric_scalar_word()?,
         };
         Some((value.program_type(), word))
     }
@@ -2219,7 +2216,10 @@ impl KernelTerm {
             index,
         };
         let carrier = match application.argument_slot(index).expect("written call slot") {
-            ApplicationArgumentView::Scalar(producer) if producer.is_pointer_integer() => {
+            ApplicationArgumentView::Scalar(producer)
+                if producer.is_pointer_integer()
+                    || producer.program_type() == ProgramType::UInt64 =>
+            {
                 let ty = KernelType::Program(producer.program_type());
                 return Self::intern(ty, KernelTermNode::CallArgument(slot));
             }
@@ -2418,9 +2418,10 @@ impl KernelTermImport {
                 .cloned()
                 .unwrap_or_else(|| self.machine(value.ty(), value.value())),
             PureFunctionArgument::Value(value) => match value {
-                integer_c_value!(bits) => self.machine(
-                    MachineIntegerType::from_program_type(value.program_type()).unwrap(),
-                    bits,
+                ProgramValue::UInt64(word) => word.operand_root().clone(),
+                integer_c_value!(_) => self.machine(
+                    MachineIntegerType::from_program_type(value.program_type())?,
+                    value.legacy_numeric_scalar_word()?,
                 ),
                 ProgramValue::Float32(bits) => self.float(KernelFloatType::Float32, bits),
                 ProgramValue::Float64(bits) => self.float(KernelFloatType::Float64, bits),
@@ -2862,6 +2863,95 @@ mod tests {
             }
             assert_eq!(KernelTermExport::machine_export_count(), exports);
         }
+    }
+
+    #[test]
+    fn boxed_uint64_import_keeps_selected_reads_and_refuses_pointer_projection() {
+        let _session = crate::kernel::VerificationSession::enter();
+        let point = crate::kernel::ExecutionState::new()
+            .begin_function_entry_memory()
+            .program_point();
+        let cell = Address::symbolic(Variable(1_047_043));
+        let format = MachineIntegerType::UInt64;
+        let exports = KernelTermExport::machine_export_count();
+        let mut keys = Vec::new();
+
+        for selected in [
+            point.clone().for_exact_read(),
+            point.for_indexed_cell_read(),
+        ] {
+            let read = WrittenMachineRead::named(
+                selected.clone(),
+                Box::new(cell.clone()),
+                LoadKind::Bits64,
+            );
+            let payload = RetainedUInt64::from_read(read.clone()).expect("registered UInt64");
+            let direct = PureFunctionArgument::Value(ProgramValue::UInt64(payload.clone()));
+            let application =
+                SharedPureApplication::intern("read_argument".into(), vec![direct.clone()]);
+            let input = KernelTermImport::default()
+                .structural_argument(&direct)
+                .unwrap();
+            let prepared = application.common_argument(0).unwrap();
+            let slot = KernelTerm::written_call_argument(&application, 0);
+            assert_eq!(input, *payload.operand_root());
+            assert_eq!(prepared, input);
+            assert!(slot.written_machine_input().is_none());
+            let (_, held) = slot
+                .written_machine_slot()
+                .unwrap()
+                .written_machine_read()
+                .unwrap();
+            assert_eq!(held.identity(), read.identity());
+            assert!(held.written_read_parts().0.written_read_key() == selected.written_read_key());
+            let legacy = read.clone().into_word();
+            assert!(prepared.scalar_storage_key().matches_native(&legacy));
+            let old_call = OldMachineTerm::ClickFunctionApplication {
+                name: "read_argument".into(),
+                arguments: vec![direct],
+            };
+            let key = ScalarStorageKey::mixed_call(&application);
+            assert_eq!(key, ScalarStorageKey::native(&old_call));
+            assert!(key.matches_native(&old_call));
+            let wrong_carrier = OldMachineTerm::ClickFunctionApplication {
+                name: "read_argument".into(),
+                arguments: vec![PureFunctionArgument::Value(ProgramValue::Int64(legacy))],
+            };
+            assert!(!key.matches_native(&wrong_carrier));
+            keys.push(key);
+            assert!(!application.has_written_scalar_argument_output(0));
+            assert!(matches!(
+                prepared.node().written_word_slot(),
+                Some(WrittenWordSlot::Read(_, word)) if word.get().is_none()
+            ));
+            assert_eq!(prepared.ty(), &KernelType::Program(format.program_type()));
+        }
+        assert_eq!(keys[0], keys[1]);
+        let complete = ProgramValue::uint64_literal(7).complete_word(cell);
+        let complete = PureFunctionArgument::Value(complete);
+        assert!(
+            KernelTermImport::default()
+                .structural_argument(&complete)
+                .is_none()
+        );
+        assert_eq!(KernelTermExport::machine_export_count(), exports);
+    }
+
+    #[test]
+    fn boxed_uint64_literal_keeps_its_slot_and_does_not_open_written_output() {
+        let _session = crate::kernel::VerificationSession::enter();
+        let literal = ProgramValue::uint64_literal(u64::MAX);
+        let argument = PureFunctionArgument::Value(literal);
+        let app = SharedPureApplication::intern("literal_argument".into(), vec![argument]);
+        let root = KernelTerm::written_call_argument(&app, 0);
+        let exports = KernelTermExport::machine_export_count();
+        for _ in 0..64 {
+            let literal = root.machine_literal().expect("UInt64 literal slot");
+            assert_eq!(literal.unsigned64(), Some(u64::MAX));
+            assert!(root.written_machine_input().is_none());
+            assert!(!app.has_written_scalar_argument_output(0));
+        }
+        assert_eq!(KernelTermExport::machine_export_count(), exports);
     }
 
     #[test]

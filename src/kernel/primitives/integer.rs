@@ -494,6 +494,11 @@ impl SharedPureApplication {
             .values
             .entry(index)
             .or_insert_with(|| {
+                if let Some(producer) = self.written_machine_argument(index)
+                    && producer.program_type() == ProgramType::UInt64
+                {
+                    return producer.retained_uint64_operand();
+                }
                 KernelTermImport::default()
                     .structural_argument(self.argument(index))
                     .filter(|root| !root.requires_native_argument_input())

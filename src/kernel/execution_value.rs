@@ -63,6 +63,18 @@ impl ProgramValue {
         Self::UInt64(RetainedUInt64::literal(bits))
     }
 
+    /// The legacy word in a boxed numeric scalar. A retained UInt64 has
+    /// its own producer, and a complete pointer record needs projection.
+    pub(in crate::kernel) fn legacy_numeric_scalar_word(&self) -> Option<&OldMachineTerm> {
+        match self {
+            Self::Float32(word) | Self::Float64(word) => Some(word),
+            _ => match self.written_integer_operand()?.1 {
+                MachineOperandView::Old(word) => Some(word),
+                MachineOperandView::Shared(_) => None,
+            },
+        }
+    }
+
     /// Move the exact integer word and its declared carrier. Non-integers,
     /// including complete pointer records, are returned intact.
     pub(in crate::kernel) fn into_written_integer(
@@ -2419,6 +2431,24 @@ impl RetainedProgramValue {
 
     pub(crate) fn root(&self) -> Option<&KernelTerm> {
         self.0.value.root()
+    }
+
+    /// The already admitted UInt64 producer of a boxed scalar. A selected
+    /// read keeps its registration rather than recovering a word from output.
+    pub(in crate::kernel) fn retained_uint64_operand(&self) -> Option<KernelTerm> {
+        match &self.0.value {
+            StoredProgramPayload::Value(ExecutionValue::Native(ProgramValue::UInt64(word))) => {
+                Some(word.operand_root().clone())
+            }
+            StoredProgramPayload::Machine {
+                carrier: MachineIntegerType::UInt64,
+                written: WrittenMachineProducer::Read { read, .. },
+                ..
+            } => RetainedUInt64::from_read(read.clone())
+                .ok()
+                .map(RetainedUInt64::into_operator_root),
+            _ => None,
+        }
     }
 
     pub(in crate::kernel) fn written_machine_read(

@@ -286,6 +286,12 @@ impl KernelTerm {
 
     /// Read only literal roots, including a selected native compatibility input.
     pub(in crate::kernel) fn machine_literal(&self) -> Option<KernelMachineLiteral> {
+        if let Some(producer) = self.written_machine_slot()
+            && producer.program_type() == ProgramType::UInt64
+        {
+            let operand = producer.retained_uint64_operand()?;
+            return MachineOperandView::Shared(&operand).written_literal();
+        }
         match self.node() {
             KernelTermNode::MachineLiteral(_) => MachineOperandView::Shared(self).written_literal(),
             node if node.written_word_slot().is_some() => {
@@ -332,10 +338,19 @@ impl KernelTerm {
             MachineIntegerType::from_program_type(input.carrier())?;
             return Some(input.value());
         }
-        let PureFunctionArgument::Value(integer_c_value!(value)) = self.written_argument()? else {
+        if self
+            .written_machine_slot()
+            .is_some_and(|value| value.program_type() == ProgramType::UInt64)
+        {
+            return None;
+        }
+        let PureFunctionArgument::Value(value) = self.written_argument()? else {
             return None;
         };
-        Some(value)
+        match value.written_integer_operand()?.1 {
+            MachineOperandView::Old(word) => Some(word),
+            MachineOperandView::Shared(_) => None,
+        }
     }
 
     pub(crate) fn machine_if_shared(format: MachineIntegerType, arguments: [Self; 3]) -> Self {

@@ -233,10 +233,7 @@ impl ArgumentKey {
             (
                 Self::Program(ProgramStorageKey::Scalar(ty, key)),
                 PureFunctionArgument::Value(value),
-            ) if let crate::kernel::integer_c_value!(word)
-            | ProgramValue::Float32(word)
-            | ProgramValue::Float64(word) = value =>
-            {
+            ) if let Some(word) = value.legacy_numeric_scalar_word() => {
                 if *ty != value.program_type() {
                     return false;
                 }
@@ -785,11 +782,9 @@ impl ScalarStorageKey {
                         application.identity(),
                     ))));
                 }
-                Task::Argument(PureFunctionArgument::Value(
-                    value @ (crate::kernel::integer_c_value!(word)
-                    | ProgramValue::Float32(word)
-                    | ProgramValue::Float64(word)),
-                )) => {
+                Task::Argument(PureFunctionArgument::Value(value))
+                    if let Some(word) = value.legacy_numeric_scalar_word() =>
+                {
                     pending.extend([Task::ScalarArgument(value.program_type()), Task::Term(word)]);
                 }
                 Task::Argument(value) => arguments.push(ArgumentKey::native(value)),

@@ -122,13 +122,13 @@ impl AlgebraicStorageKey {
         let AlgebraicValue::Program(program) = value else {
             return None;
         };
-        let crate::kernel::integer_c_value!(word) = program else {
+        let (_, word) = program.written_integer_operand()?;
+        let WrittenMachineLeaf::Variable(variable) = word.written_leaf()? else {
             return None;
         };
-        let variable = word.written_variable()?;
-        crate::kernel::registered_load_kind_for_variable(variable)
+        crate::kernel::registered_load_kind_for_variable(&variable)
             .is_none()
-            .then(|| (program.program_type(), *variable))
+            .then(|| (program.program_type(), variable))
     }
 
     fn atom(value: Atom) -> Self {
