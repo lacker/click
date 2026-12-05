@@ -5935,7 +5935,7 @@ fn lower_spec_memory_loadable_at_state_in(
                 if matches!(word.written_input_view().written_leaf(),
                     Some(WrittenMachineLeaf::Literal(MachineIntegerType::Int32, 0))))
         {
-            ExecutionValue::Native(ProgramValue::UInt64(OldMachineTerm::uint64_constant(0)))
+            ExecutionValue::Native(ProgramValue::uint64_literal(0))
         } else {
             start
         };

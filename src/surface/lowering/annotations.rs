@@ -7336,7 +7336,7 @@ impl AnnotationLowerer<'_> {
                 } else if value <= i64::MAX as u64 {
                     ProgramValue::Int64(OldMachineTerm::int64_constant(value as i64))
                 } else {
-                    ProgramValue::UInt64(OldMachineTerm::uint64_constant(value))
+                    return Ok(SpecExpression::uint64_literal(value));
                 };
                 Ok(SpecExpression::value(value))
             }

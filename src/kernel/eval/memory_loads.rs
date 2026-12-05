@@ -2556,7 +2556,7 @@ fn evaluate_retained_memory_load_case(
             ProgramType::UInt16 => uint16(OldMachineTerm::constant(0)),
             ProgramType::UInt32 => ProgramValue::UInt32(OldMachineTerm::uint32_constant(0)),
             ProgramType::Int64 => ProgramValue::Int64(OldMachineTerm::int64_constant(0)),
-            ProgramType::UInt64 => ProgramValue::UInt64(OldMachineTerm::uint64_constant(0)),
+            ProgramType::UInt64 => ProgramValue::uint64_literal(0),
             ProgramType::Int128 | ProgramType::UInt128 => {
                 let format =
                     MachineIntegerType::from_program_type(value_type).expect("wide integer");
@@ -11005,10 +11005,12 @@ mod tests {
             } else {
                 write.clone()
             };
-            let mut state = before.clone().with_memory(before.memory().clone().store(
-                written.clone(),
-                ProgramValue::UInt64(OldMachineTerm::uint64_constant(0)),
-            ));
+            let mut state = before.clone().with_memory(
+                before
+                    .memory()
+                    .clone()
+                    .store(written.clone(), ProgramValue::uint64_literal(0)),
+            );
             let mut transitions = vec![(before.clone(), state.clone(), written)];
             // Separation across more than one write requires an explicit
             // chain; the cached prefix alone is not a complete-pointer proof.
@@ -11561,10 +11563,7 @@ mod tests {
         );
         let scalar_address = Address::symbolic(Variable(99_107));
         let scalar = read(
-            SymbolicMemory::new().store(
-                scalar_address.clone(),
-                ProgramValue::UInt64(OldMachineTerm::uint64_constant(0)),
-            ),
+            SymbolicMemory::new().store(scalar_address.clone(), ProgramValue::uint64_literal(0)),
             &scalar_address,
             99_108,
             8,

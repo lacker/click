@@ -709,7 +709,7 @@ pub(super) fn aggregate_zero_fields(
                 ProgramType::UInt16 => uint16(0),
                 ProgramType::UInt32 => uint32(0),
                 ProgramType::Int64 => ProgramValue::Int64(OldMachineTerm::int64_constant(0)),
-                ProgramType::UInt64 => ProgramValue::UInt64(OldMachineTerm::uint64_constant(0)),
+                ProgramType::UInt64 => ProgramValue::uint64_literal(0),
                 ProgramType::Int128 => MachineIntegerType::Int128
                     .constant_value(
                         MachineIntegerConstant::from_signed(MachineIntegerType::Int128.format(), 0)
@@ -1446,9 +1446,7 @@ pub(super) fn copy_aggregate_fields_from(
                         ProgramType::Int64 => {
                             Some(ProgramValue::Int64(OldMachineTerm::int64_constant(0)))
                         }
-                        ProgramType::UInt64 => {
-                            Some(ProgramValue::UInt64(OldMachineTerm::uint64_constant(0)))
-                        }
+                        ProgramType::UInt64 => Some(ProgramValue::uint64_literal(0)),
                         ProgramType::Float32 => {
                             Some(ProgramValue::Float32(OldMachineTerm::constant(0)))
                         }

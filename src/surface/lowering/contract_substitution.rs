@@ -5058,7 +5058,7 @@ pub(in crate::surface) fn contract_expression_as_program_expression_resolving_fi
             } else if value <= i64::MAX as u64 {
                 ProgramValue::Int64(OldMachineTerm::int64_constant(value as i64))
             } else {
-                ProgramValue::UInt64(OldMachineTerm::uint64_constant(value))
+                return Some(crate::kernel::program_expression::uint64_literal(value));
             }))
         }
         SyntaxTerm::Negate(inner) => {
@@ -5385,6 +5385,44 @@ mod tests {
     }
 
     use super::*;
+
+    #[test]
+    fn contract_uint64_literal_ingress_preserves_written_identity() {
+        use std::hash::{DefaultHasher, Hash, Hasher};
+
+        let _session = crate::kernel::VerificationSession::enter();
+        let hash = |expression: &ProgramExpression| {
+            let mut hasher = DefaultHasher::new();
+            expression.hash(&mut hasher);
+            hasher.finish()
+        };
+        for bits in [1 << 63, u64::MAX] {
+            let expression = contract_expression_as_program_expression(
+                &SyntaxTerm::IntegerLiteral(bits.to_string()),
+            )
+            .unwrap();
+            let ProgramExpression::Value(retained) = &expression else {
+                panic!("typed literal");
+            };
+            let root = retained.root().expect("retained literal");
+            assert_eq!(
+                crate::kernel::MachineOperandView::Shared(root).written_literal_bits(),
+                Some((crate::kernel::MachineIntegerType::UInt64, u128::from(bits)))
+            );
+            assert!(!root.has_cached_machine_leaf());
+            let native = ProgramValue::uint64_literal(bits);
+            let legacy = ProgramExpression::value(native.clone());
+            assert_eq!(expression.cmp(&legacy), std::cmp::Ordering::Equal);
+            assert_eq!(hash(&expression), hash(&legacy));
+            assert_eq!(retained.old_form(), &native);
+        }
+        assert!(
+            contract_expression_as_program_expression(&SyntaxTerm::IntegerLiteral(
+                (u128::from(u64::MAX) + 1).to_string()
+            ),)
+            .is_none()
+        );
+    }
 
     #[test]
     fn reference_dependencies_survive_same_named_lexical_binders() {

@@ -1192,8 +1192,7 @@ fn execute_modeled_pthread_create_paths(
                             let failure = prepared.failure();
                             let (success, handle) = prepared.success();
                             let handle = handle.machine_root();
-                            let checked_failure_value =
-                                ProgramValue::UInt64(OldMachineTerm::uint64_constant(0));
+                            let checked_failure_value = ProgramValue::uint64_literal(0);
                             let slot = &path.values[0];
                             let checked_success = modeled_pthread_handle_store(
                                 success.parent(),

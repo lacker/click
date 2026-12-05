@@ -2301,7 +2301,7 @@ fn exhausted_program_value(value: &ProgramValue) -> ProgramValue {
         ProgramValue::Int32(_) => ProgramValue::Int32(OldMachineTerm::constant(0)),
         ProgramValue::UInt32(_) => ProgramValue::UInt32(OldMachineTerm::uint32_constant(0)),
         ProgramValue::Int64(_) => ProgramValue::Int64(OldMachineTerm::int64_constant(0)),
-        ProgramValue::UInt64(_) => ProgramValue::UInt64(OldMachineTerm::uint64_constant(0)),
+        ProgramValue::UInt64(_) => ProgramValue::uint64_literal(0),
         ProgramValue::Int128(_) => MachineIntegerType::Int128
             .constant_value(
                 crate::kernel::MachineIntegerConstant::from_signed(

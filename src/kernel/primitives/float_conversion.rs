@@ -247,7 +247,7 @@ fn float_to_integer_value(
         ProgramType::UInt8 => crate::kernel::uint8(value as u32),
         ProgramType::UInt16 => crate::kernel::uint16(value as u32),
         ProgramType::UInt32 => ProgramValue::UInt32(OldMachineTerm::uint32_constant(value as u32)),
-        ProgramType::UInt64 => ProgramValue::UInt64(OldMachineTerm::uint64_constant(value)),
+        ProgramType::UInt64 => ProgramValue::uint64_literal(value),
         _ => unreachable!(),
     })
 }

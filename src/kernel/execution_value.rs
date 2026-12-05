@@ -59,6 +59,10 @@ impl PartialEq for ExecutionValue {
 }
 
 impl ProgramValue {
+    pub(crate) fn uint64_literal(bits: u64) -> Self {
+        Self::UInt64(RetainedUInt64::literal(bits))
+    }
+
     /// Move the exact integer word and its declared carrier. Non-integers,
     /// including complete pointer records, are returned intact.
     pub(in crate::kernel) fn into_written_integer(

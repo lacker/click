@@ -3003,7 +3003,7 @@ pub(in crate::surface) fn resource_argument_to_program_expression(
             } else if value <= i64::MAX as u64 {
                 ProgramValue::Int64(OldMachineTerm::int64_constant(value as i64))
             } else {
-                ProgramValue::UInt64(OldMachineTerm::uint64_constant(value))
+                return Ok(crate::kernel::program_expression::uint64_literal(value));
             };
             Ok(ProgramExpression::value(value))
         }

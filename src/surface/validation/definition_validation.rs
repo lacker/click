@@ -2304,7 +2304,9 @@ fn unsigned_binder_zero(binder_type: &ClickType) -> Option<ProgramExpression> {
     let value = match binder_type.interface_type()? {
         InterfaceType::UInt8 => crate::kernel::uint8(0),
         InterfaceType::UInt32 => ProgramValue::UInt32(OldMachineTerm::uint32_constant(0)),
-        InterfaceType::UInt64(_) => ProgramValue::UInt64(OldMachineTerm::uint64_constant(0)),
+        InterfaceType::UInt64(_) => {
+            return Some(crate::kernel::program_expression::uint64_literal(0));
+        }
         _ => return None,
     };
     Some(ProgramExpression::value(value))

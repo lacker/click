@@ -19,6 +19,32 @@ pub struct StoredMachineTerm(RetainedProgramValue);
 #[derive(Clone, Debug)]
 pub struct RetainedUInt64(UInt64Producer);
 
+#[test]
+fn typed_uint64_literal_matches_written_word_without_opening_output() {
+    use std::hash::{DefaultHasher, Hash, Hasher};
+
+    let _session = crate::kernel::VerificationSession::enter();
+    let exports = KernelTermExport::machine_export_count();
+    for bits in [0, 1, 1 << 63, u64::MAX] {
+        let retained = RetainedUInt64::literal(bits);
+        let written = RetainedUInt64::from_exact_word(OldMachineTerm::uint64_constant(bits))
+            .expect("legacy UInt64 literal");
+        let hash = |value: &RetainedUInt64| {
+            let mut state = DefaultHasher::new();
+            value.hash(&mut state);
+            state.finish()
+        };
+        assert_eq!(retained, written);
+        assert!(retained.cmp(&written).is_eq());
+        assert_eq!(hash(&retained), hash(&written));
+        assert!(matches!(
+            retained.operand_root().node().written_word_slot(),
+            Some(WrittenWordSlot::Leaf(_, output)) if output.get().is_none()
+        ));
+    }
+    assert_eq!(KernelTermExport::machine_export_count(), exports);
+}
+
 #[derive(Clone, Debug)]
 enum UInt64Producer {
     Read(KernelTerm),
@@ -28,6 +54,14 @@ enum UInt64Producer {
 }
 
 impl RetainedUInt64 {
+    pub(in crate::kernel) fn literal(bits: u64) -> Self {
+        let format = MachineIntegerType::UInt64;
+        let literal = KernelTerm::written_machine_literal(format, u128::from(bits));
+        let leaf = WrittenOperandLeaf::Literal(SharedMachineLeaf(literal));
+        let root = KernelTerm::from_owned_machine_leaf(format, leaf.clone());
+        Self(UInt64Producer::Atom(root, ExactWrittenKey::Word(leaf)))
+    }
+
     fn accepts_read(point: &ProgramPoint, kind: LoadKind) -> bool {
         Some(kind) == LoadKind::of_type(ProgramType::UInt64) && point.read_version_id().is_some()
     }

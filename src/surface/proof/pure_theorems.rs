@@ -4910,7 +4910,9 @@ fn constant_expression(value: i128, ty: Option<ConstantType>) -> Option<SyntaxTe
             ProgramValue::Int64(OldMachineTerm::int64_constant(i64::try_from(value).ok()?))
         }
         Some(ConstantType::UInt64) => {
-            ProgramValue::UInt64(OldMachineTerm::uint64_constant(u64::try_from(value).ok()?))
+            return Some(SyntaxTerm::ProgramExpression(
+                crate::kernel::program_expression::uint64_literal(u64::try_from(value).ok()?),
+            ));
         }
     };
     Some(SyntaxTerm::ProgramExpression(ProgramExpression::value(

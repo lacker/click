@@ -1201,9 +1201,9 @@ impl<'a> Proof<'a> {
                     SyntaxTerm::Subtract(Box::new(end.clone()), Box::new(start.clone()))
                 },
                 operator: ComparisonOperator::LessEqual,
-                right: SyntaxTerm::ProgramExpression(ProgramExpression::value(
-                    ProgramValue::UInt64(OldMachineTerm::uint64_constant(constant_u64(*limit))),
-                )),
+                right: SyntaxTerm::ProgramExpression(
+                    crate::kernel::program_expression::uint64_literal(constant_u64(*limit)),
+                ),
             };
             if self
                 .lower_surface_proposition(&candidate, "loop span bound")

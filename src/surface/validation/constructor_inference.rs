@@ -819,10 +819,8 @@ fn slice_method(
         SyntaxTerm::IntegerLiteral(text) => text
             .parse::<u64>()
             .map(|value| {
-                SyntaxTerm::ProgramExpression(ProgramExpression::value(
-                    crate::kernel::ProgramValue::UInt64(
-                        crate::kernel::OldMachineTerm::uint64_constant(value),
-                    ),
+                SyntaxTerm::ProgramExpression(crate::kernel::program_expression::uint64_literal(
+                    value,
                 ))
             })
             .unwrap_or(bound),
@@ -846,9 +844,7 @@ fn slice_method(
         ),
         _ => return None,
     };
-    let zero = SyntaxTerm::ProgramExpression(ProgramExpression::value(
-        crate::kernel::ProgramValue::UInt64(crate::kernel::OldMachineTerm::uint64_constant(0)),
-    ));
+    let zero = SyntaxTerm::ProgramExpression(crate::kernel::program_expression::uint64_literal(0));
     Some(call(
         crate::surface::RUST_SUBSLICE,
         vec![receiver, start.unwrap_or(zero), end.unwrap_or(length)],

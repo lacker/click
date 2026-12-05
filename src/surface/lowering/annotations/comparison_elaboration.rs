@@ -1016,7 +1016,7 @@ impl AnnotationLowerer<'_> {
                     ProgramType::Int64 => {
                         ProgramValue::Int64(OldMachineTerm::int64_constant(value as i64))
                     }
-                    _ => ProgramValue::UInt64(OldMachineTerm::uint64_constant(value)),
+                    _ => return Ok(SpecExpression::uint64_literal(value)),
                 }))
             }
             // A C variable is resolved at the program point exactly as the

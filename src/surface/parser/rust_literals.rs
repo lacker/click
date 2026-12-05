@@ -217,7 +217,11 @@ impl IntegerLiteral {
     pub(super) fn program_expression(&self, negative: bool) -> Result<CExpression, String> {
         let value = if self.suffix.is_some() {
             let constant = self.checked_constant(negative)?;
-            crate::kernel::MachineIntegerType::of_format(constant.format())
+            let format = crate::kernel::MachineIntegerType::of_format(constant.format());
+            if format == crate::kernel::MachineIntegerType::UInt64 {
+                return Ok(CExpression::UInt64Literal(constant_u64(constant.bits())));
+            }
+            format
                 .constant_value(constant)
                 .expect("checked literal at its own format")
         } else {
@@ -242,7 +246,7 @@ impl IntegerLiteral {
             } else if magnitude <= i64::MAX as u64 {
                 ProgramValue::Int64(OldMachineTerm::int64_constant(magnitude as i64))
             } else {
-                ProgramValue::UInt64(OldMachineTerm::uint64_constant(magnitude))
+                return Ok(CExpression::UInt64Literal(magnitude));
             }
         };
         // A narrow value's constant is native; its literal reads its value.
@@ -287,12 +291,6 @@ impl IntegerLiteral {
                     literal_word.written_literal_bits() =>
             {
                 CExpression::Int64Literal(constant_i64(value))
-            }
-            ProgramValue::UInt64(literal_word)
-                if let Some((crate::kernel::MachineIntegerType::UInt64, value)) =
-                    literal_word.written_literal_bits() =>
-            {
-                CExpression::UInt64Literal(constant_u64(value))
             }
             ProgramValue::Int8(ref word)
             | ProgramValue::Int16(ref word)
@@ -422,6 +420,37 @@ mod tests {
                 parser(invalid).parse_ensure_expression().is_err(),
                 "{invalid}"
             );
+        }
+    }
+
+    #[test]
+    fn rust_uint64_fragments_keep_range_and_suffix_checks() {
+        let parse = |literal: &str| {
+            Parser::new(&format!("{literal}; verifying \"literals.rs\";"))
+                .and_then(|mut parser| parser.parse_ensure_expression())
+        };
+        for (source, value) in [
+            ("0u64", 0),
+            ("0x8000_0000_0000_0000usize", 1 << 63),
+            ("18446744073709551615u64", u64::MAX),
+        ] {
+            assert_eq!(parse(source).unwrap(), CExpression::UInt64Literal(value));
+        }
+        for (source, expected) in [
+            ("9223372036854775807", CExpression::Int64Literal(i64::MAX)),
+            ("9223372036854775808", CExpression::UInt64Literal(1 << 63)),
+            ("18446744073709551615", CExpression::UInt64Literal(u64::MAX)),
+        ] {
+            assert_eq!(
+                IntegerLiteral::parse(source)
+                    .unwrap()
+                    .program_expression(false)
+                    .unwrap(),
+                expected
+            );
+        }
+        for source in ["18446744073709551616", "18446744073709551616u64", "-1usize"] {
+            assert!(parse(source).is_err(), "{source}");
         }
     }
 }

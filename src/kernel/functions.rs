@@ -11633,9 +11633,7 @@ fn string_literal_instance_constant(
 ) -> Option<ProgramValue> {
     let value = u32::try_from(value).ok()?;
     Some(match program_type {
-        ProgramType::UInt64 => {
-            ProgramValue::UInt64(OldMachineTerm::uint64_constant(u64::from(value)))
-        }
+        ProgramType::UInt64 => ProgramValue::uint64_literal(u64::from(value)),
         ProgramType::Int64 => {
             ProgramValue::Int64(OldMachineTerm::uint64_constant(u64::from(value)))
         }
