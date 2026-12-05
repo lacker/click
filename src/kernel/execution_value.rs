@@ -2559,6 +2559,79 @@ mod owned_integer_tests {
     use super::*;
 
     #[test]
+    fn registered_uint64_owner_keeps_selection_and_refuses_missing_stale_and_wrong_kind() {
+        use crate::kernel::primitives::{capture_load_interner, clear_load_interner, restore_load_interner};
+        use std::hash::{DefaultHasher, Hash, Hasher};
+
+        for indexed_first in [false, true] {
+            let _session = crate::kernel::VerificationSession::enter();
+            let point = ExecutionState::new().begin_function_entry_memory().program_point();
+            let address = Address::symbolic(Variable(1_047_041));
+            let format = MachineIntegerType::UInt64;
+            let kind = LoadKind::Bits64;
+            let mut selections = [point.clone().for_exact_read(), point.for_indexed_cell_read()];
+            if indexed_first {
+                selections.swap(0, 1);
+            }
+            let exports = KernelTermExport::machine_export_count();
+            let reads = selections.each_ref().map(|selected| {
+                KernelMemoryRead::at(selected.clone(), &address).written_read(kind)
+            });
+            assert_eq!(reads[0].identity(), reads[1].identity());
+            let words = std::array::from_fn::<_, 2, _>(|index| {
+                let owner = RetainedProgramValue::from_machine_read(format, reads[index].clone());
+                let Some(ProgramValue::UInt64(word)) = owner.registered_read_value() else {
+                    panic!("registered UInt64 output");
+                };
+                let exact_read = word.written_read().unwrap();
+                let (selected, cell, actual_kind) = exact_read.written_read_parts();
+                assert!(selected.written_read_key() == selections[index].written_read_key());
+                assert_eq!((cell, actual_kind), (&address, kind));
+                assert_eq!(exact_read.identity(), reads[index].identity());
+                assert!(matches!(
+                    word.operand_root().node().written_word_slot(),
+                    Some(WrittenWordSlot::Read(_, output)) if output.get().is_none()
+                ));
+                let value = ProgramValue::UInt64(word.clone());
+                assert_eq!(&ProgramStorageKey::native(&value), owner.storage_key());
+                assert!(!owner.has_written_machine_output());
+
+                let boxed = PureFunctionArgument::Value(value);
+                let plain_identity = SharedMachineIntegerTerm::intern(format, reads[index].clone().into_word());
+                assert_eq!(boxed.machine_identity(), Some(plain_identity));
+                word
+            });
+            assert_eq!(words[0], words[1]);
+            assert!(words[0].cmp(&words[1]).is_eq());
+            let hash = |word: &RetainedUInt64| {
+                let mut state = DefaultHasher::new();
+                word.hash(&mut state);
+                state.finish()
+            };
+            assert_eq!(hash(&words[0]), hash(&words[1]));
+
+            let point = &selections[0];
+            let raw = KernelMemoryRead::at(point.clone(), &address).scalar_operand(format, kind);
+            assert!(RetainedProgramValue::from(ExecutionValue::Shared(raw.clone())).registered_read_value().is_none());
+            assert!(!raw.has_cached_machine_leaf());
+            let wrong_kind = KernelMemoryRead::at(point.clone(), &address).written_read(LoadKind::Int32);
+            assert!(RetainedProgramValue::from_machine_read(format, wrong_kind).registered_read_value().is_none());
+
+            let owner = RetainedProgramValue::from_machine_read(format, reads[0].clone());
+            let registry = capture_load_interner();
+            clear_load_interner();
+            assert!(owner.registered_read_value().is_none());
+            let new_occupant = KernelMemoryRead::at(point.clone(), &address).written_read(kind);
+            assert_eq!(new_occupant.identity(), reads[0].identity());
+            assert!(owner.registered_read_value().is_none());
+            restore_load_interner(&registry);
+            assert!(owner.registered_read_value().is_some());
+            assert!(!owner.has_written_machine_output());
+            assert_eq!(KernelTermExport::machine_export_count(), exports);
+        }
+    }
+
+    #[test]
     fn owned_integer_transfer_keeps_selected_reads_and_refuses_complete_words() {
         let _session = crate::kernel::VerificationSession::enter();
         let point = ExecutionState::new()

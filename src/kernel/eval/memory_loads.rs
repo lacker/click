@@ -7846,6 +7846,64 @@ mod tests {
     }
 
     #[test]
+    fn registered_uint64_execution_handoff_preserves_indexed_and_complete_words() {
+        let _session = crate::kernel::VerificationSession::enter();
+        let point = ExecutionState::new().begin_function_entry_memory().program_point();
+        let address = Address::symbolic(Variable(1_047_042));
+        let indexed = point.clone().for_indexed_cell_read();
+        let exact = point.clone().for_exact_read();
+        let kind = LoadKind::Bits64;
+        let exports = KernelTermExport::machine_export_count();
+        let entry = {
+            let _numeric = WordRepresentationScope::enter(false);
+            evaluate_retained_indexed_read(
+                indexed.clone(),
+                &point,
+                address.clone(),
+                ProgramType::UInt64,
+                ExecutionFacts::new(),
+                Vec::new(),
+            )
+        };
+        let ExpressionOutcome::Value(ExecutionValue::Native(ProgramValue::UInt64(word))) =
+            entry.outcome
+        else {
+            panic!("indexed UInt64 result");
+        };
+        let numeric = word.written_read().unwrap();
+        assert!(numeric.written_read_parts().0.written_read_key() == indexed.written_read_key());
+        assert_eq!(numeric.written_read_parts().1, &address);
+        assert_eq!(numeric.written_read_parts().2, kind);
+        assert_eq!(read_access_width(&indexed, &address, kind), Some(8));
+
+        let _complete = WordRepresentationScope::enter(true);
+        let Some(ExecutionValue::Native(ProgramValue::PointerInteger(complete))) =
+            exact_logical_read_value(point.clone(), &address, ProgramType::UInt64)
+        else {
+            panic!("complete UInt64 read");
+        };
+        assert_eq!(complete.kind, PointerIntegerKind::unchanged_word());
+        let ProgramValue::UInt64(projected) = complete.numeric.as_ref() else {
+            panic!("unsigned numeric projection");
+        };
+        let projected_read = projected.written_read().unwrap();
+        assert!(projected_read.written_read_parts().0.written_read_key() == exact.written_read_key());
+        assert_eq!(projected_read.identity(), numeric.identity());
+        let actual = complete.pointer.address();
+        let carrier = actual.shared().integer_address_operand().expect("written numeric address");
+        let (format, held_read) = carrier.written_machine_read().unwrap();
+        assert_eq!(format, MachineIntegerType::UInt64);
+        assert_eq!(held_read.identity(), projected_read.identity());
+        assert!(held_read.written_read_parts().0.written_read_key() == exact.written_read_key());
+        assert!(!carrier.has_written_machine_output());
+        let expected = Pointer::from_read_at(actual.clone(), ProgramType::VoidPointer, &exact, &address);
+        assert_eq!(*complete.pointer, expected);
+        let output = ExecutionValue::Native(ProgramValue::PointerInteger(complete));
+        assert!(output.into_written_integer().is_err());
+        assert_eq!(KernelTermExport::machine_export_count(), exports);
+    }
+
+    #[test]
     fn symbolic_program_read_keeps_a_complete_pointer_word_descriptor() {
         let _session = crate::kernel::VerificationSession::enter();
         let _keep_word = WordRepresentationScope::enter(true);
