@@ -33,7 +33,10 @@ use super::representation;
 use crate::kernel::MachineCastSpelling;
 use crate::kernel::binary_term;
 use crate::kernel::constant_u32;
-use crate::kernel::{IntegerTerm, MachineIntegerType, OldMachineTerm, ProgramValue};
+use crate::kernel::{
+    ExecutionValue, IntegerCastMode, IntegerTerm, KernelTerm, KernelTermExport, MachineIntegerType,
+    MachineOperandView, OldMachineTerm, ProgramValue, RetainedUInt64,
+};
 
 /// What a language conversion asks of its operand.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -297,16 +300,63 @@ pub(crate) fn convert_value(
             return Some(value);
         }
     }
-    let term = match value {
-        crate::kernel::integer_c_value!(term) => term,
-        _ => return None,
+    // Keep the typed conversion available to execution. Only this legacy
+    // ProgramValue result boundary may explicitly write the other carriers.
+    if !wide && (source == MachineIntegerType::UInt64 || destination == MachineIntegerType::UInt64)
+    {
+        let value = ExecutionValue::Native(value);
+        if let Some(result) = crate::kernel::spec::execution_machine_cast(
+            &value,
+            destination,
+            IntegerCastMode::Modulo,
+        ) {
+            return if destination == MachineIntegerType::UInt64 {
+                RetainedUInt64::from_operator_result(result)
+                    .ok()
+                    .map(ProgramValue::UInt64)
+            } else {
+                let word = result
+                    .written_machine_atom()
+                    .or_else(|| result.written_operator())
+                    .or_else(|| KernelTermExport::machine(&result).ok())?;
+                Some(destination.value_from_term(word))
+            };
+        }
+        let ExecutionValue::Native(value) = value else {
+            unreachable!("native conversion input");
+        };
+        return convert_written_value(&value, source, destination, wide);
+    }
+    convert_written_value(&value, source, destination, wide)
+}
+
+fn convert_written_value(
+    value: &ProgramValue,
+    source: MachineIntegerType,
+    destination: MachineIntegerType,
+    wide: bool,
+) -> Option<ProgramValue> {
+    let (_, operand) = value.written_integer_operand()?;
+    let word = match operand {
+        MachineOperandView::Old(term) => term.clone(),
+        // Compatibility callers still returning a legacy carrier can
+        // request its written term. The retained execution cast never
+        // reaches this branch.
+        MachineOperandView::Shared(root) => KernelTermExport::machine(root).ok()?,
     };
     // Root validation stays local even when an operand contains a large
     // legacy expression. Wide operands cannot reinterpret word nodes.
-    if wide && !source.accepts_cast_operand(&term) {
+    if wide && !source.accepts_cast_operand(&word) {
         return None;
     }
-    Some(destination.value_from_term(convert_term(source, destination, term)))
+    let result = convert_term(source, destination, word);
+    if destination == MachineIntegerType::UInt64 {
+        let producer = KernelTerm::owned_written_machine_operand(destination, result);
+        return RetainedUInt64::from_operator_result(producer)
+            .ok()
+            .map(ProgramValue::UInt64);
+    }
+    Some(destination.value_from_term(result))
 }
 
 /// The candidate operands a cast identity for `observed` may name: each

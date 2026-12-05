@@ -523,6 +523,12 @@ impl MachineIntegerType {
     }
 
     pub(crate) fn constant_value(self, value: MachineIntegerConstant) -> Option<ProgramValue> {
+        if self == Self::UInt64 && self.format() == value.format() {
+            let root = super::KernelTerm::machine_word(self, value.bits());
+            return super::RetainedUInt64::from_operator_result(root)
+                .ok()
+                .map(ProgramValue::UInt64);
+        }
         Some(self.value_from_term(self.constant_term(value)?))
     }
 
