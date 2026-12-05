@@ -183,7 +183,7 @@ impl ApplicationSlot {
     pub(in crate::kernel) fn new(argument: PureFunctionArgument) -> Self {
         match argument {
             PureFunctionArgument::Value(value) if Self::retains_scalar(&value) => Self::Scalar {
-                producer: value.into(),
+                producer: crate::kernel::RetainedProgramValue::boxed_scalar(value),
                 output: OnceLock::new(),
             },
             other => Self::Input(other),

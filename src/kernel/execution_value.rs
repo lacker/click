@@ -2315,6 +2315,17 @@ impl From<ExecutionValue> for RetainedProgramValue {
     }
 }
 impl RetainedProgramValue {
+    /// A boxed UInt64 already owns its exact typed producer. Keep that root
+    /// with the argument, independently of the application's numeric key.
+    pub(in crate::kernel) fn boxed_scalar(value: ProgramValue) -> Self {
+        match value {
+            value @ ProgramValue::UInt64(_) => {
+                Self::from_payload(StoredProgramPayload::Value(value.into()))
+            }
+            other => Self::from(other),
+        }
+    }
+
     fn from_payload(value: StoredProgramPayload) -> Self {
         Self(std::sync::Arc::new(RetainedProgramData {
             word_output: Default::default(),
@@ -2467,6 +2478,9 @@ impl RetainedProgramValue {
                 written: WrittenMachineProducer::Read { read, .. },
                 ..
             } => Some((*carrier, read)),
+            StoredProgramPayload::Value(ExecutionValue::Native(ProgramValue::UInt64(word))) => {
+                Some((MachineIntegerType::UInt64, word.written_read()?))
+            }
             _ => None,
         }
     }
@@ -2487,6 +2501,11 @@ impl RetainedProgramValue {
     }
 
     pub(in crate::kernel) fn written_operand_root(&self) -> Option<&KernelTerm> {
+        if let StoredProgramPayload::Value(ExecutionValue::Native(ProgramValue::UInt64(word))) =
+            &self.0.value
+        {
+            return Some(word.operand_root());
+        }
         if let StoredProgramPayload::Machine {
             carrier, written, ..
         } = &self.0.value
@@ -2510,7 +2529,7 @@ impl RetainedProgramValue {
     /// A declared variable may name a read elsewhere and still denotes that variable here.
     pub(crate) fn producer_root(&self) -> Option<KernelTerm> {
         match &self.0.value {
-            StoredProgramPayload::Value(value) => value.shared().cloned(),
+            StoredProgramPayload::Value(_) => self.written_operand_root().cloned(),
             StoredProgramPayload::PointerInteger { .. } => None,
             StoredProgramPayload::Machine {
                 carrier, written, ..
@@ -2538,14 +2557,11 @@ impl RetainedProgramValue {
 
     pub(in crate::kernel) fn written_machine_atom(&self) -> Option<storage_keys::ScalarAtom> {
         use storage_keys::ScalarAtom;
+        if let Some((_, read)) = self.written_machine_read() {
+            let (load, kind) = read.identity();
+            return Some(ScalarAtom::Read(load, kind));
+        }
         match &self.0.value {
-            StoredProgramPayload::Machine {
-                written: WrittenMachineProducer::Read { read, .. },
-                ..
-            } => {
-                let (load, kind) = read.identity();
-                Some(ScalarAtom::Read(load, kind))
-            }
             StoredProgramPayload::Value(ExecutionValue::Shared(root))
                 if let KernelTermNode::ApplicationCount(count) = root.node() =>
             {
