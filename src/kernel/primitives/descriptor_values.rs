@@ -1039,6 +1039,18 @@ mod tests {
         let from_root = RetainedUInt64::from_exact_root(&root).unwrap();
         assert_eq!(from_word, from_root);
         assert_eq!(from_root.operand_root(), &root);
+        let incremented = from_root
+            .clone()
+            .operator_binary(
+                MachineBinaryOp::Add,
+                KernelTerm::machine_word(MachineIntegerType::UInt64, 1),
+            )
+            .unwrap();
+        let KernelTermNode::MachineBinary { arguments, .. } = incremented.operand_root().node()
+        else {
+            panic!("slice count must remain an arithmetic operand");
+        };
+        assert_eq!(arguments[0], root);
 
         let hash = |value: &dyn Fn(&mut std::collections::hash_map::DefaultHasher)| {
             let mut hasher = std::collections::hash_map::DefaultHasher::new();

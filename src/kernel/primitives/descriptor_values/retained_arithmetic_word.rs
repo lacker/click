@@ -84,7 +84,10 @@ pub(super) fn has_written_arithmetic_children(root: &KernelTerm) -> bool {
             KernelTermNode::MachineBinary { arguments, .. } => pending.extend(arguments),
             KernelTermNode::MachineUnary { operand, .. }
             | KernelTermNode::MachineCast { operand, .. } => pending.push(operand),
-            KernelTermNode::MachineLiteral(_) | KernelTermNode::ThreadHandle(_) => {}
+            KernelTermNode::MachineLiteral(_)
+            | KernelTermNode::ThreadHandle(_)
+            | KernelTermNode::ApplicationCount(_) => {}
+            KernelTermNode::IntegerAddress { address, .. } if address.written().is_ok() => {}
             KernelTermNode::Variable(variable)
                 if root.is_machine_variable() && !crate::kernel::is_load_variable(variable) => {}
             node if node.exact_written_call_key().is_some() => {}
@@ -92,7 +95,9 @@ pub(super) fn has_written_arithmetic_children(root: &KernelTerm) -> bool {
                 Some(
                     WrittenWordSlot::Leaf(..)
                     | WrittenWordSlot::Read(..)
-                    | WrittenWordSlot::Binary(..),
+                    | WrittenWordSlot::Binary(..)
+                    | WrittenWordSlot::Address(..)
+                    | WrittenWordSlot::Count(..),
                 ) => {}
                 Some(slot @ WrittenWordSlot::Compound(..))
                     if ExactWrittenKey::from_slot(slot).is_some() => {}
