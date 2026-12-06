@@ -5,7 +5,6 @@ use super::kernel_term::ExactWrittenKey;
 use super::*;
 mod condition_facts;
 mod retained_arithmetic_word;
-use super::kernel_term::ExactWrittenKey;
 use crate::kernel::execution_value::{WrittenOperandLeaf, storage_keys::ConditionStorageKey};
 use crate::kernel::{ExecutionValue, RetainedProgramValue};
 pub(in crate::kernel) use condition_facts::{ConditionFacts, WrittenConditionKey};
