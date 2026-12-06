@@ -9,6 +9,7 @@ const READ_RANK: isize = 9;
 const ADDRESS_RANK: isize = 10;
 const BOOL_CAST_RANK: isize = 17;
 const CAST_RANK: isize = 12;
+const APPLICATION_COUNT_RANK: isize = 19;
 
 #[derive(Clone, Debug)]
 pub(in crate::kernel::primitives) enum ExactWrittenKey<'a> {
@@ -18,6 +19,7 @@ pub(in crate::kernel::primitives) enum ExactWrittenKey<'a> {
     Call(Cow<'a, ExactCallKey>),
     ProjectedAddress(Address),
     BooleanCast(MachineIntegerType, StoredConditionTerm),
+    ApplicationCount(SharedPureApplication),
 }
 
 #[derive(Clone, Debug)]
@@ -252,6 +254,7 @@ impl ExactWrittenKey<'_> {
             Self::Call(key) => key.rank(),
             Self::ProjectedAddress(_) => ADDRESS_RANK,
             Self::BooleanCast(..) => BOOL_CAST_RANK,
+            Self::ApplicationCount(_) => APPLICATION_COUNT_RANK,
         }
     }
 }
@@ -265,6 +268,7 @@ impl Ord for ExactWrittenKey<'_> {
             (Self::Word(left), Self::Word(right)) => left.cmp(right),
             (Self::ProjectedAddress(left), Self::ProjectedAddress(right)) => left.cmp(right),
             (Self::BooleanCast(a, left), Self::BooleanCast(b, right)) => (a, left).cmp(&(b, right)),
+            (Self::ApplicationCount(left), Self::ApplicationCount(right)) => left.cmp(right),
             _ => self.rank().cmp(&other.rank()),
         }
     }
@@ -298,6 +302,10 @@ impl Hash for ExactWrittenKey<'_> {
                 BOOL_CAST_RANK.hash(state);
                 format.hash(state);
                 guard.hash(state);
+            }
+            Self::ApplicationCount(application) => {
+                APPLICATION_COUNT_RANK.hash(state);
+                application.hash(state);
             }
         }
     }

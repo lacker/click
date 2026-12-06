@@ -687,6 +687,18 @@ impl Pointer {
         self.with_count_component(MachineComponent::element_count(count))
     }
 
+    pub(in crate::kernel) fn with_retained_element_count(self, count: RetainedUInt64) -> Self {
+        self.with_count_component(MachineComponent::kernel(
+            MachineIntegerType::UInt64,
+            count.into_operator_root(),
+        ))
+    }
+
+    /// Use the selected count's own word or registered read.
+    pub(in crate::kernel) fn retained_element_count(&self) -> Option<RetainedUInt64> {
+        RetainedUInt64::from_slice_count_operand(self.shared().selected_element_count_operand()?)
+    }
+
     /// The written pointer and its typed metadata refer to this same producer.
     pub(crate) fn with_application_count(self, application: &SharedPureApplication) -> Self {
         self.with_count_component(MachineComponent::kernel(

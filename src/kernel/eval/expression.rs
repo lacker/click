@@ -1550,14 +1550,7 @@ pub(super) fn evaluate_native_expression_paths(
             state,
             slice,
             "`.len()`",
-            |slice| {
-                ProgramValue::UInt64(
-                    slice
-                        .written_element_count()
-                        .expect("a wide pointer")
-                        .clone(),
-                )
-            },
+            |slice| slice.retained_element_count().map(ProgramValue::UInt64),
             assumptions,
             budget,
         )?,
@@ -1565,7 +1558,7 @@ pub(super) fn evaluate_native_expression_paths(
             state,
             slice,
             "`.as_ptr()`",
-            |slice| ProgramValue::Pointer(slice.as_ptr()),
+            |slice| Some(ProgramValue::Pointer(slice.as_ptr())),
             assumptions,
             budget,
         )?,
@@ -2978,7 +2971,7 @@ fn evaluate_program_slice_component_paths(
     state: &ExecutionState,
     slice: &ProgramExpression,
     operation: &'static str,
-    component: impl Fn(&Pointer) -> ProgramValue,
+    component: impl Fn(&Pointer) -> Option<ProgramValue>,
     assumptions: &PureFactContext,
     budget: &mut ExecutionBudget,
 ) -> ExecutionResult<Vec<ExpressionPath>> {
@@ -2988,9 +2981,10 @@ fn evaluate_program_slice_component_paths(
             .map(|path| ExpressionPath {
                 outcome: match path.outcome {
                     ExpressionOutcome::Value(value) => match value.pointer() {
-                        Some(slice) if slice.is_wide() => {
-                            ExpressionOutcome::Value(component(slice))
-                        }
+                        Some(slice) if slice.is_wide() => match component(slice) {
+                            Some(value) => ExpressionOutcome::Value(value),
+                            None => ExpressionOutcome::RuntimeError(RuntimeError::TypeMismatch),
+                        },
                         _ => ExpressionOutcome::RuntimeError(RuntimeError::SliceTypeMismatch {
                             operation,
                         }),

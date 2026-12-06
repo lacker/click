@@ -1193,10 +1193,9 @@ impl LoadKind {
         match self {
             // A slice read's count is the stored slice's count.
             Self::SliceCount => match value {
-                ProgramValue::Pointer(stored) => stored
-                    .written_element_count()
-                    .cloned()
-                    .map(ProgramValue::UInt64),
+                ProgramValue::Pointer(stored) => {
+                    stored.retained_element_count().map(ProgramValue::UInt64)
+                }
                 _ => None,
             },
             Self::Int8 => ProgramType::Int8.read_cell(value),

@@ -10018,7 +10018,9 @@ pub(in crate::kernel) fn slice_from_raw_parts_outcome(
         (ProgramValue::Pointer(data), ProgramValue::UInt64(count))
             if SliceElement::of_thin_pointer_type(data.program_type()).is_some() =>
         {
-            ExpressionOutcome::Value(ProgramValue::Pointer(data.with_element_count(count)))
+            ExpressionOutcome::Value(ProgramValue::Pointer(
+                data.with_retained_element_count(count),
+            ))
         }
         _ => ExpressionOutcome::RuntimeError(RuntimeError::TypeMismatch),
     }
