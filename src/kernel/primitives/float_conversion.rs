@@ -353,10 +353,11 @@ pub(in crate::kernel) fn fold_numeric_conversion(
             } else {
                 float64_to_integer_value(operand.float64_as_const()?, target)?
             };
-            match value {
-                crate::kernel::integer64_c_value!(term) => Some(term),
-                _ => None,
+            let (format, _) = value.written_integer_operand()?;
+            if format.format().bits() > 64 {
+                return None;
             }
+            crate::kernel::spec::program_value_bitvector_term(&value)
         }
         _ => None,
     }

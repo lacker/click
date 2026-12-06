@@ -3777,12 +3777,16 @@ impl ProgramType {
                     term.clone(),
                 )))
             }
-            (Self::UInt64, ProgramValue::Int64(term)) => Some(ProgramValue::UInt64(
+            (Self::UInt64, ProgramValue::Int64(term)) => wrap_exact_machine_value(
+                MachineIntegerType::UInt64,
                 OldMachineTerm::uint64_from_int64(term.clone()),
-            )),
-            (Self::Int64, ProgramValue::UInt64(term)) => Some(ProgramValue::Int64(
-                OldMachineTerm::int64_from_uint64_bits(term.clone()),
-            )),
+            ),
+            (Self::Int64, ProgramValue::UInt64(_)) => {
+                let term = crate::kernel::spec::program_value_bitvector_term(stored)?;
+                Some(ProgramValue::Int64(OldMachineTerm::int64_from_uint64_bits(
+                    term,
+                )))
+            }
             _ => None,
         }
     }

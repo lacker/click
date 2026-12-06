@@ -528,10 +528,7 @@ fn cast_of_written_sign_cast(
         machine.ty(),
     )?;
     (matches_converted_value(machine, &converted)
-        || matches!(
-            converted.numeric_value(),
-            crate::kernel::integer_c_value!(term) if matches_word(machine, term)
-        ))
+        || matches_numeric_converted_value(machine, &converted, false))
     .then(|| machine.ty().format())
 }
 
@@ -638,14 +635,12 @@ fn cast_through_readings(
             .ty()
             .value_from_term(operand.value().clone())
             .and_then(|value| convert_value(value, machine.ty()));
-        if legacy.as_ref().is_some_and(|value| matches_converted_value(machine, value))
-            || legacy.as_ref().is_some_and(|value| {
-                matches!(
-                    value.numeric_value(),
-                    crate::kernel::integer_c_value!(term) if matches_word(machine, term)
-                        || machine.operand_view_preserving_casts().written_word32().is_some_and(|bits| term.constant32() == Some(bits))
-                )
-            })
+        if legacy
+            .as_ref()
+            .is_some_and(|value| matches_converted_value(machine, value))
+            || legacy
+                .as_ref()
+                .is_some_and(|value| matches_numeric_converted_value(machine, value, true))
         {
             return Some(machine.ty().format());
         }
@@ -710,7 +705,56 @@ fn matches_converted_value(
     if let Some(literal) = machine.operand_view_preserving_casts().literal() {
         return machine.ty().value_from_term(literal).as_ref() == Some(value);
     }
-    matches!(value, crate::kernel::integer_c_value!(word) if value.program_type() == machine.ty().program_type() && matches_word(machine, word))
+    value
+        .written_integer_operand()
+        .is_some_and(|(format, operand)| {
+            format == machine.ty() && matches_boxed_word(machine, value, operand)
+        })
+}
+
+fn matches_numeric_converted_value(
+    machine: &crate::kernel::SharedMachineIntegerTerm,
+    value: &ProgramValue,
+    allow_word32_literal: bool,
+) -> bool {
+    let value = value.numeric_value();
+    value.written_integer_operand().is_some_and(|(_, operand)| {
+        (allow_word32_literal
+            && machine
+                .operand_view_preserving_casts()
+                .written_word32()
+                .is_some_and(|bits| operand.written_word32() == Some(bits)))
+            || matches_boxed_word(machine, value, operand)
+    })
+}
+
+fn matches_boxed_word(
+    machine: &crate::kernel::SharedMachineIntegerTerm,
+    value: &ProgramValue,
+    operand: MachineOperandView<'_>,
+) -> bool {
+    use crate::kernel::{KernelTermNode, RetainedUInt64};
+    match (machine.operand_view_preserving_casts(), operand) {
+        (_, MachineOperandView::Old(word)) => matches_word(machine, word),
+        (MachineOperandView::Old(actual), MachineOperandView::Shared(_)) => {
+            let ProgramValue::UInt64(expected) = value else {
+                return false;
+            };
+            RetainedUInt64::from_exact_word(actual.clone())
+                .is_some_and(|actual| &actual == expected)
+        }
+        (actual @ MachineOperandView::Shared(root), MachineOperandView::Shared(expected))
+            if matches!(root.node(), KernelTermNode::MachineObservationInput { observation, .. }
+                if observation.written_call_parts().is_some()) =>
+        {
+            // An observed call retains its written ordered slots, including
+            // when its numeric reading uses the opposite signedness.
+            expected.node().written_word_slots().is_some() && actual.same_predicate_operand(operand)
+        }
+        (MachineOperandView::Shared(_), MachineOperandView::Shared(expected)) => {
+            matches_kernel(machine, expected)
+        }
+    }
 }
 
 fn masked_narrowing(

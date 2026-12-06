@@ -476,24 +476,8 @@ pub(crate) fn root_width(term: &OldMachineTerm) -> Option<CarrierWidth> {
 /// Where a `ProgramValue`'s term disagrees with its tag or with itself.
 pub(crate) fn value_width_mismatch(value: &ProgramValue) -> Option<WidthMismatch> {
     let expected = CarrierWidth::of_value(value)?;
-    let term = match value.numeric_value() {
-        ProgramValue::PointerInteger(_) => unreachable!("numeric projection"),
-        ProgramValue::Void | ProgramValue::Pointer(_) | ProgramValue::Parameter(_) => return None,
-        ProgramValue::Bool(term)
-        | ProgramValue::Int8(term)
-        | ProgramValue::Int16(term)
-        | ProgramValue::Int32(term)
-        | ProgramValue::UInt8(term)
-        | ProgramValue::UInt16(term)
-        | ProgramValue::UInt32(term)
-        | ProgramValue::Int64(term)
-        | ProgramValue::UInt64(term)
-        | ProgramValue::Int128(term)
-        | ProgramValue::UInt128(term)
-        | ProgramValue::Float32(term)
-        | ProgramValue::Float64(term) => term,
-    };
-    expect(value_site(value), expected, term).err()
+    let term = crate::kernel::spec::program_value_bitvector_term(value)?;
+    expect(value_site(value), expected, &term).err()
 }
 
 /// A `_Bool` constant outside `0..=1`: a `Bool` rides zero-extended in a

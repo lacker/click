@@ -7602,10 +7602,12 @@ pub fn integer_range_fold_predecessor_application(
             )))
         }
         PureFunctionArgument::Value(ProgramValue::UInt64(endpoint)) => {
-            PureFunctionArgument::Value(ProgramValue::UInt64(OldMachineTerm::uint64_subtract(
-                endpoint.clone(),
-                OldMachineTerm::uint64_constant(1),
-            )))
+            let one = KernelTerm::machine_word(MachineIntegerType::UInt64, 1);
+            let previous = endpoint
+                .clone()
+                .operator_binary(MachineBinaryOp::Subtract, one)
+                .ok()?;
+            PureFunctionArgument::Value(ProgramValue::UInt64(previous))
         }
         _ => return None,
     };

@@ -1272,20 +1272,12 @@ fn apply_program_int128_multiply(
             ProgramType::UInt128 => return None,
             ty => MachineIntegerType::from_program_type(ty)?,
         };
-        let term = match value {
-            ProgramValue::Bool(term)
-            | ProgramValue::Int8(term)
-            | ProgramValue::UInt8(term)
-            | ProgramValue::Int16(term)
-            | ProgramValue::UInt16(term)
-            | ProgramValue::Int32(term)
-            | ProgramValue::UInt32(term)
-            | ProgramValue::Int64(term)
-            | ProgramValue::UInt64(term)
-            | ProgramValue::Int128(term) => term,
-            _ => return None,
+        let observed = match crate::kernel::spec::program_value_bitvector_input(&value)? {
+            MachineOperandView::Old(term) => IntegerTerm::from_machine(ty, term.clone())?,
+            MachineOperandView::Shared(root) => {
+                IntegerTerm::Machine(SharedMachineIntegerTerm::observe_shared(ty, root.clone())?)
+            }
         };
-        let observed = IntegerTerm::from_machine(ty, term)?;
         // A widening's value is its operand's (rule W): resolve only the
         // operand's indexed equality component, keeping its signedness;
         // unknown values retain both product-bound obligations.

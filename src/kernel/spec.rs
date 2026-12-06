@@ -9392,7 +9392,7 @@ pub(in crate::kernel) fn program_value_bitvector_term(
 ) -> Option<OldMachineTerm> {
     match program_value_bitvector_input(value.numeric_value())? {
         MachineOperandView::Old(word) => Some(word.clone()),
-        MachineOperandView::Shared(root) => KernelTermExport::machine(root).ok(),
+        MachineOperandView::Shared(root) => KernelTermExport::condition_machine_operand(root).ok(),
     }
 }
 
