@@ -1736,6 +1736,29 @@ pub(in crate::surface) fn synthesize_surface_value(
             value.clone(),
         )));
     }
+    let operand = match value {
+        ProgramValue::Bool(word) | ProgramValue::Float32(word) | ProgramValue::Float64(word) => {
+            Some(MachineOperandView::Old(word))
+        }
+        _ => value.written_integer_operand().map(|(_, word)| word),
+    };
+    if let Some(MachineOperandView::Shared(root)) = operand
+        && matches!(root.node(), crate::kernel::KernelTermNode::Match(_))
+    {
+        return raise_kernel_term(root, parameter_binding, state, &BTreeMap::new());
+    }
+    if let Some(MachineOperandView::Old(word @ OldMachineTerm::AlgebraicMatch { .. })) = operand {
+        let mut import = crate::kernel::KernelTermImport::for_exact_field_inputs();
+        let ty = value.program_type();
+        let root = if let Some(format) = MachineIntegerType::from_program_type(ty) {
+            import.machine(format, word)
+        } else if let Some(format) = crate::kernel::KernelFloatType::from_program_type(ty) {
+            import.float(format, word)
+        } else {
+            import.boolean_word_match(word)
+        };
+        return raise_kernel_term(&root, parameter_binding, state, &BTreeMap::new());
+    }
     match value {
         ProgramValue::Pointer(pointer) if pointer.is_wide() => {
             slices::raise_slice(pointer, parameter_binding, state, &BTreeMap::new())
@@ -1743,20 +1766,7 @@ pub(in crate::surface) fn synthesize_surface_value(
         ProgramValue::Pointer(pointer) => {
             raise_whole_pointer(pointer, parameter_binding, state, &BTreeMap::new())
         }
-        crate::kernel::arithmetic_c_value!(word)
-            if matches!(word, OldMachineTerm::AlgebraicMatch { .. }) =>
-        {
-            let mut import = crate::kernel::KernelTermImport::for_exact_field_inputs();
-            let ty = value.program_type();
-            let root = if let Some(format) = MachineIntegerType::from_program_type(ty) {
-                import.machine(format, word)
-            } else if let Some(format) = crate::kernel::KernelFloatType::from_program_type(ty) {
-                import.float(format, word)
-            } else {
-                import.boolean_word_match(word)
-            };
-            raise_kernel_term(&root, parameter_binding, state, &BTreeMap::new())
-        }
+
         ProgramValue::Int32(term) | ProgramValue::UInt32(term) => {
             synthesize_surface_bitvector(term, parameter_binding, state, &BTreeMap::new())
         }

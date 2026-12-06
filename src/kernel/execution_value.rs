@@ -2728,7 +2728,7 @@ impl RetainedProgramValue {
                     StoredProgramPayload::Machine { written, .. } => Some(written.legacy_word()),
                     StoredProgramPayload::Value(ExecutionValue::Native(ProgramValue::UInt64(
                         word,
-                    ))) => KernelTermExport::condition_machine_operand(word.operand_root()).ok(),
+                    ))) => word.export_written_word(),
                     StoredProgramPayload::Value(ExecutionValue::Shared(root))
                         if !self.value().is_pointer_integer() =>
                     {

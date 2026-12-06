@@ -1331,7 +1331,11 @@ pub(crate) fn render_read_resolution(
             &Proposition::Equal(
                 Term::ProgramValue(value.clone().into()),
                 Term::ProgramValue(
-                    crate::kernel::ProgramValue::UInt64(resolution.expected.clone()).into(),
+                    crate::kernel::StoredMachineTerm::new(
+                        MachineIntegerType::UInt64,
+                        resolution.expected.clone(),
+                    )
+                    .into(),
                 ),
             ),
             labels,

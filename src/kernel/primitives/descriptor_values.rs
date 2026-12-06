@@ -245,6 +245,11 @@ impl RetainedUInt64 {
         }
     }
 
+    /// Return the selected written word for APIs that still take native syntax.
+    pub(crate) fn export_written_word(&self) -> Option<OldMachineTerm> {
+        KernelTermExport::condition_machine_operand(self.operand_root()).ok()
+    }
+
     pub(crate) fn into_operator_root(self) -> KernelTerm {
         match self.0 {
             UInt64Producer::Read(root)
