@@ -595,7 +595,7 @@ fn retained_word_comparison(
     // Identical or literal words only; a comparison the type range decides
     // keeps its established decision.
     if format != right_format
-        || !(left_word.same_predicate_operand(right_word)
+        || !(left == right
             || (format.constant_from_value(left).is_some()
                 && format.constant_from_value(right).is_some()))
     {

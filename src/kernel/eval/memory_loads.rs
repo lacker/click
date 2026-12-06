@@ -4405,18 +4405,18 @@ pub(in crate::kernel) fn with_read_over_write_operand<T>(
     }
     let Some(stored) = memory
         .seen_memory()
-        .known_value(&pointer)
+        .known_retained_value(&pointer)
         .or_else(|| {
             memory
                 .seen_memory()
-                .known_value(&stored_pointer_address(&pointer)?)
+                .known_retained_value(&stored_pointer_address(&pointer)?)
         })
         // A union member is kept as a typed view of its region, not as a
         // cell: the view of exactly this read's type is its stored value.
         .or_else(|| {
             memory
                 .seen_memory()
-                .known_union_value(&pointer, kind.scalar_read_type()?)
+                .known_retained_union_value(&pointer, kind.scalar_read_type()?)
         })
     else {
         // A read across a call the caller kept the cell across returns what
@@ -4429,9 +4429,37 @@ pub(in crate::kernel) fn with_read_over_write_operand<T>(
         )?;
         return with_read_over_write_operand(&source, inspect);
     };
-    let read = kind.read_cell(&stored)?;
-    let value = crate::kernel::spec::program_value_bitvector_input(read.numeric_value())?;
-    if value.same_predicate_operand(MachineOperandView::Old(term)) {
+    let is_same_read = |read: &crate::kernel::WrittenMachineRead| {
+        let (load, read_kind) = read.identity();
+        matches!(term, OldMachineTerm::MemoryLoad(..))
+            && &load == pointer.load()
+            && read_kind == kind
+    };
+    // Keep the selected UInt64 producer when its exact registered read and
+    // storage kind agree. Inspecting a cold descriptor must not intern a load.
+    if stored.program_type() == ProgramType::UInt64
+        && !stored.is_pointer_integer()
+        && LoadKind::of_type(ProgramType::UInt64) == Some(kind)
+        && let Some((MachineIntegerType::UInt64, value @ MachineOperandView::Shared(root))) =
+            stored.written_machine()
+        && let Some(WrittenWordSlot::Read(held, _)) = root.node().written_word_slot()
+        && held.is_registered()
+        && held.written_read_parts().2 == kind
+    {
+        if is_same_read(held) {
+            return None;
+        }
+        return inspect(value);
+    }
+    let read = kind.read_cell(&stored.into_native())?;
+    let read = read.numeric_value();
+    let value = crate::kernel::spec::program_value_bitvector_input(read)?;
+    let same_read = match (read, value) {
+        (ProgramValue::UInt64(word), _) => word.written_read().is_some_and(is_same_read),
+        (_, MachineOperandView::Old(word)) => word == term,
+        _ => false,
+    };
+    if same_read {
         return None;
     }
     inspect(value)
@@ -12602,11 +12630,12 @@ mod pointer_comparison_tests {
         let slot = Address::symbolic(Variable(989_562));
         let source = Address::symbolic(Variable(989_563));
         let empty = SymbolicMemory::new();
-        let selected = ProgramPoint::starting_at(&empty).for_exact_read();
-        let held = crate::kernel::KernelMemoryRead::at(selected, &source).written_read(kind);
+        let source_point = ProgramPoint::starting_at(&empty).for_exact_read();
+        let held =
+            crate::kernel::KernelMemoryRead::at(source_point.clone(), &source).written_read(kind);
         let selected = crate::kernel::RetainedUInt64::from_read(held).unwrap();
         let value = ProgramValue::UInt64(selected.clone());
-        let memory = empty.store(slot.clone(), value.clone());
+        let memory = empty.store_retained(slot.clone(), selected.operand_root().clone().into());
         let read = OldMachineTerm::read_named(
             ProgramPoint::starting_at(&memory).for_exact_read(),
             slot.clone(),
@@ -12630,7 +12659,7 @@ mod pointer_comparison_tests {
         let Proposition::ConditionIs(condition, true) = equation.proposition.as_ref() else {
             panic!("written equality");
         };
-        let Some((carrier, CompareRelation::Equal, [_, right])) =
+        let Some((carrier, CompareRelation::Equal, [left, right])) =
             condition.producer_view().comparison()
         else {
             panic!("written UInt64 operands");
@@ -12638,6 +12667,18 @@ mod pointer_comparison_tests {
         assert_eq!(carrier, MachineIntegerType::UInt64);
         assert!(matches!(right, MachineOperandView::Shared(root)
             if root == selected.operand_root()));
+        let (point, address, read_kind) = right.written_read_point().expect("selected read");
+        assert!(point.written_read_key() == source_point.written_read_key());
+        assert_eq!(address, source);
+        assert_eq!(read_kind, kind);
+        assert_eq!(left.written_read_point().expect("written read").1, slot);
+
+        let wrong_kind = OldMachineTerm::read_named(
+            ProgramPoint::starting_at(&memory).for_exact_read(),
+            slot,
+            LoadKind::UInt32,
+        );
+        assert!(with_read_over_write_operand(&wrong_kind, |_| Some(())).is_none());
         assert!(
             read_value_equation(
                 &written,
