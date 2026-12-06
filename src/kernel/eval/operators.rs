@@ -3057,7 +3057,13 @@ pub(in crate::kernel) fn apply_program_subtract(
             let (offset, unsigned) = match right {
                 ProgramValue::UInt32(value) => (OldMachineTerm::uint64_from_32(value), true),
                 ProgramValue::Int64(value) => (value, false),
-                ProgramValue::UInt64(value) => (value, true),
+                value @ ProgramValue::UInt64(_) => {
+                    let Some(word) = crate::kernel::spec::program_value_bitvector_term(&value)
+                    else {
+                        return vec![program_type_mismatch_expression_path(facts, obligations)];
+                    };
+                    (word, true)
+                }
                 _ => unreachable!(),
             };
             // Negate the mathematical displacement, not a wrapping unsigned
@@ -3208,7 +3214,11 @@ pub(in crate::kernel) fn pointer_index_term(
         ProgramValue::Int64(value) => Some((value, false, true)),
         // A 64-bit index keeps its own form, so a body's access and a
         // contract's place name one address in one spelling.
-        ProgramValue::UInt64(value) => Some((value, true, true)),
+        value @ ProgramValue::UInt64(_) => Some((
+            crate::kernel::spec::program_value_bitvector_term(&value)?,
+            true,
+            true,
+        )),
         ProgramValue::Int128(_)
         | ProgramValue::UInt128(_)
         | ProgramValue::Void

@@ -1833,6 +1833,7 @@ pub(crate) struct RetainedProgramValue(std::sync::Arc<RetainedProgramData>);
 #[derive(Debug)]
 struct RetainedProgramData {
     word_output: std::sync::OnceLock<Box<ProgramValue>>,
+    legacy_uint64_output: std::sync::OnceLock<Option<Box<OldMachineTerm>>>,
     value: StoredProgramPayload,
     key: std::sync::OnceLock<ProgramStorageKey>,
 }
@@ -2053,8 +2054,8 @@ impl WrittenMachineProducer {
         wrap_exact_machine_value(carrier, read.clone().into_word())
     }
 
-    fn output(&self, carrier: MachineIntegerType) -> ExecutionValue {
-        let word = match self {
+    fn legacy_word(&self) -> OldMachineTerm {
+        match self {
             Self::Leaf(leaf) => leaf.word(),
             Self::Binary(operation) => operation.word(),
             Self::Word(slot) => slot.word().clone(),
@@ -2063,17 +2064,23 @@ impl WrittenMachineProducer {
                 value: value.clone(),
                 destination: *destination,
             },
-            Self::Read { read, .. } if carrier == MachineIntegerType::UInt64 => {
-                return Self::registered_output(carrier, read).map_or_else(
-                    || KernelTerm::from_owned_machine_read(carrier, read.clone()).into(),
-                    ExecutionValue::Native,
-                );
-            }
             Self::Read { read, .. } => read.clone().into_word(),
             Self::Address(address, class) => {
                 OldMachineTerm::IntegerAddress(address.clone(), class.clone())
             }
-        };
+        }
+    }
+
+    fn output(&self, carrier: MachineIntegerType) -> ExecutionValue {
+        if carrier == MachineIntegerType::UInt64
+            && let Self::Read { read, .. } = self
+        {
+            return Self::registered_output(carrier, read).map_or_else(
+                || KernelTerm::from_owned_machine_read(carrier, read.clone()).into(),
+                ExecutionValue::Native,
+            );
+        }
+        let word = self.legacy_word();
         if carrier == MachineIntegerType::UInt64 {
             return wrap_exact_machine_value(carrier, word.clone()).map_or_else(
                 || KernelTerm::owned_written_machine_operand(carrier, word).into(),
@@ -2432,6 +2439,7 @@ impl RetainedProgramValue {
     fn from_payload(value: StoredProgramPayload) -> Self {
         Self(std::sync::Arc::new(RetainedProgramData {
             word_output: Default::default(),
+            legacy_uint64_output: Default::default(),
             value,
             key: Default::default(),
         }))
@@ -2680,7 +2688,11 @@ impl RetainedProgramValue {
 
     #[cfg(test)]
     pub(crate) fn has_written_machine_output(&self) -> bool {
-        matches!(&self.0.value, StoredProgramPayload::Machine { output, .. } if output.get().is_some())
+        self.0
+            .legacy_uint64_output
+            .get()
+            .is_some_and(Option::is_some)
+            || matches!(&self.0.value, StoredProgramPayload::Machine { output, .. } if output.get().is_some())
     }
 
     pub(in crate::kernel) fn written_machine_leaf(&self) -> Option<WrittenMachineLeaf> {
@@ -2703,6 +2715,30 @@ impl RetainedProgramValue {
             ) if left == right => std::cmp::Ordering::Equal,
             _ => self.storage_key().cmp(other.storage_key()),
         }
+    }
+
+    /// Explicit compatibility output from the selected UInt64 descriptor.
+    /// The cache belongs to the boundary, outside the typed producer DAG.
+    pub(in crate::kernel) fn legacy_uint64_word(&self) -> Option<&OldMachineTerm> {
+        (self.program_type() == ProgramType::UInt64).then_some(())?;
+        self.0
+            .legacy_uint64_output
+            .get_or_init(|| {
+                let word = match &self.0.value {
+                    StoredProgramPayload::Machine { written, .. } => Some(written.legacy_word()),
+                    StoredProgramPayload::Value(ExecutionValue::Native(ProgramValue::UInt64(
+                        word,
+                    ))) => KernelTermExport::condition_machine_operand(word.operand_root()).ok(),
+                    StoredProgramPayload::Value(ExecutionValue::Shared(root))
+                        if !self.value().is_pointer_integer() =>
+                    {
+                        KernelTermExport::condition_machine_operand(root).ok()
+                    }
+                    _ => None,
+                };
+                word.map(Box::new)
+            })
+            .as_deref()
     }
 
     pub(crate) fn old_form(&self) -> &ProgramValue {

@@ -11973,7 +11973,7 @@ fn program_value_int64_term(value: &ProgramValue) -> Option<OldMachineTerm> {
 fn program_value_uint64_term(value: &ProgramValue) -> Option<OldMachineTerm> {
     match value.numeric_value() {
         ProgramValue::PointerInteger(_) => unreachable!("numeric projection"),
-        ProgramValue::UInt64(value) => Some(value.clone()),
+        ProgramValue::UInt64(_) => program_value_bitvector_term(value),
         ProgramValue::Int64(value) => Some(OldMachineTerm::uint64_from_int64(value.clone())),
         ProgramValue::Int32(value) => Some(OldMachineTerm::uint64_from_int32(value.clone())),
         ProgramValue::UInt32(value) => Some(OldMachineTerm::uint64_from_32(value.clone())),

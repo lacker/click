@@ -772,6 +772,12 @@ impl StoredMachineTerm {
     }
 
     pub(crate) fn old_form(&self) -> &OldMachineTerm {
+        if self.format() == MachineIntegerType::UInt64 {
+            return self
+                .0
+                .legacy_uint64_word()
+                .expect("written UInt64 machine descriptor");
+        }
         match self.0.old_form() {
             ProgramValue::Bool(v)
             | ProgramValue::Int8(v)
@@ -781,7 +787,6 @@ impl StoredMachineTerm {
             | ProgramValue::Int32(v)
             | ProgramValue::UInt32(v)
             | ProgramValue::Int64(v)
-            | ProgramValue::UInt64(v)
             | ProgramValue::Int128(v)
             | ProgramValue::UInt128(v) => v,
             _ => unreachable!("machine descriptor operand"),

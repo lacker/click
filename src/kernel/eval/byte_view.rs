@@ -342,10 +342,13 @@ pub(in crate::kernel) fn integer_cell_byte(
             ))
         }
         ProgramValue::Int32(term) | ProgramValue::UInt32(term) => word(term.clone()),
-        ProgramValue::Int64(term) | ProgramValue::UInt64(term) => {
-            let bits = match value {
-                ProgramValue::Int64(_) => OldMachineTerm::uint64_from_int64(term.clone()),
-                _ => term.clone(),
+        ProgramValue::Int64(_) | ProgramValue::UInt64(_) => {
+            let (format, _) = value.written_integer_operand()?;
+            let bits = crate::kernel::spec::program_value_bitvector_term(value)?;
+            let bits = if format == Ty::Int64 {
+                OldMachineTerm::uint64_from_int64(bits)
+            } else {
+                bits
             };
             let shifted = if shift == 0 {
                 bits
@@ -426,16 +429,23 @@ pub(in crate::kernel) fn integer_cell_with_byte(
         )),
         ProgramValue::Int32(term) => ProgramValue::Int32(update32(term)),
         ProgramValue::UInt32(term) => ProgramValue::UInt32(update32(term)),
-        ProgramValue::UInt64(term) => ProgramValue::UInt64(OldMachineTerm::uint64_bitwise_or(
-            OldMachineTerm::uint64_bitwise_and(
-                term.clone(),
-                OldMachineTerm::uint64_constant(mask64),
-            ),
-            OldMachineTerm::uint64_shift_left(
-                OldMachineTerm::uint64_from_32(byte),
-                OldMachineTerm::uint64_constant(u64::from(shift)),
-            ),
-        )),
+        ProgramValue::UInt64(term) => {
+            use crate::kernel::{KernelTerm, MachineBinaryOp as Op, RetainedUInt64};
+            let literal = |bits| KernelTerm::machine_word(Ty::UInt64, bits);
+            let masked = term
+                .clone()
+                .operator_binary(Op::BitwiseAnd, literal(u128::from(mask64)))
+                .ok()?;
+            let byte = RetainedUInt64::from_exact_word(OldMachineTerm::uint64_from_32(byte))?;
+            let shifted = byte
+                .operator_binary(Op::ShiftLeft, literal(u128::from(shift)))
+                .ok()?;
+            ProgramValue::UInt64(
+                masked
+                    .operator_binary(Op::BitwiseOr, shifted.into_operator_root())
+                    .ok()?,
+            )
+        }
         ProgramValue::Int16(term) => {
             let value = Ty::Int16.constant_from_term(term)?.bits() as u32;
             let byte = byte.as_const()?;

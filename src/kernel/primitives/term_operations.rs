@@ -4346,10 +4346,7 @@ impl SharedPureApplication {
     }
 
     pub(in crate::kernel) fn integer_address_bits(&self) -> Option<&OldMachineTerm> {
-        let ProgramValue::UInt64(bits) = self.integer_address_operand()?.old_form() else {
-            unreachable!("uint64 integer address");
-        };
-        Some(bits)
+        self.integer_address_operand()?.legacy_uint64_word()
     }
 }
 

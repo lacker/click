@@ -2445,7 +2445,18 @@ fn allocation_size_value(
                 }
             })
         }
-        ProgramValue::UInt64(term) => Some(uint64_size_value(term, true, assumptions)),
+        ref value @ ProgramValue::UInt64(ref term) => Some(
+            match exact_unsigned_size_value(
+                MachineOperandView::Shared(term.operand_root()),
+                assumptions,
+            ) {
+                Some(bits) => fixed_allocation_size(bits, true),
+                None => RequestedAllocationSize::uint64(
+                    crate::kernel::spec::program_value_bitvector_term(value)?,
+                    true,
+                ),
+            },
+        ),
         ProgramValue::Int128(_)
         | ProgramValue::UInt128(_)
         | ProgramValue::Void
