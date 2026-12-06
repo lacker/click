@@ -10151,19 +10151,23 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
             if values.len() != binder_types.len() {
                 return Ok(None);
             }
-            let value_expressions = values
+            let Some(value_expressions) = values
                 .iter()
                 .zip(&binder_types)
                 .map(|(value, ty)| {
-                    SyntaxTerm::ProgramExpression(ProgramExpression::value(ty.value_from_term(
-                        if *ty == MachineIntegerType::UInt64 {
-                            OldMachineTerm::uint64_constant(*value as u64)
-                        } else {
-                            OldMachineTerm::constant(*value as u32)
-                        },
+                    let value = if *ty == MachineIntegerType::UInt64 {
+                        ProgramValue::uint64_literal(*value as u64)
+                    } else {
+                        ty.value_from_term(OldMachineTerm::constant(*value as u32))?
+                    };
+                    Some(SyntaxTerm::ProgramExpression(ProgramExpression::value(
+                        value,
                     )))
                 })
-                .collect::<Vec<_>>();
+                .collect::<Option<Vec<_>>>()
+            else {
+                return Ok(None);
+            };
             let substitutions = binder_names
                 .iter()
                 .cloned()

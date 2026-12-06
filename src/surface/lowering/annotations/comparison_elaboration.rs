@@ -1420,7 +1420,7 @@ impl AnnotationLowerer<'_> {
                 body_environment.values.insert(
                     item.clone(),
                     SpecExpression::value(if index == RangeFoldIndex::UInt64 {
-                        ProgramValue::UInt64(item_term)
+                        crate::kernel::MachineIntegerType::UInt64.symbolic_value(item_variable)
                     } else {
                         ProgramValue::Int32(item_term)
                     }),
