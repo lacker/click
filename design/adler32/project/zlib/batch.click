@@ -519,6 +519,8 @@ uint64 adler32_z(uint64 adler, const uint8* buf, uint64 len) {
     rewrite(adler, at(byte_7, adler + buf[7] as uint32 as uint64));
     close();
    }
+   have to_integer(zlib_batch_count(n)) + 8 <= 2147483647 by deduce(to_integer(zlib_batch_count(n)) <= 5536);
+   have to_integer(zlib_batch_count(n)) + 8 >= -2147483648 by deduce(0 <= to_integer(zlib_batch_count(n)));
    have to_integer(adler) == 1 + adler_byte_sum(old(buf), (zlib_batch_count(n) + 8)) by {
     rewrite(zlib_batch_count(n) + 8, (zlib_batch_count(n) + 7) + 1);
     rewrite(to_integer(adler), at(byte_7, to_integer(adler + buf[7] as uint32 as uint64)));
@@ -571,6 +573,8 @@ uint64 adler32_z(uint64 adler, const uint8* buf, uint64 len) {
     rewrite(adler, at(byte_8, adler + buf[8] as uint32 as uint64));
     close();
    }
+   have to_integer(zlib_batch_count(n)) + 9 <= 2147483647 by deduce(to_integer(zlib_batch_count(n)) <= 5536);
+   have to_integer(zlib_batch_count(n)) + 9 >= -2147483648 by deduce(0 <= to_integer(zlib_batch_count(n)));
    have to_integer(adler) == 1 + adler_byte_sum(old(buf), (zlib_batch_count(n) + 9)) by {
     rewrite(zlib_batch_count(n) + 9, (zlib_batch_count(n) + 8) + 1);
     rewrite(to_integer(adler), at(byte_8, to_integer(adler + buf[8] as uint32 as uint64)));
@@ -623,6 +627,8 @@ uint64 adler32_z(uint64 adler, const uint8* buf, uint64 len) {
     rewrite(adler, at(byte_9, adler + buf[9] as uint32 as uint64));
     close();
    }
+   have to_integer(zlib_batch_count(n)) + 10 <= 2147483647 by deduce(to_integer(zlib_batch_count(n)) <= 5536);
+   have to_integer(zlib_batch_count(n)) + 10 >= -2147483648 by deduce(0 <= to_integer(zlib_batch_count(n)));
    have to_integer(adler) == 1 + adler_byte_sum(old(buf), (zlib_batch_count(n) + 10)) by {
     rewrite(zlib_batch_count(n) + 10, (zlib_batch_count(n) + 9) + 1);
     rewrite(to_integer(adler), at(byte_9, to_integer(adler + buf[9] as uint32 as uint64)));
@@ -675,6 +681,8 @@ uint64 adler32_z(uint64 adler, const uint8* buf, uint64 len) {
     rewrite(adler, at(byte_10, adler + buf[10] as uint32 as uint64));
     close();
    }
+   have to_integer(zlib_batch_count(n)) + 11 <= 2147483647 by deduce(to_integer(zlib_batch_count(n)) <= 5536);
+   have to_integer(zlib_batch_count(n)) + 11 >= -2147483648 by deduce(0 <= to_integer(zlib_batch_count(n)));
    have to_integer(adler) == 1 + adler_byte_sum(old(buf), (zlib_batch_count(n) + 11)) by {
     rewrite(zlib_batch_count(n) + 11, (zlib_batch_count(n) + 10) + 1);
     rewrite(to_integer(adler), at(byte_10, to_integer(adler + buf[10] as uint32 as uint64)));
@@ -727,6 +735,8 @@ uint64 adler32_z(uint64 adler, const uint8* buf, uint64 len) {
     rewrite(adler, at(byte_11, adler + buf[11] as uint32 as uint64));
     close();
    }
+   have to_integer(zlib_batch_count(n)) + 12 <= 2147483647 by deduce(to_integer(zlib_batch_count(n)) <= 5536);
+   have to_integer(zlib_batch_count(n)) + 12 >= -2147483648 by deduce(0 <= to_integer(zlib_batch_count(n)));
    have to_integer(adler) == 1 + adler_byte_sum(old(buf), (zlib_batch_count(n) + 12)) by {
     rewrite(zlib_batch_count(n) + 12, (zlib_batch_count(n) + 11) + 1);
     rewrite(to_integer(adler), at(byte_11, to_integer(adler + buf[11] as uint32 as uint64)));
@@ -779,6 +789,8 @@ uint64 adler32_z(uint64 adler, const uint8* buf, uint64 len) {
     rewrite(adler, at(byte_12, adler + buf[12] as uint32 as uint64));
     close();
    }
+   have to_integer(zlib_batch_count(n)) + 13 <= 2147483647 by deduce(to_integer(zlib_batch_count(n)) <= 5536);
+   have to_integer(zlib_batch_count(n)) + 13 >= -2147483648 by deduce(0 <= to_integer(zlib_batch_count(n)));
    have to_integer(adler) == 1 + adler_byte_sum(old(buf), (zlib_batch_count(n) + 13)) by {
     rewrite(zlib_batch_count(n) + 13, (zlib_batch_count(n) + 12) + 1);
     rewrite(to_integer(adler), at(byte_12, to_integer(adler + buf[12] as uint32 as uint64)));
@@ -831,6 +843,8 @@ uint64 adler32_z(uint64 adler, const uint8* buf, uint64 len) {
     rewrite(adler, at(byte_13, adler + buf[13] as uint32 as uint64));
     close();
    }
+   have to_integer(zlib_batch_count(n)) + 14 <= 2147483647 by deduce(to_integer(zlib_batch_count(n)) <= 5536);
+   have to_integer(zlib_batch_count(n)) + 14 >= -2147483648 by deduce(0 <= to_integer(zlib_batch_count(n)));
    have to_integer(adler) == 1 + adler_byte_sum(old(buf), (zlib_batch_count(n) + 14)) by {
     rewrite(zlib_batch_count(n) + 14, (zlib_batch_count(n) + 13) + 1);
     rewrite(to_integer(adler), at(byte_13, to_integer(adler + buf[13] as uint32 as uint64)));
@@ -883,6 +897,8 @@ uint64 adler32_z(uint64 adler, const uint8* buf, uint64 len) {
     rewrite(adler, at(byte_14, adler + buf[14] as uint32 as uint64));
     close();
    }
+   have to_integer(zlib_batch_count(n)) + 15 <= 2147483647 by deduce(to_integer(zlib_batch_count(n)) <= 5536);
+   have to_integer(zlib_batch_count(n)) + 15 >= -2147483648 by deduce(0 <= to_integer(zlib_batch_count(n)));
    have to_integer(adler) == 1 + adler_byte_sum(old(buf), (zlib_batch_count(n) + 15)) by {
     rewrite(zlib_batch_count(n) + 15, (zlib_batch_count(n) + 14) + 1);
     rewrite(to_integer(adler), at(byte_14, to_integer(adler + buf[14] as uint32 as uint64)));
@@ -935,6 +951,8 @@ uint64 adler32_z(uint64 adler, const uint8* buf, uint64 len) {
     rewrite(adler, at(byte_15, adler + buf[15] as uint32 as uint64));
     close();
    }
+   have to_integer(zlib_batch_count(n)) + 16 <= 2147483647 by deduce(to_integer(zlib_batch_count(n)) <= 5536);
+   have to_integer(zlib_batch_count(n)) + 16 >= -2147483648 by deduce(0 <= to_integer(zlib_batch_count(n)));
    have to_integer(adler) == 1 + adler_byte_sum(old(buf), (zlib_batch_count(n) + 16)) by {
     rewrite(zlib_batch_count(n) + 16, (zlib_batch_count(n) + 15) + 1);
     rewrite(to_integer(adler), at(byte_15, to_integer(adler + buf[15] as uint32 as uint64)));

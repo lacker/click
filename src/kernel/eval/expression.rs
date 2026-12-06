@@ -1661,13 +1661,13 @@ pub(super) fn evaluate_native_expression_paths(
                     let _ = add_proof_obligation_with_context(
                         &mut path.obligations,
                         assumptions,
-                        Proposition::MemoryLoadable {
-                            point: state.memory_point(),
-                            memory: state.memory().clone(),
-                            base: pointer.address().clone(),
-                            bytes: (OldMachineTerm::constant(width)).into(),
-                            wide: false,
-                        },
+                        Proposition::memory_loadable(
+                            state.memory(),
+                            state.memory_point(),
+                            pointer.address().clone(),
+                            OldMachineTerm::constant(width).into(),
+                            false,
+                        ),
                         Some("reference binding requires live storage for the complete referent"),
                     );
                 }

@@ -182,6 +182,200 @@ fn graph_admits_shared_order_and_overflow_without_exporting_their_operands() {
     assert_eq!(KernelTermExport::machine_export_count(), before);
 }
 
+fn check_nested_word_call_predicate(
+    store: impl Fn([MachineOperandView<'_>; 2]) -> StoredConditionTerm,
+    knows: impl Fn(&EqualityGraph, [MachineOperandView<'_>; 2], bool) -> bool,
+) {
+    use crate::kernel::{KernelTerm, KernelTermExport, WrittenWordSlot};
+
+    let _session = crate::kernel::VerificationSession::enter();
+    let state = crate::kernel::ExecutionState::new().begin_function_entry_memory();
+    let point = state.program_point();
+    let address = Address::symbolic(Variable(997_721));
+    let kind = LoadKind::Int32;
+    let sibling = OldMachineTerm::uint32_constant(7);
+    let call = |name: &str, arguments| OldMachineTerm::PureFunctionApplication {
+        name: name.into(),
+        arguments,
+    };
+    let outer = |point: ProgramPoint, sibling: OldMachineTerm, reverse: bool| {
+        let read = OldMachineTerm::read_named(point, address.clone(), kind);
+        let mut slots = vec![call("inner_word", vec![read]), sibling];
+        if reverse {
+            slots.reverse();
+        }
+        call("outer_word", slots)
+    };
+    let exact = outer(point.clone().for_exact_read(), sibling.clone(), false);
+    let indexed = outer(
+        point.clone().for_indexed_cell_read(),
+        sibling.clone(),
+        false,
+    );
+    let reversed = outer(point.clone().for_indexed_cell_read(), sibling.clone(), true);
+    // The same numeric argument has different explicit written carriers.
+    let alternate = outer(
+        point.clone().for_indexed_cell_read(),
+        OldMachineTerm::constant(7),
+        false,
+    );
+    assert_eq!(exact, indexed);
+    assert_ne!(indexed, alternate);
+    let endpoint = OldMachineTerm::constant(93);
+    let retained = KernelTerm::owned_written_machine_operand(M::Int32, indexed.clone());
+    let retained_reversed = KernelTerm::owned_written_machine_operand(M::Int32, reversed.clone());
+    let retained_alternate = KernelTerm::owned_written_machine_operand(M::Int32, alternate.clone());
+    let retained_endpoint = KernelTerm::int32_literal(93);
+    let admitted = store([&exact, &endpoint].map(MachineOperandView::Old));
+    let citation = store([&retained, &retained_endpoint].map(MachineOperandView::Shared));
+    assert_eq!(citation, admitted);
+    let mut parent = EqualityGraph::default();
+    // Give the parent an unrelated fact of the same kind and truth so the
+    // cold negative tests must inspect its actual numeric classes.
+    let other = call("unrelated_word", vec![]);
+    assert!(parent.add_condition(
+        &store([&other, &endpoint].map(MachineOperandView::Old)),
+        true
+    ));
+    let mut branch = parent.clone();
+    let mut sibling_branch = parent.clone();
+    assert!(branch.add_condition(&admitted, true));
+    assert!(sibling_branch.add_condition(
+        &store([&alternate, &endpoint].map(MachineOperandView::Old)),
+        true
+    ));
+
+    // Compare to the legacy native query in a different graph snapshot.
+    let hot = branch.clone();
+    let parent_hot = parent.clone();
+    let sibling_hot = sibling_branch.clone();
+    let native = [&indexed, &endpoint].map(MachineOperandView::Old);
+    let expected = [
+        knows(&hot, native, true),
+        knows(&hot, native, false),
+        knows(&hot, [native[1], native[0]], true),
+        knows(
+            &hot,
+            [&reversed, &endpoint].map(MachineOperandView::Old),
+            true,
+        ),
+        knows(
+            &hot,
+            [&alternate, &endpoint].map(MachineOperandView::Old),
+            true,
+        ),
+        knows(&parent_hot, native, true),
+        knows(&sibling_hot, native, true),
+    ];
+    assert_eq!(expected, [true, false, false, false, false, false, false]);
+
+    let exports = KernelTermExport::machine_export_count();
+    let node_count = |graph: &EqualityGraph| graph.state.lock().unwrap().terms.node_count();
+    let counts = [&branch, &parent, &sibling_branch].map(node_count);
+    let (operator, views) = citation.producer_view().machine_predicate().unwrap();
+    assert!(matches!(views[0], MachineOperandView::Shared(root) if root.id() == retained.id()));
+    assert!(
+        matches!(views[1], MachineOperandView::Shared(root) if root.id() == retained_endpoint.id())
+    );
+    assert_eq!(
+        [
+            knows(&branch, views, true),
+            knows(&branch, views, false),
+            knows(&branch, [views[1], views[0]], true),
+            knows(
+                &branch,
+                [&retained_reversed, &retained_endpoint].map(MachineOperandView::Shared),
+                true
+            ),
+            knows(
+                &branch,
+                [&retained_alternate, &retained_endpoint].map(MachineOperandView::Shared),
+                true
+            ),
+            knows(&parent, views, true),
+            knows(&sibling_branch, views, true),
+        ],
+        expected,
+    );
+    if matches!(operator, BitvectorComparisonOp::Compare(..)) {
+        use crate::kernel::proof::term_rewrite::TermRewrite;
+
+        // Exercise the actual cited comparison consumer with the ambient
+        // branch separate from the graph that contains the selected evidence.
+        let facts = std::collections::HashMap::new();
+        let result = TermRewrite::for_cited_conditions_with_graph(&facts, &branch, &parent)
+            .rewrite_written_field(&citation);
+        assert_eq!(result.producer_view().constant(), Some(true));
+    }
+    assert_eq!([&branch, &parent, &sibling_branch].map(node_count), counts);
+    let (_, slots) = views[0].word_call().unwrap();
+    let Some(WrittenWordSlot::Call(inner)) = slots.retained_word_slot(0) else {
+        panic!("expected the original unsized child");
+    };
+    assert!(matches!(
+        slots.nested_call(0),
+        Some((None, "inner_word", _))
+    ));
+    assert_eq!(slots.argument(1).unwrap().0, Some(M::UInt32));
+    assert_eq!(
+        slots.get(1).unwrap().written_literal_bits(),
+        Some((M::UInt32, 7))
+    );
+    let [WrittenWordSlot::Read(read, output)] = inner.parts().1 else {
+        panic!("expected the selected child read");
+    };
+    let (selected, cell, selected_kind) = read.written_read_parts();
+    assert!(!selected.is_exact_read());
+    let indexed_point = point.clone().for_indexed_cell_read();
+    let exact_point = point.for_exact_read();
+    assert!(selected.written_read_key() == indexed_point.written_read_key());
+    assert!(selected.written_read_key() != exact_point.written_read_key());
+    assert_eq!((cell, selected_kind), (&address, kind));
+    assert!(output.get().is_none());
+    assert!(!inner.has_native_output());
+    assert!(!retained.node().written_call_has_native_output());
+    assert_eq!(KernelTermExport::machine_export_count(), exports);
+
+    // A late numeric equality can make the alternate spelling provable only
+    // in the branch where that equality was admitted.
+    assert!(branch.add_int32_equality(&exact, &alternate));
+    let alternate_views = [&retained_alternate, &retained_endpoint].map(MachineOperandView::Shared);
+    let exports = KernelTermExport::machine_export_count();
+    assert!(knows(&branch, alternate_views, true));
+    assert!(!knows(&parent, alternate_views, true));
+    assert_eq!(KernelTermExport::machine_export_count(), exports);
+}
+
+#[test]
+fn nested_word_call_order_reads_existing_numeric_classes_cold() {
+    check_nested_word_call_predicate(
+        |operands| {
+            StoredConditionTerm::written_machine_comparison(
+                M::Int32,
+                CompareRelation::LessThan,
+                operands,
+            )
+        },
+        |graph, operands, truth| {
+            graph.knows_machine_comparison(M::Int32, CompareRelation::LessThan, operands, truth)
+        },
+    );
+}
+
+#[test]
+fn nested_word_call_overflow_reads_existing_numeric_classes_cold() {
+    check_nested_word_call_predicate(
+        |operands| {
+            StoredConditionTerm::written_overflow(
+                M::Int32,
+                crate::kernel::OverflowOperation::Add,
+                operands,
+            )
+        },
+        EqualityGraph::knows_int32_add_overflow_views,
+    );
+}
+
 #[cfg(test)]
 mod scaling_tests {
     include!("../../scaling_tests/kernel/equality_graph/integer_tests.rs");
@@ -515,4 +709,101 @@ fn negated_integer_literals_keep_their_terms_and_share_known_facts() {
     }
     let symbolic = I::Negate(I::Multiply(x.clone().into(), x.into()).into());
     assert!(!EqualityGraph::default().are_integer_equal(&symbolic, &I::constant_i64(-4)));
+}
+
+fn integer_le(a: I, b: I) -> Proposition {
+    Proposition::condition_is(
+        crate::kernel::IntegerComparisonOperator::LessEqual.written(a.into(), b.into()),
+        true,
+    )
+}
+
+/// An operand known to be `0` or `1` gives `c - y`, `y * c` and the other
+/// zero/unit identities their literal reading whichever comes first, the
+/// operation or the literal, and whether or not a query has registered the
+/// written `c - 0` spelling. An unknown operand gives none.
+#[test]
+fn integer_unit_identities_follow_operand_classes_without_an_early_query() {
+    let _session = crate::kernel::VerificationSession::enter();
+    let c = I::constant_i64(2_147_483_646);
+    let x = || I::from_machine(M::Int32, OldMachineTerm::var(Variable(929_111))).unwrap();
+    let word = OldMachineTerm::var(Variable(929_112));
+    let y = || I::from_machine(M::Int32, word.clone()).unwrap();
+    let plain_y = I::var(Variable(929_113));
+    let word_is = |value: u32| {
+        Proposition::condition_is(
+            crate::kernel::StoredConditionTerm::int32_equal(
+                word.clone(),
+                OldMachineTerm::constant(value),
+            ),
+            true,
+        )
+    };
+    let sh = |t: I| -> SharedIntegerTerm { t.into() };
+    // (premise bound, literal premise, early written spelling, goal)
+    let cases: Vec<(I, Proposition, I)> = vec![
+        (
+            I::Subtract(sh(c.clone()), sh(y())),
+            word_is(0),
+            I::Subtract(sh(c.clone()), sh(I::constant_i64(0))),
+        ),
+        (
+            I::Subtract(sh(c.clone()), sh(plain_y.clone())),
+            eq(plain_y.clone(), I::constant_i64(0)),
+            I::Subtract(sh(c.clone()), sh(I::constant_i64(0))),
+        ),
+        (
+            I::Add(sh(y()), sh(c.clone())),
+            word_is(0),
+            I::Add(sh(I::constant_i64(0)), sh(c.clone())),
+        ),
+        (
+            I::Multiply(sh(c.clone()), sh(y())),
+            word_is(1),
+            I::Multiply(sh(c.clone()), sh(I::constant_i64(1))),
+        ),
+    ];
+    for (index, (bound, literal, early)) in cases.into_iter().enumerate() {
+        let premise = integer_le(x(), bound);
+        let goal = integer_le(x(), c.clone());
+        let early = integer_le(x(), early);
+        for literal_first in [false, true] {
+            let context = if literal_first {
+                PureFactContext::new()
+                    .assume_proposition(literal.clone())
+                    .assume_proposition(premise.clone())
+            } else {
+                PureFactContext::new()
+                    .assume_proposition(premise.clone())
+                    .assume_proposition(literal.clone())
+            };
+            let cold = context.contains_known(&goal);
+            assert!(
+                context.contains_known(&early),
+                "case {index} {literal_first}"
+            );
+            assert_eq!(
+                cold,
+                context.contains_known(&goal),
+                "case {index} {literal_first}"
+            );
+            assert!(cold, "case {index} {literal_first}");
+        }
+        // The operand's value is the premise: without it nothing joins.
+        let unknown = PureFactContext::new().assume_proposition(premise.clone());
+        assert!(!unknown.contains_known(&goal));
+        assert!(!unknown.contains_known(&goal));
+    }
+    // A zero factor joins the product to zero, not to the other factor.
+    let product = I::Multiply(sh(y()), sh(c.clone()));
+    let context = PureFactContext::new()
+        .assume_proposition(integer_le(x(), product))
+        .assume_proposition(word_is(0));
+    assert!(context.contains_known(&integer_le(x(), I::constant_i64(0))));
+    assert!(!context.contains_known(&integer_le(x(), I::constant_i64(-1))));
+    // Another literal is not an identity.
+    let context = PureFactContext::new()
+        .assume_proposition(integer_le(x(), I::Subtract(sh(c.clone()), sh(y()))))
+        .assume_proposition(word_is(2));
+    assert!(!context.contains_known(&integer_le(x(), c.clone())));
 }

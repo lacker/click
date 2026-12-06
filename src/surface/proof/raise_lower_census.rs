@@ -1491,10 +1491,13 @@ void pack(struct node* p, struct node* id) {
         let lines = capture(|| {
             crate::surface::verify_c_sources(click, &[("f.c", c)]).unwrap();
         });
-        // The arm binder `model_id` names the only Surface form of this range.
+        // The arm binder `model_id` names the only Surface form of this range,
+        // spelled at the entry point whose state the fact quotes.
         let binder_fact = lines
             .iter()
-            .find(|line| line.ends_with("\tviewable((model_id as (uint8 *))[0..8])\n"))
+            .find(|line| {
+                line.ends_with("\tat(function.entry, viewable((model_id as (uint8 *))[0..8]))\n")
+            })
             .unwrap_or_else(|| panic!("{lines:#?}"));
         assert!(binder_fact.starts_with("raised\t"), "{binder_fact}");
     }

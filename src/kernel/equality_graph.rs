@@ -2523,6 +2523,9 @@ impl EqualityGraph {
     ) -> bool {
         with_graph_machine_operands(operands, |operands| {
             let mut state = self.state.lock().expect("equality graph");
+            if let Some(known) = state.terms.existing_nested_int32_overflow(operands, value) {
+                return known;
+            }
             if !state.terms.may_know_int32_add_overflow(value) {
                 return false;
             }
@@ -2630,6 +2633,13 @@ impl EqualityGraph {
         }
         with_graph_machine_operands(operands, |operands| {
             let mut state = self.state.lock().expect("equality graph");
+            if format == MachineIntegerType::Int32
+                && let Some(known) = state
+                    .terms
+                    .existing_nested_int32_order(relation, operands, value)
+            {
+                return known;
+            }
             if !state
                 .terms
                 .may_know_machine_comparison(format, relation, operands, value)

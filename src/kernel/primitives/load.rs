@@ -188,6 +188,17 @@ impl Load {
         self.node.id
     }
 
+    /// The current arena may have reused this slot after a registry restore.
+    /// Check the retained handle itself without probing or inserting a load.
+    pub(in crate::kernel) fn is_interned(&self) -> bool {
+        LOAD_INTERNER.with(|interner| {
+            interner
+                .borrow()
+                .get(&self.id())
+                .is_some_and(|current| Arc::ptr_eq(&current.node, &self.node))
+        })
+    }
+
     /// Whether a version point names the load.
     pub(crate) fn is_point_named(&self) -> bool {
         self.node.point.read_version_id().is_some()
@@ -218,7 +229,7 @@ impl PartialOrd for Load {
 /// iteration order, and an id is a probe slot that depends on what the
 /// session interned before. Two loads compare first by their content hash,
 /// an O(1) key. The cell's terms hash by their stored content fingerprints,
-/// and the point by its sequence within the session
+/// and the point by its sequence within its function
 /// ([`super::program_point::ProgramPointId`]), never by an allocation id or
 /// arena token, so the hash does not depend on what ran before.
 ///

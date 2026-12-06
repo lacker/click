@@ -468,13 +468,13 @@ pub fn execution_state_justifies_loadability_obligation(
             if assumptions.proves_exact(obligation) {
                 return true;
             }
-            let loadable = Proposition::MemoryLoadable {
-                memory: memory.clone(),
-                point: point.clone(),
-                base: pointer.clone(),
-                bytes: (OldMachineTerm::constant(value_type.byte_width())).into(),
-                wide: false,
-            };
+            let loadable = Proposition::memory_loadable(
+                memory,
+                point.clone(),
+                pointer.clone(),
+                OldMachineTerm::constant(value_type.byte_width()).into(),
+                false,
+            );
             execution_state_justifies_loadability_obligation(state, &loadable, assumptions)
                 && assumptions
                     .clone()
@@ -1885,19 +1885,19 @@ fn program_function_contract_entry_facts(
         assumptions = entry_facts.assume(
             assumptions,
             ContractEntryFactOrigin::ClauseLoadable,
-            Proposition::MemoryLoadable {
-                point: entry_state.memory_point(),
-                memory: entry_state.memory().clone(),
-                base: range
+            Proposition::memory_loadable(
+                entry_state.memory(),
+                entry_state.memory_point(),
+                range
                     .base()
                     .offset_by_elements(range.start().clone(), width),
-                bytes: (OldMachineTerm::multiply(
+                OldMachineTerm::multiply(
                     OldMachineTerm::subtract(range.end().clone(), range.start().clone()),
                     OldMachineTerm::constant(width),
-                ))
+                )
                 .into(),
-                wide: false,
-            },
+                false,
+            ),
         );
     }
     for fact in required_resources.facts() {

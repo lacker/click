@@ -990,14 +990,34 @@ impl<'p, 'a> ProofDriver<'p, Proof<'a>> {
             }
             return result;
         }
-        if matches!(goal, Proposition::Implies(_, _)) {
+        // A member is its own clause guarded by the clauses declared before
+        // it. Only that guard prefix is introduced: a clause that is itself
+        // an implication is the member's goal, closed whole, so the `have`
+        // expansion writes keeps its antecedent. The bundle's record of its
+        // declared clauses says where the prefix ends; the right-nested
+        // implication alone cannot.
+        let declared = || {
+            driver_proof
+                .written_bundle_member_surfaces(false)
+                .unwrap_or_default()
+        };
+        let mut declared_members = None;
+        let mut is_declared_member = |proof: &Proof<'a>| {
+            let declared = declared_members.get_or_insert_with(declared);
+            proof
+                .surface_goal()
+                .is_some_and(|surface| declared.contains(surface))
+        };
+        if matches!(goal, Proposition::Implies(_, _)) && !is_declared_member(driver_proof) {
             // Later invariant declarations can have a long prefix of guards
             // from earlier declarations. Introduce that spine iteratively;
             // one native planner frame per guard overflows before a bounded
             // tactic can return.
             let mut introduced = driver_proof.clone();
             let mut openings = Vec::new();
-            while matches!(introduced.goal(), Some(Proposition::Implies(_, _))) {
+            while matches!(introduced.goal(), Some(Proposition::Implies(_, _)))
+                && !is_declared_member(&introduced)
+            {
                 let Some(next) =
                     attempt::candidate_outcome(introduced.driver().apply_step(ProofStep::Intro))?
                 else {

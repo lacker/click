@@ -236,6 +236,25 @@ observations, at most ten fixed formats, using checked range conversion. No
 truncation or signed/unsigned identification is inferred. This makes a late
 machine equality to a literal reach the canonical Integer numeral.
 
+The zero/unit identities (`a + 0`, `0 + a`, `a - 0`, `a * 1` and `1 * a`
+join `a`; `a * 0` and `0 * a` join `0`) hold for an operand whose class holds
+the literal, as the offset and machine fragments evaluate a class's literal
+parents. Each Integer class records the unit literal it holds, and each class
+indexes the Integer additions, subtractions and multiplications that use it.
+Registration applies an identity from its operands' classes. When a merge
+first gives one side's class a literal, only the other side's indexed
+operations are revisited. The Integer `0` and `1` literals are registered
+once per graph with the first such operation, so a machine operand equal to
+either reaches them through their typed spellings. A query's answer
+therefore does not depend on an earlier query having registered a written
+`c - 0`. There is no other Integer constant folding.
+`integer_unit_identities_follow_operand_classes_without_an_early_query`
+compares both admission orders with and without that early query;
+`integer_unit_literal_revisits_only_the_operations_using_its_class` keeps the
+admission's work fixed beside unrelated operations and linear in the class's
+own operations; `mdtests/integer_zero_operand_closes_without_an_earlier_query.md`
+checks the reduced source case with no search.
+
 Registration visits only selected expressions; shared Integer DAG nodes are
 visited once per registration. Curried applications use the existing indexed
 parent-use propagation for late equalities. There is no ambient-fact scan,

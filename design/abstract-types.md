@@ -319,6 +319,44 @@ Each step is one pull request.
      glue contract and its own resource. A named `Wrap<T>(v)` resource needs
      field access on a value in a resource body, which resource bodies do not
      have.
+   - Type resources by type (implemented; `discard_boxed_wrap` and
+     `boxed_wrap_nested` in `design/charon-trial/owned-generics`): the
+     sidecar writer resolves each type a sidecar names by its own rule (a
+     library `type` declaration at its arguments, a type parameter's `T(v)`,
+     a generic struct's fields), not by box shapes, so `Box<Wrap<T>>` holds
+     `T((*b).value)`. A field of abstract type in a whole object of symbolic
+     layout is held by that object.
+
+Paused here (2026-12-05) while the kernel's type representation is reworked
+in another thread. Two box special cases remain in
+`src/surface/parser/rust_type_resources.rs`:
+
+- `Option<Box<R>>` is its own importer type (`Type::OptionBox`, the box's
+  address or null), its sidecar `None`/`Some(b)` are rewritten to `0`/`b`,
+  and its resource is written as `if p != 0 { owns Box<R>(p); }`. The
+  direction agreed with the maintainer: `Option<T>` works as any generic
+  enum, with no `Option` or `Box` case in the kernel (special lowering is
+  acceptable). That is, `Option<Box<R>>` is a value of the library's
+  `spec enum Option<T>` at `Box<R>` (spec datatypes already take pointer
+  payloads, and resources already `match` on them), and a generic enum
+  instance derives its type resource from its variants as a generic struct
+  does from its fields: `Option<Box<R>>(o)` is `match o { Some(b) => owns
+  Box<R>(b), None => {} }`. Safe Rust never reads an enum's bytes, so the
+  null-pointer niche need not appear in the model.
+- A struct field holding a box gains its box's resource by rewriting the
+  field's `owns self.f;` clause (`owned_box_field`).
+
+The first missing piece for the `Option` step is a Rust enum value stored in
+memory, as a struct field. A prototype of `struct Slot { value: Option<u32>,
+count: u32 }` found two gaps: the explicit layout check requires an opaque
+(`InterfaceType::Parameter`) field to be 8-byte aligned, while `Option<u32>`
+is 8 bytes aligned to 4 (algebraic values have one fixed model width,
+`ABSTRACT_VALUE_WIDTH`, which may itself change with the type rework); and
+`Elaborator::enum_program_value_type` does not treat an enum-typed
+`SyntaxTerm::Field` as an enum value, so `s.value` does not lower in a
+contract. Then: enum drop glue (drop the payload of the variant held),
+`Option<Box<R>>` as `Type::Enum`, and removing `Type::OptionBox`. `Vec<T>`
+is the acceptance test after both cases are gone.
 
 Acceptance case 5 is part of every step.
 

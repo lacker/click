@@ -934,7 +934,9 @@ fn prove_claims_by_checked_tactics(
     let _automation_scope = super::implicit_solve_scope::ClaimScope::enter(proof_label);
     let _local_layouts =
         super::surface_synthesis::LocalStructLayoutScope::enter(parsed_function, function_block);
-    let program = build_internal_proof_with_source(tactics, proof_label.as_str(), tactic_source)?;
+    let mut program =
+        build_internal_proof_with_source(tactics, proof_label.as_str(), tactic_source)?;
+    super::checked_drivers::drop_terminal_split_finishes(&mut program);
     let generated_by_source_index = match tactic_source {
         ProofTacticSource::SourceSyntax => None,
         ProofTacticSource::GeneratedBy { source_index } => Some(source_index),
@@ -2961,10 +2963,13 @@ fn close_post_execution_claims_with_solve<'a, 'e, 'f>(
     if implicit_closer && closures.iter().all(|closure| closure.is_closed()) {
         return Ok(());
     }
+    // Like the other checked-only refusals, this refuses a written or
+    // implicit proof step: a tactic error, not an unclassified failure.
     if crate::surface::proof::implicit_solve_scope::checked_only() {
         return Err(ClickError::new(format!(
             "`{proof_label}`: checked-only verification forbids {closer_name}; write its proof steps explicitly"
-        )));
+        ))
+        .with_proof_refusal(crate::surface::ProofRefusal::Tactic));
     }
     // A written solve selects one goal; the implicit tail schedules all goals.
     let main_claim = main_goal_claim(outcome_proof, closures)?;
@@ -5266,12 +5271,6 @@ pub(super) fn finish_ordered_proof<'a>(
                                 }
                             }
                             PostExecutionTactic::Apply(application) => {
-                                let FunctionOutcome::Return { .. } = &outcome else {
-                                    return Err(ClickError::new(format!(
-                                        "`{proof_label}` path {path_index}, tactic {tactic_index}: theorem application requires a return outcome"
-                                    )));
-                                };
-
                                 let certificate = if let Some(evolving) = outcome_proof.take() {
                                     // The migrated smart case: selection reads
                                     // the goal-aware view and the accepted
@@ -5892,11 +5891,6 @@ pub(super) fn finish_ordered_proof<'a>(
                                 let rewrite_step = SourceContext::PostExecution
                                     .leaf_step(tactic)
                                     .expect("a post-execution leaf converts to its checked step");
-                                let FunctionOutcome::Return { .. } = &outcome else {
-                                    return Err(ClickError::new(format!(
-                                        "`{proof_label}` path {path_index}, tactic {tactic_index}: `rewrite` requires a return outcome"
-                                    )));
-                                };
                                 let root = required_outcome(&outcome_proof)?;
                                 let (claim_index, surface_goal) =
                                     focused_proposition_claim(root, claims, "rewrite")?;
@@ -5979,22 +5973,11 @@ pub(super) fn finish_ordered_proof<'a>(
                                     continue;
                                 }
 
-                                // A predicate unfold and a theorem application
-                                // read the returned value.
-                                let return_operation = match tactic {
-                                    ProofTactic::UnfoldProposition(_) => {
-                                        Some("predicate unfolding")
-                                    }
-                                    ProofTactic::ApplyTheoremUsing { .. } => {
-                                        Some("theorem application")
-                                    }
-                                    _ => None,
-                                };
-                                if let Some(operation) = return_operation
+                                if matches!(tactic, ProofTactic::UnfoldProposition(_))
                                     && !matches!(outcome, FunctionOutcome::Return { .. })
                                 {
                                     return Err(ClickError::new(format!(
-                                        "`{proof_label}` path {path_index}, tactic {tactic_index}: {operation} requires a return outcome"
+                                        "`{proof_label}` path {path_index}, tactic {tactic_index}: predicate unfolding requires a return outcome"
                                     )));
                                 }
                                 let step = SourceContext::PostExecution

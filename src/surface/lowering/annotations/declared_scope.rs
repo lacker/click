@@ -49,6 +49,22 @@ impl<'a> DeclaredScope<'a> {
 }
 
 impl DeclaredScope<'_> {
+    /// The state its proof recorded at the point this scope reads.
+    fn point_state(&self) -> Option<&ExecutionState> {
+        self.retained_states?.get(self.point.as_ref()?)
+    }
+
+    /// The statement region the point this scope reads stands at.
+    fn point_region(&self) -> Option<usize> {
+        match self.point.as_ref()? {
+            ProgramPointSelector::ProgramPoint(ProgramPointRef {
+                region: crate::surface::CodeRegionRef::Region(region),
+                ..
+            }) => Some(*region),
+            _ => None,
+        }
+    }
+
     /// The C declaration `name` spells here, resolved through the bindings
     /// in scope, unless the proof binds the spelling itself.
     fn c_name(
@@ -250,10 +266,37 @@ impl TypeScope for DeclaredScope<'_> {
             ..self.clone()
         })))
     }
+    /// A local of the state an enclosing `at` reads: an object local's
+    /// declared type, or the type of the value a held-value local keeps in
+    /// memory, as the lowering context's point environment binds it. One
+    /// name has one binding, so at most one of the two answers.
     fn point_local_type(&self, name: &str) -> Option<ProgramType> {
-        self.retained_states?
-            .get(self.point.as_ref()?)?
-            .local_object_type(name)
+        if let Some(ty) = self.point_state().and_then(|state| {
+            state
+                .local_object_type(name)
+                .or_else(|| state.locals().held_value_local(name).map(|(ty, _)| ty))
+        }) {
+            return Some(ty);
+        }
+        // With no state recorded there, a statement point's locals are the
+        // declarations the front end recorded in scope throughout it.
+        self.declarations
+            .statement_declarations
+            .as_ref()?
+            .local_type(self.point_region()?, name)
+    }
+    fn point_local_array_element_type(&self, name: &str) -> Option<ProgramType> {
+        if let Some(ty) = self
+            .point_state()
+            .and_then(|state| state.global_array_element_type(name))
+        {
+            return Some(ty);
+        }
+        self.declarations
+            .statement_declarations
+            .as_ref()?
+            .local_type(self.point_region()?, name)?
+            .array_element_type()
     }
     /// Inside `at(selector, ..)` a call result is the one recorded at
     /// `selector`, as the lowering context's point environment reads it.

@@ -576,16 +576,16 @@ impl PureFactContext {
         // Exact evidence is an indexed lookup even when its address holds
         // many other views. Choosing a different premise belongs to search.
         crate::instrumentation::record_deterministic_work(1);
-        if self.contains_assumed_exact(&Proposition::MemoryLoadable {
-            memory: memory.clone(),
-            point: point.clone(),
-            base: base.clone(),
-            bytes: crate::kernel::StoredMachineTerm::new(
+        if self.contains_assumed_exact(&Proposition::memory_loadable(
+            memory,
+            point.clone(),
+            base.clone(),
+            crate::kernel::StoredMachineTerm::new(
                 crate::kernel::MachineIntegerType::UInt64,
                 bytes.clone(),
             ),
-            wide: true,
-        }) {
+            true,
+        )) {
             return true;
         }
 
@@ -821,13 +821,13 @@ impl PureFactContext {
         if proved {
             record_implicit_consulted_premises(
                 self,
-                &Proposition::MemoryLoadable {
-                    memory: memory.clone(),
-                    point: point.clone(),
-                    base: base.clone(),
-                    bytes: (bytes.clone()).into(),
-                    wide: false,
-                },
+                &Proposition::memory_loadable(
+                    memory,
+                    point.clone(),
+                    base.clone(),
+                    bytes.clone().into(),
+                    false,
+                ),
             );
         }
         proved
@@ -843,13 +843,13 @@ impl PureFactContext {
         // Exact evidence is an indexed lookup even when its address holds
         // many other views. Choosing a different premise belongs to search.
         crate::instrumentation::record_deterministic_work(1);
-        if self.contains_assumed_exact(&Proposition::MemoryLoadable {
-            memory: memory.clone(),
-            point: point.clone(),
-            base: base.clone(),
-            bytes: (bytes.clone()).into(),
-            wide: false,
-        }) {
+        if self.contains_assumed_exact(&Proposition::memory_loadable(
+            memory,
+            point.clone(),
+            base.clone(),
+            bytes.clone().into(),
+            false,
+        )) {
             return true;
         }
 
@@ -1229,13 +1229,13 @@ impl PureFactContext {
         // Exact evidence is an indexed lookup even when its address holds
         // many other views. Choosing a different premise belongs to search.
         crate::instrumentation::record_deterministic_work(1);
-        if self.contains_assumed_exact(&Proposition::MemoryLoadable {
-            memory: memory.clone(),
-            point: point.clone(),
-            base: base.clone(),
-            bytes: (bytes.clone()).into(),
-            wide: false,
-        }) {
+        if self.contains_assumed_exact(&Proposition::memory_loadable(
+            memory,
+            point.clone(),
+            base.clone(),
+            bytes.clone().into(),
+            false,
+        )) {
             return true;
         }
 

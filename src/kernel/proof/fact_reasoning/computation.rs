@@ -1060,10 +1060,12 @@ fn is_constructor_payload_literal(field: &AlgebraicValue) -> bool {
     match field {
         AlgebraicValue::Integer(IntegerTerm::Constant(_)) => true,
         AlgebraicValue::Program(ProgramValue::Bool(word)) => word.bool_constant_value().is_some(),
-        AlgebraicValue::Program(integer_c_value!(word))
-            if let Some((format, _)) = word.written_literal_bits() =>
-        {
-            field.value_type() == AlgebraicValueType::Program(format.program_type())
+        AlgebraicValue::Program(value) => {
+            written_constructor_machine_payload(value).is_some_and(|(format, operand)| {
+                operand
+                    .written_literal_bits()
+                    .is_some_and(|(written, _)| written == format)
+            })
         }
         _ => false,
     }
@@ -1100,7 +1102,6 @@ fn is_constructor_payload(field: &AlgebraicValue) -> bool {
 
 fn constructor_payload_variable(field: &AlgebraicValue) -> Option<Variable> {
     match field {
-        AlgebraicValue::Program(integer_c_value!(word)) => word.written_variable().copied(),
         AlgebraicValue::Integer(IntegerTerm::Variable(variable))
         | AlgebraicValue::Algebraic(AlgebraicTerm {
             node: AlgebraicTermNode::Variable(variable),
@@ -1110,8 +1111,24 @@ fn constructor_payload_variable(field: &AlgebraicValue) -> Option<Variable> {
             to: MachineIntegerType::UInt8,
             value,
         })) => value.operand_view().variable().copied(),
+        AlgebraicValue::Program(value) => written_constructor_machine_payload(value)?
+            .1
+            .variable()
+            .copied(),
         _ => None,
     }
+}
+
+fn written_constructor_machine_payload(
+    value: &ProgramValue,
+) -> Option<(MachineIntegerType, MachineOperandView<'_>)> {
+    // The numeric projection of a pointer record is not a scalar binder.
+    if matches!(value, ProgramValue::PointerInteger(_)) {
+        return None;
+    }
+    let format = MachineIntegerType::from_program_type(value.program_type())?;
+    let word = crate::kernel::spec::program_value_bitvector_input(value)?;
+    Some((format, word.into()))
 }
 
 fn same_constructor_payload_type(left: &AlgebraicValue, right: &AlgebraicValue) -> bool {
@@ -2063,6 +2080,50 @@ fn integer_affine_difference(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn constructor_machine_payload_keeps_the_written_type_and_binder() {
+        let _session = VerificationSession::enter();
+        let variable = Variable(993022);
+        let scalar = MachineIntegerType::UInt64.symbolic_value(variable);
+        assert_eq!(
+            constructor_payload_variable(&scalar.clone().into()),
+            Some(variable)
+        );
+        assert_eq!(
+            constructor_payload_variable(&scalar.complete_word(Address::symbolic(variable)).into()),
+            None
+        );
+        assert_eq!(
+            constructor_payload_variable(
+                &ProgramValue::Float64(OldMachineTerm::var(variable)).into()
+            ),
+            None
+        );
+        let boolean = ProgramValue::Bool(OldMachineTerm::BoolCast {
+            to: MachineIntegerType::UInt8,
+            value: StoredConditionTerm::variable(variable),
+        });
+        assert_eq!(
+            constructor_payload_variable(&boolean.into()),
+            Some(variable)
+        );
+
+        let wide = OldMachineTerm::literal_word(MachineIntegerType::UInt64, 1u128 << 63);
+        assert!(is_constructor_payload_literal(
+            &ProgramValue::UInt64(wide.clone()).into()
+        ));
+        assert!(!is_constructor_payload_literal(
+            &ProgramValue::Int64(wide).into()
+        ));
+        let full = OldMachineTerm::literal_word(MachineIntegerType::UInt128, 1u128 << 100);
+        assert!(is_constructor_payload_literal(
+            &ProgramValue::UInt128(full.clone()).into()
+        ));
+        assert!(!is_constructor_payload_literal(
+            &ProgramValue::UInt64(full).into()
+        ));
+    }
 
     #[test]
     fn computed_int32_choice_reads_only_its_selected_observation() {

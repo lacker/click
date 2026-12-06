@@ -27,5 +27,5 @@ void clear(int *p, int *q) {
 ```
 
 ```expect
-fail: preserve requires a region footprint separated from the selected complete observation
+fail: preserve requires the int32 cell the goal reads to lie within the separated range
 ```

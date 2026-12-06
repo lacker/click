@@ -3294,6 +3294,50 @@ fn written_store_alias_frame_expands_and_rechecks() {
     .unwrap();
 }
 
+/// `apply(size_sum_defined(l.value, r.value))` spells its conclusion as an
+/// index entry. Where `r.value` is `0`, that spelling owes
+/// `defined(1 + l.value)`, which only search proves, and the following
+/// `size_sum_as_integer` needs it. The expansion writes the `apply` alone, so
+/// the fact must come from a written `have`, not from the spelling, or the
+/// expanded claim does not replay.
+#[test]
+#[cfg(not(feature = "fast-gate"))]
+#[ignore = "nightly: expands and cold-replays the augmented size recompute claim"]
+fn applied_conclusion_spellings_do_not_prove_facts_by_search() {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("examples")
+        .join("rbtree");
+    let path = root
+        .join("rbtree-augmented")
+        .join("rbtree_size_recompute_model.click");
+    let source = fs::read_to_string(&path).unwrap();
+    let project = read_click_project_at_root(&path, &source, &root).unwrap();
+    let prepared = read_verification_inputs_for_project(&path, &source, &project).unwrap();
+    let inputs = prepared.program_inputs();
+    let contract = "executes compute_size(struct sized_node* node, int32 exit) {\n    ‸ensures";
+    let claim = claims::claim_in_project(&project, &inputs, contract);
+    let expanded = click::surface::expand_project_claim_source_by_label(&project, &inputs, &claim)
+        .unwrap_or_else(|error| panic!("{}", error.report()));
+    let rewritten = project.with_entry_source(expanded.clone());
+    let claim = click::surface::claim_in_rewritten_source(
+        Some(&project),
+        &source,
+        &expanded,
+        &inputs,
+        &claim,
+    )
+    .unwrap();
+    let position =
+        click::surface::project_tactic_source_position(&rewritten, &inputs, claim.as_str(), 0)
+            .unwrap();
+    click::surface::without_proof_search_for_claim(claim.as_str(), || {
+        click::surface::verify_project_at(&rewritten, &inputs, position.line, position.column)
+            .map(|_| ())
+            .map_err(|error| error.report())
+    })
+    .unwrap_or_else(|error| panic!("the expanded claim must replay: {error}"));
+}
+
 /// Expands and cold-replays the contract of `function` in `sidecar`.
 fn replay_cell_source_example(example: &str, sidecar: &str, function: &str, contract: &str) {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))

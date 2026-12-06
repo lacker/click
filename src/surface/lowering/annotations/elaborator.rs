@@ -47,7 +47,7 @@ impl<'a> Elaborator<'a> {
     /// An `Elaborator` for `function`'s contract, from its declarations
     /// alone, with no lowerer and no kernel state.
     pub(super) fn of_function(
-        function: &crate::languages::interface::ImportedFunction,
+        function: &'a crate::languages::interface::ImportedFunction,
         definitions: SpecDefinitions<'a>,
     ) -> Self {
         Elaborator {
@@ -297,6 +297,19 @@ impl Elaborator<'_> {
                 } else {
                     typing.binding_click_type(name)
                 }
+            }
+            // An integer C variable the front end resolved to its declaration
+            // has the type that declaration recorded. (An aggregate's
+            // binding records its storage carrier, not a value type.)
+            SyntaxTerm::ProgramExpression(ProgramExpression::Variable(name))
+                if name.unresolved_name().is_none()
+                    && name.program_type().is_some_and(|ty| {
+                        crate::kernel::MachineIntegerType::from_program_type(ty).is_some()
+                    }) =>
+            {
+                name.program_type()
+                    .map(crate::surface::generics::interface_type_from_program_type)
+                    .map(ClickType::Program)
             }
             SyntaxTerm::ProgramBinding(name) => lexical_bindings
                 .iter()
@@ -1626,6 +1639,9 @@ pub(in crate::surface) fn elaborate_proof_clause<'s>(
 ) -> ElaboratedProofClause<'s> {
     let mut declarations = Declarations::of_function(function);
     declarations.source_bindings = scope.cloned();
+    // A proof clause reads a statement's locals from the state its proof
+    // recorded there; it builds no source layout of its own.
+    declarations.statement_declarations = None;
     let values = PersistentBinderMap::default();
     let declared = super::declared_scope::DeclaredScope {
         declarations: &declarations,

@@ -738,7 +738,10 @@ impl<'p, 'a> ProofDriver<'p, Proof<'a>> {
     /// node: the spelling is an index entry for later premise lookups, not a
     /// step of the proof, and an expansion writes the `apply` alone. A
     /// conclusion that does not spell, or whose spelling does not lower to an
-    /// available fact, is left unspelled.
+    /// available fact, is left unspelled. So is one whose spelling owes a
+    /// fact only search would prove: the spelling is checked with no implicit
+    /// solve, as the expansion's replay checks it, since a fact proved here
+    /// would reach later steps through no step that an expansion writes.
     pub(in crate::surface::proof) fn spell_applied_conclusions(
         &self,
         application: &TheoremApplication,
@@ -762,11 +765,13 @@ impl<'p, 'a> ProofDriver<'p, Proof<'a>> {
         let node = applied.node.clone();
         let mut spelled = applied;
         for conclusion in conclusions {
-            let Ok(next) = spelled.driver().apply_step(ProofStep::Have {
-                proposition: conclusion,
-                proof: Box::new(ProofCertificate::from_validated_steps(vec![
-                    ProofStep::CloseByFact,
-                ])),
+            let Ok(next) = crate::surface::without_implicit_solve(|| {
+                spelled.driver().apply_step(ProofStep::Have {
+                    proposition: conclusion,
+                    proof: Box::new(ProofCertificate::from_validated_steps(vec![
+                        ProofStep::CloseByFact,
+                    ])),
+                })
             }) else {
                 continue;
             };

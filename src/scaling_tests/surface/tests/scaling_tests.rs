@@ -7413,7 +7413,7 @@ fn loop_body_reasoning_ifs_project(count: usize) -> (String, String) {
     );
     for index in 0..count {
         click_source.push_str(&format!(
-            "            if x <= {index} {{\n                have x <= {index} or x > {index} by {{ close(); }}\n            }} else {{\n                have x <= {index} or x > {index} by {{ close(); }}\n            }}\n"
+            "            if x <= {index} ensuring {{}} then {{\n                have x <= {index} or x > {index} by {{ close(); }}\n            }} else {{\n                have x <= {index} or x > {index} by {{ close(); }}\n            }}\n"
         ));
     }
     click_source.push_str("        }\n    }\n    step();\n    close();\n}\n");
@@ -12542,6 +12542,28 @@ fn a_loop_head_recorded_before_its_entry_names_its_mint_and_origins_stay_on_thei
                 "{size}: lookup {comparisons} > {bound}"
             );
         }
+        // A later mint that draws an earlier variable again replaces its
+        // origin in the same constant work as recording a new one.
+        let mut redrawn = state.clone();
+        let (_, work) = crate::instrumentation::measure_deterministic_work(|| {
+            redrawn.record_mint(
+                Some(MintId::for_test(998_000)),
+                [(
+                    Variable(970_000),
+                    ModelFieldOrigin {
+                        identity: crate::kernel::InstanceId::from_variable(Variable(960_001)),
+                        ..origin(970_000).1
+                    },
+                )],
+            );
+        });
+        assert!(work <= 2, "{size}: replacing one origin {work}");
+        assert_eq!(
+            redrawn
+                .model_field_origin(Variable(970_000))
+                .map(|origin| origin.identity),
+            Some(crate::kernel::InstanceId::from_variable(Variable(960_001)))
+        );
         // The preservation pass records the head before the loop's entry;
         // recording the entry names the head's mint, in constant work.
         let mint = MintId::for_test(999_000);

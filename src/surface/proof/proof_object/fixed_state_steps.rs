@@ -3336,13 +3336,13 @@ impl<'a> Proof<'a> {
                 OutcomeEffectContext::Frontier => &execution.core.effect_facts,
             },
             parameter_binding: context.parameter_binding(),
-            fixed_state: FixedStateFrame::new(
+            fixed_state: FixedStateFrame::from_result(
                 context.old_reference_state(&execution.core.frontier, &execution.core.state),
                 &data.core.state,
-                None,
+                (!data.core.is_exceptional)
+                    .then_some(FixedStateResult::Retained(&data.core.result)),
                 &data.recorded_states,
-            )
-            .with_retained_result(&data.core.result),
+            ),
             surface_propositions: &data.surface_propositions,
             spec_definitions: context.spec_definitions.without_termination(),
             theorem_environment: context.theorem_environment,

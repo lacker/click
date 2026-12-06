@@ -39,3 +39,18 @@ pub fn value_or(o: Option<Box<Cell>>, d: u32) -> u32 {
 pub fn maybe_through(x: u32, make: bool) -> u32 {
     value_or(maybe(x, make), 0)
 }
+
+pub struct Latch {
+    count: u32,
+}
+
+impl Drop for Latch {
+    fn drop(&mut self) {
+        self.count = 0;
+    }
+}
+
+pub fn latched(x: u32) -> u32 {
+    let b = Box::new(Latch { count: x });
+    b.count
+}

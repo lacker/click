@@ -194,6 +194,12 @@ The unsigned address-word laws are checked in
 `integer::float32_pointer_add_address_int64`, `integer::float64_pointer_add_address_int32`,
 `integer::float64_pointer_add_address_int64`, `integer::uint8_pointer_add_address_uint64`, `integer::int8_pointer_add_address_uint64`, `integer::uint16_pointer_add_address_uint64`, `integer::int16_pointer_add_address_uint64`, `integer::uint32_pointer_add_address_uint64`, `integer::int32_pointer_add_address_uint64`, `integer::uint64_pointer_add_address_uint64`, `integer::int64_pointer_add_address_uint64`, `integer::float32_pointer_add_address_uint64`, `integer::float64_pointer_add_address_uint64`.
 
+The byte-pointer distance axiom is checked in
+[`uint8_pointer_distance_of_offset_uint64.md`](uint8_pointer_distance_of_offset_uint64.md)
+and refused without its offset premise in
+[`uint8_pointer_distance_of_offset_uint64_needs_the_offset.md`](uint8_pointer_distance_of_offset_uint64_needs_the_offset.md):
+`integer::uint8_pointer_distance_of_offset_uint64`.
+
 The scalar-pointer translation and association families are checked by the
 strict scalar-width replay matrix and
 [`pointer_offset_explicit_bridge.md`](pointer_offset_explicit_bridge.md):

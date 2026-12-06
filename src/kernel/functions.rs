@@ -2206,13 +2206,24 @@ fn execute_function_paths(
             }
             super::eval::StatementJudgment::Executes => Ok(None),
         };
+        // A body judged as a whole also names what its calls produce by
+        // its own binders, as its proof does.
         let anchored_environment = match anchor {
             Ok(Some(anchor)) => std::borrow::Cow::Owned(
                 execution_context
                     .environment
                     .clone()
+                    .with_function_instance_binders(function)
                     .with_recursion_anchor(anchor),
             ),
+            Ok(None) if matches!(judgment, super::eval::StatementJudgment::Verifies(_)) => {
+                std::borrow::Cow::Owned(
+                    execution_context
+                        .environment
+                        .clone()
+                        .with_function_instance_binders(function),
+                )
+            }
             Ok(None) => std::borrow::Cow::Borrowed(execution_context.environment),
             Err(message) => {
                 paths.push(FunctionPath::new(
@@ -2982,13 +2993,25 @@ fn selected_call_binder_application(
         inferred.insert_instance(identity, only.identity());
     }
     // An instance the call only produces, which the proof does not name,
-    // is the caller's under a fresh identity: it binds nothing the caller
-    // holds, and a later call finds it as the only instance of its family.
+    // takes the name the written map `let { after: name } = step(f, {
+    // before: name })` would give it (see `continuing_instance_identity`);
+    // otherwise it is the caller's under a fresh identity, which binds
+    // nothing the caller holds, and a later call finds it as the only
+    // instance of its family.
     if let Some(budget) = produced_names {
         let required = parameters
             .iter()
             .filter_map(ResourceSpec::binding_identity)
             .collect::<BTreeSet<_>>();
+        let produced_binders = interface
+            .resource_ensures()
+            .iter()
+            .filter(|produced| {
+                produced
+                    .binding_identity()
+                    .is_some_and(|identity| !required.contains(&identity))
+            })
+            .collect::<Vec<_>>();
         for produced in interface.resource_ensures() {
             crate::instrumentation::record_deterministic_work(1);
             let Some(identity) = produced.instance_identity() else {
@@ -3002,10 +3025,27 @@ fn selected_call_binder_application(
             {
                 continue;
             }
-            let fresh = budget
-                .allocate_instance_identity()
-                .map_err(|_| "a produced instance could not be named")?;
-            inferred.insert_instance(identity, fresh);
+            let continuing = continuing_instance_identity(
+                produced,
+                &produced_binders,
+                interface,
+                |consumed| {
+                    inferred.instance(consumed).or_else(|| {
+                        written
+                            .as_ref()
+                            .and_then(|bindings| bindings.instance(consumed))
+                    })
+                },
+                caller_state,
+                environment,
+            );
+            let name = match continuing {
+                Some(name) => name,
+                None => budget
+                    .allocate_instance_identity()
+                    .map_err(|_| "a produced instance could not be named")?,
+            };
+            inferred.insert_instance(identity, name);
         }
     }
     let bindings = match (written, inferred.is_empty()) {
@@ -3021,13 +3061,128 @@ fn selected_call_binder_application(
     ResourceCallApplication::bind(parameters, bindings, caller_state).map(Some)
 }
 
+/// The name a call's produced instance takes when the call continues one
+/// instance of the caller's: the callee consumes exactly one instance binder
+/// of the produced binder's shape (family and arity) and produces exactly
+/// one. The written `let { after: name } = step(f, { before: name })` names
+/// the produced instance as the consumed one, and a call the proof leaves
+/// unnamed binds it the same way:
+///
+/// - consumed under a caller `owns` or `produces` binder, or under a
+///   proof's name, the produced instance takes that identity;
+/// - consumed under a caller `consumes` binder, it takes the identity of
+///   the caller's one `produces` binder of that shape, if the caller
+///   declares exactly one and does not already hold it.
+///
+/// Otherwise (an instance an earlier unnamed call produced, a function whose
+/// binders the environment does not carry, two candidates) there is no
+/// continuing name, and the instance takes a fresh identity that the
+/// function's exit may adopt. Work is one pass over the callee's and the
+/// caller's declared binders and one indexed lookup in the caller's state.
+fn continuing_instance_identity(
+    produced: &ResourceSpec,
+    produced_binders: &[&ResourceSpec],
+    interface: &FunctionContractInterface,
+    caller_instance: impl Fn(InstanceId) -> Option<InstanceId>,
+    caller_state: &ExecutionState,
+    environment: &ExecutionEnvironment,
+) -> Option<InstanceId> {
+    let caller = environment.function_instance_binders()?;
+    let shape = instance_binder_shape(produced)?;
+    if produced_binders
+        .iter()
+        .filter(|other| instance_binder_shape(other) == Some(shape))
+        .count()
+        != 1
+    {
+        return None;
+    }
+    let returned = interface
+        .resource_ensures()
+        .iter()
+        .filter_map(ResourceSpec::binding_identity)
+        .collect::<BTreeSet<_>>();
+    let [consumed] = interface
+        .resource_requires()
+        .iter()
+        .filter(|required| {
+            instance_binder_shape(required) == Some(shape)
+                && required
+                    .binding_identity()
+                    .is_some_and(|identity| !returned.contains(&identity))
+        })
+        .collect::<Vec<_>>()[..]
+    else {
+        return None;
+    };
+    let held = caller_instance(consumed.instance_identity()?)?;
+    if held.created_by_execution() {
+        return None;
+    }
+    if !caller.consumed.contains(&held) {
+        return Some(held);
+    }
+    let [(_, _, continuing)] = caller
+        .produced
+        .iter()
+        .filter(|(family, arity, _)| (family.as_str(), *arity) == shape)
+        .collect::<Vec<_>>()[..]
+    else {
+        return None;
+    };
+    caller_state
+        .resources()
+        .owned_instance(*continuing)
+        .is_none()
+        .then_some(*continuing)
+}
+
+/// The instance binders `function` declares, by role, for
+/// [`ExecutionEnvironment::with_function_instance_binders`]. A function
+/// with no `consumes` or `produces` binder still gets the (empty) roles:
+/// they tell a call that an instance its body holds under a binder or a
+/// proof's name keeps that name.
+pub(crate) fn function_instance_binders(
+    function: &ProgramFunction,
+) -> crate::kernel::primitives::FunctionInstanceBinders {
+    let required = function
+        .resource_requires()
+        .iter()
+        .filter_map(ResourceSpec::instance_identity)
+        .collect::<BTreeSet<_>>();
+    let returned = function
+        .resource_ensures()
+        .iter()
+        .filter_map(ResourceSpec::instance_identity)
+        .collect::<BTreeSet<_>>();
+    let consumed = required
+        .difference(&returned)
+        .copied()
+        .collect::<BTreeSet<_>>();
+    let produced = function
+        .resource_ensures()
+        .iter()
+        .filter_map(|resource| {
+            let identity = resource.instance_identity()?;
+            if required.contains(&identity) {
+                return None;
+            }
+            let (family, arity) = instance_binder_shape(resource)?;
+            Some((family.to_owned(), arity, identity))
+        })
+        .collect::<Vec<_>>();
+    crate::kernel::primitives::FunctionInstanceBinders { consumed, produced }
+}
+
 /// A function exit at which a `produces` binder is held under no name takes
 /// the one owned instance of the binder's family that no name holds, as a
 /// call binds a binder its map leaves out: the instance is renamed to the
 /// binder's identity. So does an `owns` binder whose entry instance a call
 /// consumed, `owns state: boxed(slot.item)` lent to a callee that returns
-/// the resource as a new instance. An instance no name holds is one a call produced
-/// under an identity the kernel chose, from the execution range; a binder
+/// the resource as a new instance, when the call could not name it
+/// (`continuing_instance_identity` names the instance a call continues from
+/// one the function holds under a name). An instance no name holds is one a
+/// call produced under an identity the kernel chose, from the execution range; a binder
 /// or a proof's name, `let { left: l } = unfold(t)`, holds its instance
 /// under the surface's identity, which the exit never takes. Nothing is
 /// matched by name or position, and two candidates are never chosen

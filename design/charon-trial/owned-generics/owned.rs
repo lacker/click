@@ -59,3 +59,15 @@ pub fn wrap_nested(x: u32) -> u32 {
     discard_wrap(w);
     x
 }
+
+pub fn discard_boxed_wrap<T>(w: Wrap<T>) {
+    let b = Box::new(w);
+    let _ = b;
+}
+
+pub fn boxed_wrap_nested(x: u32) -> u32 {
+    let w = wrap_value(Box::new(x));
+    let b = Box::new(w);
+    let _ = b;
+    x
+}

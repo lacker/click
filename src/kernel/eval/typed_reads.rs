@@ -22,6 +22,17 @@ impl ReadType {
         }
     }
 
+    /// The read's kind as a refusal names it.
+    pub(in crate::kernel) fn describe(self) -> &'static str {
+        match self {
+            Self::Pointer(_) => "pointer",
+            Self::Abstract => "abstract",
+            Self::Boolean => "bool",
+            Self::IntegerAddress => "integer address",
+            Self::Integer(format) => format.name(),
+        }
+    }
+
     pub(in crate::kernel) fn bytes(self) -> u32 {
         match self {
             Self::Pointer(_) | Self::IntegerAddress => C_POINTER_BYTE_WIDTH,
@@ -138,23 +149,39 @@ pub(in crate::kernel) fn get_at(
     get_read(point.observation_key(), address, kind)
 }
 
+/// Why no single address of a kind is read at both endpoints.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::kernel) enum SharedAddressMiss {
+    /// No read of the kind is recorded at the endpoint (`true` for the entry).
+    Unread { entry: bool },
+    /// More than one address of the kind is read at the endpoint.
+    Ambiguous { entry: bool },
+    /// Each endpoint reads one address, but not the same one.
+    Different,
+}
+
 /// The single address of this kind explicitly read at both endpoints.
 pub(in crate::kernel) fn shared_address(
     before: &ProgramPoint,
     after: &ProgramPoint,
     kind: ReadType,
-) -> Option<Address> {
+) -> Result<Address, SharedAddressMiss> {
     crate::instrumentation::record_deterministic_work(2);
     READS.with(|reads| {
         let slot = reads.borrow();
-        let addresses = &slot.as_ref()?.single_addresses;
-        let before = addresses
-            .get(&(before.observation_key(), kind.key()))?
-            .as_ref()?;
-        let after = addresses
-            .get(&(after.observation_key(), kind.key()))?
-            .as_ref()?;
-        (before == after).then(|| before.clone())
+        let addresses = slot.as_ref().map(|reads| &reads.single_addresses);
+        let single = |point: &ProgramPoint, entry: bool| {
+            addresses
+                .and_then(|addresses| addresses.get(&(point.observation_key(), kind.key())))
+                .ok_or(SharedAddressMiss::Unread { entry })?
+                .as_ref()
+                .ok_or(SharedAddressMiss::Ambiguous { entry })
+        };
+        let before = single(before, true)?;
+        let after = single(after, false)?;
+        (before == after)
+            .then(|| before.clone())
+            .ok_or(SharedAddressMiss::Different)
     })
 }
 
@@ -234,6 +261,48 @@ mod tests {
             assert!(!root.has_cached_machine_leaf());
         }
         assert!(observe().is_none());
+    }
+
+    #[test]
+    fn shared_address_names_why_the_endpoints_lack_one_read() {
+        let _session = crate::kernel::VerificationSession::enter();
+        let entry = ExecutionState::new();
+        let exit = entry.clone().with_memory(SymbolicMemory::new().store(
+            Address::symbolic(Variable(998_920)),
+            ProgramValue::Int32(OldMachineTerm::constant(1)),
+        ));
+        let [before, after] = [entry, exit].map(|state| state.program_point());
+        assert!(before.observation_key() != after.observation_key());
+        let kind = ReadType::Integer(MachineIntegerType::Int32);
+        let [cell, other] = [998_921, 998_922].map(|id| Address::symbolic(Variable(id)));
+        let read = |point: &ProgramPoint, address: &Address| {
+            record_at(
+                point,
+                address,
+                &ProgramValue::Int32(OldMachineTerm::read_named(
+                    point.clone(),
+                    address.clone(),
+                    LoadKind::Int32,
+                )),
+            )
+        };
+        let shared = || shared_address(&before, &after, kind);
+        let _reads = ReadScope::enter();
+        assert_eq!(shared(), Err(SharedAddressMiss::Unread { entry: true }));
+        read(&before, &cell);
+        assert_eq!(shared(), Err(SharedAddressMiss::Unread { entry: false }));
+        read(&after, &other);
+        assert_eq!(shared(), Err(SharedAddressMiss::Different));
+        read(&after, &cell);
+        assert_eq!(shared(), Err(SharedAddressMiss::Ambiguous { entry: false }));
+        read(&before, &other);
+        assert_eq!(shared(), Err(SharedAddressMiss::Ambiguous { entry: true }));
+        {
+            let _inner = ReadScope::enter();
+            read(&before, &cell);
+            read(&after, &cell);
+            assert_eq!(shared(), Ok(cell.clone()));
+        }
     }
 }
 

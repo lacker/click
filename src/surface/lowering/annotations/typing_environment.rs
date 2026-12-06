@@ -98,6 +98,11 @@ pub(super) trait TypeScope {
     fn point_local_type(&self, _name: &str) -> Option<ProgramType> {
         None
     }
+    /// The element type of the C local array `name` at the recorded program
+    /// point this scope reads, where it is one.
+    fn point_local_array_element_type(&self, _name: &str) -> Option<ProgramType> {
+        None
+    }
 }
 
 /// The lowering context answers from the values lowering bound each name to,
@@ -517,6 +522,15 @@ impl<'a> TypingEnvironment<'a> {
             return None;
         }
         self.outer.point_local_type(name)
+    }
+
+    /// The element type of the C local array `name` at the recorded point
+    /// the scope reads, unless a binder here hides the name.
+    pub(super) fn point_local_array_element_type(&self, name: &str) -> Option<ProgramType> {
+        if self.binders.get(name).is_some() {
+            return None;
+        }
+        self.outer.point_local_array_element_type(name)
     }
 
     pub(super) fn contract_result_in_scope(&self) -> bool {

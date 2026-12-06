@@ -1,6 +1,95 @@
 use super::*;
 
 #[test]
+fn pure_call_literal_array_cast_keeps_exact_arguments() {
+    use crate::kernel::effective_type::{CAccessClass, CScalarClass};
+    use crate::kernel::{KernelTermNode, SpecPureFunctionArgument, StringLiteralId};
+    use ProgramType::{Int8, Int8Pointer, UInt8, UInt8Pointer, UInt64};
+
+    let _session = crate::kernel::VerificationSession::enter();
+    let literal = |ordinal| {
+        crate::kernel::Pointer::new(
+            crate::kernel::SymbolicMemory::string_literal_pointer(
+                &StringLiteralId::new("report", ordinal),
+                b"%d\0",
+            ),
+            Int8Pointer,
+        )
+    };
+    let view = |pointer, target| {
+        cast_pure_function_array_pointer(
+            SpecExpression::value(ProgramValue::Pointer(pointer)),
+            target,
+        )
+    };
+    let state = ExecutionState::new().begin_function_entry_memory();
+    let later = ExecutionState::new().begin_function_entry_memory();
+    let observe = |state: &ExecutionState, pointer, element_type| {
+        let call = SpecExpression::PureFunctionApplication {
+            name: "width".into(),
+            arguments: vec![SpecPureFunctionArgument::ArrayRef {
+                point: Some(SpecPoint::Current),
+                pointer,
+                element_type,
+            }],
+            result_type: UInt64,
+            pointer_result: None,
+            result_object_class: None,
+        };
+        crate::kernel::program_evaluate_retained_spec_expression(
+            state,
+            &call,
+            None,
+            &crate::kernel::PureFactContext::new(),
+        )
+        .unwrap()
+        .value
+    };
+    let original = literal(0);
+    let pointer = view(original.clone(), UInt8Pointer);
+    let first = observe(&state, pointer.clone(), UInt8);
+    assert_eq!(first, observe(&state, pointer.clone(), UInt8));
+    assert_ne!(first, observe(&later, pointer, UInt8));
+    assert_ne!(
+        first,
+        observe(&state, view(literal(1), UInt8Pointer), UInt8)
+    );
+
+    let class = CAccessClass::Scalar(CScalarClass::Char);
+    let qualified = original
+        .clone()
+        .with_declared_object_class(Some(class.clone()));
+    let SpecExpression::Value(qualified_view) = view(qualified, UInt8Pointer) else {
+        panic!("expected a formed literal view");
+    };
+    let qualified_pointer = qualified_view.pointer().unwrap();
+    assert_eq!(qualified_pointer.object_class(), Some(class));
+    assert_eq!(qualified_pointer.provenance(), original.provenance());
+    assert_ne!(
+        first,
+        observe(&state, SpecExpression::Value(qualified_view), UInt8)
+    );
+    assert_ne!(
+        first,
+        observe(&state, view(original.clone(), Int8Pointer), Int8)
+    );
+
+    let destination = ProgramType::SlicePointer(crate::kernel::SliceElement::UInt8);
+    let unsupported = view(original, destination);
+    assert!(matches!(unsupported, SpecExpression::Cast(_, ty) if ty == destination));
+    assert!(
+        crate::kernel::program_evaluate_retained_spec_expression(
+            &state,
+            &unsupported,
+            None,
+            &crate::kernel::PureFactContext::new(),
+        )
+        .is_err()
+    );
+    assert!(matches!(first.node(), KernelTermNode::Call { .. }));
+}
+
+#[test]
 fn addressed_result_members_bind_the_builtin_and_preserve_explicit_program_names() {
     let state = ExecutionState::new();
     let retained_states = RecordedStates::new();

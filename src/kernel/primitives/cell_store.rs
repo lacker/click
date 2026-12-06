@@ -3453,15 +3453,13 @@ impl CellStore {
     /// Small runs audit that argument against every represented slot.
     pub(crate) fn map_cells_preserving_runs(
         &self,
-        mut map: impl FnMut(&Address, &ProgramValue) -> (Address, ProgramValue),
+        map_run_slot: impl FnMut(&Address, &ProgramValue) -> (Address, ProgramValue),
+        map_concrete: impl FnMut(&Address, &StoredMemoryValue) -> (Address, StoredMemoryValue),
         singled_out: impl FnMut(&CellRun) -> Option<u32>,
         unchanged: impl FnMut(&CellRun) -> bool,
     ) -> Self {
-        let (result, rewritten) = self.map_runs(&mut map, singled_out, unchanged);
-        self.finish_mapped_cells(result, rewritten, |pointer, value| {
-            let (pointer, mapped) = map(pointer, value.native());
-            (pointer, value.with_native_value(mapped))
-        })
+        let (result, rewritten) = self.map_runs(map_run_slot, singled_out, unchanged);
+        self.finish_mapped_cells(result, rewritten, map_concrete)
     }
 
     fn map_runs(

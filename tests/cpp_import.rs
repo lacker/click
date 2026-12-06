@@ -378,8 +378,8 @@ fn check_trivial_record_parameter_copy(tools: bool) {
         let expanded = click::surface::expand_verified_function_claim_source_by_label(
             proof,
             &verified,
-            &claims::claim(
-                proof,
+            &claims::claim_in_project(
+                &parsed,
                 &ProgramInputs::program(&import),
                 "ensures input.data[0] == 9;\n} ‸by",
             ),
@@ -416,8 +416,8 @@ fn check_trivial_record_parameter_copy(tools: bool) {
         let expanded = click::surface::expand_verified_function_claim_source_by_label(
             &expanded.source,
             &verified,
-            &claims::claim(
-                &expanded.source,
+            &claims::claim_in_project(
+                &parsed.with_entry_source(expanded.source.clone()),
                 &ProgramInputs::program(&import),
                 "‸ensures result == 7",
             ),
@@ -908,6 +908,8 @@ const REVERSE_DESTRUCTOR_SOURCE: &str =
     include_str!("fixtures/cpp-verification/reverse-destructor-order/restore_twice.cpp");
 const REVERSE_DESTRUCTOR_SIDECAR: &str =
     include_str!("fixtures/cpp-verification/reverse-destructor-order/restore_twice.click");
+const REVERSE_DESTRUCTOR_PROOF: &str =
+    include_str!("fixtures/cpp-verification/reverse-destructor-order/restore_twice_proved.click");
 const NESTED_SCOPE_DESTRUCTOR_SOURCE: &str =
     include_str!("fixtures/cpp-verification/nested-scope-destructor/scoped_restore.cpp");
 const NESTED_SCOPE_DESTRUCTOR_SIDECAR: &str =
@@ -3258,8 +3260,8 @@ fn scalar_int32_profile_rejects_hostile_cleanup_proofs() {
         (
             "wrong_cleanup_order",
             sidecar_source.replacen(
-                "            step();\n            step();\n            step();\n            have second_cell == old(second_cell);",
-                "            step();\n            step();\n            have first_cell == old(first_cell);\n            step();\n            have second_cell == old(second_cell);",
+                "            step();\n            mark before_second_destructor;\n            step();\n            have second_cell == old(second_cell);",
+                "            step();\n            mark before_second_destructor;\n            have first_cell == old(first_cell);\n            step();\n            have second_cell == old(second_cell);",
                 1,
             ),
             "the first guard cannot be restored before the second cleanup",
@@ -3267,8 +3269,8 @@ fn scalar_int32_profile_rejects_hostile_cleanup_proofs() {
         (
             "omitted_cleanup",
             sidecar_source.replacen(
-                "            step();\n            step();\n            step();\n            have second_cell == old(second_cell);",
-                "            step();\n            step();\n            have second_cell == old(second_cell);",
+                "            step();\n            mark before_second_destructor;\n            step();\n            have second_cell == old(second_cell);",
+                "            step();\n            mark before_second_destructor;\n            have second_cell == old(second_cell);",
                 1,
             ),
             "a proof cannot omit a required destructor",
@@ -3279,10 +3281,10 @@ fn scalar_int32_profile_rejects_hostile_cleanup_proofs() {
         (
             "duplicated_cleanup",
             sidecar_source.replacen(
-                "            step();\n            step();\n            step();\n            have second_cell == old(second_cell);",
+                "            step();\n            mark before_second_destructor;\n            step();\n            have second_cell == old(second_cell);",
                 &format!(
-                    "{}            have second_cell == old(second_cell);",
-                    "            step();\n".repeat(9)
+                    "            step();\n            mark before_second_destructor;\n{}            have second_cell == old(second_cell);",
+                    "            step();\n".repeat(8)
                 ),
                 1,
             ),
@@ -5660,7 +5662,7 @@ fn modular_caller_observes_captured_result_and_restored_entry_value() {
 fn two_constructed_objects_are_destroyed_in_reverse_order_on_every_return() {
     let project = Project::reverse_destructor_order();
     let sidecar = project.directory.join("demo.click");
-    fs::write(&sidecar, REVERSE_DESTRUCTOR_SIDECAR).unwrap();
+    fs::write(&sidecar, REVERSE_DESTRUCTOR_PROOF).unwrap();
     refresh_import(&project.config()).expect("export reverse cleanup on both C++ return edges");
     fs::remove_file(&project.exporter).expect("make the frontend unavailable after refresh");
 
@@ -5719,7 +5721,7 @@ fn two_constructed_objects_are_destroyed_in_reverse_order_on_every_return() {
     verify_program_prepared_project(&click_project, &import)
         .expect("verify both return values and reverse-order restoration");
 
-    let execute = project_tactic_source_position(
+    let expanded = expand_project_claim_source_by_label(
         &click_project,
         &ProgramInputs::program(&import),
         &claims::claim_in_project(
@@ -5727,14 +5729,6 @@ fn two_constructed_objects_are_destroyed_in_reverse_order_on_every_return() {
             &ProgramInputs::program(&import),
             "‸ensures early == true implies result == 7",
         ),
-        0,
-    )
-    .unwrap();
-    let expanded = expand_project_tactic_source_at(
-        &click_project,
-        &ProgramInputs::program(&import),
-        execute.line,
-        execute.column,
     )
     .expect("expand the proof across both ordered cleanup lists");
     verify_program_prepared_project(&click_project.with_entry_source(expanded), &import)
@@ -6113,7 +6107,7 @@ fn overlapping_scope_destroys_inner_before_outer_on_every_exit() {
     verify_program_prepared_project(&click_project, &import)
         .expect("verify inner-then-outer cleanup and memory restoration");
 
-    let execute = project_tactic_source_position(
+    let expanded = expand_project_claim_source_by_label(
         &click_project,
         &ProgramInputs::program(&import),
         &claims::claim_in_project(
@@ -6121,14 +6115,6 @@ fn overlapping_scope_destroys_inner_before_outer_on_every_exit() {
             &ProgramInputs::program(&import),
             "‸ensures result == 7",
         ),
-        0,
-    )
-    .unwrap();
-    let expanded = expand_project_tactic_source_at(
-        &click_project,
-        &ProgramInputs::program(&import),
-        execute.line,
-        execute.column,
     )
     .expect("expand the proof across overlapping cleanup lifetimes");
     verify_program_prepared_project(&click_project.with_entry_source(expanded), &import)
@@ -14764,13 +14750,13 @@ ensures round_down == false implies (to_integer(result) + -1) * to_integer(d) < 
         let rounded = click::surface::expand_verified_function_claim_source_by_label(
             &proof,
             &verified,
-            &claims::claim(&proof, &inputs, "requires d <= 100;\n    ‸ensures"),
+            &claims::claim_in_project(&parsed, &inputs, "requires d <= 100;\n    ‸ensures"),
         )
         .unwrap()
         .unwrap();
         let rewritten = parsed.with_entry_source(expanded.clone());
-        let position =
-            project_tactic_source_position(&rewritten, &inputs, &selected.claim_label, 0).unwrap();
+        let label = claim_after_expansion(&parsed, &expanded, &inputs, &selected.claim_label);
+        let position = project_tactic_source_position(&rewritten, &inputs, &label, 0).unwrap();
         session
             .verify_at_project(&expanded, position.line, position.column)
             .unwrap();
@@ -15709,7 +15695,7 @@ fn nested_pointer_fields_keep_const_object_and_pointee_authority_separate() {
         ),
         (
             "write",
-            "verifying \"pointer_nested.cpp\"; void write(const struct Outer& state, int* value, int next) { views state.child.pointer; owns value[0..1]; requires state.child.pointer == value; ensures value[0] == next; ensures state.child.pointer == old(state.child.pointer); }",
+            "verifying \"pointer_nested.cpp\"; void write(const struct Outer& state, int* value, int next) { views state.child.pointer; owns value[0..1]; requires state.child.pointer == value; ensures value[0] == next; ensures state.child.pointer == old(state.child.pointer); } by { have separate(memory(state.child.pointer[0]), memory(state.child.pointer)) by close(); step(); have separate(region(0).footprint, memory(state.child.pointer)) by { deduce(at(region(0).entry, separate(memory(state.child.pointer[0]), memory(state.child.pointer)))); } have state.child.pointer == at(region(0).entry, state.child.pointer) by { preserve(memory(state.child.pointer), region(0)); } }",
         ),
     ] {
         let project = Project::with_fixture("pointer_nested.cpp", selected, source);
@@ -21164,28 +21150,27 @@ fn bound_class_object_call_obligations_expand_and_cold_replay() {
         let import = load_import(&project.config()).unwrap();
         fs::remove_file(&project.exporter).unwrap();
         // Naming the pack's output is sufficient: the ordinary call-obligation
-        // solver proves its model-field bounds, without an extra written have.
-        assert!(source.contains("object_resource(): packed"));
-        assert!(!source.contains("have "));
+        // solver proves its model-field bounds, without an extra written have
+        // in the caller's proof. Other functions' proofs may write their own.
+        let caller_proof = &source[source
+            .find(&caller_contract.replace('‸', ""))
+            .expect("the caller's contract")..];
+        assert!(caller_proof.contains("object_resource(): packed"));
+        assert!(!caller_proof.contains("have "));
         let parsed = read_click_project(&path, &source).unwrap();
         let (session, verified) =
             ProgramVerificationSession::new_program_prepared_project(&parsed, &import).unwrap();
+        let inputs = ProgramInputs::program(&import);
+        let caller = claims::claim_in_project(&parsed, &inputs, caller_contract);
         let expanded = click::surface::expand_verified_function_claim_source_by_label(
-            &source,
-            &verified,
-            &claims::claim(&source, &ProgramInputs::program(&import), caller_contract),
+            &source, &verified, &caller,
         )
         .unwrap()
         .expect("the caller's written proof has a certificate");
         assert!(expanded.contains("object_resource(): packed"), "{expanded}");
         let rewritten = parsed.with_entry_source(expanded.clone());
-        let position = project_tactic_source_position(
-            &rewritten,
-            &ProgramInputs::program(&import),
-            &claims::claim_in_project(&rewritten, &ProgramInputs::program(&import), "} ‸by"),
-            0,
-        )
-        .unwrap();
+        let caller = claim_after_expansion(&parsed, &expanded, &inputs, &caller);
+        let position = project_tactic_source_position(&rewritten, &inputs, &caller, 0).unwrap();
         session
             .verify_at_project(&expanded, position.line, position.column)
             .expect("the bound object certificate must verify retained");
@@ -23100,20 +23085,26 @@ fn check_noexcept_cleanup(profile: &str, declaration: &str, thrown: &str) {
             apply(separation::separate_restrict(memory(*this), memory(this->slot[0..1]), memory(this->slot), memory(this->slot[0..1])));
             close();
         }
-        step_until(function.exit);
+        step();
+        have separate(region(0).footprint, memory(this->slot)) by {
+            deduce(at(region(0).entry, separate(memory(this->slot[0..1]), memory(this->slot))));
+        }
+        have this->slot == at(region(0).entry, this->slot) by {
+            preserve(memory(this->slot), region(0));
+        }
         have this->slot == old(this->slot) by {
-            apply(same_pointer(old(this->slot)));
+            rewrite(this->slot, at(region(0).entry, this->slot));
             close();
         }
         have this->slot[0] == 9 by {
             rewrite(this->slot, old(this->slot));
             close();
         }
+        step_until(function.exit);
         close();
     }
     int32 fallible(bool fail) { requires fail == false; ensures result == 4; }
     int32 probe(int32* slot, bool fail) { requires fail == false; owns slot[0]; ensures slot[0] == 9; ensures result == 4; }
-    theorem same_pointer(p: int32*) { ensures p == p by { close(); } }
     "#.to_string();
     click::surface::with_proof_trace("probe", || {
         check_noexcept_replay_all(&project, &import, &source)

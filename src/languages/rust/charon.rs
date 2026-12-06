@@ -1395,6 +1395,54 @@ impl Adapter<'_> {
             .iter()
             .any(|field| matches!(field.ty.kind(), a::TyKind::TypeVar(_))))
     }
+    /// The drop of the value of type `ty` in a box, before the box is
+    /// freed: the drop a local of that type has. A record runs its
+    /// destructor, a type parameter's value or a generic struct the
+    /// abstract drop, `mem::drop<T>`, and a box in the box Rust's box drop
+    /// again; a scalar or `Copy` value has none.
+    fn boxed_value_drop(&self, ty: &a::Ty) -> Result<out::ValueDrop, String> {
+        let value_type = self.ty(ty)?;
+        Ok(match &value_type {
+            Type::Parameter { name } if self.copy_parameters.borrow().contains(name) => {
+                out::ValueDrop::Nothing
+            }
+            Type::Parameter { .. } => {
+                self.box_library_function(super::standard_library::MEM_DROP, &value_type);
+                out::ValueDrop::Abstract { value_type }
+            }
+            Type::Box { pointee } => {
+                let inner = self
+                    .boxed_record(ty)
+                    .ok_or_else(|| unsupported("box without a pointee"))?;
+                self.box_library_function(super::standard_library::BOX_DROP, pointee);
+                out::ValueDrop::Box {
+                    record: boxed_type_name(pointee),
+                    contents: Box::new(self.boxed_value_drop(inner)?),
+                    value_type,
+                }
+            }
+            Type::Record { .. } if self.drops_abstractly(ty)? => {
+                self.box_library_function(super::standard_library::MEM_DROP, &value_type);
+                out::ValueDrop::Abstract { value_type }
+            }
+            Type::Record { name } => {
+                // An instance of a generic struct's glue is declared where a
+                // drop names it.
+                let glue = self.drop_glue_of(ty)?;
+                let id = self.struct_id(ty)?;
+                if glue.is_some() || self.destructors.contains_key(&id) {
+                    out::ValueDrop::Destructor {
+                        record: name.clone(),
+                    }
+                } else if self.record_has_drop_glue(ty)? {
+                    return Err(unsupported("box of a record whose drop is not imported"));
+                } else {
+                    out::ValueDrop::Nothing
+                }
+            }
+            _ => out::ValueDrop::Nothing,
+        })
+    }
     /// Register the destructor of this concrete or abstract record instance
     /// if its fields need compiler-provided destruction.
     fn drop_glue_of(&self, ty: &a::Ty) -> Result<Option<RustDestructor>, String> {
@@ -2671,37 +2719,11 @@ impl BodyAdapter<'_, '_> {
                 let (Type::Box { pointee } | Type::OptionBox { pointee }) = place_type else {
                     unreachable!()
                 };
-                // A box or a type parameter's value is dropped by the abstract
-                // drop, `mem::drop`, before the free; a `Copy` value has no
-                // drop.
-                let dropped = match &*pointee {
-                    Type::Box { .. } => true,
-                    Type::Parameter { name } => {
-                        !self.adapter.copy_parameters.borrow().contains(name)
-                    }
-                    _ => false,
-                };
-                let drop_value = dropped.then(|| {
+                let contents = self.adapter.boxed_value_drop(
                     self.adapter
-                        .box_library_function(super::standard_library::MEM_DROP, &pointee);
-                    (*pointee).clone()
-                });
-                // A scalar has no glue: its box frees the allocation alone.
-                let drop_contents = if matches!(*pointee, Type::Record { .. }) {
-                    let record = self
-                        .adapter
                         .boxed_record(&place.ty)
-                        .ok_or_else(|| unsupported("box of a non-record"))?;
-                    match self.adapter.drop_glue_of(record)? {
-                        Some(_) => true,
-                        None if self.adapter.record_has_drop_glue(record)? => {
-                            return Err(unsupported("box of a record with a destructor"));
-                        }
-                        None => false,
-                    }
-                } else {
-                    false
-                };
+                        .ok_or_else(|| unsupported("box without a pointee"))?,
+                )?;
                 let a::PlaceKind::Local(local) = place.kind else {
                     return Err(unsupported("partial box drop"));
                 };
@@ -2710,8 +2732,7 @@ impl BodyAdapter<'_, '_> {
                 T::BoxFree {
                     local: self.local(local)?,
                     record: boxed_type_name(&pointee),
-                    drop_contents,
-                    drop_value,
+                    contents,
                     optional,
                     target: target.index(),
                 }
@@ -2850,8 +2871,7 @@ impl BodyAdapter<'_, '_> {
                     return Ok(T::BoxFree {
                         local: self.local(*local)?,
                         record: boxed_type_name(&pointee),
-                        drop_contents: false,
-                        drop_value: None,
+                        contents: out::ValueDrop::Nothing,
                         optional: false,
                         target: target.index(),
                     });

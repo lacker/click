@@ -3293,7 +3293,9 @@ impl<'a> Proof<'a> {
     /// A goal whose reads all resolved to values, and that is false with
     /// them whatever else holds, is not merely unproved: it is refuted at
     /// this point. Saying so sends the reader to what was read, not to look
-    /// for a missing fact.
+    /// for a missing fact. The one way such a goal still holds is a
+    /// contradiction among the available facts, so the note names that
+    /// route rather than claiming no fact can prove it.
     fn describe_goal_decided_false(&self) -> Option<String> {
         let Proposition::ConditionIs(condition, expected) = self.goal()? else {
             return None;
@@ -3301,8 +3303,10 @@ impl<'a> Proof<'a> {
         (crate::surface::checking::normalize_condition_without_assumptions(condition)
             == Some(!*expected))
         .then(|| {
-            "it is false at this point: the values its reads resolve to here refute it, so no \
-             further fact proves it."
+            "it is false at this point: the values its reads resolve to here refute it, so it \
+             holds only if the available facts contradict each other. If this path is \
+             impossible, prove `false` from the facts that conflict, such as \
+             `have false by { deduce(a, b); }`."
                 .to_string()
         })
     }

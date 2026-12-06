@@ -2614,6 +2614,18 @@ impl SourceExecutionLayout {
         self.data.sites.get(&index)
     }
 
+    /// The declaration the C spelling `name` names at every point of
+    /// `region`'s statement, from the scopes the front end recorded where
+    /// the statement starts and ends; `None` where the statement itself
+    /// declares `name` or records no scope.
+    pub(in crate::surface) fn region_declaration(
+        &self,
+        region: usize,
+        name: &str,
+    ) -> Option<&crate::kernel::BindingName> {
+        self.site(region)?.declaration_throughout(name)
+    }
+
     pub(in crate::surface) fn execution_region_entry(
         &self,
         region: CodeRegion,
@@ -3170,6 +3182,65 @@ fn collect_automatic_exits(source: &syntax::CStatement, layout: &mut SourceExecu
 #[cfg(test)]
 mod source_execution_layout_tests {
     use super::*;
+
+    #[test]
+    fn a_region_names_the_declaration_in_scope_throughout_its_statement() {
+        use crate::kernel::ProgramType;
+        let functions = syntax::parse_functions(
+            r#"
+            int32 scopes(int32 flag) {
+                int32 y = 0;
+                y = 1;
+                if (flag) {
+                    uint8 y = 2;
+                    y = 3;
+                }
+                y = 4;
+                return y;
+            }
+        "#,
+        )
+        .unwrap();
+        let layout = SourceExecutionLayout::for_function(&functions[0]).unwrap();
+        let declared = |region| {
+            layout
+                .region_declaration(region, "y")
+                .and_then(crate::kernel::BindingName::program_type)
+        };
+        let regions = (0..64)
+            .filter(|region| layout.site(*region).is_some())
+            .collect::<Vec<_>>();
+        let assignments = regions
+            .iter()
+            .copied()
+            .filter(|region| {
+                layout
+                    .site(*region)
+                    .is_some_and(|site| site.text().trim_start().starts_with("y ="))
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(assignments.len(), 3, "{regions:?}");
+        // `y = 1` and `y = 4` name the outer `int32 y`; `y = 3` the `uint8 y`
+        // that shadows it in the `if`.
+        assert_eq!(declared(assignments[0]), Some(ProgramType::Int32));
+        assert_eq!(declared(assignments[1]), Some(ProgramType::UInt8));
+        assert_eq!(declared(assignments[2]), Some(ProgramType::Int32));
+        // A statement that declares `y` names no one `y` throughout: before
+        // its declarator the name is the enclosing one, or none.
+        let declarations = regions
+            .iter()
+            .copied()
+            .filter(|region| {
+                layout.site(*region).is_some_and(|site| {
+                    site.text().contains("y = 0") || site.text().contains("y = 2")
+                })
+            })
+            .collect::<Vec<_>>();
+        assert!(!declarations.is_empty());
+        for region in declarations {
+            assert_eq!(declared(region), None, "region {region}");
+        }
+    }
 
     #[test]
     fn source_statement_exit_includes_aggregate_temporary_retirement() {

@@ -100,6 +100,10 @@ exclusion while retaining its written subtraction. Compound proposition views
 are indexed at admission with their source, so queries do not scan facts. Literal zero/unit
 arithmetic identities join equality-graph classes without replacing either
 term; generic substitution preserves operation and comparison nodes too.
+An identity applies to an operand whose class holds the literal, not only to
+a written one: from `x <= 2147483646 - y` and `y == 0`, the graph knows
+`x <= 2147483646` whether or not a query has registered `2147483646 - 0`
+(see [equality closure](equality-closure.md)).
 
 Two cases keep the Integer form. A comparison whose native form folds to a
 constant, such as `0 <= to_integer(u)` for an unsigned `u`, stays an Integer

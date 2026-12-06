@@ -218,6 +218,32 @@ pub struct Record {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub symbolic: bool,
 }
+/// The drop of the value in a box, `*b`, by its type: the same drop a
+/// local of that type has.
+#[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum ValueDrop {
+    /// A scalar or `Copy` value: no drop.
+    #[default]
+    Nothing,
+    /// A record's destructor, its `Drop::drop` or its drop glue, on `*b`.
+    Destructor { record: String },
+    /// The abstract drop, `mem::drop<T>(*b)`: a type parameter's value or a
+    /// generic struct.
+    Abstract { value_type: Type },
+    /// A box in the box, of type `value_type`: Rust's box drop of `*b`, the
+    /// drop of `**b` and then the free of `*b`, a box of `record`.
+    Box {
+        value_type: Type,
+        record: String,
+        contents: std::boxed::Box<ValueDrop>,
+    },
+}
+impl ValueDrop {
+    pub fn is_nothing(&self) -> bool {
+        *self == ValueDrop::Nothing
+    }
+}
 /// Destruction of a record's fields, or a source-written `Drop::drop` method.
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -889,18 +915,14 @@ pub enum MirTerminator {
     Panic {
         message: String,
     },
-    /// Release a box allocation. A drop of its contents precedes the free
-    /// when the record needs destruction and has not been moved out.
+    /// Rust's drop of a box: the drop of the value in it, `contents`, then
+    /// the library's free of the box. `contents` is nothing when the value
+    /// was moved out or has no drop.
     BoxFree {
         local: MirLocalId,
         record: String,
-        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-        drop_contents: bool,
-        /// The type of the value in the box when it is dropped by the
-        /// abstract drop, `mem::drop<T>(*b)`, before the free: a box or a
-        /// type parameter's value.
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        drop_value: Option<Type>,
+        #[serde(default, skip_serializing_if = "ValueDrop::is_nothing")]
+        contents: ValueDrop,
         /// Whether `local` is an `Option<Box<R>>`, null for `None`.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         optional: bool,

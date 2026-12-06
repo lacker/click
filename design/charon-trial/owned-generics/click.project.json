@@ -22,7 +22,9 @@
           "owned_generics::discard_nested",
           "owned_generics::wrap_value",
           "owned_generics::discard_wrap",
-          "owned_generics::wrap_nested"
+          "owned_generics::wrap_nested",
+          "owned_generics::discard_boxed_wrap",
+          "owned_generics::boxed_wrap_nested"
         ],
         "files": [
           "owned.rs"

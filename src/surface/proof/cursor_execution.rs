@@ -618,13 +618,35 @@ pub(super) fn execute_branch_step_from_frontier_position(
         // state each load reads. Spelling them in the bounded source
         // vocabulary keeps the useful part -- which condition each arm
         // assumes -- without the repeated `SymbolicMemory` dump.
+        // A path fact that reads a local is spelled through this state, the
+        // way the source names it, not through the parameters alone.
+        let _points = super::surface_synthesis::SynthesisRecordedPointsScope::enter(
+            &execution.presentation.recorded_states,
+        );
+        let entry = execution
+            .core
+            .frontier
+            .execution_start_state(&current_state);
+        let spelling = |fact: &Proposition| {
+            super::surface_synthesis::synthesize_surface_proposition_at_entry_and_post(
+                fact,
+                parameter_binding,
+                entry,
+                &current_state,
+            )
+            .map(|surface| crate::surface::printing::source_click_proposition(&surface))
+        };
         let paths = condition_transitions
             .iter()
             .enumerate()
             .map(|(index, transition)| {
                 format!(
                     "\n  condition path {index}: {}",
-                    describe_pure_facts_for_diagnostic(&transition.path_facts, parameter_binding)
+                    crate::surface::diagnostics::describe_pure_facts_for_diagnostic_spelled(
+                        &transition.path_facts,
+                        parameter_binding,
+                        &spelling,
+                    )
                 )
             })
             .collect::<String>();

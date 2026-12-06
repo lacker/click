@@ -8841,15 +8841,16 @@ fn mem::drop<T>(x: T) {
 the box's resource for a box; what its fields own for a generic struct with
 no box field. It is the abstract drop
 ([Boxes](../rust.md#boxes)): the importer calls it for the compiler's drop
-of a value of a type parameter (`mem::drop<T>`), of such a generic struct
-(`mem::drop<Wrap<T>>`), and for the value in a box
-of a box or of a type parameter before `Box::drop` frees the box
-(`mem::drop<Box<u32>>`, then `Box::drop<Box<u32>>`). At an instance it is
-the type's drop glue, which consumes the same resource.
+of a value of a type parameter (`mem::drop<T>`) or of such a generic struct
+(`mem::drop<Wrap<T>>`), whether the value is a local or the value in a box,
+which is dropped before `Box::drop` frees the box (`mem::drop<T>(*b)`, then
+`Box::drop<T>(b)`). A box in a box is dropped by Rust's box drop again, not
+by this call. At an instance it is the type's drop glue, which consumes the
+same resource.
 
 **Kind:** Rust core model. Each declaration is an explicit verification assumption, reported as `Rust core`.
 
-**Verified use:** [`tests/rust_import.rs`](https://github.com/clicklang/click/blob/master/tests/rust_import.rs) verifies [`design/charon-trial/owned-generics`](https://github.com/clicklang/click/blob/master/design/charon-trial/owned-generics/owned.rs) in `charon_owned_generics_move_what_a_value_owns`: `drop_nested` and `discard_nested` free both boxes of a `Box<Box<u32>>`, `wrap_nested` frees the box in a `Wrap<Box<u32>>`, and a `discard_box` or `discard_wrap` that also hands back what it dropped is refused.
+**Verified use:** [`tests/rust_import.rs`](https://github.com/clicklang/click/blob/master/tests/rust_import.rs) verifies [`design/charon-trial/owned-generics`](https://github.com/clicklang/click/blob/master/design/charon-trial/owned-generics/owned.rs) in `charon_owned_generics_move_what_a_value_owns`: `discard_nested` frees both boxes of a `Box<Box<u32>>` through `discard_box`'s `mem::drop<T>`, `wrap_nested` frees the box in a `Wrap<Box<u32>>`, and a `discard_box` or `discard_wrap` that also hands back what it dropped is refused.
 
 ### `slice::swap<T>`
 
@@ -9971,6 +9972,22 @@ axiom uint8_pointer_add_address_uint64(p: uint8*, index: uint64) {
 ```
 
 **Axiom:** trusted, not proved. A `size_t` index such as `p + n` with `size_t n`.
+
+### `integer::uint8_pointer_distance_of_offset_uint64`
+
+```click
+axiom uint8_pointer_distance_of_offset_uint64(p: uint8*, q: uint8*, k: uint64) {
+    requires p != 0 and q != 0;
+    requires same_allocation(p, q);
+    requires q == p + k;
+    ensures to_integer(q - p) == to_integer(k);
+}
+```
+
+**Axiom:** trusted, not proved. Two byte pointers into one allocation, one
+formed from the other by an offset, are that offset apart (C11 6.5.6p9).
+Pointer equality relates addresses, not the element coordinates a
+subtraction reads, so `e == p + 6u64` alone does not give `e - p == 6`.
 
 ### `integer::int8_pointer_add_address_int32`
 

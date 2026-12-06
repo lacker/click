@@ -148,3 +148,47 @@ fn reference_binding_rule_lookup_uses_one_conversion_key() {
         assert_eq!(work, 2, "{size}: binding contract lookup work");
     }
 }
+
+#[test]
+fn a_loadability_fact_quotes_its_point_state_under_stacked_views() {
+    // Each proof-only view names one more cell of the same entry state. A
+    // fact at that point quotes the point's own memory, at the same cost
+    // however many views are stacked on it.
+    let mut work = Vec::new();
+    for size in [1u64, 4, 16] {
+        let _session = VerificationSession::enter();
+        let entry = crate::kernel::ExecutionState::new().begin_function_entry_memory();
+        let mut top = entry.clone();
+        for index in 0..size {
+            let named = top.memory().clone().materialize_named_cell(
+                Address::new(
+                    crate::kernel::AddressBase::ExternalArgument,
+                    crate::kernel::AddressOffset::constant(4 * index as i64),
+                ),
+                ProgramValue::Int32(OldMachineTerm::constant(index as u32)),
+            );
+            top = top.with_materialized_memory_at_current_point(named);
+        }
+        assert_ne!(top.memory(), entry.memory());
+        assert_eq!(top.memory_point().id(), entry.memory_point().id());
+        let base = Address::new(
+            crate::kernel::AddressBase::ExternalArgument,
+            crate::kernel::AddressOffset::constant(0),
+        );
+        let (fact, units) = crate::instrumentation::measure_deterministic_work(|| {
+            Proposition::memory_loadable(
+                top.memory(),
+                top.memory_point(),
+                base.clone(),
+                OldMachineTerm::constant(4).into(),
+                false,
+            )
+        });
+        let Proposition::MemoryLoadable { memory, .. } = &fact else {
+            unreachable!()
+        };
+        assert_eq!(memory, entry.memory(), "{size} views");
+        work.push(units);
+    }
+    assert!(work.iter().all(|units| *units == work[0]), "{work:?}");
+}

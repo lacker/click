@@ -1784,6 +1784,22 @@ pub(in crate::kernel) fn missing_aggregate_copy_read_resource(
     }
     for field in layout.fields() {
         crate::instrumentation::record_deterministic_work(1);
+        // A field of abstract type is read as its whole object.
+        if matches!(field.program_type(),
+            ProgramType::Parameter(parameter) if parameter.has_abstract_size())
+        {
+            let access = MemoryRange::access(
+                source.offset_by_layout(field.offset()),
+                field.program_type(),
+            );
+            if !state
+                .resources()
+                .permits_object_access(&access, false, assumptions)
+            {
+                return Some(ResourceFact::view_memory(access));
+            }
+            continue;
+        }
         if !state.resources().permits_designated_memory_read(
             &source.offset_by_layout(field.offset()),
             Some(source.access_provenance()),

@@ -760,6 +760,23 @@ impl TermClasses {
                     if let Some(other) = equivalent.and_then(|child| integer_values.get(child)) {
                         self.close(vec![(value, *other)]);
                     }
+                    // The same identities for an operand whose class holds the
+                    // literal now or learns it later.
+                    let operation = match term.as_ref() {
+                        I::Add(a, b) => Some((IntegerOperation::Add, a, b)),
+                        I::Subtract(a, b) => Some((IntegerOperation::Subtract, a, b)),
+                        I::Multiply(a, b) => Some((IntegerOperation::Multiply, a, b)),
+                        _ => None,
+                    };
+                    if let Some((operation, a, b)) = operation
+                        && let (Some(a), Some(b)) = (
+                            integer_values.get(a).copied(),
+                            integer_values.get(b).copied(),
+                        )
+                        && let Some(union) = self.register_integer_identity(value, operation, a, b)
+                    {
+                        self.close(vec![union]);
+                    }
                     // Surface writes a negative literal as one constant, while
                     // theorem substitution retains Negate(Constant). Connect
                     // these spellings without rewriting either stored term or
@@ -804,6 +821,11 @@ impl TermClasses {
                         I::Constant(value) => {
                             use crate::kernel::{MachineIntegerConstant, MachineIntegerType as M};
                             let literal = self.intern_node(Node::IntegerAtom(shared));
+                            if value == &0.into() {
+                                self.record_integer_unit_literal(literal, IntegerUnit::Zero);
+                            } else if value == &1.into() {
+                                self.record_integer_unit_literal(literal, IntegerUnit::One);
+                            }
                             // Literal observations are folded by Integer constructors.
                             // Install their bounded typed spellings so a late machine
                             // equality reaches that same canonical Integer literal.
@@ -2886,6 +2908,77 @@ impl TermClasses {
                 };
                 self.knows_machine_comparison(format, relation, operands, truth)
             })
+    }
+
+    pub(in crate::kernel::equality_graph) fn existing_nested_int32_order(
+        &self,
+        relation: CompareRelation,
+        operands: [crate::kernel::MachineOperandView<'_>; 2],
+        value: bool,
+    ) -> Option<bool> {
+        if relation == CompareRelation::Equal {
+            return None;
+        }
+        let kind = Self::machine_comparison_kind(MachineIntegerType::Int32, relation)?;
+        self.existing_nested_int32_predicate(kind, operands, value)
+    }
+
+    pub(in crate::kernel::equality_graph) fn existing_nested_int32_overflow(
+        &self,
+        operands: [crate::kernel::MachineOperandView<'_>; 2],
+        value: bool,
+    ) -> Option<bool> {
+        self.existing_nested_int32_predicate(ConditionKind::Int32AddOverflow, operands, value)
+    }
+
+    /// Use graph-local evidence for already interned opaque numeric atoms.
+    /// Unknown operand shapes keep the ordinary registration path.
+    fn existing_nested_int32_predicate(
+        &self,
+        kind: ConditionKind,
+        operands: [crate::kernel::MachineOperandView<'_>; 2],
+        value: bool,
+    ) -> Option<bool> {
+        use crate::kernel::{MachineOperandView as V, SharedMachineIntegerTerm as M};
+
+        if !self.condition_kinds.contains(&(kind, value)) {
+            return Some(false);
+        }
+        let calls = operands.map(|operand| match operand {
+            V::Shared(root) => M::existing_int32_nested_word_call(root),
+            V::Old(_) => None,
+        });
+        if calls.iter().all(Option::is_none) {
+            return None;
+        }
+
+        let existing_atom = |atom| self.nodes.get(&Node::Int32(MachineAtom(atom))).copied();
+        let existing_class = |call: Option<Option<M>>, operand| -> Option<Option<u64>> {
+            if let Some(call) = call {
+                return Some(call.and_then(existing_atom));
+            }
+            let root = match operand {
+                V::Shared(root) => root,
+                V::Old(T::RetainedLiteral(literal)) => literal.root(),
+                _ => return None,
+            };
+            Some(M::existing_int32_literal(root)?.and_then(existing_atom))
+        };
+        let [left, right] = operands;
+        let [left_call, right_call] = calls;
+        let left = existing_class(left_call, left)?;
+        let right = existing_class(right_call, right)?;
+        let (Some(left), Some(right)) = (left, right) else {
+            return Some(false);
+        };
+        let signature = Application::Condition(kind, left, right).signature(self);
+        let truth = if value { 1 } else { 2 };
+        Some(
+            self.signatures
+                .get(&signature)
+                .and_then(|&node| self.condition_truth.get(&self.root(node)))
+                .is_some_and(|known| known & truth != 0),
+        )
     }
 
     pub(in crate::kernel::equality_graph) fn knows_machine_comparison(

@@ -3512,13 +3512,7 @@ pub(in crate::surface) fn memory_range_loadable_atom_prop(
         return range.loadable_fact(memory, point);
     }
     let (base, bytes) = range.byte_footprint();
-    Proposition::MemoryLoadable {
-        memory: memory.clone(),
-        point,
-        base,
-        bytes: (bytes).into(),
-        wide: false,
-    }
+    Proposition::memory_loadable(memory, point, base, bytes.into(), false)
 }
 
 pub(in crate::surface) fn memory_range_loadable_guards(range: &MemoryRange) -> Vec<Proposition> {

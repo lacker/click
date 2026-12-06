@@ -230,6 +230,53 @@ impl TacticTiming {
         )
     }
 
+    /// Times a written `match`, `if`, `cases`, or `branch` in a function
+    /// proof as the control tactic it is, so its own planning, case
+    /// partition, and arm joins charge its budget and are attributed to its
+    /// line rather than to an enclosing `loop` or to no tactic. Its arms'
+    /// tactics still charge their own budgets.
+    pub(super) fn structural_node(
+        claim_label: &str,
+        node: &InternalProofNode,
+        statement_index: usize,
+    ) -> Option<Self> {
+        let (name, index, source_index) = match node {
+            InternalProofNode::Match {
+                index,
+                source_index,
+                ..
+            } => ("match", *index, *source_index),
+            InternalProofNode::If {
+                index,
+                source_index,
+                ..
+            } => ("if", *index, *source_index),
+            InternalProofNode::Cases {
+                index,
+                source_index,
+                ..
+            } => ("cases", *index, *source_index),
+            InternalProofNode::Branch {
+                index,
+                source_index,
+                ..
+            } => ("branch", *index, *source_index),
+            InternalProofNode::Done
+            | InternalProofNode::Linear { .. }
+            | InternalProofNode::Open { .. }
+            | InternalProofNode::CallOutcomes { .. } => return None,
+        };
+        Self::scoped(
+            claim_label,
+            name,
+            SourceSiteKind::ControlContainer.profiling_label(),
+            index,
+            source_index,
+            statement_index,
+            None,
+        )
+    }
+
     fn named_at_path(
         claim_label: &str,
         name: &str,
@@ -239,11 +286,30 @@ impl TacticTiming {
         statement_index: usize,
         source_tactic_path: Option<Vec<usize>>,
     ) -> Option<Self> {
+        Self::scoped(
+            claim_label,
+            name,
+            budget_class(tactic),
+            tactic_index,
+            source_index,
+            statement_index,
+            source_tactic_path,
+        )
+    }
+
+    fn scoped(
+        claim_label: &str,
+        name: &str,
+        tactic_class: &'static str,
+        tactic_index: usize,
+        source_index: usize,
+        statement_index: usize,
+        source_tactic_path: Option<Vec<usize>>,
+    ) -> Option<Self> {
         if source_index == usize::MAX {
             return None;
         }
         crate::instrumentation::enabled().then(|| {
-            let tactic_class = budget_class(tactic);
             if crate::instrumentation::starts_enabled() {
                 crate::instrumentation::emit(
                     crate::instrumentation::VerificationEvent::TacticStarted(

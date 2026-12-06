@@ -2426,7 +2426,16 @@ struct rb_node* __rb_erase_augmented(struct rb_node* node, struct rb_root* root,
                                             have ctx_node_is(Context::Top, erased_parent) == 1 by {
                                                 rewrite(Context::Top, remaining.model); rewrite(remaining.model, old(up.model)); close();
                                             }
-                                            have erased_parent == 0;
+                                            unfold(ctx_node_is(Context::Top, erased_parent));
+                                            have erased_parent == 0 by {
+                                                cases {
+                                                    erased_parent == 0 => { close(); }
+                                                    erased_parent != 0 => {
+                                                        have (if erased_parent == 0 { 1 } else { 0 }) == 0 by close();
+                                                        close();
+                                                    }
+                                                }
+                                            }
                                             have old(up.model) == Context::Top by { rewrite(old(up.model), remaining.model); close(); }
                                             have is_rb_root(RbTree::Empty) == 1 by {
                                                 unfold(is_rb_root(RbTree::Empty)); unfold(is_rb(RbTree::Empty)); unfold(rb_root_black(RbTree::Empty)); close();
@@ -2482,7 +2491,16 @@ struct rb_node* __rb_erase_augmented(struct rb_node* node, struct rb_root* root,
                                             have ctx_node_is(Context::Left(pid, gp, pc_model, sibling_model, above_model), erased_parent) == 1 by {
                                                 rewrite(Context::Left(pid, gp, pc_model, sibling_model, above_model), old(up.model)); close();
                                             }
-                                            have erased_parent == pid;
+                                            unfold(ctx_node_is(Context::Left(pid, gp, pc_model, sibling_model, above_model), erased_parent));
+                                            have erased_parent == pid by {
+                                                cases {
+                                                    erased_parent == pid => { close(); }
+                                                    erased_parent != pid => {
+                                                        have (if erased_parent == pid { 1 } else { 0 }) == 0 by close();
+                                                        close();
+                                                    }
+                                                }
+                                            }
                                             have erase_leaf_outcome(erased_color, old(up.model)) == EraseOutcome::Deficit(old(up.model)) by {
                                                 rewrite(erased_color, Color::Black);
                                                 rewrite(old(up.model), Context::Left(pid, gp, pc_model, sibling_model, above_model));
@@ -2532,7 +2550,16 @@ struct rb_node* __rb_erase_augmented(struct rb_node* node, struct rb_root* root,
                                             have ctx_node_is(Context::Right(pid, gp, pc_model, sibling_model, above_model), erased_parent) == 1 by {
                                                 rewrite(Context::Right(pid, gp, pc_model, sibling_model, above_model), old(up.model)); close();
                                             }
-                                            have erased_parent == pid;
+                                            unfold(ctx_node_is(Context::Right(pid, gp, pc_model, sibling_model, above_model), erased_parent));
+                                            have erased_parent == pid by {
+                                                cases {
+                                                    erased_parent == pid => { close(); }
+                                                    erased_parent != pid => {
+                                                        have (if erased_parent == pid { 1 } else { 0 }) == 0 by close();
+                                                        close();
+                                                    }
+                                                }
+                                            }
                                             have erase_leaf_outcome(erased_color, old(up.model)) == EraseOutcome::Deficit(old(up.model)) by {
                                                 rewrite(erased_color, Color::Black);
                                                 rewrite(old(up.model), Context::Right(pid, gp, pc_model, sibling_model, above_model));

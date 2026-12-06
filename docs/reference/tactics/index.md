@@ -772,6 +772,12 @@ code privately. They prove the function's postconditions or, in `maintain`,
 finish the enclosing iteration. Only an arm that rejoins owes the branch's
 `ensuring` facts. See `mdtests/branch_arm_finish.md` and
 `mdtests/a_finishing_c_branch_arm_can_exit_maintenance.md`.
+An arm whose last tactic is a nested proof `if`, `cases`, or `match` whose arms
+all finish needs no `finish();` of its own: no path through it reaches the
+join (`mdtests/an_arm_whose_nested_split_all_finishes_needs_no_finish_of_its_own.md`,
+`mdtests/a_maintain_arm_whose_nested_split_all_finishes_needs_no_finish_of_its_own.md`).
+A block writes `finish();` at most once; a repeated one is refused
+(`mdtests/a_repeated_finish_in_one_block_is_refused.md`).
 
 A comparison with `at(mark, ...)` freezes only that marked expression; the
 current side is checked in both arms and the joined state.
@@ -2328,7 +2334,8 @@ See [`pointer_offset_explicit_bridge.md`](https://github.com/clicklang/click/blo
 **Core.** Replace `from` with `to` throughout the current goal, using an
 available equality `from == to`. The goal becomes the rewritten proposition;
 no fact changes. Both arguments are expressions, not a proposition or a named
-fact. Write `rewrite(x, y)`; the old `rewrite(x == y)` form is refused.
+fact. At function exit, the focused claim can be a normal or exceptional
+postcondition. Write `rewrite(x, y)`; the old `rewrite(x == y)` form is refused.
 
 **Accepts** expressions `L` and `R` whose equality `P` is `L == R`, and a goal containing `L`:
 
@@ -2646,9 +2653,11 @@ Theorem calls keep their existing `apply(theorem(args))` spelling.
 
 **Core.** Apply a verified global theorem at the written arguments. Click
 generates obligations from the instantiated theorem requirements and argument
-evaluation, in pure proofs, at the execution frontier, and on returned
-outcomes. Available facts and direct checking close these obligations,
+evaluation, in pure proofs, at the execution frontier, and on both return and
+throw outcomes. Use `result` for a returned value and `exception` for a thrown
+payload. Available facts and direct checking close these obligations,
 including evaluation conditions that are already established in scope.
+See [the checked throwing-call example](https://github.com/clicklang/click/blob/master/mdtests/outcomes_routes_a_throw_that_leaves_the_function.md).
 Ordinary implicit `close()` proves any remaining obligations. You can
 establish a missing fact first with `have P by { ... }`. The conclusions
 are available to subsequent steps and to the implicit closer.

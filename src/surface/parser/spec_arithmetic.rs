@@ -739,6 +739,15 @@ impl Parser {
                     ProgramType::Float32 | ProgramType::Float64
                 )
             }
+            // An element read through a pointer to pointers or floats, `o[0]`
+            // for `uint8 **o`, under `old` too.
+            SyntaxTerm::Index(base, _) => self
+                .machine_operand_type(base)
+                .and_then(|base| base.to_kernel_type().pointee_type())
+                .is_some_and(|element| {
+                    element.is_pointer()
+                        || matches!(element, ProgramType::Float32 | ProgramType::Float64)
+                }),
             SyntaxTerm::Binding(name)
             | SyntaxTerm::ProgramBinding(name)
             | SyntaxTerm::ProgramExpression(ProgramExpression::Variable(

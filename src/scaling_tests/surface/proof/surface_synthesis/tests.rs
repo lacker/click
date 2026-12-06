@@ -1299,3 +1299,65 @@ fn rewritten_field_read_names_its_parameter_without_scanning_parameters() {
         "rewrite work at {sizes:?} unrelated parameter pairs: {work:?}"
     );
 }
+
+/// A resource instance a proof binds is spelled by its binder in one lookup
+/// of the path's proof scope, by the instance's identity: the work is the
+/// same however many other instances the scope names.
+#[test]
+fn a_scope_bound_instance_is_spelled_by_its_binder_in_one_lookup() {
+    use crate::kernel::{
+        AlgebraicValue, InstanceId, Resource, ResourceContext, ResourceFact, ResourceFieldSchema,
+        ResourceFieldType, ResourceInstance,
+    };
+    let _session = crate::kernel::VerificationSession::enter();
+    let schema = ResourceFieldSchema::new(vec![(
+        "v".into(),
+        ResourceFieldType::Program(ProgramType::Int32),
+    )])
+    .unwrap();
+    let identity = InstanceId::from_variable(Variable(931_001));
+    let instance = ResourceInstance::new(
+        identity,
+        "cell".into(),
+        vec![].into(),
+        schema,
+        vec![AlgebraicValue::Program(ProgramValue::Int32(
+            OldMachineTerm::var(Variable(931_002)),
+        ))]
+        .into(),
+    )
+    .unwrap();
+    let resource = Resource::Instance(instance);
+    let state = ExecutionState::new().with_resource_context(
+        ResourceContext::new().unchecked_with_fact(ResourceFact::own(resource.clone())),
+    );
+    let work = [4u64, 64, 1024].map(|count| {
+        let mut points = RecordedStates::new();
+        for index in 0..count {
+            points.bind_scope_name(
+                &format!("other_{index}"),
+                InstanceId::from_variable(Variable(931_100 + index)),
+                "cell",
+            );
+        }
+        points.bind_scope_name("r", identity, "cell");
+        let _points = SynthesisRecordedPointsScope::enter(&points);
+        let (subject, work) = crate::instrumentation::measure_deterministic_work(|| {
+            synthesize_surface_resource_subject(
+                &resource,
+                ParameterBinding::default(),
+                &state,
+                &BTreeMap::new(),
+            )
+        });
+        assert!(
+            matches!(
+                &subject,
+                Some(ResourceSubject::Instance { name, at: None, .. }) if name == "r"
+            ),
+            "{subject:?}"
+        );
+        work
+    });
+    assert!(work.windows(2).all(|pair| pair[0] == pair[1]), "{work:?}");
+}

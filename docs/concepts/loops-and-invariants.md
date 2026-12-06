@@ -1242,6 +1242,12 @@ obligations raised so far, and each earlier clause as written. An earlier
 clause is a guard in its bare form rather than as the whole earlier member,
 so the bundle gains one guard per earlier declaration instead of doubling
 with each one (`mdtests/loop_frame_keeps_two_header_cells_of_a_field_map.md`).
+The guards and a clause that is itself an implication nest the same way, so
+the closure takes the guard prefix's end from the bundle's declared clauses,
+not from the member's shape. It introduces only the guards and closes the
+clause whole: an `invariant i == 2 implies ...` expands to a `have` of that
+implication, and its antecedent is never introduced as a guard
+(`mdtests/an_implication_invariant_keeps_its_antecedent_in_an_expanded_maintain.md`).
 
 When the whole bundle has no source form, for instance because one member is
 at the loop entry beside members at the iteration entry, each member is

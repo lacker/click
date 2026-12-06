@@ -1825,9 +1825,7 @@ fn bind_hosted_startup(
     function: &FunctionBlock,
     parsed: &crate::languages::interface::ImportedFunction,
 ) -> Result<ExecutionState, ClickError> {
-    use crate::kernel::{
-        AlgebraicTerm, AlgebraicTermNode, ResourceFieldType, ResourceInstance, StoredResourceField,
-    };
+    use crate::kernel::{AlgebraicTerm, AlgebraicTermNode, ResourceFieldType, StoredResourceField};
     let invalid = || {
         ClickError::new(
             "program-entry main currently requires no parameters or preconditions; ownership comes from startup",
@@ -1898,14 +1896,12 @@ fn bind_hosted_startup(
             fields: Vec::new(),
         },
     });
-    let stream = ResourceInstance::new(
-        instance.identity(),
-        instance.name().to_string(),
-        instance.arguments().clone(),
-        instance.schema().clone(),
-        vec![empty].into(),
-    )
-    .ok_or_else(invalid)?;
+    // The contract's own entry instance, with its history made empty: its
+    // identity, introduction and binder name carry over, so `old(out)` spells it.
+    let stream = instance
+        .clone()
+        .with_fields(vec![empty].into())
+        .ok_or_else(invalid)?;
     // The entry state has static storage and no stream instance yet.
     let resources = state
         .resources()

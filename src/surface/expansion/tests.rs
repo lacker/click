@@ -2936,7 +2936,7 @@ fn uint64_arithmetic_expands_to_its_integer_bridge_steps() {
     assert!(!expanded.contains("deduce"), "{expanded}");
     verify_c_sources(&expanded, &[]).expect("the expansion verifies");
     // Without the bound on `i`, `i + 1` may wrap, and the step says so.
-    let unbounded = source.replace("i <= length; to_integer(i + 1u64)", "to_integer(i + 1u64)");
+    let unbounded = source.replace("deduce(i <= length, ", "deduce(");
     assert_ne!(unbounded, source);
     let error = verify_c_sources(&unbounded, &[]).expect_err("the sum may wrap");
     assert!(
@@ -2986,7 +2986,9 @@ fn wide_arithmetic_reads_listed_bounds_at_their_named_state() {
         .expect("state bridges must expand");
         assert!(!expanded.contains("deduce"), "{expanded}");
         verify_c_sources(&expanded, &sources).expect("state bridges must independently verify");
-        let missing_bound = source.replace("to_integer(at(before, n)) <= 16;", "");
+        let missing_bound =
+            source.replace("                to_integer(at(before, n)) <= 16,\n", "");
+        assert_ne!(missing_bound, source);
         verify_c_sources(&missing_bound, &sources)
             .expect_err("a historical upper bound cannot be inferred from type bounds");
         let false_result = source.replace("result <= 12", "result <= 11");
@@ -3025,7 +3027,7 @@ fn int64_arithmetic_expands_to_its_integer_bridge_steps() {
     // Without an upper bound on `i`, `i + 1` may overflow above. (A lower
     // bound is not needed: `i`'s own `int64` range keeps `i + 1` above
     // `INT64_MIN`.)
-    let unbounded = source.replace("{ 0i64 <= i; i <= length;", "{ 0i64 <= i;");
+    let unbounded = source.replace("deduce(0i64 <= i, i <= length, ", "deduce(0i64 <= i, ");
     assert_ne!(unbounded, source);
     let error = verify_c_sources(&unbounded, &[]).expect_err("the sum may overflow");
     assert!(
@@ -3274,7 +3276,9 @@ int32 nested(int32 x) {
     let line_start = click_source[..offset].rfind('\n').unwrap() + 1;
     assert!(expanded.starts_with(&click_source[..line_start]));
     assert!(expanded.ends_with(&click_source[end..]));
-    assert_ne!(expanded, click_source);
+    // The selected `close()` is a checked goal closer, which expansion
+    // writes back as `close()` (docs/reference/cli/expand.md).
+    assert_eq!(expanded, click_source);
     let (reverified, reverify_flat_units) =
         proof::count_flat_proof_units(|| verify_c_sources(&expanded, &[("nested.c", c_source)]));
     reverified.expect("sibling proof cases must not steal the deferred capture");

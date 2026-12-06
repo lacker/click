@@ -99,6 +99,13 @@ void sized_propagate(struct rb_node* rb, struct rb_node* stop) {
                 step();
             } else {
                 observe(parent_word);
+                // rb_parent reads the word through &node->rb; relate it to the owned word.
+                step_until(loop(0).statement(2).entry);
+                have node->rb.__rb_parent_color == old(rb)->__rb_parent_color by { close(); }
+                have ((node->rb.__rb_parent_color & ~3) as (struct rb_node *)) == stop by {
+                    rewrite(node->rb.__rb_parent_color, old(rb)->__rb_parent_color);
+                    close();
+                }
                 step_until(loop.back_edge);
                 have rb == stop by { close(); }
                 let links = fold(leaf_links(old(rb), stop), {

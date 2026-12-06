@@ -2246,3 +2246,62 @@ fn a_program_read_refuses_its_fact_free_cases_in_linear_work() {
         "{unrelated:?}"
     );
 }
+
+/// The comparison-form memo outlives a function's verification, so what
+/// earlier functions left in it must not change what asking for a form
+/// costs: a probe's key comparisons are uncharged and a hit charges the
+/// entry's computation once per function. Each fact is rebuilt before it is
+/// asked for, so a hit compares equal keys structurally instead of by
+/// pointer. The same compound facts are asked for with an empty memo, beside
+/// 64 and 256 earlier entries, and after an earlier function memoized them;
+/// each costs the same.
+#[test]
+fn comparison_form_lookups_do_not_depend_on_memo_contents() {
+    fn fact(index: u64) -> Proposition {
+        let address = Address::symbolic(Variable(989_500 + index));
+        let memory = intern_memory(
+            SymbolicMemory::new().store(address.clone(), ProgramValue::Int32(37u32.into())),
+        );
+        let read = crate::kernel::OldMachineTerm::read_named(
+            ProgramPoint::at(&memory),
+            address,
+            LoadKind::Int32,
+        );
+        let observed = IntegerTerm::from_machine(MachineIntegerType::Int32, read).unwrap();
+        let leaf = Proposition::condition_is(
+            crate::kernel::IntegerComparisonOperator::Equal
+                .condition(observed, IntegerTerm::constant_i64(37)),
+            true,
+        );
+        Proposition::And(
+            Box::new(leaf.clone()),
+            Box::new(Proposition::Not(Box::new(leaf))),
+        )
+    }
+    let _session = crate::kernel::VerificationSession::enter();
+    let ask = |facts: std::ops::Range<u64>| {
+        let facts = facts.map(fact).collect::<Vec<_>>();
+        crate::instrumentation::measure_deterministic_work(|| {
+            for fact in &facts {
+                assert!(comparison_form(fact).is_some());
+            }
+        })
+        .1
+    };
+    let targets = 0..8;
+    let mut samples = Vec::new();
+    for earlier in [0u64, 64, 256] {
+        COMPARISON_FORMS.with(|cache| cache.borrow_mut().clear());
+        for index in 0..earlier {
+            comparison_form(&fact(1_000 + index));
+        }
+        crate::instrumentation::advance_memo_generation();
+        samples.push(ask(targets.clone()));
+    }
+    crate::instrumentation::advance_memo_generation();
+    samples.push(ask(targets));
+    assert!(
+        samples.iter().all(|work| *work == samples[0]),
+        "cold, beside 64 and 256 earlier entries, then memoized: {samples:?}"
+    );
+}

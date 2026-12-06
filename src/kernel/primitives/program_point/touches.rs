@@ -411,9 +411,13 @@ impl TouchIndex {
                 mutable_ranges: Some(mutable_ranges),
                 ..
             } => self.havoc(mutable_ranges, touch),
-            MemoryDerivation::LocalLifetimeEnded { block, .. } if indexed_local(block) => {
-                self.stamp(block, touch);
-            }
+            // A lifetime end retires one object and changes no byte of any
+            // other, as a free does below; a later read of the ended object
+            // is refused by liveness, not by this index.
+            MemoryDerivation::LocalLifetimeEnded { block, .. } => match touch_bucket(block) {
+                Some(bucket) => self.stamp(bucket, touch),
+                None => self.latest = touch.clone(),
+            },
             MemoryDerivation::HeapFreed {
                 allocation_base, ..
             }

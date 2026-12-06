@@ -2406,6 +2406,139 @@ fn edit_direct_finish(
     }
 }
 
+/// Whether no path through `arm` reaches its split's join: it writes
+/// `finish()`, or it ends in a split with nothing after it whose arms all
+/// finish in turn.
+fn every_path_finishes(arm: &InternalProofNode) -> bool {
+    if direct_finish_site(arm).is_some() {
+        return true;
+    }
+    let mut node = arm;
+    loop {
+        node = match node {
+            InternalProofNode::Linear { continuation, .. }
+            | InternalProofNode::Open { continuation, .. } => continuation,
+            InternalProofNode::If {
+                then_branch,
+                else_branch,
+                continuation,
+                ..
+            }
+            | InternalProofNode::Cases {
+                then_branch,
+                else_branch,
+                continuation,
+                ..
+            }
+            | InternalProofNode::Branch {
+                then_branch,
+                else_branch,
+                continuation,
+                ..
+            } => {
+                return ends_after_split(continuation)
+                    && every_path_finishes(then_branch)
+                    && every_path_finishes(else_branch);
+            }
+            InternalProofNode::Match {
+                arms, continuation, ..
+            } => {
+                return ends_after_split(continuation) && arms.iter().all(every_path_finishes);
+            }
+            InternalProofNode::Done | InternalProofNode::CallOutcomes { .. } => return false,
+        };
+    }
+}
+
+/// In a function proof, a path that never rejoins proves the function's
+/// claims on its own: the arms of a proof split with nothing after it, and
+/// whatever follows a `finish()`. A proof split on such a path with nothing
+/// after it in turn never rejoins, so a `finish()` in its arms says nothing
+/// more. Those markers are dropped before the drivers run, so that
+/// `if A { finish(); } else { finish(); if B { finish(); } else { finish(); } }`
+/// is the same proof as the one without the inner markers. Only paths that
+/// cannot rejoin are searched: an arm that rejoins its split, a `with`
+/// body, or a C `branch` arm without `finish()` keeps its splits' markers,
+/// since there a marker takes its arm out of that join. A `maintain`
+/// script is not built here: there, arms that reach one program point
+/// rejoin, and the marker keeps them apart.
+pub(in crate::surface::proof) fn drop_terminal_split_finishes(node: &mut InternalProofNode) {
+    fn drop_direct_finishes(arm: &mut InternalProofNode) {
+        while let Some(site) = direct_finish_site(arm) {
+            edit_direct_finish(arm, site, |tactics, _, position| {
+                tactics.remove(position);
+            });
+        }
+    }
+    // Arms of a split. A terminal proof split's arms never rejoin, so they
+    // lose their markers and are searched; otherwise only an arm that leaves
+    // the join through its own `finish()` is searched, past that marker.
+    fn visit_arms<'n>(terminal: bool, arms: impl IntoIterator<Item = &'n mut InternalProofNode>) {
+        for arm in arms {
+            if terminal {
+                drop_direct_finishes(arm);
+                drop_terminal_split_finishes(arm);
+            } else if direct_finish_site(arm).is_some() {
+                drop_terminal_split_finishes(arm);
+            }
+        }
+    }
+    let mut node = node;
+    loop {
+        node = match node {
+            InternalProofNode::Done => return,
+            InternalProofNode::Linear { continuation, .. }
+            | InternalProofNode::Open { continuation, .. } => continuation,
+            InternalProofNode::If {
+                ensuring,
+                then_branch,
+                else_branch,
+                continuation,
+                ..
+            }
+            | InternalProofNode::Cases {
+                ensuring,
+                then_branch,
+                else_branch,
+                continuation,
+                ..
+            } => {
+                let terminal = ensuring.is_none() && ends_after_split(continuation);
+                visit_arms(terminal, [then_branch.as_mut(), else_branch.as_mut()]);
+                continuation
+            }
+            InternalProofNode::Match {
+                proof_match,
+                arms,
+                continuation,
+                ..
+            } => {
+                let terminal = proof_match.ensuring.is_none() && ends_after_split(continuation);
+                visit_arms(terminal, arms.iter_mut());
+                continuation
+            }
+            InternalProofNode::Branch {
+                then_branch,
+                else_branch,
+                continuation,
+                ..
+            } => {
+                visit_arms(false, [then_branch.as_mut(), else_branch.as_mut()]);
+                continuation
+            }
+            InternalProofNode::CallOutcomes {
+                returned_branch,
+                threw_branch,
+                continuation,
+                ..
+            } => {
+                visit_arms(false, [returned_branch.as_mut(), threw_branch.as_mut()]);
+                continuation
+            }
+        };
+    }
+}
+
 fn split_direct_finish(
     region: &InternalProofNode,
     site: usize,
@@ -2740,6 +2873,13 @@ fn try_check_structural_function_proof_inner<'a>(
             saw_structure = true;
             break;
         }
+        // A written `match`, `if`, `cases`, or `branch` is a control tactic:
+        // its own planning and joins charge its budget, not the enclosing one.
+        let _node_scope = TacticTiming::structural_node(
+            proof.claim_label().as_str(),
+            current,
+            proof.execution_frontier_index().unwrap_or_default(),
+        );
         match current {
             InternalProofNode::Match {
                 index,
@@ -3674,6 +3814,10 @@ fn advance_preservation_arm<'a>(
             tactics.remove(position);
         });
         (&finishing, &[][..])
+    } else if every_path_finishes(arm) {
+        // The arm ends in a split whose arms all finish, so no path of it
+        // reaches the join: it finishes as if it wrote `finish()` first.
+        (arm, &[][..])
     } else if let Some((ensuring, continuation)) = joining {
         let Ok(advanced) = advance_focused_execution_region(
             proof,
@@ -3929,6 +4073,13 @@ pub(in crate::surface::proof) fn advance_preservation_region<'a, 'node>(
             leaves.push(proof.clone());
             return Ok(proof);
         }
+        // A written `match`, `if`, `cases`, or `branch` is a control tactic:
+        // its own planning and joins charge its budget, not the enclosing one.
+        let _node_scope = TacticTiming::structural_node(
+            proof.claim_label().as_str(),
+            node,
+            proof.execution_frontier_index().unwrap_or_default(),
+        );
         return match node {
             InternalProofNode::Match {
                 index,
@@ -5846,6 +5997,13 @@ fn advance_focused_execution_region_with_branch_continuation<'a>(
         if proof.ends_with_frontier_close() {
             return join_terminal_execution_cases(proof, &mut terminal_cases);
         }
+        // A written `match`, `if`, `cases`, or `branch` is a control tactic:
+        // its own planning and joins charge its budget, not the enclosing one.
+        let _node_scope = TacticTiming::structural_node(
+            proof.claim_label().as_str(),
+            region,
+            proof.execution_frontier_index().unwrap_or_default(),
+        );
         match region {
             InternalProofNode::Match {
                 index,
@@ -8120,4 +8278,9 @@ mod tests {
             1000 + count - 1
         ));
     }
+}
+
+#[cfg(test)]
+mod scaling_tests {
+    include!("../../../scaling_tests/surface/proof/driver/execution.rs");
 }

@@ -574,6 +574,7 @@ pub fn begin_load_origin_epoch() {
     // Memo entries earlier functions built are charged again on their first
     // use, so a function's work is what verifying it alone costs.
     crate::instrumentation::advance_memo_generation();
+    primitives::start_program_point_numbering();
 }
 
 impl Drop for VerificationSession {

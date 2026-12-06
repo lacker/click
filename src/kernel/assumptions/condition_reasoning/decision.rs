@@ -460,7 +460,27 @@ impl PureFactContext {
         if let Some(value) = self.exact_overflow_value(format, op, left, right) {
             return Some(value);
         }
-        let operands = [left, right].map(MachineOperandView::Old);
+        self.overflow_from_written_graph(
+            field,
+            format,
+            op,
+            [left, right].map(MachineOperandView::Old),
+        )
+    }
+
+    pub(super) fn known_selected_overflow(&self, field: &StoredConditionTerm) -> Option<bool> {
+        let (format, op, operands) = field.producer_view().overflow()?;
+        self.exact_stored_overflow(field, format, op, operands)
+            .or_else(|| self.overflow_from_written_graph(field, format, op, operands))
+    }
+
+    fn overflow_from_written_graph(
+        &self,
+        field: &StoredConditionTerm,
+        format: MachineIntegerType,
+        op: OverflowOperation,
+        operands: [MachineOperandView<'_>; 2],
+    ) -> Option<bool> {
         let value = [true, false]
             .into_iter()
             .find(|&value| self.knows_overflow_in_equality_graph(format, op, operands, value))?;
@@ -1275,6 +1295,14 @@ impl PureFactContext {
         Self::intrinsic_context().decide_boolean_operand(operand)
     }
 
+    /// [`Self::decide_intrinsic_operand`] with each read kept as written,
+    /// as lowering decides ([`with_reads_as_written`]).
+    pub(in crate::kernel) fn decide_intrinsic_operand_as_written(
+        operand: BooleanOperandView<'_>,
+    ) -> Option<bool> {
+        with_reads_as_written(|| Self::intrinsic_context().decide_boolean_operand(operand))
+    }
+
     pub(super) fn intrinsic_context() -> std::rc::Rc<Self> {
         // Drop the thread-local borrow before deciding: compound guards can
         // ask another intrinsic question recursively.
@@ -1682,8 +1710,7 @@ impl PureFactContext {
             });
         }
         if let Some((format, op, operands)) = view.overflow() {
-            let direct = self.condition_facts.stored_value(condition);
-            return self.exact_overflow_reading(format, op, operands, direct, Some(condition));
+            return self.exact_stored_overflow(condition, format, op, operands);
         }
         if let Some((format, relation, operands)) = view.comparison()
             && literal_machine_match_operand(format, CompareRelation::Equal, operands).is_some()
@@ -1921,12 +1948,19 @@ impl PureFactContext {
         &self,
         field: &StoredConditionTerm,
     ) -> Option<bool> {
-        let (crate::kernel::BitvectorComparisonOp::Overflows(format, op), [left, right]) =
-            field.written_machine_predicate_operands()?
-        else {
-            return None;
-        };
-        self.exact_overflow_value(format, op, left, right)
+        let (format, op, operands) = field.producer_view().overflow()?;
+        self.exact_stored_overflow(field, format, op, operands)
+    }
+
+    fn exact_stored_overflow(
+        &self,
+        field: &StoredConditionTerm,
+        format: MachineIntegerType,
+        op: OverflowOperation,
+        operands: [MachineOperandView<'_>; 2],
+    ) -> Option<bool> {
+        let direct = self.condition_facts.stored_value(field);
+        self.exact_overflow_reading(format, op, operands, direct, Some(field))
     }
 
     fn exact_overflow_value(
@@ -3087,10 +3121,18 @@ fn comparison_mirror_and_converse(relation: CompareRelation) -> (CompareRelation
 
 /// `condition` with each read of a stored cell replaced by its stored value
 /// (`eval::comparison_form`).
+///
+/// While reads are kept as written ([`with_reads_as_written`]), only reads of
+/// a string literal's bytes are replaced, by the bytes its text defines
+/// (`eval::literal_form`).
 fn condition_after_read(condition: &StoredConditionTerm) -> Option<StoredConditionTerm> {
-    let Proposition::ConditionIs(resolved, true) =
-        crate::kernel::eval::comparison_form(&Proposition::condition_is(condition.clone(), true))?
-    else {
+    let proposition = Proposition::condition_is(condition.clone(), true);
+    let resolved = if reads_as_written() {
+        crate::kernel::eval::literal_form(&proposition)?
+    } else {
+        crate::kernel::eval::comparison_form(&proposition)?
+    };
+    let Proposition::ConditionIs(resolved, true) = resolved else {
         return None;
     };
     Some(resolved)
@@ -3196,6 +3238,98 @@ fn overflow_decision_reads_the_selected_store_without_exporting_the_guard() {
             context.decide_boolean_operand(guard.operand_view()),
             Some(expected)
         );
+    }
+}
+
+#[test]
+fn retained_overflow_lookup_and_replay_preserve_ordered_call_slots() {
+    use crate::kernel::proof::term_rewrite::TermRewrite;
+    use crate::kernel::{KernelTerm, KernelTermExport, VerificationSession};
+
+    let _session = VerificationSession::enter();
+    let format = MachineIntegerType::Int32;
+    let operation = OverflowOperation::Add;
+    let call = |name: &str, arguments| OldMachineTerm::PureFunctionApplication {
+        name: name.into(),
+        arguments,
+    };
+    let point = crate::kernel::ExecutionState::new()
+        .begin_function_entry_memory()
+        .program_point();
+    let address = Address::symbolic(Variable(991130));
+    let outer = |point, sibling, reverse| {
+        let read =
+            OldMachineTerm::read_named(point, address.clone(), crate::kernel::LoadKind::Int32);
+        let mut slots = vec![call("inner_overflow_word", vec![read]), sibling];
+        if reverse {
+            slots.reverse();
+        }
+        call("outer_overflow_word", slots)
+    };
+    let unsigned = OldMachineTerm::uint32_constant(7);
+    let signed = OldMachineTerm::constant(7);
+    let exact = outer(point.clone().for_exact_read(), unsigned.clone(), false);
+    let indexed = outer(
+        point.clone().for_indexed_cell_read(),
+        unsigned.clone(),
+        false,
+    );
+    let reversed = outer(point.clone().for_indexed_cell_read(), unsigned, true);
+    let alternate = outer(point.for_indexed_cell_read(), signed, false);
+    let endpoint = OldMachineTerm::constant(93);
+    let admitted = StoredConditionTerm::written_overflow(
+        format,
+        operation,
+        [&exact, &endpoint].map(MachineOperandView::Old),
+    );
+    let endpoint = KernelTerm::int32_literal(93);
+    let fields = [indexed, reversed, alternate].map(|word| {
+        StoredConditionTerm::from_root(KernelTerm::boolean_overflow_raw(
+            format,
+            operation,
+            [
+                KernelTerm::owned_written_machine_operand(format, word),
+                endpoint.clone(),
+            ],
+        ))
+        .unwrap()
+    });
+    let [field, reversed, alternate] = &fields;
+    let parent = PureFactContext::new();
+    let no_substitutions = std::collections::HashMap::new();
+    let replay = |selected: &PureFactContext, field: &StoredConditionTerm| {
+        TermRewrite::for_cited_conditions_with_graph(
+            &no_substitutions,
+            &selected.equality_graph,
+            &parent.equality_graph,
+        )
+        .rewrite_written_field(field)
+    };
+    for truth in [true, false] {
+        let mut stated = parent.clone();
+        stated.condition_facts = stated
+            .condition_facts
+            .with_inserted(admitted.clone(), truth);
+        let mut selected = parent.clone();
+        assert!(selected.equality_graph.add_condition(&admitted, truth));
+        let before = KernelTermExport::machine_export_count();
+        assert_eq!(stated.exact_overflow_as_written(field), Some(truth));
+        assert_eq!(selected.exact_overflow_as_written(field), None);
+        assert_eq!(selected.known_selected_overflow(field), Some(truth));
+        assert_eq!(
+            replay(&selected, field).producer_view().constant(),
+            Some(truth)
+        );
+        assert_eq!(KernelTermExport::machine_export_count(), before);
+        assert!(field.root().unwrap().cached_predicate_operands().is_none());
+
+        for other in [reversed, alternate] {
+            assert_eq!(stated.exact_overflow_as_written(other), None);
+            assert_eq!(selected.known_selected_overflow(other), None);
+            assert_eq!(replay(&selected, other).producer_view().constant(), None);
+        }
+        assert_eq!(parent.known_selected_overflow(field), None);
+        assert_eq!(replay(&parent, field).producer_view().constant(), None);
     }
 }
 

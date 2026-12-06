@@ -1,0 +1,299 @@
+{
+  "constants": [],
+  "dependencies": [],
+  "exception_behavior": "normal_only",
+  "functions": [
+    {
+      "body": [
+        {
+          "kind": "store",
+          "pointer": {
+            "kind": "load",
+            "place": {
+              "declaration_id": "c:footprint.cpp@10@F@probe#*I#S0_#@p",
+              "name": "p",
+              "span": {
+                "end_column": 40,
+                "end_line": 1,
+                "file": "footprint.cpp",
+                "start_column": 39,
+                "start_line": 1
+              }
+            },
+            "span": {
+              "end_column": 40,
+              "end_line": 1,
+              "file": "footprint.cpp",
+              "start_column": 39,
+              "start_line": 1
+            },
+            "value_type": {
+              "kind": "pointer",
+              "pointee": {
+                "bits": 32,
+                "is_const": false,
+                "kind": "integer",
+                "signed": true,
+                "source_aliases": []
+              }
+            }
+          },
+          "span": {
+            "end_column": 44,
+            "end_line": 1,
+            "file": "footprint.cpp",
+            "start_column": 38,
+            "start_line": 1
+          },
+          "value": {
+            "kind": "integer_literal",
+            "span": {
+              "end_column": 44,
+              "end_line": 1,
+              "file": "footprint.cpp",
+              "start_column": 43,
+              "start_line": 1
+            },
+            "value": "1",
+            "value_type": {
+              "bits": 32,
+              "is_const": false,
+              "kind": "integer",
+              "signed": true,
+              "source_aliases": []
+            }
+          }
+        },
+        {
+          "kind": "store",
+          "pointer": {
+            "kind": "load",
+            "place": {
+              "declaration_id": "c:footprint.cpp@18@F@probe#*I#S0_#@q",
+              "name": "q",
+              "span": {
+                "end_column": 48,
+                "end_line": 1,
+                "file": "footprint.cpp",
+                "start_column": 47,
+                "start_line": 1
+              }
+            },
+            "span": {
+              "end_column": 48,
+              "end_line": 1,
+              "file": "footprint.cpp",
+              "start_column": 47,
+              "start_line": 1
+            },
+            "value_type": {
+              "kind": "pointer",
+              "pointee": {
+                "bits": 32,
+                "is_const": false,
+                "kind": "integer",
+                "signed": true,
+                "source_aliases": []
+              }
+            }
+          },
+          "span": {
+            "end_column": 52,
+            "end_line": 1,
+            "file": "footprint.cpp",
+            "start_column": 46,
+            "start_line": 1
+          },
+          "value": {
+            "kind": "integer_literal",
+            "span": {
+              "end_column": 52,
+              "end_line": 1,
+              "file": "footprint.cpp",
+              "start_column": 51,
+              "start_line": 1
+            },
+            "value": "2",
+            "value_type": {
+              "bits": 32,
+              "is_const": false,
+              "kind": "integer",
+              "signed": true,
+              "source_aliases": []
+            }
+          }
+        },
+        {
+          "cleanups": [],
+          "kind": "return",
+          "span": {
+            "end_column": 63,
+            "end_line": 1,
+            "file": "footprint.cpp",
+            "start_column": 54,
+            "start_line": 1
+          },
+          "value": {
+            "kind": "dereference",
+            "pointer": {
+              "kind": "load",
+              "place": {
+                "declaration_id": "c:footprint.cpp@10@F@probe#*I#S0_#@p",
+                "name": "p",
+                "span": {
+                  "end_column": 63,
+                  "end_line": 1,
+                  "file": "footprint.cpp",
+                  "start_column": 62,
+                  "start_line": 1
+                }
+              },
+              "span": {
+                "end_column": 63,
+                "end_line": 1,
+                "file": "footprint.cpp",
+                "start_column": 62,
+                "start_line": 1
+              },
+              "value_type": {
+                "kind": "pointer",
+                "pointee": {
+                  "bits": 32,
+                  "is_const": false,
+                  "kind": "integer",
+                  "signed": true,
+                  "source_aliases": []
+                }
+              }
+            },
+            "span": {
+              "end_column": 63,
+              "end_line": 1,
+              "file": "footprint.cpp",
+              "start_column": 61,
+              "start_line": 1
+            },
+            "value_type": {
+              "bits": 32,
+              "is_const": false,
+              "kind": "integer",
+              "signed": true,
+              "source_aliases": []
+            }
+          }
+        }
+      ],
+      "declaration_id": "c:@F@probe#*I#S0_#",
+      "declared_noexcept": true,
+      "function_kind": {
+        "kind": "free"
+      },
+      "name": "probe",
+      "parameter_type_spellings": [
+        "int *",
+        "int *"
+      ],
+      "parameters": [
+        {
+          "declaration_id": "c:footprint.cpp@10@F@probe#*I#S0_#@p",
+          "name": "p",
+          "span": {
+            "end_column": 17,
+            "end_line": 1,
+            "file": "footprint.cpp",
+            "start_column": 11,
+            "start_line": 1
+          },
+          "value_type": {
+            "kind": "pointer",
+            "pointee": {
+              "bits": 32,
+              "is_const": false,
+              "kind": "integer",
+              "signed": true,
+              "source_aliases": []
+            }
+          }
+        },
+        {
+          "declaration_id": "c:footprint.cpp@18@F@probe#*I#S0_#@q",
+          "name": "q",
+          "span": {
+            "end_column": 25,
+            "end_line": 1,
+            "file": "footprint.cpp",
+            "start_column": 19,
+            "start_line": 1
+          },
+          "value_type": {
+            "kind": "pointer",
+            "pointee": {
+              "bits": 32,
+              "is_const": false,
+              "kind": "integer",
+              "signed": true,
+              "source_aliases": []
+            }
+          }
+        }
+      ],
+      "path": [
+        "probe"
+      ],
+      "return_type": {
+        "bits": 32,
+        "is_const": false,
+        "kind": "integer",
+        "signed": true,
+        "source_aliases": []
+      },
+      "span": {
+        "end_column": 66,
+        "end_line": 1,
+        "file": "footprint.cpp",
+        "start_column": 1,
+        "start_line": 1
+      }
+    }
+  ],
+  "language": "c++",
+  "logical_source": "footprint.cpp",
+  "preprocessor_files": [
+    {
+      "accessed_path": "$unit/footprint.cpp",
+      "canonical_path": "$unit/footprint.cpp"
+    }
+  ],
+  "profile": {
+    "compilation_command": [
+      "clang++",
+      "-x",
+      "c++",
+      "-std=c++20",
+      "--target=x86_64-unknown-linux-gnu",
+      "-fno-exceptions",
+      "-fno-rtti",
+      "-O2",
+      "-fno-strict-aliasing",
+      "-funsigned-char",
+      "-ffreestanding",
+      "-nostdinc",
+      "-nostdinc++",
+      "-c",
+      "footprint.cpp",
+      "-o",
+      "footprint.cpp.o"
+    ],
+    "compilation_directory": "$unit",
+    "compilation_file": "footprint.cpp",
+    "exceptions": false,
+    "frontend": "clang",
+    "frontend_version": "clang version 19.1.7",
+    "rtti": false,
+    "standard": "c++20",
+    "target": "x86_64-unknown-linux-gnu"
+  },
+  "reachable_functions": [],
+  "records": [],
+  "schema": 61
+}

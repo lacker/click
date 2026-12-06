@@ -2420,6 +2420,11 @@ pub struct CStatementSite {
     /// The declarations visible where the statement starts, before anything
     /// it declares: the scope a proof clause at this statement is written in.
     scope: Option<CSourceBindings>,
+    /// The declarations visible where the statement ends: `scope` with what
+    /// the statement itself declares, and without what its own blocks
+    /// declared. A spelling both scopes bind to one declaration names that
+    /// declaration at every point inside the statement.
+    end_scope: Option<CSourceBindings>,
 }
 
 /// Persistent lexical declaration index captured at a C loop head.
@@ -2460,6 +2465,7 @@ impl CSite {
         self,
         path: Option<std::sync::Arc<[u32]>>,
         scope: CSourceBindings,
+        end_scope: CSourceBindings,
     ) -> Self {
         match self.0 {
             Some(site) => Self(Some(std::sync::Arc::new(CStatementSite {
@@ -2468,6 +2474,7 @@ impl CSite {
                 source_path: path.or_else(|| site.source_path.clone()),
                 source_bindings: site.source_bindings.clone(),
                 scope: Some(scope),
+                end_scope: Some(end_scope),
             }))),
             None => Self(None),
         }
@@ -2497,6 +2504,16 @@ impl CStatementSite {
     /// The declarations visible where this statement starts; see the field.
     pub(crate) fn scope(&self) -> Option<&CSourceBindings> {
         self.scope.as_ref()
+    }
+
+    /// The declaration `name` names at every point inside this statement:
+    /// the one visible both where the statement starts and where it ends.
+    /// `None` when the statement itself declares `name`, or a scope is not
+    /// recorded.
+    pub(crate) fn declaration_throughout(&self, name: &str) -> Option<&BindingName> {
+        let (start_order, start) = self.scope.as_ref()?.get(name)?;
+        let (end_order, end) = self.end_scope.as_ref()?.get(name)?;
+        (start_order == end_order && start == end).then_some(start)
     }
 
     /// The statement's place among the statements as written; see the field.
@@ -11955,9 +11972,10 @@ impl Parser {
         };
         self.end_source_statement();
         let mut statement = statement?;
+        let end_scope = self.visible_bindings.clone();
         let site = self
             .site_between(start, self.position)
-            .at_source_statement(path, scope);
+            .at_source_statement(path, scope, end_scope);
         fill_missing_sites(&mut statement, &site);
         Ok(statement)
     }
@@ -12034,9 +12052,10 @@ impl Parser {
                 Task::Site(start, path, scope) => {
                     self.end_source_statement();
                     let (mut statement, lowerable) = results.pop().expect("parsed statement");
+                    let end_scope = self.visible_bindings.clone();
                     let site = self
                         .site_between(start, self.position)
-                        .at_source_statement(path, scope);
+                        .at_source_statement(path, scope, end_scope);
                     fill_missing_sites(&mut statement, &site);
                     results.push((statement, lowerable));
                 }
@@ -21740,6 +21759,7 @@ fn statement_site(position: &SourcePosition, text: &str, continues: bool) -> CSi
         source_path: None,
         source_bindings: None,
         scope: None,
+        end_scope: None,
     })))
 }
 

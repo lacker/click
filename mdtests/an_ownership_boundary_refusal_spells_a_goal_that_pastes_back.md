@@ -298,5 +298,5 @@ struct node* rotate_reset(struct node* node) {
 ```
 
 ```expect
-fail: pending goal: separate(memory(old((node->right as (int32 *)))[0..4]), ((memory((node as (int32 *))[4..6]) * memory(old((node->right as (int32 *)))[4..6])) * (memory(((&pivot as (void *)) as (uint8 *))[0..8]) * memory(((&middle as (void *)) as (uint8 *))[0..8]))))
+fail: pending goal: separate(memory(old((node->right as (int32 *)))[0..4]), (memory((node as (int32 *))[4..6]) * ((memory(old((node->right as (int32 *)))[4..6]) * memory(((&pivot as (void *)) as (uint8 *))[0..8])) * memory(((&middle as (void *)) as (uint8 *))[0..8]))))
 ```

@@ -120,6 +120,47 @@ fn structural_type_lookup_and_algebraic_stand_in_do_not_scan_registered_types() 
     );
 }
 
+/// Enums of one name with different variants are different types, and a
+/// program may intern many of them. A lookup is one probe of the type itself:
+/// finding an interned type and admitting a new one each charge the same,
+/// however many same-name types earlier programs interned, so the charge is
+/// the same cold or warm.
+#[test]
+fn same_name_structural_lookup_charge_is_flat() {
+    let _session = crate::kernel::VerificationSession::enter();
+    let variant = |name: String| AlgebraicType {
+        variants: std::sync::Arc::from(vec![AlgebraicVariantType {
+            name,
+            fields: Vec::new(),
+        }]),
+        ..AlgebraicType::parameter("scaling::same_name_enum".to_string())
+    };
+    let target = variant("Target".into());
+    let mut charges = Vec::new();
+    let mut interned = 0;
+    for size in [0, 16, 64, 256] {
+        for _ in interned..size {
+            TypeParameterName::of(&variant(format!("Other{interned}")));
+            interned += 1;
+        }
+        let fresh = variant(format!("Fresh{size}"));
+        let (miss, miss_work) =
+            crate::instrumentation::measure_deterministic_work(|| TypeParameterName::of(&fresh));
+        let (hit, hit_work) =
+            crate::instrumentation::measure_deterministic_work(|| TypeParameterName::of(&fresh));
+        assert_eq!(hit, miss);
+        let (_, target_work) =
+            crate::instrumentation::measure_deterministic_work(|| TypeParameterName::of(&target));
+        charges.push((miss_work, hit_work, target_work));
+    }
+    assert!(
+        charges
+            .iter()
+            .all(|&(miss, hit, target)| miss == charges[0].0 && hit == miss && target == miss),
+        "(miss, hit, target) charges by interned same-name types: {charges:?}"
+    );
+}
+
 /// Opaque exception values keep their type at every call/throw boundary.
 /// Both existing and newly admitted rigid names use the name index.
 #[test]

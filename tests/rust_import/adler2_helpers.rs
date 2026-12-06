@@ -827,7 +827,10 @@ fn charon_adler2_lane_bounds_prove_batch_limits_and_step_safety() {
         ),
         ("requires b <= adler_lane_b_ceiling(n);", ""),
         ("requires 0 <= n;", ""),
-        ("n * (n + 1) <= 30830256;", "n * (n + 1) <= 30830255;"),
+        (
+            "n * (n + 1) <= 30830256, 2 <= divisor",
+            "n * (n + 1) <= 30830255, 2 <= divisor",
+        ),
         (
             "ensures truncating_quotient(n * (n + 1), divisor) <= 15415128 by",
             "ensures truncating_quotient(n * (n + 1), divisor) <= 15415127 by",
@@ -1874,7 +1877,7 @@ fn charon_adler2_small_batch_compute_rejects_false_tail_state_and_ranking() {
     for (before, after) in [
         (
             "have loop(5).iter.as_slice().as_ptr() == remainder by",
-            "have loop(5).iter.as_slice().as_ptr() == remainder + 1 by",
+            "have loop(5).iter.as_slice().as_ptr() == remainder.as_ptr() + 1 by",
         ),
         (
             "have loop(5).iter.len() < at(tail_head, loop(5).iter.len()) by deduce(to_integer(loop(5).iter.len()) == to_integer(at(tail_head, loop(5).iter.len())) - 1);",
@@ -2427,8 +2430,10 @@ const STORED_GUARD_PROOF: &str = r#"int adler_stored_guard(int remaining, uint64
    have remaining % 22208 == 0 by { rewrite(remaining, at(head, remaining) - 22208); close(); }
    have remaining < at(head, remaining) by { rewrite(remaining, at(head, remaining) - 22208); close(); }
   }
+  otherwise {
+   have not (0 < remaining) or not (size as uint32 as int32 <= remaining) by close();
+  }
  }
- have not (0 < remaining) or not (size as uint32 as int32 <= remaining) by close();
  apply(adler_outer_exhausted_remaining(remaining, size));
  step_until(function.exit); close();
 }

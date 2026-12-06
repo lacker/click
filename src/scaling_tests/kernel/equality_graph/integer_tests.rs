@@ -148,3 +148,61 @@ fn literal_negation_work_scales_with_explicit_bits_and_shared_parents() {
         assert!(samples.windows(2).all(|p| p[1] <= 5 * p[0]), "{samples:?}");
     }
 }
+
+/// A class that learns `0` revisits only the Integer operations that use it:
+/// the admission's work stays fixed as unrelated operations grow, including
+/// other operations over literals, and grows linearly with the class's own
+/// operations.
+#[test]
+fn integer_unit_literal_revisits_only_the_operations_using_its_class() {
+    let _session = crate::kernel::VerificationSession::enter();
+    let sh = |t: I| -> SharedIntegerTerm { t.into() };
+    let y = sh(I::Variable(Variable(920_231)));
+    let zero = sh(I::constant_i64(0));
+    let mut unrelated = Vec::new();
+    let mut related = Vec::new();
+    for size in [16, 64, 256] {
+        let measure = |operands: &dyn Fn(i64) -> (SharedIntegerTerm, SharedIntegerTerm)| {
+            let mut graph = EqualityGraph::default();
+            for i in 0..size {
+                let (left, right) = operands(i);
+                let bound = sh(I::Variable(Variable(921_000 + i as u64)));
+                graph.add_integer_comparison(
+                    Op::LessEqual,
+                    [&bound, &sh(I::Subtract(left, right))],
+                    true,
+                );
+            }
+            let (_, work) = crate::instrumentation::measure_deterministic_work(|| {
+                graph.add_integer_equality(&y, &zero)
+            });
+            let (left, right) = operands(0);
+            assert!(
+                graph.are_integer_equal(&I::Subtract(left.clone(), right.clone()), &left)
+                    == (right == y)
+            );
+            work
+        };
+        unrelated.push(measure(&|i| {
+            (
+                sh(I::Variable(Variable(922_000 + i as u64))),
+                if i % 2 == 0 {
+                    sh(I::Variable(Variable(923_000 + i as u64)))
+                } else {
+                    sh(I::constant_i64(i))
+                },
+            )
+        }));
+        related.push(measure(&|i| {
+            (sh(I::Variable(Variable(924_000 + i as u64))), y.clone())
+        }));
+    }
+    assert!(
+        unrelated.windows(2).all(|pair| pair[1] == pair[0]),
+        "unrelated operations changed the admission's work: {unrelated:?}"
+    );
+    assert!(
+        related.windows(2).all(|pair| pair[1] <= 5 * pair[0]),
+        "superlinear revisits of the class's own operations: {related:?}"
+    );
+}

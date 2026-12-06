@@ -1966,7 +1966,6 @@ pub(super) fn deferred_value_binders(tactic: &ProofTactic) -> impl Iterator<Item
 #[derive(Clone, Default)]
 pub(super) struct DeferredValueBindings {
     names: PersistentBinderMap<()>,
-    has_unfold_witnesses: bool,
 }
 
 impl DeferredValueBindings {
@@ -1974,8 +1973,126 @@ impl DeferredValueBindings {
         for name in deferred_value_binders(tactic) {
             self.names.insert(name.clone(), ());
         }
-        self.has_unfold_witnesses |= matches!(tactic, ProofTactic::UnfoldWitnesses { .. });
     }
+}
+
+/// Collects the names a `have` and its written proof read; see
+/// [`collect_script_referenced_names`].
+fn collect_have_referenced_names(have: &ProofHave, names: &mut BTreeSet<String>) -> bool {
+    crate::surface::lowering::collect_click_proposition_referenced_names(&have.proposition, names);
+    match &have.proof {
+        SourceProof::Script(script) => collect_script_referenced_names(script, names),
+        SourceProof::Default | SourceProof::Tactic(_) => true,
+    }
+}
+
+/// Collects the names a written proof script reads into `names`, walking each
+/// tactic once. Returns `false` when the script holds a tactic whose operands
+/// this walk does not read; the caller then treats the script as reading
+/// every deferred binding.
+fn collect_script_referenced_names(tactics: &[ProofTactic], names: &mut BTreeSet<String>) -> bool {
+    use crate::surface::lowering::{
+        collect_click_proposition_referenced_names as proposition,
+        collect_contract_expression_referenced_names as term,
+    };
+    let mut complete = true;
+    for tactic in tactics {
+        complete &= match tactic {
+            ProofTactic::Have(have) => collect_have_referenced_names(have, names),
+            ProofTactic::If(split) => {
+                proposition(&split.condition, names);
+                split.ensuring.is_none()
+                    && collect_script_referenced_names(&split.then_tactics, names)
+                    && collect_script_referenced_names(&split.else_tactics, names)
+            }
+            ProofTactic::Cases(cases) => {
+                cases.ensuring.is_none()
+                    && cases.arms().iter().all(|arm| {
+                        proposition(arm.assumption(), names);
+                        collect_script_referenced_names(arm.tactics(), names)
+                    })
+            }
+            ProofTactic::Both(both) => {
+                collect_script_referenced_names(&both.left_tactics, names)
+                    && collect_script_referenced_names(&both.right_tactics, names)
+            }
+            ProofTactic::All(all) => all.arms.iter().all(|arm| {
+                proposition(&arm.proposition, names);
+                collect_script_referenced_names(&arm.tactics, names)
+            }),
+            ProofTactic::ApplyFact(fact)
+            | ProofTactic::UnfoldProposition(fact)
+            | ProofTactic::Rewrite(fact)
+            | ProofTactic::Preserve(fact) => {
+                proposition(fact, names);
+                true
+            }
+            ProofTactic::ApplyFactUsing { fact, premises } => {
+                proposition(fact, names);
+                premises
+                    .iter()
+                    .for_each(|premise| proposition(premise, names));
+                true
+            }
+            ProofTactic::ArithmeticUsing(premises) => {
+                premises
+                    .iter()
+                    .for_each(|premise| proposition(premise, names));
+                true
+            }
+            ProofTactic::Deduce(deduce) => {
+                deduce
+                    .premises
+                    .iter()
+                    .for_each(|premise| proposition(premise, names));
+                true
+            }
+            ProofTactic::ApplyTheorem(application) => {
+                application
+                    .arguments
+                    .iter()
+                    .for_each(|argument| term(argument, names));
+                true
+            }
+            ProofTactic::ApplyTheoremUsing {
+                application,
+                premises,
+            } => {
+                application
+                    .arguments
+                    .iter()
+                    .for_each(|argument| term(argument, names));
+                premises
+                    .iter()
+                    .for_each(|premise| proposition(premise, names));
+                true
+            }
+            ProofTactic::Instantiate {
+                quantified,
+                arguments,
+            } => {
+                proposition(quantified, names);
+                arguments.iter().for_each(|argument| term(argument, names));
+                true
+            }
+            ProofTactic::Witness(witness) => {
+                witness.values().for_each(|value| term(value, names));
+                true
+            }
+            ProofTactic::Close
+            | ProofTactic::CloseByFact
+            | ProofTactic::CloseUnreachable
+            | ProofTactic::Solve
+            | ProofTactic::ImplicitSolve
+            | ProofTactic::Intro
+            | ProofTactic::Enumerate => true,
+            _ => false,
+        };
+        if !complete {
+            return false;
+        }
+    }
+    complete
 }
 
 impl PostExecutionTactic {
@@ -1993,36 +2110,23 @@ impl PostExecutionTactic {
         }
         let mut names = BTreeSet::new();
         match self {
-            // The stated goal can be independent of the witness even
-            // when its written proof uses it. Check that proof after the
-            // return-time resource rewrite has produced the binding.
-            Self::Have(have) | Self::ReturnJoin { have, .. }
-                if bindings.has_unfold_witnesses
-                    && matches!(have.proof, SourceProof::Script(_)) =>
-            {
-                return true;
-            }
             Self::If {
                 condition,
                 disjunction: false,
                 execution_route: None,
                 ..
-            }
-            | Self::Have(ProofHave {
-                proposition: condition,
-                ..
-            })
-            | Self::ReturnJoin {
-                have:
-                    ProofHave {
-                        proposition: condition,
-                        ..
-                    },
-                ..
             } => {
                 crate::surface::lowering::collect_click_proposition_referenced_names(
                     condition, &mut names,
                 );
+            }
+            // The stated goal can be independent of a binding its written
+            // proof reads, as a fact join's is of its split: read the
+            // script too, so that proof is checked once the binding exists.
+            Self::Have(have) | Self::ReturnJoin { have, .. } => {
+                if !collect_have_referenced_names(have, &mut names) {
+                    return true;
+                }
             }
             Self::Match { source, .. } => {
                 crate::surface::lowering::collect_contract_expression_referenced_names(

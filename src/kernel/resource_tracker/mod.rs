@@ -62,7 +62,7 @@ pub(in crate::kernel) mod step_effect;
 
 use crate::kernel::memory_history::with_extended_dag_bridging;
 pub(crate) use crate::kernel::primitives::ProgramPoint;
-use crate::kernel::primitives::program_point::{PathLink, ProgramPointId};
+use crate::kernel::primitives::program_point::{ExactPointKey, PathLink, ProgramPointId};
 use crate::kernel::primitives::*;
 use crate::kernel::{MachineCastSpelling, cast_term};
 
@@ -527,7 +527,7 @@ impl Explanation {
 
 thread_local! {
     static PATH_CELL_VERSION_MEMO: std::cell::RefCell<
-        std::collections::HashMap<(ProgramPointId, Address, AccessExtent), PathLink>,
+        std::collections::HashMap<(ExactPointKey, Address, AccessExtent), PathLink>,
     > = std::cell::RefCell::new(std::collections::HashMap::new());
 }
 
@@ -565,7 +565,7 @@ pub(crate) fn cell_version_on_path(
             let Some(id) = current.id() else {
                 break current;
             };
-            let key = (id, pointer.clone(), bytes);
+            let key = (id.exact_key(), pointer.clone(), bytes);
             if let Some(hit) = PATH_CELL_VERSION_MEMO.with(|memo| memo.borrow().get(&key).cloned())
             {
                 break hit;

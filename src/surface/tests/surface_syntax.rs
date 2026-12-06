@@ -4823,7 +4823,7 @@ fn a_rust_sidecar_writes_click_types_in_rust() {
         // A C sidecar keeps a comparison a proposition.
         (
             "verifying \"bytes.c\"; theorem t(x: uint32) { ensures 1 == (x > 3u32); }",
-            "expected `)`",
+            "a parenthesized comparison is not a value in a C or C++ sidecar",
         ),
     ] {
         let error = parser::parse(source).expect_err("the spelling is refused");

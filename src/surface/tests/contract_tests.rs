@@ -3495,6 +3495,38 @@ fn contract_closing_retains_resource_and_write_footprint_completions() {
     );
 }
 
+/// An existential's body carries the span guard its range owes, and the
+/// raised body writes it as its first conjunct. Lowering that text again
+/// owes the span once more under the written guard; an obligation that is
+/// its own guard is discharged, so the body does not gain
+/// `guard implies guard` and the fact lowers back to itself.
+#[test]
+fn an_existential_range_guard_is_owed_once_when_lowered_again() {
+    let (source, programs) =
+        super::expansion_tests::mdtest_sources("mdtests/cstr_dynamic_choose_extract.md");
+    let programs = programs
+        .iter()
+        .map(|(name, text)| (name.as_str(), text.as_str()))
+        .collect::<Vec<_>>();
+    let lines = crate::surface::proof::capture_raise_lower_audit(|| {
+        verify_c_sources(&source, &programs).unwrap();
+    });
+    let existentials = lines
+        .iter()
+        .filter(|line| line.contains("\thave\t") && line.contains("exists (len: uint64)"))
+        .collect::<Vec<_>>();
+    assert!(
+        !existentials.is_empty(),
+        "the witnessed existential is audited: {lines:#?}"
+    );
+    for line in &existentials {
+        assert!(
+            line.starts_with("same\t"),
+            "the existential round-trips: {line}"
+        );
+    }
+}
+
 /// A memory range whose carrier is its allocation raises through the
 /// allocation's byte view. The Linux `container_of` contract names
 /// `new->size` through `(uint8 *)` casts, so its ranges carry the whole
@@ -3532,6 +3564,175 @@ fn a_formatted_length_with_empty_pieces_round_trips() {
     assert!(
         differing.is_empty(),
         "the call result round-trips: {differing:#?}"
+    );
+}
+
+/// Unfolding a resource installs proof-only views: each names more cells of
+/// the same state. A viewability fact quotes its point's own memory, so it
+/// raises from that point, `at(function.entry, viewable(..))`, however many
+/// views the unfold stacked, and lowers back to itself.
+#[test]
+fn an_unfolded_body_viewability_round_trips() {
+    let (source, programs) =
+        super::expansion_tests::mdtest_sources("mdtests/c_nested_resource_pointer_body_unfold.md");
+    let programs = programs
+        .iter()
+        .map(|(name, text)| (name.as_str(), text.as_str()))
+        .collect::<Vec<_>>();
+    let lines = crate::surface::proof::capture_raise_lower_audit(|| {
+        verify_c_sources(&source, &programs).unwrap();
+    });
+    assert!(
+        lines
+            .iter()
+            .any(|line| line.contains("at(function.entry, viewable(")),
+        "an entry viewability fact is audited: {lines:#?}"
+    );
+    let differing = lines
+        .iter()
+        .filter(|line| !line.starts_with("same\t"))
+        .collect::<Vec<_>>();
+    assert!(
+        differing.is_empty(),
+        "every record round-trips: {differing:#?}"
+    );
+}
+
+/// A 64-bit equality between an `unsigned long` read and a value whose
+/// spelling names a `uint64` declaration (a resource field, a parameter, or a
+/// local kept in memory) raises unsigned on both sides. The other side used
+/// to count as signed, so the read was spelled `load<int64>(..)`, which
+/// lowers to `.. as int64 as uint64`.
+#[test]
+fn an_unsigned_long_equality_with_a_named_value_raises_unsigned() {
+    for path in [
+        "mdtests/an_unsigned_long_field_equality_raises_unsigned.md",
+        "mdtests/ordinary_wide_integer_read_at_a_local_store.md",
+    ] {
+        let (source, programs) = super::expansion_tests::mdtest_sources(path);
+        let programs = programs
+            .iter()
+            .map(|(name, text)| (name.as_str(), text.as_str()))
+            .collect::<Vec<_>>();
+        let lines = crate::surface::proof::capture_raise_lower_audit(|| {
+            verify_c_sources(&source, &programs).unwrap();
+        });
+        assert!(!lines.is_empty(), "{path} records its facts");
+        let differing = lines
+            .iter()
+            .filter(|line| !line.starts_with("same\t"))
+            .collect::<Vec<_>>();
+        assert!(
+            differing.is_empty(),
+            "{path}: every fact and goal round-trips: {differing:#?}"
+        );
+    }
+}
+
+/// A read names its version point, never the value a store left there. An
+/// `if` whose guard reads a cell the program just stored keeps that read when
+/// it is lowered: lowering does not pick the arm from the stored value, so the
+/// fact raises and lowers back to the same conditional.
+#[test]
+fn a_guard_over_a_stored_cell_keeps_its_read() {
+    let (source, programs) = super::expansion_tests::mdtest_sources(
+        "mdtests/a_guard_over_a_stored_cell_keeps_its_read.md",
+    );
+    let programs = programs
+        .iter()
+        .map(|(name, text)| (name.as_str(), text.as_str()))
+        .collect::<Vec<_>>();
+    let lines = crate::surface::proof::capture_raise_lower_audit(|| {
+        verify_c_sources(&source, &programs).unwrap();
+    });
+    let guarded = lines
+        .iter()
+        .filter(|line| line.contains("\thave\t") && line.contains("visited"))
+        .collect::<Vec<_>>();
+    assert!(
+        !guarded.is_empty(),
+        "the guarded claim is audited: {lines:#?}"
+    );
+    for line in &guarded {
+        assert!(
+            line.starts_with("same\t") && line.contains("if "),
+            "the guard keeps its read: {line}"
+        );
+    }
+}
+
+/// A resource instance a proof `let` binds raises as that binder: the
+/// fact `separate(r, memory(p->value))` after `let { rest: r } = unfold(t)`
+/// round-trips through Surface.
+#[test]
+fn a_let_bound_resource_instance_raises_as_its_binder() {
+    let (source, programs) = super::expansion_tests::mdtest_sources(
+        "mdtests/a_let_bound_resource_instance_raises_as_its_binder.md",
+    );
+    let programs = programs
+        .iter()
+        .map(|(name, text)| (name.as_str(), text.as_str()))
+        .collect::<Vec<_>>();
+    let lines = crate::surface::proof::capture_raise_lower_audit(|| {
+        verify_c_sources(&source, &programs).unwrap();
+    });
+    // Fields: outcome, role, kind, claim, tactic, origin, fact, raised.
+    let separations = lines
+        .iter()
+        .filter(|line| line.split('\t').nth(2) == Some("ResourceSeparate"))
+        .collect::<Vec<_>>();
+    assert!(
+        !separations.is_empty(),
+        "the separation fact is audited: {lines:#?}"
+    );
+    let differing = separations
+        .iter()
+        .filter(|line| !line.starts_with("same\t"))
+        .collect::<Vec<_>>();
+    assert!(
+        differing.is_empty(),
+        "the let-bound instance round-trips: {differing:#?}"
+    );
+}
+
+/// `main` owns the hosted stdout stream. Its entry instance starts with an
+/// empty write history, and is still the contract's entry instance: once
+/// `keep_stream` takes the stream, the call's footprint holds the entry
+/// instance, spelled `old(out)`.
+#[test]
+fn the_hosted_stdout_stream_at_entry_raises_as_its_contract_binder() {
+    let (source, programs) = super::expansion_tests::mdtest_sources(
+        "mdtests/hosted_stdout_stream_follows_file_pointer_alias.md",
+    );
+    let programs = programs
+        .iter()
+        .map(|(name, text)| (name.as_str(), text.as_str()))
+        .collect::<Vec<_>>();
+    let lines = crate::surface::proof::capture_raise_lower_audit(|| {
+        verify_c_sources(&source, &programs).unwrap();
+    });
+    // Fields: outcome, role, kind, claim, tactic, origin, fact, raised.
+    let footprints = lines
+        .iter()
+        .filter(|line| {
+            line.split('\t').nth(2) == Some("ResourceContains")
+                && line
+                    .split('\t')
+                    .nth(6)
+                    .is_some_and(|fact| fact.contains(".footprint"))
+        })
+        .collect::<Vec<_>>();
+    assert!(
+        !footprints.is_empty(),
+        "the stream footprint facts are audited: {lines:#?}"
+    );
+    let differing = footprints
+        .iter()
+        .filter(|line| !line.starts_with("same\t"))
+        .collect::<Vec<_>>();
+    assert!(
+        differing.is_empty(),
+        "the entry stream round-trips: {differing:#?}"
     );
 }
 
@@ -3645,6 +3846,48 @@ fn a_rewritten_native_goal_stays_native() {
     assert!(
         differing.is_empty(),
         "every rewritten goal round-trips: {differing:#?}"
+    );
+}
+
+/// Rewriting `x` by `0` in a conditional whose guard reads an inner
+/// conditional on `x == 0u64` selects the outer arm, as lowering does for
+/// the rewritten goal's spelling, though the inner closed guard
+/// `0u64 == 0u64` stays retained. From
+/// `mdtests/pure_conditional_compound_guards.md`.
+#[test]
+#[cfg(not(feature = "fast-gate"))]
+#[ignore = "nightly: 0.8s in the parallel gate"]
+fn a_rewrite_selects_the_arm_its_changed_guard_decides() {
+    let source = r#"
+function or_value(x: uint64, y: uint64) -> int32 {
+    if x == 0 or y == 1 { 7 } else { 9 }
+}
+theorem or_left(x: uint64, y: uint64) {
+    requires x == 0;
+    ensures or_value(x, y) == 7 by {
+        unfold(or_value(x, y));
+        rewrite(x, 0);
+        close();
+    }
+}
+"#;
+    let lines = crate::surface::proof::capture_raise_lower_audit(|| {
+        verify_c_sources(source, &[]).unwrap();
+    });
+    // Fields: outcome, role, kind, claim, tactic.
+    let rewritten = lines
+        .iter()
+        .map(|line| line.split('\t').collect::<Vec<_>>())
+        .filter(|fields| fields.get(1) == Some(&"goal") && fields.get(4) == Some(&"rewrite"))
+        .collect::<Vec<_>>();
+    assert!(!rewritten.is_empty(), "the rewrite records its goal");
+    let differing = rewritten
+        .iter()
+        .filter(|fields| fields.first() != Some(&"same"))
+        .collect::<Vec<_>>();
+    assert!(
+        differing.is_empty(),
+        "the rewritten goal round-trips: {differing:#?}"
     );
 }
 

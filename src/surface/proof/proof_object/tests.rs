@@ -9,6 +9,45 @@ use crate::kernel::{CompareRelation, MachineIntegerType};
 use crate::kernel::{IntegerRangeFoldIndex, IntegerTerm, LoweringIntroduction, SharedIntegerTerm};
 
 #[test]
+fn proof_binder_names_require_the_selected_declaration() {
+    use crate::kernel::{
+        Address, ExecutionValue, KernelFloatType, KernelTerm, KernelType, StoredConditionTerm,
+        StoredProgramValue,
+    };
+
+    let _session = crate::kernel::VerificationSession::enter();
+    let [word, float, boolean] = [985_400, 985_401, 985_402].map(Variable);
+    let wide = MachineIntegerType::UInt64.symbolic_value(word);
+    let stored = StoredProgramValue::from(wide.clone());
+    assert_eq!(stored.program_type(), ProgramType::UInt64);
+    assert_eq!(proof_binder_declaration(&stored), Some(word));
+    let complete = StoredProgramValue::from(wide.complete_word(Address::symbolic(word)));
+    assert_eq!(proof_binder_declaration(&complete), Some(word));
+
+    let format = KernelFloatType::Float64;
+    let declaration = KernelTerm::variable(KernelType::Program(format.program_type()), float);
+    let negated = KernelTerm::float_negate(format, declaration.clone()).unwrap();
+    assert_eq!(
+        proof_binder_declaration(&StoredProgramValue::from(ExecutionValue::Shared(
+            declaration
+        ))),
+        Some(float)
+    );
+    assert_eq!(
+        proof_binder_declaration(&StoredProgramValue::from(ExecutionValue::Shared(negated))),
+        None
+    );
+
+    let raw = ProgramValue::Bool(OldMachineTerm::var(boolean));
+    let cast = ProgramValue::Bool(OldMachineTerm::BoolCast {
+        to: MachineIntegerType::UInt8,
+        value: StoredConditionTerm::variable(boolean),
+    });
+    assert_eq!(proof_binder_declaration(&raw.into()), Some(boolean));
+    assert_eq!(proof_binder_declaration(&cast.into()), None);
+}
+
+#[test]
 fn recorded_boolean_source_names_keep_raw_reads_without_exporting_matches() {
     use crate::kernel::{
         Address, AlgebraicBitvectorMatchArm, ExecutionValue, KernelMatch, KernelTermExport,
@@ -122,6 +161,57 @@ fn recorded_float_names_keep_the_captured_cell_kind_and_declaration() {
         Some(DiagnosticSourceValue::Read((_, LoadKind::Int32)))
     ));
     assert_eq!(KernelTermExport::float_export_count(), exports);
+}
+
+#[test]
+fn recorded_complete_word_names_keep_the_selected_operand_and_outer_type() {
+    use crate::kernel::{Address, ExecutionValue, LoadKind, StoredConditionTerm};
+
+    let _session = crate::kernel::VerificationSession::enter();
+    let variable = Variable(985_403);
+    let address = Address::new(
+        crate::kernel::AddressBase::ExternalArgument,
+        crate::kernel::AddressOffset::constant(0),
+    );
+    let complete = |word| ProgramValue::UInt64(word).complete_word(address.clone());
+
+    let declaration = ExecutionValue::Native(complete(OldMachineTerm::var(variable)));
+    assert!(matches!(
+        DiagnosticSourceValue::of(&declaration),
+        Some(DiagnosticSourceValue::Variable(named, ProgramType::UInt64)) if named == variable
+    ));
+    assert_eq!(diagnostic_result_variable(&declaration), Some(variable));
+
+    let converted = ExecutionValue::Native(complete(OldMachineTerm::BoolCast {
+        to: MachineIntegerType::UInt64,
+        value: StoredConditionTerm::variable(variable),
+    }));
+    assert_eq!(diagnostic_result_variable(&converted), Some(variable));
+    assert!(DiagnosticSourceValue::of(&converted).is_none());
+
+    let points = [(); 2].map(|()| {
+        ExecutionState::new()
+            .begin_function_entry_memory()
+            .program_point()
+            .entry_integer_version(&address, LoadKind::Int32)
+            .unwrap()
+    });
+    assert_ne!(points[0].read_version_id(), points[1].read_version_id());
+    for point in points {
+        let read = ExecutionValue::Native(complete(OldMachineTerm::read_named(
+            point.clone(),
+            address.clone(),
+            LoadKind::Int32,
+        )));
+        let Some(DiagnosticSourceValue::Read((actual, kind))) = DiagnosticSourceValue::of(&read)
+        else {
+            panic!("recorded complete-word read");
+        };
+        assert_eq!(actual.parts().0.read_version_id(), point.read_version_id());
+        assert_eq!(actual.parts().1, address.shared());
+        assert_eq!(kind, LoadKind::Int32);
+        assert_eq!(diagnostic_result_variable(&read), None);
+    }
 }
 
 #[test]

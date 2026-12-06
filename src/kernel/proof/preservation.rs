@@ -1,7 +1,7 @@
 //! Preserve one selected observation across an explicitly separated footprint.
 //! No history, read reconstruction, or premise discovery belongs here.
 use super::fact_reasoning::mirrored_equality_leaf;
-use crate::kernel::eval::typed_reads::{self, ReadType};
+use crate::kernel::eval::typed_reads::{self, ReadType, SharedAddressMiss};
 use crate::kernel::prelude::*;
 use crate::kernel::{IntegerComparisonOperator, KernelTerm, KernelTermImport, StoredConditionTerm};
 
@@ -56,9 +56,6 @@ pub(crate) fn apply(
             read_type(result).ok_or("unsupported footprint observation")?,
             result,
             &available,
-        )
-        .ok_or(
-            "preserve requires a region footprint separated from the selected complete observation",
         )?
     };
     if &derived != result && mirrored_equality_leaf(&derived).as_ref() != Some(result) {
@@ -181,9 +178,11 @@ fn preserve_footprint(
     comparison: ReadType,
     result: &Proposition,
     available: &impl Fn(&Proposition) -> bool,
-) -> Option<Proposition> {
-    let (footprint, range) = separated_memory(separation)?;
-    let kind = observation_type(comparison, u32::MAX, result)?;
+) -> Result<Proposition, String> {
+    let (footprint, range) = separated_memory(separation)
+        .ok_or("preserve requires a region footprint separated from a memory range")?;
+    let kind = observation_type(comparison, u32::MAX, result)
+        .ok_or("preserve requires the goal to compare one typed read at both endpoints")?;
     // A cell at the start also covers field slots that include trailing padding
     // and pointers recovered through the index of their defining store.
     if let Some((start, bytes)) = observation_footprint(range)
@@ -192,14 +191,32 @@ fn preserve_footprint(
         && let Some(equality) =
             observation_equality(footprint, stored_address(start), kind, comparison)
     {
-        return Some(equality);
+        return Ok(equality);
     }
-    let address =
-        typed_reads::shared_address(&footprint.before_point, &footprint.after_point, kind)?;
+    let name = kind.describe();
+    let endpoint = |entry: bool| if entry { "entry" } else { "exit" };
+    let address = typed_reads::shared_address(&footprint.before_point, &footprint.after_point, kind)
+        .map_err(|miss| match miss {
+            SharedAddressMiss::Unread { entry } => format!(
+                "preserve requires the goal to read a {name} cell at the footprint {}, but it reads none there",
+                endpoint(entry)
+            ),
+            SharedAddressMiss::Ambiguous { entry } => format!(
+                "preserve requires the goal to read one {name} address at the footprint {}, but it reads more than one there",
+                endpoint(entry)
+            ),
+            SharedAddressMiss::Different => format!(
+                "preserve requires the goal to read the same {name} address at the footprint entry and exit"
+            ),
+        })?;
     if !contains_observation(range, &address, kind.bytes(), available) {
-        return None;
+        return Err(format!(
+            "preserve requires the {name} cell the goal reads to lie within the separated range"
+        ));
     }
-    observation_equality(footprint, address, kind, comparison)
+    observation_equality(footprint, address, kind, comparison).ok_or_else(|| {
+        format!("preserve requires the goal to read the {name} cell at both footprint endpoints")
+    })
 }
 
 fn contains_observation(
@@ -1175,7 +1192,7 @@ mod tests {
                 &goal,
                 &|_| false
             ),
-            Some(goal)
+            Ok(goal)
         );
         let mut wrong_domain = preservation.clone();
         let Some(([left, right], true)) = wrong_domain.result.written_pointer_equality() else {

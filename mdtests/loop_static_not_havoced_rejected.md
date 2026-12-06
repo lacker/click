@@ -40,5 +40,5 @@ int32 loop_static_not_havoced_rejected(int32 n) {
 ```
 
 ```expect
-fail: loop_static_not_havoced_rejected.stale
+fail: (stale in loop_static_not_havoced_rejected)
 ```

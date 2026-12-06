@@ -393,6 +393,23 @@ impl KernelTermNode {
         self.written_word_input()?.call()
     }
 
+    pub(in crate::kernel::primitives) fn nested_int32_word_call_key(
+        &self,
+    ) -> Option<ExactWrittenKey<'_>> {
+        let (name, slots) = self.written_word_slots()?;
+        // A call with an unsized child is opaque to the native arithmetic
+        // importer. Reserved floating-point conversions use a separate route.
+        if !slots
+            .iter()
+            .any(|slot| matches!(slot, WrittenWordSlot::Call(_)))
+            || crate::kernel::primitives::float_conversion::numeric_float_conversion_types(name)
+                .is_some()
+        {
+            return None;
+        }
+        self.exact_written_call_key()
+    }
+
     pub(in crate::kernel::primitives) fn exact_written_call_key(
         &self,
     ) -> Option<ExactWrittenKey<'_>> {

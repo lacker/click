@@ -8108,6 +8108,25 @@ impl ResourceContext {
         write: bool,
         assumptions: &PureFactContext,
     ) -> Option<&MemoryRange> {
+        self.symbolic_object_holding_access(
+            &MemoryRange::new_with_element_width(pointer.clone(), 0u32.into(), bytes.into(), 1),
+            provenance,
+            write,
+            assumptions,
+        )
+    }
+
+    /// The whole object of a symbolic layout that holds `access`, an access
+    /// starting inside one of its fields: a byte count, or the whole field of
+    /// an abstract type (`[0, sizeof(T))`).
+    fn symbolic_object_holding_access(
+        &self,
+        access: &MemoryRange,
+        provenance: Option<(&Address, Option<&Address>)>,
+        write: bool,
+        assumptions: &PureFactContext,
+    ) -> Option<&MemoryRange> {
+        let pointer = access.base();
         let (rest, layout, field) =
             crate::kernel::SymbolicLayoutName::field_displacement(&pointer.offset)?;
         let object = pointer.with_offset(rest.cloned().unwrap_or(AddressOffset::constant(0)));
@@ -8136,16 +8155,8 @@ impl ResourceContext {
                     crate::instrumentation::record_deterministic_work(1);
                     let (_, range) = self.unique_owned_memory_member_with_base(&alias)?;
                     let field_pointer = alias.offset_by_layout(layout.field_offset(field));
-                    symbolic_object_covers_field(
-                        range,
-                        &MemoryRange::new_with_element_width(
-                            field_pointer,
-                            0u32.into(),
-                            bytes.into(),
-                            1,
-                        ),
-                    )
-                    .then_some(range)
+                    symbolic_object_covers_field(range, &access.with_base(field_pointer))
+                        .then_some(range)
                 })
         };
         let Some(entries) = entries else {
@@ -8166,13 +8177,9 @@ impl ResourceContext {
                 || (assumptions.provenance_equal(provenance.0, &range.provenance)
                     && provenance.1.is_none_or(|owner| *owner == object))
         });
-        (provenance_matches
-            && symbolic_object_covers_field(
-                range,
-                &MemoryRange::new_with_element_width(pointer.clone(), 0u32.into(), bytes.into(), 1),
-            ))
-        .then_some(range)
-        .or_else(by_member)
+        (provenance_matches && symbolic_object_covers_field(range, access))
+            .then_some(range)
+            .or_else(by_member)
     }
 
     /// Storage authority uses the same retained occurrence and graph alignment
@@ -8252,6 +8259,14 @@ impl ResourceContext {
         assumptions: &PureFactContext,
     ) -> bool {
         let pointer = required.base();
+        // A field of abstract type inside an object of symbolic layout is
+        // held by the whole object, found at the object's own base.
+        if self
+            .symbolic_object_holding_access(required, None, write, assumptions)
+            .is_some()
+        {
+            return true;
+        }
         let entries = if write {
             self.write_access(pointer, 1, assumptions)
         } else {

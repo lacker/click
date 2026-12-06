@@ -36,5 +36,5 @@ void loop_default_havoc_keeps_mutable_segment(int32 n) {
 ```
 
 ```expect
-fail: loop_default_havoc_keeps_mutable_segment.stale
+fail: (stale in loop_default_havoc_keeps_mutable_segment)
 ```

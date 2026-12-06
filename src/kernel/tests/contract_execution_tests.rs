@@ -3855,7 +3855,10 @@ fn a_function_without_a_declared_measure_installs_no_anchor() {
         &symbolic_entry_arguments(),
     )
     .expect("no declared measure is no work");
-    assert_eq!(anchored, environment);
+    // The function's binder roles are installed whatever it declares; no
+    // anchor is.
+    assert!(anchored.recursion_anchor().is_none());
+    assert_eq!(anchored, environment.with_function_instance_binders(&plain));
 }
 
 /// An anchored environment is a different environment. This is what stops a

@@ -614,7 +614,13 @@ impl<'a> BooleanOperandView<'a> {
         Some((
             *format,
             *operation,
-            arguments.each_ref().map(written_predicate_operand),
+            arguments.each_ref().map(|root| {
+                graph_predicate_operand(
+                    root,
+                    *format == MachineIntegerType::Int32
+                        && *operation == crate::kernel::OverflowOperation::Add,
+                )
+            }),
         ))
     }
 
@@ -651,12 +657,37 @@ impl<'a> BooleanOperandView<'a> {
                 } => Some((
                     *format,
                     *relation,
-                    arguments.each_ref().map(written_predicate_operand),
+                    arguments.each_ref().map(|root| {
+                        graph_predicate_operand(
+                            root,
+                            *format == MachineIntegerType::Int32
+                                && matches!(
+                                    relation,
+                                    CompareRelation::LessThan
+                                        | CompareRelation::LessEqual
+                                        | CompareRelation::GreaterThan
+                                        | CompareRelation::GreaterEqual
+                                ),
+                        )
+                    }),
                 )),
                 _ => None,
             },
         }
     }
+}
+
+fn graph_predicate_operand(
+    root: &KernelTerm,
+    supports_nested_call: bool,
+) -> MachineOperandView<'_> {
+    if supports_nested_call
+        && root.ty() == &KernelType::Program(ProgramType::Int32)
+        && root.node().nested_int32_word_call_key().is_some()
+    {
+        return MachineOperandView::Shared(root);
+    }
+    written_predicate_operand(root)
 }
 
 fn written_predicate_operand(root: &KernelTerm) -> MachineOperandView<'_> {

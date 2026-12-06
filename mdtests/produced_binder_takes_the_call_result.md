@@ -1,10 +1,13 @@
 # A function's produced binder takes the instance a call produced
 
-`set_and_get` consumes a `cell_at(c)` and produces one. The implicit tail of
-the omitted proof runs both calls: each binds the only `cell_at` instance the caller holds, and the last
-call produces a new one. No proof step names that instance, so it is held
-under no name; at the exit, the produced binder `after` takes it, as the only
-`cell_at` instance there, and the clause checks its arguments.
+`set_and_get` consumes a `cell_at(c)` under `before` and produces one under
+`after`. Each call consumes the only `cell_at` instance the caller holds and
+produces a new one. A bare `step()` binds the produced instance as
+`let { after: after } = step(write, { before: before })` would: the first
+call consumed the instance the caller's `consumes` binder held, so the new
+one takes the name of the caller's only `cell_at` `produces` binder, `after`,
+and the proof reads `after.value` right after the first call. The second call
+consumes the instance `after` holds, so its result keeps that name.
 
 ```c filename=produced_binder_takes_the_call_result.c
 struct cell { int value; };
@@ -58,6 +61,10 @@ int32 set_and_get(struct cell* c, int32 x) {
     produces after: cell_at(c);
     ensures result == x;
     ensures after.value == x;
+} by {
+    step();
+    have after.value == x by close();
+    step_until(function.exit);
 }
 ```
 

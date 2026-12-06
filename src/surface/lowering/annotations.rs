@@ -32,6 +32,31 @@ pub(super) fn typed_let_program_value(
     }
 }
 
+fn cast_pure_function_array_pointer(
+    pointer: SpecExpression,
+    destination: ProgramType,
+) -> SpecExpression {
+    use crate::kernel::{AddressBase, ExecutionValue, OffsetTree, OffsetView};
+    use ProgramType::{Int8Pointer, UInt8Pointer};
+    if let SpecExpression::Value(value) = &pointer
+        && let ExecutionValue::Native(ProgramValue::Pointer(literal)) = value.value()
+        && matches!(literal.address().base, AddressBase::StringLiteral { .. })
+        && matches!(literal.address().offset.view(), OffsetView::Constant(0))
+        && matches!(
+            (literal.program_type(), destination),
+            (Int8Pointer, UInt8Pointer) | (UInt8Pointer, Int8Pointer)
+        )
+    {
+        // A cast between character pointers keeps the existing byte view.
+        // Form this literal's typed value once so each lowering of the
+        // elaborated call receives the same exact producer.
+        return SpecExpression::value(ProgramValue::Pointer(
+            literal.clone().with_type(destination),
+        ));
+    }
+    SpecExpression::Cast(Box::new(pointer), destination)
+}
+
 // Each lowering context binds its quantifier, fold and `match` variables as
 // its own producer, counting from zero, so they are separate from every other
 // identity and from another context's, whatever their numbers.
@@ -6594,6 +6619,33 @@ impl AnnotationLowerer<'_> {
         )
     }
 
+    /// The Integer resource field `access` reads: its fixed value where the
+    /// context fixes one, and its projection otherwise.
+    pub(super) fn integer_resource_field_to_spec(
+        &mut self,
+        access: &ResourceFieldAccess,
+        environment: &SpecElaborationContext,
+    ) -> Result<crate::kernel::SpecIntegerExpression, String> {
+        if access.click_type != Some(ClickType::Integer) {
+            return Err("expected an Integer resource field".into());
+        }
+        if let Some(value) = self.fixed_resource_field(access, environment)? {
+            let AlgebraicValue::Integer(value) = value else {
+                return Err("resource field type mismatch".into());
+            };
+            return Ok(crate::kernel::SpecIntegerExpression::Term(value));
+        }
+        Ok(crate::kernel::SpecIntegerExpression::ResourceField(
+            crate::kernel::ResourceFieldProjection {
+                identity: access.identity,
+                children: access.children.clone(),
+                field_name: access.projected_name(),
+                field_index: access.field_index,
+                at_entry: environment.at_function_entry,
+            },
+        ))
+    }
+
     fn lower_contract_integer_to_spec(
         &mut self,
         expression: &SyntaxTerm,
@@ -6629,24 +6681,7 @@ impl AnnotationLowerer<'_> {
             _ => {}
         }
         if let SyntaxTerm::ResourceField(access) = expression {
-            if access.click_type != Some(ClickType::Integer) {
-                return Err("expected an Integer resource field".into());
-            }
-            if let Some(value) = self.fixed_resource_field(access, environment)? {
-                let AlgebraicValue::Integer(value) = value else {
-                    return Err("resource field type mismatch".into());
-                };
-                return Ok(crate::kernel::SpecIntegerExpression::Term(value));
-            }
-            return Ok(crate::kernel::SpecIntegerExpression::ResourceField(
-                crate::kernel::ResourceFieldProjection {
-                    identity: access.identity,
-                    children: access.children.clone(),
-                    field_name: access.projected_name(),
-                    field_index: access.field_index,
-                    at_entry: environment.at_function_entry,
-                },
-            ));
+            return self.integer_resource_field_to_spec(access, environment);
         }
         if let SyntaxTerm::AlgebraicMatch { scrutinee, arms } = expression {
             let scrutinee = self.lower_contract_algebraic_to_spec(scrutinee, environment)?;
@@ -8597,7 +8632,7 @@ impl AnnotationLowerer<'_> {
                         && let Some(pointer_type) = view.pointer_to()
                     {
                         array_ref.pointer =
-                            SpecExpression::Cast(Box::new(array_ref.pointer), pointer_type);
+                            cast_pure_function_array_pointer(array_ref.pointer, pointer_type);
                         array_ref.element_type = *view;
                     }
                     Ok(object_pointer_argument(
@@ -8728,7 +8763,7 @@ impl AnnotationLowerer<'_> {
                             && let Some(pointer_type) = expected_element_type.pointer_to()
                         {
                             array_ref.pointer =
-                                SpecExpression::Cast(Box::new(array_ref.pointer), pointer_type);
+                                cast_pure_function_array_pointer(array_ref.pointer, pointer_type);
                             array_ref.element_type = expected_element_type;
                         }
                         Ok(crate::kernel::SpecPureFunctionArgument::ArrayRef {

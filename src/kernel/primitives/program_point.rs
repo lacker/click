@@ -26,13 +26,15 @@ use crate::kernel::{OffsetTree, OffsetView};
 
 /// The identity of one point an execution path reached.
 ///
-/// The high word is the memory arena's token and the low word the point's
-/// sequence in that arena, counting from one: a fresh arena starts a new
-/// count and a restored capture continues the count it shares, so an id is
-/// unique within the process and never zero (an optional id is one word).
+/// The high word is the token of the point's numbering and the low word its
+/// sequence in that numbering, counting from one. A fresh arena and each
+/// verified function start a numbering under a new token, and a restored
+/// capture continues the count it shares, so an id is unique within the
+/// process and never zero (an optional id is one word).
 ///
-/// The token is an allocation counter that depends on how many sessions
-/// ran before; the sequence depends only on this session's own work.
+/// The token is an allocation counter that depends on how many sessions and
+/// functions ran before; the sequence depends only on the current
+/// function's own work, not on the functions verified before it.
 /// Hashing writes the sequence alone and ordering compares it first, so
 /// every hash and order over points (a load's content key among them) is
 /// the same in every run that reaches the point. Equality compares the
@@ -59,7 +61,20 @@ impl ProgramPointId {
     fn token(self) -> u32 {
         (self.0.get() >> 32) as u32
     }
+
+    /// The whole id, hashed whole, for a table that outlives one function
+    /// and only looks points up. The id's own hash writes the sequence
+    /// alone, which each function restarts, so such a table would hold one
+    /// colliding id per function verified before.
+    pub(in crate::kernel) fn exact_key(self) -> ExactPointKey {
+        ExactPointKey(self.0.get())
+    }
 }
+
+/// A [`ProgramPointId`] keyed by its whole value ([`ProgramPointId::exact_key`]).
+/// Its hash depends on the token, so no order or content key may use it.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
+pub(in crate::kernel) struct ExactPointKey(u64);
 
 impl std::hash::Hash for ProgramPointId {
     fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
@@ -795,7 +810,7 @@ impl ArrayBlockVersions {
 /// the table is their only owner: a link, and a node's predecessors and
 /// split, name a node by id and reach it through the table.
 pub(in crate::kernel) mod session_nodes {
-    use super::{PointNode, ProgramPointId};
+    use super::{ExactPointKey, PointNode, ProgramPointId};
     use std::cell::RefCell;
     use std::sync::Arc;
 
@@ -804,7 +819,7 @@ pub(in crate::kernel) mod session_nodes {
     #[derive(Clone, Default)]
     pub(in crate::kernel) struct PointNodes(
         Vec<Arc<PointNode>>,
-        std::collections::HashMap<ProgramPointId, usize, crate::id_hash::U64BuildHasher>,
+        std::collections::HashMap<ExactPointKey, usize, crate::id_hash::U64BuildHasher>,
     );
 
     thread_local! {
@@ -815,7 +830,7 @@ pub(in crate::kernel) mod session_nodes {
         NODES.with(|nodes| {
             let mut nodes = nodes.borrow_mut();
             let position = nodes.0.len();
-            nodes.1.insert(node.id, position);
+            nodes.1.insert(node.id.exact_key(), position);
             nodes.0.push(node);
         });
     }
@@ -827,7 +842,10 @@ pub(in crate::kernel) mod session_nodes {
         LOOKUPS.with(|lookups| lookups.set(lookups.get() + 1));
         NODES.with(|nodes| {
             let nodes = nodes.borrow();
-            nodes.1.get(&id).map(|&position| nodes.0[position].clone())
+            nodes
+                .1
+                .get(&id.exact_key())
+                .map(|&position| nodes.0[position].clone())
         })
     }
 
@@ -1460,6 +1478,25 @@ impl PathLink {
         self.node().map(|node| node.memory.clone())
     }
 
+    /// The memory a fact at this point quotes for `memory`: the state this
+    /// point recorded when `memory` is that state or a verified view of it,
+    /// which names more cells of the same state (`docs/internals/memory-dag.md`);
+    /// `memory` itself otherwise. One node lookup and one occurrence lookup.
+    pub(crate) fn state_memory(&self, memory: &SymbolicMemory) -> SymbolicMemory {
+        crate::instrumentation::record_deterministic_work(1);
+        let Some(node) = self.node() else {
+            return memory.clone();
+        };
+        let shared = intern_memory_ref(memory);
+        if shared == node.memory {
+            return memory.clone();
+        }
+        match shared.occurrence() {
+            Some(occurrence) if occurrence.id == node.id => node.memory.memory().clone(),
+            _ => memory.clone(),
+        }
+    }
+
     /// The points this one was reached from.
     #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) fn predecessors(&self) -> Box<[Self]> {
@@ -1950,6 +1987,17 @@ fn integer_store_bits(step: &MemoryDerivation) -> Option<(LoadKind, &OldMachineT
         ProgramValue::UInt128(bits) => Some((LoadKind::UInt128, bits)),
         _ => None,
     }
+}
+
+fn integer_store_kind(step: &MemoryDerivation) -> Option<LoadKind> {
+    if let MemoryDerivation::Store { value, .. } = step
+        && value.written_machine_read().is_some()
+    {
+        // This checks the kind written to the destination cell. The source
+        // read keeps its own descriptor, including a slice count's kind.
+        return LoadKind::of_type(value.program_type());
+    }
+    integer_store_bits(step).map(|(kind, _)| kind)
 }
 
 impl PartialEq for PathLink {
@@ -3030,7 +3078,7 @@ impl ProgramPoint {
         kind: LoadKind,
     ) -> Option<Self> {
         self.indexed_version(pointer, kind.byte_width(), |store| {
-            integer_store_bits(store).is_some_and(|(stored_kind, _)| stored_kind == kind)
+            integer_store_kind(store) == Some(kind)
         })
     }
 
@@ -3210,7 +3258,7 @@ impl ProgramPoint {
             && detached.seen_memory_arena_id() == self.seen_memory_arena_id()
             && self.indexed_write().is_some_and(|write| {
                 matches!(write.as_ref(), MemoryDerivation::Store { pointer, .. } if pointer == address)
-                    && integer_store_bits(&write).is_some_and(|(stored, _)| stored == kind)
+                    && integer_store_kind(&write) == Some(kind)
             })
     }
 
@@ -4263,7 +4311,8 @@ mod size_tests {
 
 #[cfg(test)]
 mod identity_tests {
-    use super::ProgramPointId;
+    use super::{ExactPointKey, ProgramPointId};
+    use std::hash::{Hash, Hasher};
 
     fn hash_of(id: ProgramPointId) -> u64 {
         use std::hash::{Hash, Hasher};
@@ -4290,6 +4339,43 @@ mod identity_tests {
         assert_ne!(first, second);
         assert_eq!(first.map(hash_of), second.map(hash_of));
         assert_eq!(first[0].cmp(&first[1]), second[0].cmp(&second[1]));
+    }
+
+    /// A function's points hash and order alike whether or not an earlier
+    /// function in the same session numbered points first.
+    #[test]
+    fn point_hashes_do_not_depend_on_earlier_functions() {
+        let function_points = |earlier: usize| {
+            super::super::start_fresh_memory_arena();
+            for _ in 0..earlier {
+                ProgramPointId::fresh();
+            }
+            crate::kernel::begin_load_origin_epoch();
+            [ProgramPointId::fresh(), ProgramPointId::fresh()]
+        };
+        let first = function_points(0);
+        let second = function_points(5);
+        assert_ne!(first, second);
+        assert_eq!(first.map(hash_of), second.map(hash_of));
+        assert_eq!(first[0].cmp(&first[1]), second[0].cmp(&second[1]));
+    }
+
+    /// Points with the same sequence in different functions share a content
+    /// hash but not an exact key, so a session-wide lookup table does not
+    /// collect one colliding id per function.
+    #[test]
+    fn exact_point_keys_distinguish_functions_with_equal_sequences() {
+        super::super::start_fresh_memory_arena();
+        let first = ProgramPointId::fresh();
+        crate::kernel::begin_load_origin_epoch();
+        let second = ProgramPointId::fresh();
+        assert_eq!(hash_of(first), hash_of(second));
+        let exact = |key: ExactPointKey| {
+            let mut hasher = std::collections::hash_map::DefaultHasher::new();
+            key.hash(&mut hasher);
+            hasher.finish()
+        };
+        assert_ne!(exact(first.exact_key()), exact(second.exact_key()));
     }
 
     /// Restoring a captured arena continues its count: an id handed out

@@ -1,10 +1,11 @@
 # A function's owned binder takes the instance a call produced
 
-`set_and_get` owns a `cell_at(c)` under the name `cell`. The implicit tail of
-the omitted proof runs both calls: the first consumes the instance `cell` holds, and each produces a
-new one. No proof step names the last, so it is held under no name; at the
-exit, the owned binder `cell`, whose own instance is gone, takes it as the
-only `cell_at` instance there, and the clause checks its arguments.
+`set_and_get` owns a `cell_at(c)` under the name `cell`. Each call consumes
+the instance `cell` holds and produces a new one. A bare `step()` binds the
+produced instance as `let { after: cell } = step(write, { before: cell })`
+would: the consumed instance was held under the owned binder `cell`, so the
+new one takes that name, and the proof reads `cell.value` right after the
+first call.
 
 ```c filename=owned_binder_takes_the_call_result.c
 struct cell { int value; };
@@ -57,6 +58,10 @@ int32 set_and_get(struct cell* c, int32 x) {
     owns cell: cell_at(c);
     ensures result == x;
     ensures cell.value == x;
+} by {
+    step();
+    have cell.value == x by close();
+    step_until(function.exit);
 }
 ```
 

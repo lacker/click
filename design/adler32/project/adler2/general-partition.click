@@ -70,11 +70,11 @@ theorem adler_current_window(total: int32, remaining: int32) {
   have to_integer(total - remaining) <= 22204 by { rewrite(to_integer(total - remaining), to_integer(total) - to_integer(remaining)); deduce(to_integer(0) <= to_integer(remaining), to_integer(total) <= to_integer(22204)); }
   have to_integer(total - remaining) - to_integer(4) >= -2147483648 by deduce(0 <= to_integer(total - remaining));
   have to_integer(total - remaining) - to_integer(4) <= 2147483647 by deduce(to_integer(total - remaining) <= 22204);
-  have defined(total - remaining - 4) by { all { ((to_integer((total as int32)) - to_integer((remaining as int32))) : Integer) <= 2147483647 and ((to_integer((total as int32)) - to_integer((remaining as int32))) : Integer) >= -2147483648 => { close(); } ((to_integer(((total - remaining) as int32)) - 4) : Integer) <= 2147483647 and ((to_integer(((total - remaining) as int32)) - 4) : Integer) >= -2147483648 => { close(); } } }
+  have defined(total - remaining - 4) by { all { to_integer(total - remaining) - 4 <= 2147483647 => { close(); } to_integer(total - remaining) - 4 >= -2147483648 => { close(); } } }
   have to_integer((total - remaining) - 4) == to_integer((total - remaining)) - to_integer(4);
   have to_integer(total - remaining - 4) + to_integer(4) >= -2147483648 by { rewrite(to_integer(total - remaining - 4), to_integer(total - remaining) - to_integer(4)); deduce(0 <= to_integer(total - remaining)); }
   have to_integer(total - remaining - 4) + to_integer(4) <= 2147483647 by { rewrite(to_integer(total - remaining - 4), to_integer(total - remaining) - to_integer(4)); deduce(to_integer(total - remaining) <= 22204); }
-  have defined((total - remaining - 4) + 4) by { all { ((to_integer((total as int32)) - to_integer((remaining as int32))) : Integer) <= 2147483647 and ((to_integer((total as int32)) - to_integer((remaining as int32))) : Integer) >= -2147483648 and (((to_integer(((total - remaining) as int32)) - 4) : Integer) <= 2147483647 and ((to_integer(((total - remaining) as int32)) - 4) : Integer) >= -2147483648) => { close(); } ((to_integer((((total - remaining) - 4) as int32)) + 4) : Integer) <= 2147483647 and ((to_integer((((total - remaining) - 4) as int32)) + 4) : Integer) >= -2147483648 => { close(); } } }
+  have defined((total - remaining - 4) + 4) by { all { to_integer(total - remaining - 4) + 4 <= 2147483647 => { close(); } to_integer(total - remaining - 4) + 4 >= -2147483648 => { close(); } } }
   have to_integer((total - remaining - 4) + 4) == to_integer((total - remaining - 4)) + to_integer(4);
   have to_integer((total - remaining - 4) + 4) <= to_integer(total) by {
    rewrite(to_integer((total - remaining - 4) + 4), to_integer(total - remaining - 4) + to_integer(4));
@@ -266,7 +266,7 @@ theorem adler_outer_exhausted_remaining_u64(remaining: uint64) {
  ensures remaining == 0u64 by {
   have to_integer(remaining) <= 18446744073709551615;
   apply(adler_general_short_integer_remainder(to_integer(remaining), 22208));
-  have to_integer(remaining % 22208u64) == truncating_remainder(to_integer(remaining), to_integer(22208u64));
+  have to_integer(remaining % 22208u64) == truncating_remainder(to_integer(remaining), to_integer(22208u64)) by apply(integer::uint64_remainder_to_integer(remaining, 22208u64));
   have to_integer(remaining) == to_integer(0u64) by {
    rewrite(to_integer(remaining), truncating_remainder(to_integer(remaining), 22208));
    rewrite(truncating_remainder(to_integer(remaining), 22208), truncating_remainder(to_integer(remaining), to_integer(22208u64)));

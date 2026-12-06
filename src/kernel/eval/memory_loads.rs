@@ -143,6 +143,7 @@ pub(in crate::kernel) fn evaluate_retained_memory_load_paths(
     uses_recorded_point: bool,
 ) -> Vec<ExecutionValuePath> {
     let first_case_fact = facts.len();
+    let mut compact = None;
     // Volatile reads are observations, not values: each one is a new event.
     if volatile || !crate::kernel::fact_stability::enabled() {
         let cases = evaluate_retained_memory_load_cases(
@@ -157,8 +158,9 @@ pub(in crate::kernel) fn evaluate_retained_memory_load_paths(
             source,
             byte_order,
             uses_recorded_point,
+            &mut compact,
         );
-        return admit_program_read_cases(cases, first_case_fact, assumptions);
+        return admit_program_read_cases(cases, first_case_fact, assumptions, compact.as_ref());
     }
     // The observed read runs first, so the shadow never mints a name before
     // it does; the shadow's own additions are removed when it ends. The
@@ -175,6 +177,7 @@ pub(in crate::kernel) fn evaluate_retained_memory_load_paths(
         source,
         byte_order,
         uses_recorded_point,
+        &mut compact,
     );
     let checkpoint = ShadowCheckpoint::capture();
     crate::kernel::fact_stability::shadow(|| {
@@ -190,6 +193,7 @@ pub(in crate::kernel) fn evaluate_retained_memory_load_paths(
             source,
             byte_order,
             uses_recorded_point,
+            &mut None,
         );
         crate::kernel::fact_stability::compare_program_read(
             &cases.iter().map(|path| &path.outcome).collect::<Vec<_>>(),
@@ -200,49 +204,108 @@ pub(in crate::kernel) fn evaluate_retained_memory_load_paths(
         );
     });
     checkpoint.restore();
-    admit_program_read_cases(cases, first_case_fact, assumptions)
+    admit_program_read_cases(cases, first_case_fact, assumptions, compact.as_ref())
 }
 
-/// The cases of a program read the facts do not refuse. Each case holds,
-/// after `first_case_fact`, the facts of the address cases it was split on,
-/// in order; a case is refused when the facts with the case facts before it
-/// decide one of its address comparisons the other way. Cases split off one
-/// chain share their earlier facts, so each is assumed once: the context
-/// after it is kept for the cases after it.
-pub(in crate::kernel) fn admit_program_read_cases(
+/// The range of explicitly designated interval facts in each compact case.
+struct CompactReadAdmission {
+    first_guard: usize,
+    guard_ends: Vec<usize>,
+}
+
+/// Keep the cases whose address comparisons and designated interval guards
+/// are consistent with the path. Reuse the assumed prefix of each case.
+fn admit_program_read_cases(
     cases: Vec<ExecutionValuePath>,
     first_case_fact: usize,
     assumptions: &PureFactContext,
+    compact: Option<&CompactReadAdmission>,
 ) -> Vec<ExecutionValuePath> {
     if cases.len() < 2 && cases.iter().all(|case| case.facts.len() <= first_case_fact) {
         return cases;
     }
-    // The case facts assumed so far along the current chain: each with the
-    // context after it, or `None` once the facts refuse a comparison.
-    let mut chain: Vec<(Proposition, Option<PureFactContext>)> = Vec::new();
+    struct Premise {
+        proposition: Proposition,
+        interval_guard: bool,
+        redundant: bool,
+        // None records a comparison the preceding premises refused.
+        context: Option<PureFactContext>,
+    }
+    let mut chain: Vec<Premise> = Vec::new();
     cases
         .into_iter()
-        .filter(|case| {
+        .enumerate()
+        .filter_map(|(case_number, mut case)| {
+            let is_interval_guard = |offset| {
+                compact.is_some_and(|compact| {
+                    (compact.first_guard..compact.guard_ends[case_number])
+                        .contains(&(first_case_fact + offset))
+                })
+            };
             let case_facts = case.facts.facts_from(first_case_fact);
             let shared = chain
                 .iter()
                 .zip(&case_facts)
-                .take_while(|((assumed, _), fact)| assumed == fact.proposition())
+                .enumerate()
+                .take_while(|(offset, (premise, fact))| {
+                    premise.interval_guard == is_interval_guard(*offset)
+                        && &premise.proposition == fact.proposition()
+                })
                 .count();
             chain.truncate(shared);
-            for fact in &case_facts[shared..] {
+            for (offset, fact) in case_facts.iter().enumerate().skip(shared) {
                 crate::instrumentation::record_deterministic_work(1);
                 let Some(context) = (match chain.last() {
-                    Some((_, context)) => context.as_ref(),
+                    Some(premise) => premise.context.as_ref(),
                     None => Some(assumptions),
                 }) else {
                     break;
                 };
-                let admitted = (!address_case_refused(fact, context))
-                    .then(|| context.clone().assume_execution_pure_fact(fact));
-                chain.push((fact.proposition().clone(), admitted));
+                let is_guard = is_interval_guard(offset);
+                let (refused, redundant) = if is_guard {
+                    let Proposition::ConditionIs(condition, truth) = fact.proposition() else {
+                        unreachable!("compact read guard is a typed comparison");
+                    };
+                    let decided = context.decide_boolean_operand(condition.producer_view());
+                    (decided == Some(!*truth), decided == Some(*truth))
+                } else {
+                    (address_case_refused(fact, context), false)
+                };
+                let context = (!refused).then(|| {
+                    if redundant {
+                        // The preceding premises already establish this guard.
+                        // Keep reasoning from those premises, so a later check
+                        // cannot rely on an omitted guard as an extra assumption.
+                        context.clone()
+                    } else {
+                        context.clone().assume_execution_pure_fact(fact)
+                    }
+                });
+                chain.push(Premise {
+                    proposition: fact.proposition().clone(),
+                    interval_guard: is_guard,
+                    redundant,
+                    context,
+                });
             }
-            chain.last().is_none_or(|(_, context)| context.is_some())
+            if chain
+                .last()
+                .is_some_and(|premise| premise.context.is_none())
+            {
+                return None;
+            }
+            if chain.iter().any(|premise| premise.redundant) {
+                let kept = (0..case.facts.len())
+                    .filter(|index| {
+                        index
+                            .checked_sub(first_case_fact)
+                            .and_then(|offset| chain.get(offset))
+                            .is_none_or(|premise| !premise.redundant)
+                    })
+                    .collect::<Vec<_>>();
+                case.facts = case.facts.selected(&kept);
+            }
+            Some(case)
         })
         .collect()
 }
@@ -342,6 +405,7 @@ fn evaluate_retained_memory_load_cases(
     source: Option<&LoadSourceId>,
     byte_order: Option<ByteOrder>,
     uses_recorded_point: bool,
+    compact: &mut Option<CompactReadAdmission>,
 ) -> Vec<ExecutionValuePath> {
     let seen_memory = point.seen_memory();
     let memory = seen_memory.memory();
@@ -385,6 +449,7 @@ fn evaluate_retained_memory_load_cases(
             naming: origin,
             step: Some(point),
         },
+        compact,
     );
     if let Some(address) = word_storage {
         let keeps_representation = WordRepresentationScope::keeps_representation();
@@ -914,6 +979,7 @@ fn evaluate_logical_memory_load_paths_unbridged(
             None,
             None,
             read,
+            &mut None,
         );
         let mut paths: Vec<_> = paths
             .into_iter()
@@ -1382,6 +1448,7 @@ fn evaluate_memory_load_paths_with_alias_cache(
         source,
         byte_order,
         read,
+        &mut None,
     )
     .into_iter()
     .map(ExecutionValuePath::into_native)
@@ -1402,6 +1469,7 @@ fn evaluate_retained_memory_load_paths_with_alias_cache(
     source: Option<&LoadSourceId>,
     byte_order: Option<ByteOrder>,
     read: ReadContext<'_>,
+    compact: &mut Option<CompactReadAdmission>,
 ) -> Vec<ExecutionValuePath> {
     let mut distinct_case = None;
     // A program read's cases are the program's own: which cells it may read
@@ -1429,6 +1497,7 @@ fn evaluate_retained_memory_load_paths_with_alias_cache(
         true,
         false,
         &mut distinct_case,
+        compact,
     );
     // The fact set a transported case reads under, kept in place while its
     // id scope is entered: the scope registers its address.
@@ -1480,6 +1549,7 @@ fn evaluate_retained_memory_load_paths_with_alias_cache(
             splits,
             fact_free.is_some(),
             &mut distinct_case,
+            &mut None,
         ));
     }
     paths
@@ -1606,6 +1676,7 @@ fn evaluate_retained_memory_load_case(
     splits: bool,
     continues_split: bool,
     distinct_case: &mut Option<DistinctLoadCase>,
+    compact: &mut Option<CompactReadAdmission>,
 ) -> Vec<ExecutionValuePath> {
     let branches_on_unresolved_aliases =
         splits && matches!(purpose, LoadPurpose::Program | LoadPurpose::VolatileProgram);
@@ -2352,6 +2423,32 @@ fn evaluate_retained_memory_load_case(
         )];
     }
 
+    if purpose == LoadPurpose::Program
+        && branches_on_unresolved_aliases
+        && !continues_split
+        && let Some(plan) = compact_index_read(&memory, &pointer, value_type)
+    {
+        let (paths, admission) =
+            plan.form_cases(facts, obligations, split, |facts, obligations, context| {
+                finish_unresolved_load(
+                    &memory,
+                    written,
+                    &pointer,
+                    value_type,
+                    facts,
+                    obligations,
+                    context,
+                    has_external_read_resource,
+                    purpose,
+                    origin,
+                    &read_point,
+                    &symbolic_value,
+                )
+            });
+        *compact = Some(admission);
+        return paths;
+    }
+
     // A symbolic index into a run of seeded cells reads the run's slot at
     // that index, whichever slot it is. When the facts place every value of
     // the index on live slots, the value is the run's own load at the
@@ -2547,7 +2644,42 @@ fn evaluate_retained_memory_load_case(
         return paths;
     }
 
-    if memory.is_zeroed_heap_address(&pointer, value_type.byte_width(), assumptions) {
+    finish_unresolved_load(
+        &memory,
+        written,
+        &pointer,
+        value_type,
+        facts,
+        obligations,
+        assumptions,
+        has_external_read_resource,
+        purpose,
+        origin,
+        &read_point,
+        symbolic_value,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn finish_unresolved_load(
+    memory: &SymbolicMemory,
+    written: &SymbolicMemory,
+    pointer: &Address,
+    value_type: ProgramType,
+    mut facts: ExecutionFacts,
+    mut obligations: Vec<ProofObligation>,
+    assumptions: &PureFactContext,
+    has_external_read_resource: bool,
+    purpose: LoadPurpose,
+    origin: Option<&ProgramPoint>,
+    read_point: &crate::kernel::program_point::PathLink,
+    symbolic_value: impl Fn(
+        &SymbolicMemory,
+        &mut ExecutionFacts,
+        &PureFactContext,
+    ) -> Option<ExecutionValue>,
+) -> Vec<ExecutionValuePath> {
+    if memory.is_zeroed_heap_address(pointer, value_type.byte_width(), assumptions) {
         let value = match value_type {
             ProgramType::Int8 => int8(OldMachineTerm::constant(0)),
             ProgramType::Int16 => int16(OldMachineTerm::constant(0)),
@@ -2588,12 +2720,12 @@ fn evaluate_retained_memory_load_case(
         }];
     }
 
-    if memory.is_loadable_concretely(&pointer, value_type.byte_width()) {
+    if memory.is_loadable_concretely(pointer, value_type.byte_width()) {
         let Some(value) = symbolic_value(
             if purpose == LoadPurpose::Program && value_type.pointee_type().is_none() {
                 written
             } else {
-                &memory
+                memory
             },
             &mut facts,
             assumptions,
@@ -2617,22 +2749,22 @@ fn evaluate_retained_memory_load_case(
 
     if purpose != LoadPurpose::Logical && !has_external_read_resource {
         let point = read_point.clone();
-        let proposition = Proposition::MemoryLoadable {
-            memory: memory.clone(),
+        let proposition = Proposition::memory_loadable(
+            memory,
             point,
-            base: pointer.clone(),
-            bytes: (OldMachineTerm::constant(value_type.byte_width())).into(),
-            wide: false,
-        };
+            pointer.clone(),
+            OldMachineTerm::constant(value_type.byte_width()).into(),
+            false,
+        );
         if purpose == LoadPurpose::Validity {
             if add_proof_obligation(&mut obligations, assumptions, proposition).is_none() {
                 return Vec::new();
             }
         } else if assumptions.should_defer_non_exact_loadability_obligations() {
             if !assumptions.proves_memory_loadable_for_memory_resolution(
-                &memory,
-                &read_point,
-                &pointer,
+                memory,
+                read_point,
+                pointer,
                 &OldMachineTerm::constant(value_type.byte_width()),
             ) && !assumptions.proves_exact(&proposition)
                 && !obligations
@@ -2662,16 +2794,16 @@ fn evaluate_retained_memory_load_case(
     // its bound first, and only a read inside it for unwritten bytes.
     if purpose != LoadPurpose::Logical
         && ((pointer.base.is_local_block() && memory.has_block(&pointer.base))
-            || memory.may_read_uninitialized_object(&pointer, value_type.byte_width()))
-        && !written.has_initialized_bytes_under(&pointer, value_type.byte_width(), assumptions)
-        && !assumptions.has_memory_read_defined_evidence(written, &read_point, &pointer, value_type)
+            || memory.may_read_uninitialized_object(pointer, value_type.byte_width()))
+        && !written.has_initialized_bytes_under(pointer, value_type.byte_width(), assumptions)
+        && !assumptions.has_memory_read_defined_evidence(written, read_point, pointer, value_type)
     {
         owe_initialized_read(
             &mut obligations,
             assumptions,
             written,
-            &read_point,
-            &pointer,
+            read_point,
+            pointer,
             value_type,
         );
     }
@@ -2681,16 +2813,16 @@ fn evaluate_retained_memory_load_case(
     if purpose == LoadPurpose::Program
         && let Some(origin) = origin
         && let Some(version) = origin
-            .unwritten_static_scalar_version(&pointer, value_type)
+            .unwritten_static_scalar_version(pointer, value_type)
             .or_else(|| {
                 MachineIntegerType::from_program_type(value_type)?;
-                origin.call_output_integer_version(&pointer, LoadKind::of_type(value_type)?)
+                origin.call_output_integer_version(pointer, LoadKind::of_type(value_type)?)
             })
     {
         return vec![evaluate_retained_indexed_read(
             version,
             origin,
-            pointer,
+            pointer.clone(),
             value_type,
             facts,
             obligations,
@@ -2701,7 +2833,7 @@ fn evaluate_retained_memory_load_case(
         if purpose == LoadPurpose::Program && value_type.pointee_type().is_none() {
             written
         } else {
-            &memory
+            memory
         },
         &mut facts,
         assumptions,
@@ -2872,6 +3004,443 @@ fn canonicalized_pointer_value_from_int_cell(
         }
     }
     Some(ProgramValue::Pointer(result))
+}
+
+/// Every possibly aliasing stored value is a constant run or an exact
+/// cell of this read-only object. The residual can go straight to the
+/// ordinary checks after the scan, without materializing run slots.
+struct CompactIndexRead {
+    index: crate::kernel::SharedMachineIntegerTerm,
+    intervals: Vec<(u64, u64, ExecutionValue)>,
+}
+
+fn compact_index_read(
+    memory: &SymbolicMemory,
+    pointer: &Address,
+    value_type: ProgramType,
+) -> Option<CompactIndexRead> {
+    use crate::kernel::primitives::RunValueMode;
+    use crate::kernel::reasoning::memory_resolution::{RunAccess, run_access};
+
+    if value_type != ProgramType::UInt32
+        || !(pointer.base.is_static_storage_block() || pointer.base.is_local_block())
+        || !memory.is_read_only_block(&pointer.base)
+    {
+        return None;
+    }
+    let candidates = AliasCandidates::of_block(&pointer.base);
+    if candidates.entries(&memory.union_cells).next().is_some() {
+        return None;
+    }
+    let mut index = None;
+    let mut index_origin = None;
+    let mut intervals = Vec::new();
+    let width = i64::from(value_type.byte_width());
+    for run in memory.cells.candidate_runs(&candidates) {
+        crate::instrumentation::record_deterministic_work(1);
+        let RunValueMode::Constant(value) = run.value_mode() else {
+            return None;
+        };
+        let RunAccess::ScaledWide {
+            index: operand,
+            scale,
+            shift,
+        } = run_access(run, pointer)
+        else {
+            return None;
+        };
+        let run_offset = run.base().offset.as_const()?;
+        if run.element_type() != value_type
+            || i64::from(run.element_width()) != width
+            || scale != width
+            || shift.rem_euclid(width) != 0
+            || !memory.access_in_bounds(run.base(), value_type.byte_width())
+            || !memory.access_in_bounds(
+                &run.slot_pointer(run.count().checked_sub(1)?),
+                value_type.byte_width(),
+            )
+        {
+            return None;
+        }
+        // Each constant run base leaves the same single operand in the
+        // original pointer. Only the displacement relative to the run differs.
+        index.get_or_insert(operand);
+        index_origin.get_or_insert(i128::from(run_offset) + i128::from(shift));
+        let first_slot = i128::from(shift / width);
+        for (low, high) in run.live_intervals().intervals() {
+            crate::instrumentation::record_deterministic_work(1);
+            let low = u64::try_from((i128::from(low) - first_slot).max(0)).ok()?;
+            let high = u64::try_from((i128::from(high) - first_slot).max(0)).ok()?;
+            if low < high {
+                intervals.push((low, high, value_type.read_cell(value)?.into()));
+            }
+        }
+    }
+    // A few exact cells can fill run holes or extend the covered prefix.
+    // Limit this mixed representation by segment count, regardless of the
+    // number of slots in any run. Sparse tables keep the existing evaluator.
+    const MAX_MIXED_SEGMENTS: usize = 8;
+    let origin = index_origin?;
+    for (visited, (address, cell)) in candidates.entries(memory.cells.concrete()).enumerate() {
+        crate::instrumentation::record_deterministic_work(1);
+        if visited >= MAX_MIXED_SEGMENTS
+            || intervals.len() >= MAX_MIXED_SEGMENTS
+            || address.base != pointer.base
+            || cell.program_type() != value_type
+            || !memory.access_in_bounds(address, value_type.byte_width())
+        {
+            return None;
+        }
+        let offset = i128::from(address.offset.as_const()?) - origin;
+        let width = i128::from(width);
+        if offset.rem_euclid(width) != 0 {
+            return None;
+        }
+        let slot = offset / width;
+        if slot >= 0 {
+            let slot = u64::try_from(slot).ok()?;
+            intervals.push((slot, slot.checked_add(1)?, cell.value().clone()));
+        }
+    }
+    intervals.sort_by_key(|(low, _, _)| *low);
+    if intervals.is_empty() || intervals.windows(2).any(|pair| pair[0].1 > pair[1].0) {
+        return None;
+    }
+    Some(CompactIndexRead {
+        index: index?,
+        intervals,
+    })
+}
+
+impl CompactIndexRead {
+    fn form_cases(
+        self,
+        mut facts: ExecutionFacts,
+        obligations: Vec<ProofObligation>,
+        split: &PureFactContext,
+        mut residual: impl FnMut(
+            ExecutionFacts,
+            Vec<ProofObligation>,
+            &PureFactContext,
+        ) -> Vec<ExecutionValuePath>,
+    ) -> (Vec<ExecutionValuePath>, CompactReadAdmission) {
+        let mut admission = CompactReadAdmission {
+            first_guard: facts.len(),
+            guard_ends: Vec::new(),
+        };
+        let mut guards = Vec::new();
+        let mut paths = Vec::new();
+        let mut add_case = |condition,
+                            case_facts: ExecutionFacts,
+                            value: Option<ExecutionValue>,
+                            guards: &[Proposition]| {
+            let first_non_guard = case_facts.len();
+            let cases = if let Some(value) = value {
+                vec![ExpressionPath {
+                    outcome: ExpressionOutcome::Value(value),
+                    facts: case_facts,
+                    obligations: obligations.clone(),
+                }]
+            } else {
+                // Only the newly formed interval premises participate in
+                // the residual checks. The caller's rich facts admit paths later.
+                let mut context = split.clone();
+                for premise in guards {
+                    context = context.assume_proposition(premise.clone());
+                }
+                if let Some(condition) = condition {
+                    context = context.assume_proposition(condition);
+                }
+                let _scope = context.enter_id_scope();
+                residual(case_facts, obligations.clone(), &context)
+            };
+            admission
+                .guard_ends
+                .extend(std::iter::repeat_n(first_non_guard, cases.len()));
+            paths.extend(cases);
+        };
+
+        let mut covered = 0;
+        for (low, high, value) in self.intervals {
+            for (end, value) in [(low, None), (high, Some(value))] {
+                if covered == end {
+                    continue;
+                }
+                let condition = crate::kernel::assumptions::wide_index_comparison(
+                    CompareRelation::LessThan,
+                    self.index.operand_view(),
+                    crate::kernel::MachineOperandView::Old(&OldMachineTerm::uint64_constant(end)),
+                );
+                let yes = Proposition::condition_is(condition.clone(), true);
+                let no = Proposition::condition_is(condition, false);
+                let mut hit = facts.clone();
+                hit.push(ExecutionPureFact::new(yes.clone()));
+                add_case(Some(yes), hit, value, &guards);
+                covered = end;
+                facts.push(ExecutionPureFact::new(no.clone()));
+                guards.push(no);
+            }
+        }
+        add_case(None, facts, None, &guards);
+        (paths, admission)
+    }
+}
+
+#[cfg(test)]
+mod compact_index_read_tests {
+    use super::*;
+    use crate::instrumentation::measure_deterministic_work;
+    use crate::kernel::MachineOperandView;
+    use crate::kernel::primitives::ConstantRun;
+
+    fn value(bits: u32) -> ProgramValue {
+        ProgramValue::UInt32(OldMachineTerm::uint32_constant(bits))
+    }
+
+    fn run(offset: u32, count: u32, bits: u32) -> ConstantRun {
+        ConstantRun {
+            offset,
+            stride: 4,
+            count,
+            value: value(bits),
+        }
+    }
+
+    fn probe(
+        block: &str,
+        width: u32,
+        runs: &[ConstantRun],
+        stores: &[(u32, ProgramValue)],
+        test: impl FnOnce(&KernelTerm, &ProgramPoint, Address),
+    ) {
+        let _session = crate::kernel::VerificationSession::enter();
+        let block = AddressBase::from(block);
+        let base = Address::new(block.clone(), AddressOffset::constant(0));
+        let mut memory = SymbolicMemory::new()
+            .with_read_only_block(block, width * 4)
+            .seed_fresh_declared_runs(&base, runs);
+        for (offset, value) in stores {
+            memory = memory.store(base.offset_by_bytes(*offset), value.clone());
+        }
+        let index =
+            KernelTerm::variable(KernelType::Program(ProgramType::UInt64), Variable(992_104));
+        let pointer = base.with_offset(AddressOffset::int64_scaled(
+            MachineOperandView::Shared(&index).retain(MachineIntegerType::UInt64),
+            4,
+            true,
+        ));
+        test(&index, &ProgramPoint::of_memory(&memory), pointer);
+    }
+
+    fn comparison(index: &KernelTerm, relation: CompareRelation, limit: u64) -> Proposition {
+        Proposition::condition_is(
+            crate::kernel::assumptions::wide_index_comparison(
+                relation,
+                MachineOperandView::Shared(index),
+                MachineOperandView::Old(&OldMachineTerm::uint64_constant(limit)),
+            ),
+            true,
+        )
+    }
+
+    fn formed(
+        point: &ProgramPoint,
+        pointer: &Address,
+    ) -> (Vec<ExecutionValuePath>, CompactReadAdmission) {
+        let mut admission = None;
+        let cases = evaluate_retained_memory_load_cases(
+            point,
+            pointer.clone(),
+            ProgramType::UInt32,
+            ExecutionFacts::new(),
+            Vec::new(),
+            &PureFactContext::new(),
+            false,
+            false,
+            None,
+            None,
+            false,
+            &mut admission,
+        );
+        (
+            cases,
+            admission.expect("the real load reached the compact read path"),
+        )
+    }
+
+    fn outcomes(paths: Vec<ExecutionValuePath>) -> Vec<ExpressionOutcome> {
+        paths
+            .into_iter()
+            .map(|path| path.into_native().outcome)
+            .collect()
+    }
+
+    #[test]
+    fn compact_index_read_admits_exact_and_undecided_values() {
+        probe(
+            "global:compact-pair",
+            2,
+            &[run(0, 1, 1000), run(4, 1, 1024)],
+            &[],
+            |index, point, pointer| {
+                let (cases, admission) = formed(point, &pointer);
+                assert_eq!(cases.len(), 3);
+                let expect = |relation, bound, values: &[u32]| {
+                    let premise = comparison(index, relation, bound);
+                    let context = PureFactContext::new().assume_proposition(premise);
+                    let got =
+                        admit_program_read_cases(cases.clone(), 0, &context, Some(&admission));
+                    assert_eq!(
+                        outcomes(got),
+                        values
+                            .iter()
+                            .copied()
+                            .map(|bits| ExpressionOutcome::Value(value(bits)))
+                            .collect::<Vec<_>>()
+                    );
+                };
+                expect(CompareRelation::Equal, 0, &[1000]);
+                expect(CompareRelation::Equal, 1, &[1024]);
+                expect(CompareRelation::LessThan, 2, &[1000, 1024]);
+                // Repeat the sibling after both cases were visited.
+                expect(CompareRelation::Equal, 1, &[1024]);
+
+                let first_cut = comparison(index, CompareRelation::LessThan, 1);
+                assert_eq!(cases[0].facts.facts_from(0)[0].proposition(), &first_cut);
+                let exact_zero = PureFactContext::new().assume_proposition(comparison(
+                    index,
+                    CompareRelation::Equal,
+                    0,
+                ));
+                let decided =
+                    admit_program_read_cases(cases.clone(), 0, &exact_zero, Some(&admission));
+                assert!(!decided[0].facts.contains_proposition(&first_cut));
+                let in_bounds = PureFactContext::new().assume_proposition(comparison(
+                    index,
+                    CompareRelation::LessThan,
+                    2,
+                ));
+                let undecided = admit_program_read_cases(cases, 0, &in_bounds, Some(&admission));
+                assert!(undecided[0].facts.contains_proposition(&first_cut));
+            },
+        );
+    }
+
+    #[test]
+    fn compact_index_read_preserves_an_overwritten_run_slot() {
+        probe(
+            "global:compact-mixed",
+            3,
+            &[run(0, 3, 1000)],
+            &[(4, value(1024))],
+            |index, point, pointer| {
+                let (cases, admission) = formed(point, &pointer);
+                assert_eq!(cases.len(), 4);
+                for (slot, expected) in [(0, 1000), (1, 1024), (2, 1000)] {
+                    let context = PureFactContext::new().assume_proposition(comparison(
+                        index,
+                        CompareRelation::Equal,
+                        slot,
+                    ));
+                    let admitted =
+                        admit_program_read_cases(cases.clone(), 0, &context, Some(&admission));
+                    assert_eq!(
+                        outcomes(admitted),
+                        [ExpressionOutcome::Value(value(expected))]
+                    );
+                }
+            },
+        );
+    }
+
+    #[test]
+    fn compact_index_read_keeps_access_and_initialization_requirements() {
+        probe(
+            "local:compact-hole",
+            3,
+            &[run(0, 1, 1000), run(8, 1, 1024)],
+            &[],
+            |index, point, pointer| {
+                let (cases, admission) = formed(point, &pointer);
+                assert_eq!(cases.len(), 4);
+                for (selected, expect_access_failure) in [(1, false), (3, true)] {
+                    let context = PureFactContext::new().assume_proposition(comparison(
+                        index,
+                        CompareRelation::Equal,
+                        selected,
+                    ));
+                    let admitted =
+                        admit_program_read_cases(cases.clone(), 0, &context, Some(&admission));
+                    let [path] = admitted.as_slice() else {
+                        panic!("one residual for index {selected}")
+                    };
+                    let goal = |is_access: bool| {
+                        path.obligations
+                            .iter()
+                            .map(ProofObligation::proposition)
+                            .find(|goal| {
+                                if is_access {
+                                    matches!(goal, Proposition::MemoryLoadable { .. })
+                                } else {
+                                    matches!(goal, Proposition::MemoryReadDefined { .. })
+                                }
+                            })
+                    };
+                    if expect_access_failure {
+                        assert!(!ProofObligation::evaluation_requirement_is_established(
+                            &context,
+                            goal(true).expect("residual access check")
+                        ));
+                    } else {
+                        assert!(!ProofObligation::evaluation_requirement_is_established(
+                            &context,
+                            goal(false).expect("residual initialization check")
+                        ));
+                    }
+                }
+            },
+        );
+    }
+
+    #[test]
+    fn compact_index_read_case_count_and_work_do_not_grow_with_width() {
+        let check = |stores: &[(u32, ProgramValue)], values: &[u32]| {
+            let mut samples = Vec::new();
+            for width in [64, 512] {
+                probe(
+                    "global:compact-scale",
+                    width,
+                    &[run(0, width, 0)],
+                    stores,
+                    |index, point, pointer| {
+                        let context = PureFactContext::new().assume_proposition(comparison(
+                            index,
+                            CompareRelation::LessThan,
+                            u64::from(width),
+                        ));
+                        let ((cases, admission), formation_work) =
+                            measure_deterministic_work(|| formed(point, &pointer));
+                        assert_eq!(cases.len(), values.len() + 1);
+                        let (admitted, admission_work) = measure_deterministic_work(|| {
+                            admit_program_read_cases(cases, 0, &context, Some(&admission))
+                        });
+                        assert_eq!(
+                            outcomes(admitted),
+                            values
+                                .iter()
+                                .map(|bits| ExpressionOutcome::Value(value(*bits)))
+                                .collect::<Vec<_>>()
+                        );
+                        samples.push((formation_work, admission_work));
+                    },
+                );
+            }
+            eprintln!("compact index read work (formation, admission) at 64 and 512: {samples:?}");
+            assert_eq!(samples[0], samples[1]);
+        };
+        check(&[], &[0]);
+        check(&[(0, value(1024))], &[1024, 0]);
+    }
 }
 
 /// The value of a load at `pointer` that indexes a run of `memory`
@@ -3556,6 +4125,9 @@ struct RegisteredLoad {
     point: ProgramPoint,
     pointer: Address,
     kind: LoadKind,
+    /// The selected read and access width when the name was minted with an
+    /// existing load. Later spellings and wider accesses are observations.
+    written: Option<Box<(crate::kernel::WrittenMachineRead, u32)>>,
     /// Observation ownership is independent of this compatibility name.
     observation: read_observations::Id,
 }
@@ -3607,7 +4179,10 @@ thread_local! {
         std::collections::HashMap<(Load, LoadKind), ScalarReadComparisonIdentity>,
     > = Default::default();
     static TERM_CACHE: std::cell::RefCell<
-        std::collections::HashMap<crate::kernel::memory_history::CanonicalWordKey, crate::kernel::WrittenWordSlot>,
+        std::collections::HashMap<
+            crate::kernel::memory_history::CanonicalWordKey,
+            (crate::kernel::WrittenWordSlot, std::rc::Rc<crate::instrumentation::MemoCharge>),
+        >,
     > = std::cell::RefCell::new(std::collections::HashMap::new());
     #[cfg(test)]
     static LOAD_SUBSTITUTION_TERM_VISITS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
@@ -3825,31 +4400,54 @@ fn stored_pointer_address(address: &Address) -> Option<Address> {
 
 /// A comparison rewrite belongs to its input producer. Its root already
 /// identifies the full written arithmetic DAG, including its selected reads.
+///
+/// The memo outlives a function's verification, so it charges as if cold
+/// (see [`MemoCharge`](crate::instrumentation::MemoCharge)): a probe's key
+/// comparisons charge nothing, the caller computes a missing entry under
+/// `MemoCharge::compute`, and the first hit in a function charges that
+/// entry's computation.
 #[derive(Default)]
 pub(in crate::kernel) struct ComparisonMemo {
-    conditions: std::collections::HashMap<(KernelTerm, bool), Option<Proposition>>,
-    others: std::collections::HashMap<Proposition, Option<Proposition>>,
+    conditions: std::collections::HashMap<(KernelTerm, bool), ComparisonMemoEntry>,
+    others: std::collections::HashMap<Proposition, ComparisonMemoEntry>,
 }
+type ComparisonMemoEntry = (
+    Option<Proposition>,
+    std::rc::Rc<crate::instrumentation::MemoCharge>,
+);
 impl ComparisonMemo {
-    pub(in crate::kernel) fn get(&self, input: &Proposition) -> Option<&Option<Proposition>> {
-        match input {
+    pub(in crate::kernel) fn get(&self, input: &Proposition) -> Option<Option<Proposition>> {
+        let entry = match input {
             Proposition::ConditionIs(field, truth) => {
-                self.conditions.get(&(field.kernel_operand(), *truth))
+                let key = (field.kernel_operand(), *truth);
+                crate::instrumentation::without_charging(|| self.conditions.get(&key).cloned())
             }
-            _ => self.others.get(input),
-        }
+            _ => crate::instrumentation::without_charging(|| self.others.get(input).cloned()),
+        };
+        let (result, charge) = entry?;
+        crate::instrumentation::MemoCharge::hit(&charge);
+        Some(result)
     }
-    pub(in crate::kernel) fn insert(&mut self, input: &Proposition, result: Option<Proposition>) {
+    pub(in crate::kernel) fn insert(
+        &mut self,
+        input: &Proposition,
+        result: Option<Proposition>,
+        charge: std::rc::Rc<crate::instrumentation::MemoCharge>,
+    ) {
         if self.conditions.len() + self.others.len() >= 4096 {
             self.clear();
         }
         match input {
             Proposition::ConditionIs(field, truth) => {
-                self.conditions
-                    .insert((field.kernel_operand(), *truth), result);
+                let key = (field.kernel_operand(), *truth);
+                crate::instrumentation::without_charging(|| {
+                    self.conditions.insert(key, (result, charge));
+                });
             }
             _ => {
-                self.others.insert(input.clone(), result);
+                crate::instrumentation::without_charging(|| {
+                    self.others.insert(input.clone(), (result, charge));
+                });
             }
         }
     }
@@ -3882,6 +4480,11 @@ thread_local! {
 /// `true == false`), has the comparison form of the constant it decides, so
 /// it matches the folded `false` a kernel constructor produced for the same
 /// fact. Only the two literal roots are inspected.
+///
+/// Computing a form is charged as if cold, the same with or without the
+/// memo: the memo is session-wide and outlives each function, so the first
+/// use of an entry in a function charges its computation, and looking an
+/// entry up charges nothing (see [`ComparisonMemo`]).
 pub(crate) fn comparison_form(proposition: &Proposition) -> Option<Proposition> {
     if let Proposition::ConditionIs(condition, value) = proposition
         && let Some(decided) = crate::kernel::machine_integer::comparison::closed_condition_value(
@@ -3896,21 +4499,26 @@ pub(crate) fn comparison_form(proposition: &Proposition) -> Option<Proposition> 
     if crate::instrumentation::deadline_exceeded_with_work(0) {
         return None;
     }
-    if let Some(result) = COMPARISON_FORMS.with(|cache| cache.borrow().get(proposition).cloned()) {
+    if let Some(result) = COMPARISON_FORMS.with(|cache| cache.borrow().get(proposition)) {
         return result;
     }
-    let mut result = comparison_form_uncached(proposition);
+    let (result, charge) = crate::instrumentation::MemoCharge::compute([], || {
+        let mut result = comparison_form_uncached(proposition);
+        // A closed comparison nested under connectives or binders, such as
+        // the antecedent of `0 == 0 implies x == 1`, stands for the constant
+        // it decides, as the top-level case above does.
+        if let Some(decided) = decide_closed_conditions(result.as_ref().unwrap_or(proposition)) {
+            result = Some(decided);
+        }
+        result
+    });
     if crate::instrumentation::deadline_exceeded_with_work(0) {
         return None;
     }
-    // A closed comparison nested under connectives or binders, such as the
-    // antecedent of `0 == 0 implies x == 1`, stands for the constant it
-    // decides, as the top-level case above does.
-    if let Some(decided) = decide_closed_conditions(result.as_ref().unwrap_or(proposition)) {
-        result = Some(decided);
-    }
     COMPARISON_FORMS.with(|cache| {
-        cache.borrow_mut().insert(proposition, result.clone());
+        cache
+            .borrow_mut()
+            .insert(proposition, result.clone(), charge)
     });
     result
 }
@@ -3919,8 +4527,8 @@ pub(crate) fn comparison_form(proposition: &Proposition) -> Option<Proposition> 
 /// binders replaced by the constant it decides from its literal roots, or
 /// `None` when it contains none. Visits only the proposition's own nodes.
 ///
-/// Uncharged, like the rest of the comparison form: the form is memoized, so
-/// charging its walk would make the same lookup cost differ by cache state.
+/// Uncharged: the walk visits only the proposition's own nodes. Computing a
+/// comparison form is charged once per function through [`ComparisonMemo`].
 fn decide_closed_conditions(proposition: &Proposition) -> Option<Proposition> {
     let pair = |left: &Proposition, right: &Proposition| {
         let decided_left = decide_closed_conditions(left);
@@ -4070,6 +4678,55 @@ fn comparison_form_uncached(proposition: &Proposition) -> Option<Proposition> {
     {
         resolved = Proposition::condition_is(condition, *value);
     }
+    (&resolved != proposition).then_some(resolved)
+}
+
+/// `proposition` with each byte read of a string literal replaced by the
+/// byte the literal's own text defines, or `None` when it reads none.
+///
+/// A literal's bytes are part of the immutable object's definition, fixed by
+/// the program text with no store to name, so a read of one is its byte in
+/// every context. The byte comes from the address's literal alone: no
+/// memory state, run slot or fact is consulted, and no other cell is
+/// resolved. Lowering, which keeps every other read as written
+/// ([`crate::kernel::assumptions::with_reads_as_written`]), decides by this.
+pub(crate) fn literal_form(proposition: &Proposition) -> Option<Proposition> {
+    let mut collector =
+        crate::kernel::proof::term_rewrite::IntegerSubstitutionVariableCollector::uncharged();
+    collector.collect_read_terms();
+    collector.collect(proposition);
+    let replacements = collector
+        .take_read_inputs()
+        .filter_map(|(read, kind)| {
+            let format = match kind {
+                LoadKind::UInt8 => MachineIntegerType::UInt8,
+                LoadKind::Int8 => MachineIntegerType::Int8,
+                _ => return None,
+            };
+            let (_, address) = read.parts();
+            let address = address.written().ok()?;
+            let AddressBase::StringLiteral { bytes, .. } = &address.base else {
+                return None;
+            };
+            let OffsetView::Constant(offset) = address.offset.view() else {
+                return None;
+            };
+            let byte = *bytes.get(usize::try_from(offset).ok()?)?;
+            Some((
+                read.written_scalar(kind),
+                WrittenWordSlot::from(OldMachineTerm::literal_word(format, byte.into())),
+            ))
+        })
+        .collect::<Vec<_>>();
+    if replacements.is_empty() {
+        return None;
+    }
+    let resolved =
+        crate::kernel::proof::term_rewrite::TermRewrite::comparison_read_batch_with_algebraic(
+            proposition,
+            replacements,
+            &std::collections::HashMap::new(),
+        )?;
     (&resolved != proposition).then_some(resolved)
 }
 
@@ -4688,8 +5345,28 @@ pub(crate) fn registered_load_point_for_variable(
 /// The load term a load variable names, kind included: the right-hand side
 /// of its defining equation.
 pub(crate) fn registered_load_term_for_variable(variable: &Variable) -> Option<OldMachineTerm> {
+    if let Some((read, _)) = registered_written_load_for_variable(variable) {
+        return Some(read.into_word());
+    }
     let (cell, kind) = registered_load_cell_for_variable(variable)?;
     Some(cell.written_scalar(kind))
+}
+
+/// The name's selected producer and access width, only when registration
+/// already had a checked load in this arena. Inspecting the name creates no
+/// load, compatibility word, or new observation.
+pub(in crate::kernel) fn registered_written_load_for_variable(
+    variable: &Variable,
+) -> Option<(crate::kernel::WrittenMachineRead, u32)> {
+    LOAD_VARIABLE_REGISTRY.with(|registry| {
+        let registry = registry.borrow();
+        let load = registry.get(variable)?;
+        let (written, bytes) = load.written.as_deref()?;
+        if !written.identity().0.is_interned() {
+            return None;
+        }
+        Some((written.clone(), *bytes))
+    })
 }
 
 pub(in crate::kernel) fn registered_load_cell_for_variable(
@@ -5160,31 +5837,50 @@ pub(crate) fn canonical_term(term: &OldMachineTerm) -> OldMachineTerm {
         CanonicalWordInput::Unchanged => return term.clone(),
         CanonicalWordInput::Rewrite(key) => key,
     };
-    if let Some(key) = &key
-        && let Some(hit) =
-            TERM_CACHE.with(|cache| cache.borrow().get(key).map(|word| word.written().clone()))
-    {
+    use crate::instrumentation::{MemoCharge, without_charging};
+    let compute = || {
+        let structural =
+            crate::kernel::memory_history::canonicalize_atomic_loads_for_key(term, key.as_ref());
+        // Register the live observation before its projected form can claim
+        // the load's origin. Keep the established projected canonical identity.
+        if matches!(term, OldMachineTerm::MemoryLoad(..))
+            && matches!(structural, OldMachineTerm::MemoryLoad(..))
+        {
+            canonical_scalar_read(term);
+        }
+        select_scalar_reads(&structural)
+    };
+    let Some(cache_key) = &key else {
+        return compute();
+    };
+    // The memo outlives a function's verification, so a lookup charges as
+    // if cold: its probe's key comparisons charge nothing, and a hit charges
+    // the entry's computation once per function (see `MemoCharge`).
+    if let Some((hit, charge)) = without_charging(|| {
+        TERM_CACHE.with(|cache| {
+            cache
+                .borrow()
+                .get(cache_key)
+                .map(|(word, charge)| (word.written().clone(), charge.clone()))
+        })
+    }) {
+        MemoCharge::hit(&charge);
         return hit;
     }
-    let structural =
-        crate::kernel::memory_history::canonicalize_atomic_loads_for_key(term, key.as_ref());
-    // Register the live observation before its projected form can claim the
-    // load's origin. Keep the established projected canonical identity.
-    if matches!(term, OldMachineTerm::MemoryLoad(..))
-        && matches!(structural, OldMachineTerm::MemoryLoad(..))
-    {
-        canonical_scalar_read(term);
-    }
-    let result = select_scalar_reads(&structural);
-    if let Some(key) = key {
+    let ((result, slot), charge) = MemoCharge::compute([], || {
+        let result = compute();
+        let slot = crate::kernel::WrittenWordSlot::from(result.clone());
+        (result, slot)
+    });
+    without_charging(|| {
         TERM_CACHE.with(|cache| {
             let mut cache = cache.borrow_mut();
             if cache.len() >= 100_000 {
                 cache.clear();
             }
-            cache.insert(key, result.clone().into());
+            cache.insert(cache_key.clone(), (slot, charge));
         });
-    }
+    });
     result
 }
 
@@ -6758,6 +7454,17 @@ pub(in crate::kernel) fn mint_load_variable_at(
     origin: &ProgramPoint,
     bytes: u32,
 ) -> Variable {
+    mint_load_variable_with_read(point, pointer, kind, origin, bytes, None)
+}
+
+fn mint_load_variable_with_read(
+    point: &ProgramPoint,
+    pointer: &Address,
+    kind: LoadKind,
+    origin: &ProgramPoint,
+    bytes: u32,
+    written: Option<crate::kernel::WrittenMachineRead>,
+) -> Variable {
     use std::hash::{Hash, Hasher};
     // A state's unselected point names the read, as every read is named,
     // at the newest point after which nothing on its path could have
@@ -6825,6 +7532,7 @@ pub(in crate::kernel) fn mint_load_variable_at(
                             point: point.clone(),
                             pointer: pointer.clone(),
                             kind,
+                            written: written.map(|read| Box::new((read, bytes))),
                             observation: {
                                 let id = read_observations::record_at(
                                     point, pointer, kind, origin, bytes,
@@ -7050,7 +7758,7 @@ pub(crate) fn load_variable_for_term(bits: &OldMachineTerm) -> Option<(Variable,
         variable
     } else {
         crate::instrumentation::record_deterministic_work(1);
-        let (variable, _) = load_variable_for_term_uncached(bits)?;
+        let variable = load_variable_for_term_uncached(bits)?;
         // A shadow evaluation's names are removed when it ends, so it must
         // not leave them in this cache (`kernel::fact_stability`).
         if !crate::kernel::fact_stability::shadowing() {
@@ -7076,14 +7784,16 @@ fn has_selected_read_point(point: &ProgramPoint) -> bool {
     point.read_version_id().is_some() && point.has_certified_read_view()
 }
 
-fn load_variable_for_term_uncached(bits: &OldMachineTerm) -> Option<(Variable, OldMachineTerm)> {
+fn load_variable_for_term_uncached(bits: &OldMachineTerm) -> Option<Variable> {
     if let OldMachineTerm::MemoryLoad(point, pointer, kind) = bits
         && has_selected_read_point(point)
     {
         let bytes =
             observed_scalar_read_width(point, pointer, *kind).unwrap_or_else(|| kind.byte_width());
-        let variable = mint_load_variable_at(point, pointer, *kind, point, bytes);
-        return Some((variable, bits.clone()));
+        let written = crate::kernel::WrittenMachineRead::from_word(bits.clone()).ok();
+        return Some(mint_load_variable_with_read(
+            point, pointer, *kind, point, bytes, written,
+        ));
     }
     // A read is named at the newest point after which nothing on its path
     // could have changed its bytes, as `canonical_scalar_read` names it.
@@ -7116,18 +7826,15 @@ fn load_variable_for_term_uncached(bits: &OldMachineTerm) -> Option<(Variable, O
             && registered_load_for_variable(held.variable()).is_some_and(|(_, at)| at == **pointer)
             && registered_load_kind_for_variable(held.variable()) == Some(*kind)
         {
-            return Some((*held.variable(), bits.clone()));
+            return Some(*held.variable());
         }
-        return Some((
-            load_variable_for_cell_with_origin(
-                memory,
-                pointer,
-                *kind,
-                // The read's recorded width.
-                load_term_access_width_at(memory, pointer, *kind),
-                origin,
-            ),
-            canonical.clone(),
+        return Some(load_variable_for_cell_with_origin(
+            memory,
+            pointer,
+            *kind,
+            // The read's recorded width.
+            load_term_access_width_at(memory, pointer, *kind),
+            origin,
         ));
     }
     // The canonical form resolved this load through the state's own
@@ -7144,12 +7851,12 @@ fn load_variable_for_term_uncached(bits: &OldMachineTerm) -> Option<(Variable, O
         && let OldMachineTerm::MemoryLoad(_, _, kind) = bits
         && registered_load_kind_for_variable(variable) == Some(*kind)
     {
-        return Some((*variable, bits.clone()));
+        return Some(*variable);
     }
     let OldMachineTerm::MemoryLoad(memory, pointer, kind) = bits else {
         unreachable!("the pattern above matched a memory load");
     };
-    Some((load_variable_for_cell(memory, pointer, *kind), bits.clone()))
+    Some(load_variable_for_cell(memory, pointer, *kind))
 }
 
 /// Binds a load term to its load variable and records the defining
@@ -8043,23 +8750,53 @@ mod tests {
                 };
                 point.is_exact_read()
             };
+            let registered = |name| {
+                let loads = crate::kernel::interned_load_contents();
+                let exports = crate::kernel::KernelTermExport::machine_export_count();
+                let (read, bytes) = registered_written_load_for_variable(&name)
+                    .expect("name carries the first checked read");
+                let (point, pointer, kind) = read.written_read_parts();
+                assert_eq!(pointer, &address);
+                assert_eq!(kind, LoadKind::Bits64);
+                assert_eq!(bytes, 8);
+                assert_eq!(crate::kernel::interned_load_contents(), loads);
+                assert_eq!(
+                    crate::kernel::KernelTermExport::machine_export_count(),
+                    exports,
+                );
+                point.is_exact_read()
+            };
             let empty = capture_load_variable_registry();
             let (name, _) = load_variable_for_term(&read(exact_first)).unwrap();
             assert_eq!(selected(name), exact_first);
+            assert_eq!(registered(name), exact_first);
             let first = capture_load_variable_registry();
             let (other, _) = load_variable_for_term(&read(!exact_first)).unwrap();
             assert_eq!(other, name);
             assert_eq!(selected(name), !exact_first);
+            assert_eq!(registered(name), exact_first);
             let second = capture_load_variable_registry();
+            let (definition, _) = registered_written_load_for_variable(&name).unwrap();
+            let (point, pointer, kind) = definition.written_read_parts();
+            assert_eq!(mint_load_variable_at(point, pointer, kind, point, 16), name);
+            assert_eq!(registered_load_bytes_for_variable(&name), Some(16));
+            assert_eq!(registered(name), exact_first);
+            crate::kernel::clear_load_interner();
+            assert!(registered_written_load_for_variable(&name).is_none());
+            assert_eq!(crate::kernel::interned_load_count(), 0);
             restore_load_variable_registry(&empty);
             assert!(latest_wide_load_observation(&name).is_none());
+            assert!(registered_written_load_for_variable(&name).is_none());
             let (fresh, _) = load_variable_for_term(&read(!exact_first)).unwrap();
             assert_eq!(fresh, name);
             assert_eq!(selected(fresh), !exact_first);
+            assert_eq!(registered(fresh), !exact_first);
             restore_load_variable_registry(&first);
             assert_eq!(selected(name), exact_first);
+            assert_eq!(registered(name), exact_first);
             restore_load_variable_registry(&second);
             assert_eq!(selected(name), !exact_first);
+            assert_eq!(registered(name), exact_first);
         }
     }
 
@@ -8125,14 +8862,25 @@ mod tests {
         let ExpressionOutcome::Value(value) = &path.outcome else {
             panic!("static storage supplies the word: {:?}", path.outcome);
         };
-        let Some(OldMachineTerm::MemoryLoad(version, address, kind)) =
-            crate::kernel::spec::program_value_bitvector_term(&value.native())
-        else {
+        let word = crate::kernel::spec::program_value_bitvector_term(&value.native())
+            .expect("one symbolic word read");
+        let OldMachineTerm::MemoryLoad(version, address, kind) = &word else {
             panic!("one symbolic word read");
         };
         assert_eq!(version.read_version_id(), entry.program_point_id());
-        assert_eq!(*address, cell);
-        assert_eq!(kind, LoadKind::of_type(ty).expect("scalar load kind"));
+        assert_eq!(address.address(), &cell);
+        assert_eq!(*kind, LoadKind::of_type(ty).expect("scalar load kind"));
+        if ty == ProgramType::UInt64 {
+            let loads = crate::kernel::interned_load_contents();
+            let (name, _) = load_variable_for_term(&word).expect("name the completed indexed read");
+            let (read, bytes) =
+                registered_written_load_for_variable(&name).expect("reuse the indexed read");
+            let (selected, pointer, actual_kind) = read.written_read_parts();
+            assert!(selected.written_read_key() == version.written_read_key());
+            assert_eq!((pointer, actual_kind, bytes), (&cell, *kind, 8));
+            assert_eq!(read.identity().0, address.load().clone());
+            assert_eq!(crate::kernel::interned_load_contents(), loads);
+        }
         assert_eq!(
             point
                 .ordinary_typed_version(&cell, ty)

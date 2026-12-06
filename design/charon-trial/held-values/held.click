@@ -17,6 +17,23 @@ fn held_values::shrink(o: &mut Option<u32>) {
 fn held_values::peek(o: &Option<u32>) -> u32 {
     views *o;
     ensures result == size(*o);
+} by {
+    // The implicit tail does not close this claim: at the return it holds
+    // `old(*o) == Option::None` (or `Some`) but leaves the claim's `match`
+    // unreduced, so each arm rewrites `old(*o)` to its variant.
+    step(); step(); step(); step(); step(); step(); step(); step();
+    match statement(0).region(1).result {
+        Option::None => {
+            step_until(function.exit);
+            rewrite(old(*o), Option<u32>::None);
+            close();
+        },
+        Option::Some(field_some_0) => {
+            step_until(function.exit);
+            rewrite(old(*o), Option<u32>::Some(field_some_0));
+            close();
+        },
+    }
 }
 
 fn held_values::make(x: u32) -> Option<u32> {

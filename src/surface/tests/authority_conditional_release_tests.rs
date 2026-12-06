@@ -203,6 +203,9 @@ fn authority_borrowed_member_handoff_expands_every_smart_site() {
     let sites =
         project_smart_tactic_source_sites(&project, &ProgramInputs::Bundle(c.to_vec())).unwrap();
     assert!(!sites.is_empty());
+    let owners =
+        crate::surface::claim_owners(Some(&project), source, &ProgramInputs::Bundle(c.to_vec()))
+            .unwrap();
     for site in sites {
         let position = site.position;
         let expanded = expand_project_tactic_source_at(
@@ -220,7 +223,7 @@ fn authority_borrowed_member_handoff_expands_every_smart_site() {
             target: None,
             runtime: None,
         });
-        let owner = site.claim_label.rsplit_once('.').unwrap().0;
+        let owner = owners[&site.claim_label].as_str();
         super::expansion_tests::verify_expanded_project_function_source(
             source,
             &expanded,

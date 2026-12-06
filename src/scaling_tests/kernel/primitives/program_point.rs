@@ -980,3 +980,50 @@ fn interned_reads_compare_without_reading_the_node_table() {
         "{samples:?}"
     );
 }
+
+/// A lifetime end retires one object and writes no byte of any other. A
+/// parameter cell written before reference carriers go out of scope keeps
+/// that write's version, at the same cost however many end in between.
+#[test]
+fn a_parameter_cell_keeps_its_write_version_across_reference_lifetime_ends() {
+    let _session = crate::kernel::VerificationSession::enter();
+    let cell = Address::new(AddressBase::ExternalArgument, AddressOffset::constant(0));
+    let entry = ExecutionState::new().begin_function_entry_memory();
+    let written = entry.clone().with_memory(entry.memory().clone().store(
+        cell.clone(),
+        ProgramValue::Int32(OldMachineTerm::constant(19)),
+    ));
+    let version = |state: &ExecutionState| {
+        state
+            .program_point()
+            .unchanged_since(&cell, 4)
+            .and_then(|version| version.id())
+    };
+    let at_write = version(&written).expect("a version after the write");
+    let mut samples = Vec::new();
+    for count in [4, 64, 1024] {
+        let mut state = written.clone();
+        for index in 0..count {
+            let carrier = AddressBase::ReferenceCarrier {
+                referent: std::sync::Arc::new(format!("lifetime_carrier_{index}").into()),
+                instance: crate::kernel::LocalStorageInstance::Implicit,
+            };
+            let declared = state.memory().clone().with_block(carrier.clone(), 8);
+            state = state
+                .clone()
+                .with_memory(declared.without_local_block(&carrier));
+        }
+        let point = state.program_point();
+        let (read, work) = crate::instrumentation::measure_deterministic_work(|| {
+            point
+                .unchanged_since(&cell, 4)
+                .and_then(|version| version.id())
+        });
+        assert_eq!(read, Some(at_write), "after {count} lifetime ends");
+        samples.push(work);
+    }
+    assert!(
+        samples.iter().all(|&work| work == samples[0]),
+        "{samples:?}"
+    );
+}

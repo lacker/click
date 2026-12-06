@@ -1,0 +1,1076 @@
+{
+  "constants": [],
+  "dependencies": [],
+  "exception_behavior": "normal_only",
+  "functions": [
+    {
+      "body": [
+        {
+          "initializer": {
+            "arguments": [
+              {
+                "kind": "value",
+                "value": {
+                  "kind": "address_of",
+                  "place": {
+                    "declaration_id": "c:restore_twice.cpp@221@F@restore_twice#b#&I#@value",
+                    "name": "value",
+                    "span": {
+                      "end_column": 25,
+                      "end_line": 15,
+                      "file": "restore_twice.cpp",
+                      "start_column": 20,
+                      "start_line": 15
+                    }
+                  },
+                  "span": {
+                    "end_column": 25,
+                    "end_line": 15,
+                    "file": "restore_twice.cpp",
+                    "start_column": 19,
+                    "start_line": 15
+                  },
+                  "value_type": {
+                    "kind": "pointer",
+                    "pointee": {
+                      "bits": 32,
+                      "is_const": false,
+                      "kind": "integer",
+                      "signed": true,
+                      "source_aliases": []
+                    }
+                  }
+                }
+              }
+            ],
+            "callee": {
+              "declaration_id": "c:@S@Restore@F@Restore#*I#",
+              "name": "Restore_constructor",
+              "span": {
+                "end_column": 26,
+                "end_line": 15,
+                "file": "restore_twice.cpp",
+                "start_column": 13,
+                "start_line": 15
+              }
+            },
+            "kind": "constructor",
+            "span": {
+              "end_column": 26,
+              "end_line": 15,
+              "file": "restore_twice.cpp",
+              "start_column": 13,
+              "start_line": 15
+            }
+          },
+          "kind": "declare",
+          "local": {
+            "declaration_id": "c:restore_twice.cpp@248@F@restore_twice#b#&I#@first",
+            "name": "first",
+            "span": {
+              "end_column": 26,
+              "end_line": 15,
+              "file": "restore_twice.cpp",
+              "start_column": 5,
+              "start_line": 15
+            },
+            "value_type": {
+              "declaration_id": "c:@S@Restore",
+              "is_const": false,
+              "kind": "record",
+              "name": "Restore"
+            }
+          },
+          "span": {
+            "end_column": 27,
+            "end_line": 15,
+            "file": "restore_twice.cpp",
+            "start_column": 5,
+            "start_line": 15
+          }
+        },
+        {
+          "initializer": {
+            "arguments": [
+              {
+                "kind": "value",
+                "value": {
+                  "kind": "address_of",
+                  "place": {
+                    "declaration_id": "c:restore_twice.cpp@221@F@restore_twice#b#&I#@value",
+                    "name": "value",
+                    "span": {
+                      "end_column": 26,
+                      "end_line": 16,
+                      "file": "restore_twice.cpp",
+                      "start_column": 21,
+                      "start_line": 16
+                    }
+                  },
+                  "span": {
+                    "end_column": 26,
+                    "end_line": 16,
+                    "file": "restore_twice.cpp",
+                    "start_column": 20,
+                    "start_line": 16
+                  },
+                  "value_type": {
+                    "kind": "pointer",
+                    "pointee": {
+                      "bits": 32,
+                      "is_const": false,
+                      "kind": "integer",
+                      "signed": true,
+                      "source_aliases": []
+                    }
+                  }
+                }
+              }
+            ],
+            "callee": {
+              "declaration_id": "c:@S@Restore@F@Restore#*I#",
+              "name": "Restore_constructor",
+              "span": {
+                "end_column": 27,
+                "end_line": 16,
+                "file": "restore_twice.cpp",
+                "start_column": 13,
+                "start_line": 16
+              }
+            },
+            "kind": "constructor",
+            "span": {
+              "end_column": 27,
+              "end_line": 16,
+              "file": "restore_twice.cpp",
+              "start_column": 13,
+              "start_line": 16
+            }
+          },
+          "kind": "declare",
+          "local": {
+            "declaration_id": "c:restore_twice.cpp@275@F@restore_twice#b#&I#@second",
+            "name": "second",
+            "span": {
+              "end_column": 27,
+              "end_line": 16,
+              "file": "restore_twice.cpp",
+              "start_column": 5,
+              "start_line": 16
+            },
+            "value_type": {
+              "declaration_id": "c:@S@Restore",
+              "is_const": false,
+              "kind": "record",
+              "name": "Restore"
+            }
+          },
+          "span": {
+            "end_column": 28,
+            "end_line": 16,
+            "file": "restore_twice.cpp",
+            "start_column": 5,
+            "start_line": 16
+          }
+        },
+        {
+          "condition": {
+            "kind": "load",
+            "place": {
+              "declaration_id": "c:restore_twice.cpp@209@F@restore_twice#b#&I#@early",
+              "name": "early",
+              "span": {
+                "end_column": 14,
+                "end_line": 17,
+                "file": "restore_twice.cpp",
+                "start_column": 9,
+                "start_line": 17
+              }
+            },
+            "span": {
+              "end_column": 14,
+              "end_line": 17,
+              "file": "restore_twice.cpp",
+              "start_column": 9,
+              "start_line": 17
+            },
+            "value_type": {
+              "bits": 8,
+              "is_const": false,
+              "kind": "boolean"
+            }
+          },
+          "else_branch": [],
+          "kind": "if",
+          "span": {
+            "end_column": 6,
+            "end_line": 19,
+            "file": "restore_twice.cpp",
+            "start_column": 5,
+            "start_line": 17
+          },
+          "then_branch": [
+            {
+              "cleanups": [
+                {
+                  "callee": {
+                    "declaration_id": "c:@S@Restore@F@~Restore#",
+                    "name": "Restore_destructor",
+                    "span": {
+                      "end_column": 13,
+                      "end_line": 9,
+                      "file": "restore_twice.cpp",
+                      "start_column": 5,
+                      "start_line": 9
+                    }
+                  },
+                  "kind": "destructor",
+                  "object": {
+                    "declaration_id": "c:restore_twice.cpp@275@F@restore_twice#b#&I#@second",
+                    "name": "second",
+                    "span": {
+                      "end_column": 27,
+                      "end_line": 16,
+                      "file": "restore_twice.cpp",
+                      "start_column": 5,
+                      "start_line": 16
+                    }
+                  },
+                  "span": {
+                    "end_column": 21,
+                    "end_line": 18,
+                    "file": "restore_twice.cpp",
+                    "start_column": 9,
+                    "start_line": 18
+                  }
+                },
+                {
+                  "callee": {
+                    "declaration_id": "c:@S@Restore@F@~Restore#",
+                    "name": "Restore_destructor",
+                    "span": {
+                      "end_column": 13,
+                      "end_line": 9,
+                      "file": "restore_twice.cpp",
+                      "start_column": 5,
+                      "start_line": 9
+                    }
+                  },
+                  "kind": "destructor",
+                  "object": {
+                    "declaration_id": "c:restore_twice.cpp@248@F@restore_twice#b#&I#@first",
+                    "name": "first",
+                    "span": {
+                      "end_column": 26,
+                      "end_line": 15,
+                      "file": "restore_twice.cpp",
+                      "start_column": 5,
+                      "start_line": 15
+                    }
+                  },
+                  "span": {
+                    "end_column": 21,
+                    "end_line": 18,
+                    "file": "restore_twice.cpp",
+                    "start_column": 9,
+                    "start_line": 18
+                  }
+                }
+              ],
+              "kind": "return",
+              "span": {
+                "end_column": 21,
+                "end_line": 18,
+                "file": "restore_twice.cpp",
+                "start_column": 9,
+                "start_line": 18
+              },
+              "value": {
+                "kind": "load",
+                "place": {
+                  "declaration_id": "c:restore_twice.cpp@221@F@restore_twice#b#&I#@value",
+                  "name": "value",
+                  "span": {
+                    "end_column": 21,
+                    "end_line": 18,
+                    "file": "restore_twice.cpp",
+                    "start_column": 16,
+                    "start_line": 18
+                  }
+                },
+                "span": {
+                  "end_column": 21,
+                  "end_line": 18,
+                  "file": "restore_twice.cpp",
+                  "start_column": 16,
+                  "start_line": 18
+                },
+                "value_type": {
+                  "bits": 32,
+                  "is_const": false,
+                  "kind": "integer",
+                  "signed": true,
+                  "source_aliases": []
+                }
+              }
+            }
+          ]
+        },
+        {
+          "kind": "assign",
+          "span": {
+            "end_column": 14,
+            "end_line": 20,
+            "file": "restore_twice.cpp",
+            "start_column": 5,
+            "start_line": 20
+          },
+          "target": {
+            "declaration_id": "c:restore_twice.cpp@221@F@restore_twice#b#&I#@value",
+            "name": "value",
+            "span": {
+              "end_column": 10,
+              "end_line": 20,
+              "file": "restore_twice.cpp",
+              "start_column": 5,
+              "start_line": 20
+            }
+          },
+          "value": {
+            "kind": "integer_literal",
+            "span": {
+              "end_column": 14,
+              "end_line": 20,
+              "file": "restore_twice.cpp",
+              "start_column": 13,
+              "start_line": 20
+            },
+            "value": "9",
+            "value_type": {
+              "bits": 32,
+              "is_const": false,
+              "kind": "integer",
+              "signed": true,
+              "source_aliases": []
+            }
+          }
+        },
+        {
+          "cleanups": [
+            {
+              "callee": {
+                "declaration_id": "c:@S@Restore@F@~Restore#",
+                "name": "Restore_destructor",
+                "span": {
+                  "end_column": 13,
+                  "end_line": 9,
+                  "file": "restore_twice.cpp",
+                  "start_column": 5,
+                  "start_line": 9
+                }
+              },
+              "kind": "destructor",
+              "object": {
+                "declaration_id": "c:restore_twice.cpp@275@F@restore_twice#b#&I#@second",
+                "name": "second",
+                "span": {
+                  "end_column": 27,
+                  "end_line": 16,
+                  "file": "restore_twice.cpp",
+                  "start_column": 5,
+                  "start_line": 16
+                }
+              },
+              "span": {
+                "end_column": 17,
+                "end_line": 21,
+                "file": "restore_twice.cpp",
+                "start_column": 5,
+                "start_line": 21
+              }
+            },
+            {
+              "callee": {
+                "declaration_id": "c:@S@Restore@F@~Restore#",
+                "name": "Restore_destructor",
+                "span": {
+                  "end_column": 13,
+                  "end_line": 9,
+                  "file": "restore_twice.cpp",
+                  "start_column": 5,
+                  "start_line": 9
+                }
+              },
+              "kind": "destructor",
+              "object": {
+                "declaration_id": "c:restore_twice.cpp@248@F@restore_twice#b#&I#@first",
+                "name": "first",
+                "span": {
+                  "end_column": 26,
+                  "end_line": 15,
+                  "file": "restore_twice.cpp",
+                  "start_column": 5,
+                  "start_line": 15
+                }
+              },
+              "span": {
+                "end_column": 17,
+                "end_line": 21,
+                "file": "restore_twice.cpp",
+                "start_column": 5,
+                "start_line": 21
+              }
+            }
+          ],
+          "kind": "return",
+          "span": {
+            "end_column": 17,
+            "end_line": 21,
+            "file": "restore_twice.cpp",
+            "start_column": 5,
+            "start_line": 21
+          },
+          "value": {
+            "kind": "load",
+            "place": {
+              "declaration_id": "c:restore_twice.cpp@221@F@restore_twice#b#&I#@value",
+              "name": "value",
+              "span": {
+                "end_column": 17,
+                "end_line": 21,
+                "file": "restore_twice.cpp",
+                "start_column": 12,
+                "start_line": 21
+              }
+            },
+            "span": {
+              "end_column": 17,
+              "end_line": 21,
+              "file": "restore_twice.cpp",
+              "start_column": 12,
+              "start_line": 21
+            },
+            "value_type": {
+              "bits": 32,
+              "is_const": false,
+              "kind": "integer",
+              "signed": true,
+              "source_aliases": []
+            }
+          }
+        }
+      ],
+      "declaration_id": "c:@F@restore_twice#b#&I#",
+      "declared_noexcept": true,
+      "function_kind": {
+        "kind": "free"
+      },
+      "name": "restore_twice",
+      "parameter_type_spellings": [
+        "bool",
+        "int &"
+      ],
+      "parameters": [
+        {
+          "declaration_id": "c:restore_twice.cpp@209@F@restore_twice#b#&I#@early",
+          "name": "early",
+          "span": {
+            "end_column": 29,
+            "end_line": 14,
+            "file": "restore_twice.cpp",
+            "start_column": 19,
+            "start_line": 14
+          },
+          "value_type": {
+            "bits": 8,
+            "is_const": false,
+            "kind": "boolean"
+          }
+        },
+        {
+          "declaration_id": "c:restore_twice.cpp@221@F@restore_twice#b#&I#@value",
+          "name": "value",
+          "span": {
+            "end_column": 41,
+            "end_line": 14,
+            "file": "restore_twice.cpp",
+            "start_column": 31,
+            "start_line": 14
+          },
+          "value_type": {
+            "kind": "lvalue_reference",
+            "pointee": {
+              "bits": 32,
+              "is_const": false,
+              "kind": "integer",
+              "signed": true,
+              "source_aliases": []
+            }
+          }
+        }
+      ],
+      "path": [
+        "restore_twice"
+      ],
+      "return_type": {
+        "bits": 32,
+        "is_const": false,
+        "kind": "integer",
+        "signed": true,
+        "source_aliases": []
+      },
+      "span": {
+        "end_column": 2,
+        "end_line": 22,
+        "file": "restore_twice.cpp",
+        "start_column": 1,
+        "start_line": 14
+      }
+    }
+  ],
+  "language": "c++",
+  "logical_source": "restore_twice.cpp",
+  "preprocessor_files": [
+    {
+      "accessed_path": "$unit/restore_twice.cpp",
+      "canonical_path": "$unit/restore_twice.cpp"
+    }
+  ],
+  "profile": {
+    "compilation_command": [
+      "clang++",
+      "-x",
+      "c++",
+      "-std=c++20",
+      "--target=x86_64-unknown-linux-gnu",
+      "-fno-exceptions",
+      "-fno-rtti",
+      "-O2",
+      "-fno-strict-aliasing",
+      "-funsigned-char",
+      "-ffreestanding",
+      "-nostdinc",
+      "-nostdinc++",
+      "-c",
+      "restore_twice.cpp",
+      "-o",
+      "restore_twice.cpp.o"
+    ],
+    "compilation_directory": "$unit",
+    "compilation_file": "restore_twice.cpp",
+    "exceptions": false,
+    "frontend": "clang",
+    "frontend_version": "clang version 19.1.7",
+    "rtti": false,
+    "standard": "c++20",
+    "target": "x86_64-unknown-linux-gnu"
+  },
+  "reachable_functions": [
+    {
+      "body": [
+        {
+          "kind": "store",
+          "pointer": {
+            "field": {
+              "declaration_id": "c:@S@Restore@FI@p",
+              "name": "p",
+              "record_declaration_id": "c:@S@Restore",
+              "span": {
+                "end_column": 11,
+                "end_line": 10,
+                "file": "restore_twice.cpp",
+                "start_column": 10,
+                "start_line": 10
+              }
+            },
+            "kind": "member_load",
+            "object": {
+              "declaration_id": "c:@S@Restore@F@~Restore#@this",
+              "name": "self",
+              "span": {
+                "end_column": 13,
+                "end_line": 9,
+                "file": "restore_twice.cpp",
+                "start_column": 5,
+                "start_line": 9
+              }
+            },
+            "span": {
+              "end_column": 11,
+              "end_line": 10,
+              "file": "restore_twice.cpp",
+              "start_column": 10,
+              "start_line": 10
+            },
+            "value_type": {
+              "kind": "pointer",
+              "pointee": {
+                "bits": 32,
+                "is_const": false,
+                "kind": "integer",
+                "signed": true,
+                "source_aliases": []
+              }
+            }
+          },
+          "span": {
+            "end_column": 19,
+            "end_line": 10,
+            "file": "restore_twice.cpp",
+            "start_column": 9,
+            "start_line": 10
+          },
+          "value": {
+            "field": {
+              "declaration_id": "c:@S@Restore@FI@saved",
+              "name": "saved",
+              "record_declaration_id": "c:@S@Restore",
+              "span": {
+                "end_column": 19,
+                "end_line": 10,
+                "file": "restore_twice.cpp",
+                "start_column": 14,
+                "start_line": 10
+              }
+            },
+            "kind": "member_load",
+            "object": {
+              "declaration_id": "c:@S@Restore@F@~Restore#@this",
+              "name": "self",
+              "span": {
+                "end_column": 13,
+                "end_line": 9,
+                "file": "restore_twice.cpp",
+                "start_column": 5,
+                "start_line": 9
+              }
+            },
+            "span": {
+              "end_column": 19,
+              "end_line": 10,
+              "file": "restore_twice.cpp",
+              "start_column": 14,
+              "start_line": 10
+            },
+            "value_type": {
+              "bits": 32,
+              "is_const": false,
+              "kind": "integer",
+              "signed": true,
+              "source_aliases": []
+            }
+          }
+        }
+      ],
+      "declaration_id": "c:@S@Restore@F@~Restore#",
+      "declared_noexcept": true,
+      "function_kind": {
+        "kind": "destructor",
+        "record_declaration_id": "c:@S@Restore",
+        "record_name": "Restore"
+      },
+      "name": "Restore_destructor",
+      "parameter_type_spellings": [],
+      "parameters": [
+        {
+          "declaration_id": "c:@S@Restore@F@~Restore#@this",
+          "name": "self",
+          "span": {
+            "end_column": 13,
+            "end_line": 9,
+            "file": "restore_twice.cpp",
+            "start_column": 5,
+            "start_line": 9
+          },
+          "value_type": {
+            "kind": "lvalue_reference",
+            "pointee": {
+              "declaration_id": "c:@S@Restore",
+              "is_const": false,
+              "kind": "record",
+              "name": "Restore"
+            }
+          }
+        }
+      ],
+      "path": [
+        "Restore",
+        "~Restore"
+      ],
+      "return_type": {
+        "kind": "void"
+      },
+      "span": {
+        "end_column": 6,
+        "end_line": 11,
+        "file": "restore_twice.cpp",
+        "start_column": 5,
+        "start_line": 9
+      }
+    },
+    {
+      "body": [
+        {
+          "field": {
+            "declaration_id": "c:@S@Restore@FI@p",
+            "name": "p",
+            "record_declaration_id": "c:@S@Restore",
+            "span": {
+              "end_column": 11,
+              "end_line": 2,
+              "file": "restore_twice.cpp",
+              "start_column": 5,
+              "start_line": 2
+            }
+          },
+          "kind": "member_store",
+          "object": {
+            "declaration_id": "c:@S@Restore@F@Restore#*I#@this",
+            "name": "self",
+            "span": {
+              "end_column": 21,
+              "end_line": 5,
+              "file": "restore_twice.cpp",
+              "start_column": 14,
+              "start_line": 5
+            }
+          },
+          "span": {
+            "end_column": 51,
+            "end_line": 5,
+            "file": "restore_twice.cpp",
+            "start_column": 44,
+            "start_line": 5
+          },
+          "value": {
+            "kind": "load",
+            "place": {
+              "declaration_id": "c:restore_twice.cpp@66@S@Restore@F@Restore#*I#@slot",
+              "name": "slot",
+              "span": {
+                "end_column": 50,
+                "end_line": 5,
+                "file": "restore_twice.cpp",
+                "start_column": 46,
+                "start_line": 5
+              }
+            },
+            "span": {
+              "end_column": 50,
+              "end_line": 5,
+              "file": "restore_twice.cpp",
+              "start_column": 46,
+              "start_line": 5
+            },
+            "value_type": {
+              "kind": "pointer",
+              "pointee": {
+                "bits": 32,
+                "is_const": false,
+                "kind": "integer",
+                "signed": true,
+                "source_aliases": []
+              }
+            }
+          }
+        },
+        {
+          "field": {
+            "declaration_id": "c:@S@Restore@FI@saved",
+            "name": "saved",
+            "record_declaration_id": "c:@S@Restore",
+            "span": {
+              "end_column": 14,
+              "end_line": 3,
+              "file": "restore_twice.cpp",
+              "start_column": 5,
+              "start_line": 3
+            }
+          },
+          "kind": "member_store",
+          "object": {
+            "declaration_id": "c:@S@Restore@F@Restore#*I#@this",
+            "name": "self",
+            "span": {
+              "end_column": 21,
+              "end_line": 5,
+              "file": "restore_twice.cpp",
+              "start_column": 14,
+              "start_line": 5
+            }
+          },
+          "span": {
+            "end_column": 65,
+            "end_line": 5,
+            "file": "restore_twice.cpp",
+            "start_column": 53,
+            "start_line": 5
+          },
+          "value": {
+            "kind": "dereference",
+            "pointer": {
+              "kind": "load",
+              "place": {
+                "declaration_id": "c:restore_twice.cpp@66@S@Restore@F@Restore#*I#@slot",
+                "name": "slot",
+                "span": {
+                  "end_column": 64,
+                  "end_line": 5,
+                  "file": "restore_twice.cpp",
+                  "start_column": 60,
+                  "start_line": 5
+                }
+              },
+              "span": {
+                "end_column": 64,
+                "end_line": 5,
+                "file": "restore_twice.cpp",
+                "start_column": 60,
+                "start_line": 5
+              },
+              "value_type": {
+                "kind": "pointer",
+                "pointee": {
+                  "bits": 32,
+                  "is_const": false,
+                  "kind": "integer",
+                  "signed": true,
+                  "source_aliases": []
+                }
+              }
+            },
+            "span": {
+              "end_column": 64,
+              "end_line": 5,
+              "file": "restore_twice.cpp",
+              "start_column": 59,
+              "start_line": 5
+            },
+            "value_type": {
+              "bits": 32,
+              "is_const": false,
+              "kind": "integer",
+              "signed": true,
+              "source_aliases": []
+            }
+          }
+        },
+        {
+          "kind": "store",
+          "pointer": {
+            "field": {
+              "declaration_id": "c:@S@Restore@FI@p",
+              "name": "p",
+              "record_declaration_id": "c:@S@Restore",
+              "span": {
+                "end_column": 11,
+                "end_line": 6,
+                "file": "restore_twice.cpp",
+                "start_column": 10,
+                "start_line": 6
+              }
+            },
+            "kind": "member_load",
+            "object": {
+              "declaration_id": "c:@S@Restore@F@Restore#*I#@this",
+              "name": "self",
+              "span": {
+                "end_column": 21,
+                "end_line": 5,
+                "file": "restore_twice.cpp",
+                "start_column": 14,
+                "start_line": 5
+              }
+            },
+            "span": {
+              "end_column": 11,
+              "end_line": 6,
+              "file": "restore_twice.cpp",
+              "start_column": 10,
+              "start_line": 6
+            },
+            "value_type": {
+              "kind": "pointer",
+              "pointee": {
+                "bits": 32,
+                "is_const": false,
+                "kind": "integer",
+                "signed": true,
+                "source_aliases": []
+              }
+            }
+          },
+          "span": {
+            "end_column": 15,
+            "end_line": 6,
+            "file": "restore_twice.cpp",
+            "start_column": 9,
+            "start_line": 6
+          },
+          "value": {
+            "kind": "integer_literal",
+            "span": {
+              "end_column": 15,
+              "end_line": 6,
+              "file": "restore_twice.cpp",
+              "start_column": 14,
+              "start_line": 6
+            },
+            "value": "7",
+            "value_type": {
+              "bits": 32,
+              "is_const": false,
+              "kind": "integer",
+              "signed": true,
+              "source_aliases": []
+            }
+          }
+        }
+      ],
+      "declaration_id": "c:@S@Restore@F@Restore#*I#",
+      "declared_noexcept": true,
+      "function_kind": {
+        "kind": "constructor",
+        "record_declaration_id": "c:@S@Restore",
+        "record_name": "Restore"
+      },
+      "name": "Restore_constructor",
+      "parameter_type_spellings": [
+        "int *"
+      ],
+      "parameters": [
+        {
+          "declaration_id": "c:@S@Restore@F@Restore#*I#@this",
+          "name": "self",
+          "span": {
+            "end_column": 21,
+            "end_line": 5,
+            "file": "restore_twice.cpp",
+            "start_column": 14,
+            "start_line": 5
+          },
+          "value_type": {
+            "kind": "lvalue_reference",
+            "pointee": {
+              "declaration_id": "c:@S@Restore",
+              "is_const": false,
+              "kind": "record",
+              "name": "Restore"
+            }
+          }
+        },
+        {
+          "declaration_id": "c:restore_twice.cpp@66@S@Restore@F@Restore#*I#@slot",
+          "name": "slot",
+          "span": {
+            "end_column": 31,
+            "end_line": 5,
+            "file": "restore_twice.cpp",
+            "start_column": 22,
+            "start_line": 5
+          },
+          "value_type": {
+            "kind": "pointer",
+            "pointee": {
+              "bits": 32,
+              "is_const": false,
+              "kind": "integer",
+              "signed": true,
+              "source_aliases": []
+            }
+          }
+        }
+      ],
+      "path": [
+        "Restore",
+        "Restore"
+      ],
+      "return_type": {
+        "kind": "void"
+      },
+      "span": {
+        "end_column": 6,
+        "end_line": 7,
+        "file": "restore_twice.cpp",
+        "start_column": 5,
+        "start_line": 5
+      }
+    }
+  ],
+  "records": [
+    {
+      "alignment_bytes": 8,
+      "byte_template_arguments": [],
+      "declaration_id": "c:@S@Restore",
+      "destructor": {
+        "declaration_id": "c:@S@Restore@F@~Restore#",
+        "name": "Restore_destructor",
+        "span": {
+          "end_column": 13,
+          "end_line": 9,
+          "file": "restore_twice.cpp",
+          "start_column": 5,
+          "start_line": 9
+        }
+      },
+      "fields": [
+        {
+          "declaration_id": "c:@S@Restore@FI@p",
+          "name": "p",
+          "offset_bytes": 0,
+          "size_bytes": 8,
+          "span": {
+            "end_column": 11,
+            "end_line": 2,
+            "file": "restore_twice.cpp",
+            "start_column": 5,
+            "start_line": 2
+          },
+          "value_type": {
+            "kind": "pointer",
+            "pointee": {
+              "bits": 32,
+              "is_const": false,
+              "kind": "integer",
+              "signed": true,
+              "source_aliases": []
+            }
+          }
+        },
+        {
+          "declaration_id": "c:@S@Restore@FI@saved",
+          "name": "saved",
+          "offset_bytes": 8,
+          "size_bytes": 4,
+          "span": {
+            "end_column": 14,
+            "end_line": 3,
+            "file": "restore_twice.cpp",
+            "start_column": 5,
+            "start_line": 3
+          },
+          "value_type": {
+            "bits": 32,
+            "is_const": false,
+            "kind": "integer",
+            "signed": true,
+            "source_aliases": []
+          }
+        }
+      ],
+      "name": "Restore",
+      "path": [
+        "Restore"
+      ],
+      "size_bytes": 16,
+      "span": {
+        "end_column": 2,
+        "end_line": 12,
+        "file": "restore_twice.cpp",
+        "start_column": 1,
+        "start_line": 1
+      }
+    }
+  ],
+  "schema": 61
+}

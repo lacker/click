@@ -3760,7 +3760,7 @@ thread_local! {
         const { std::cell::RefCell::new(Vec::new()) };
 }
 
-fn collect_machine_read_variables(
+pub(in crate::kernel) fn collect_machine_read_variables(
     point: &crate::kernel::ProgramPoint,
     pointer: &Address,
     kind: LoadKind,
@@ -4898,6 +4898,12 @@ impl RetainedIntegerScopeSummaries {
                     if matches!(term.ty(), KernelType::Integer | KernelType::Bool) =>
                 {
                     IntegerScopeSummary::integer_variable(*variable)
+                }
+                Node::MemoryLoad { .. }
+                    if let Some((_, address, _)) =
+                        MachineOperandView::Shared(term).written_read_parts() =>
+                {
+                    collect_pointer_scope_summary(address, &mut self.native)
                 }
                 Node::MachineObservation { format, operand } => {
                     if let Some(machine) =

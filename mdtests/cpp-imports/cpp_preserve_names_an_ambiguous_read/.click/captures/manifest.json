@@ -1,0 +1,73 @@
+{
+  "schema": 1,
+  "units": {
+    "fixture": {
+      "language": "c++",
+      "lock": {
+        "c++": {
+          "sources": {
+            "construct-assignment.cpp": {
+              "compilation_database_sha256": "efaace36404da60f332827560613a0479ade67b32df917b123103bd4d2feff91",
+              "dependencies": {},
+              "logical_source_sha256": "b7b68622e24f425d7f28c13b923ac9139b5b1990a937c221ac8210c3de8b7ca5",
+              "prepared_roots": [
+                "$unit",
+                "$project"
+              ],
+              "profile": {
+                "compilation_command": [
+                  "clang++",
+                  "-x",
+                  "c++",
+                  "-std=c++20",
+                  "--target=x86_64-unknown-linux-gnu",
+                  "-fno-exceptions",
+                  "-fno-rtti",
+                  "-O2",
+                  "-fno-strict-aliasing",
+                  "-funsigned-char",
+                  "-ffreestanding",
+                  "-nostdinc",
+                  "-nostdinc++",
+                  "-c",
+                  "construct-assignment.cpp",
+                  "-o",
+                  "construct-assignment.cpp.o"
+                ],
+                "compilation_directory": "$unit",
+                "compilation_file": "construct-assignment.cpp",
+                "exceptions": false,
+                "frontend": "clang",
+                "frontend_version": "clang version 19.1.7",
+                "rtti": false,
+                "standard": "c++20",
+                "target": "x86_64-unknown-linux-gnu"
+              },
+              "schema": 6,
+              "source_sha256": "b7b68622e24f425d7f28c13b923ac9139b5b1990a937c221ac8210c3de8b7ca5"
+            }
+          }
+        },
+        "envelope": 1,
+        "frontend": {
+          "identity": "abcba821f53be0cf6eaca36f7cf965760fe3ab3912c356ee9682523fe41cb90d",
+          "name": "clang"
+        },
+        "sources": {
+          "construct-assignment.cpp": {
+            "artifact": {
+              "bytes": 36665,
+              "path": ".click/captures/fixture/construct-assignment.cpp.click-cpp.json",
+              "sha256": "30228c2da19052262fdeffd8e866ac093713a3dc4e675c181558d58385a4e932"
+            },
+            "identity": "d5cfc510451eea6bfda056f56575eed2f0631af65389fdd4bb2412421106a190",
+            "inputs": {
+              "$unit/construct-assignment.cpp": "b7b68622e24f425d7f28c13b923ac9139b5b1990a937c221ac8210c3de8b7ca5"
+            }
+          }
+        },
+        "unit": "cd20ac1b8978bac67ad59cea54a8a1f976b71ddf9a19017784d92ec36e48e745"
+      }
+    }
+  }
+}

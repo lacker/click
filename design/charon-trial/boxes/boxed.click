@@ -78,3 +78,17 @@ fn boxed::maybe_through(x: u32, make: bool) -> u32 {
         not make => { step_until(function.exit); close(); }
     }
 }
+
+// A box's drop drops the value in it as a local of its type is dropped:
+// `latched`'s box runs `Latch`'s own `Drop::drop` on the latch in it, then
+// `Box::drop` frees the box.
+impl Drop for boxed::Latch {
+    fn drop(&mut self) {
+        owns *self;
+        ensures self.count == 0;
+    }
+}
+
+fn boxed::latched(x: u32) -> u32 {
+    ensures result == x;
+}

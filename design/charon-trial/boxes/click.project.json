@@ -12,7 +12,8 @@
         "roots": [
           "boxed::boxed",
           "boxed::through",
-          "boxed::maybe_through"
+          "boxed::maybe_through",
+          "boxed::latched"
         ],
         "files": [
           "boxed.rs"

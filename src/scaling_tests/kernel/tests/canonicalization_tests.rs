@@ -106,3 +106,69 @@ fn variable_collection_after_a_store_costs_the_store() {
         "a store's collection grows with unrelated cells: {samples:?}"
     );
 }
+
+/// The canonical-form memos outlive a function's verification, so what an
+/// earlier function left in them must not change a later function's charge:
+/// a lookup's probe comparisons charge nothing, and the first hit in a
+/// function charges the entry as the cold computation would. The same reads
+/// are canonicalized beside earlier entries of identical syntax over other
+/// states (equal scalar keys that differ only in their sources) and after
+/// the same reads were canonicalized by an earlier function.
+#[test]
+fn canonical_form_memo_charges_do_not_depend_on_earlier_entries() {
+    fn reads(prefix: &str, count: usize) -> Vec<OldMachineTerm> {
+        let base = SymbolicMemory::new().with_block("memo-data", 8);
+        (0..count)
+            .map(|index| {
+                let memory = crate::kernel::intern_memory(base.clone().store(
+                    Address::new(
+                        format!("{prefix}{index}").as_str().into(),
+                        AddressOffset::constant(0),
+                    ),
+                    ProgramValue::Int32(OldMachineTerm::constant(0)),
+                ));
+                let load = OldMachineTerm::read_named(
+                    ProgramPoint::at(&memory),
+                    Box::new(Address::new("memo-data".into(), AddressOffset::constant(0))),
+                    crate::kernel::LoadKind::Int32,
+                );
+                OldMachineTerm::written_binary(
+                    MachineIntegerType::Int32,
+                    MachineBinaryOp::Add,
+                    load,
+                    OldMachineTerm::constant(1),
+                )
+            })
+            .collect()
+    }
+    let canonicalize = |terms: &[OldMachineTerm]| {
+        for term in terms {
+            crate::kernel::eval::canonical_term(term);
+        }
+    };
+    for count in [4, 16, 64] {
+        let _session = crate::kernel::VerificationSession::enter();
+        // Each function builds its own terms: a term's lazily built key is
+        // its own, not a memo's.
+        let measure = || {
+            let targets = reads("target", count);
+            crate::instrumentation::measure_deterministic_work(|| canonicalize(&targets)).1
+        };
+        crate::kernel::memory_history::clear_canonical_form_caches();
+        crate::instrumentation::advance_memo_generation();
+        let cold = measure();
+
+        crate::kernel::memory_history::clear_canonical_form_caches();
+        canonicalize(&reads("earlier", 4 * count));
+        crate::instrumentation::advance_memo_generation();
+        let beside_earlier = measure();
+        crate::instrumentation::advance_memo_generation();
+        let after_earlier_function = measure();
+        assert!(cold > 0, "count={count}");
+        assert_eq!(
+            (beside_earlier, after_earlier_function),
+            (cold, cold),
+            "count={count}: earlier entries changed the charge"
+        );
+    }
+}

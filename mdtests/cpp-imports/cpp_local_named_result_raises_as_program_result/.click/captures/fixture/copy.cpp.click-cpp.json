@@ -1,0 +1,639 @@
+{
+  "constants": [],
+  "dependencies": [],
+  "exception_behavior": "normal_only",
+  "functions": [
+    {
+      "body": [
+        {
+          "initializer": {
+            "arguments": [
+              {
+                "kind": "record_copy",
+                "place": {
+                  "declaration_id": "c:copy.cpp@136@F@probe#&$@S@View#@input",
+                  "name": "input",
+                  "span": {
+                    "end_column": 186,
+                    "end_line": 1,
+                    "file": "copy.cpp",
+                    "start_column": 181,
+                    "start_line": 1
+                  }
+                },
+                "span": {
+                  "end_column": 186,
+                  "end_line": 1,
+                  "file": "copy.cpp",
+                  "start_column": 181,
+                  "start_line": 1
+                },
+                "value_type": {
+                  "declaration_id": "c:@S@View",
+                  "is_const": false,
+                  "kind": "record",
+                  "name": "View"
+                }
+              }
+            ],
+            "callee": {
+              "declaration_id": "c:@F@change#$@S@View#",
+              "name": "change",
+              "span": {
+                "end_column": 180,
+                "end_line": 1,
+                "file": "copy.cpp",
+                "start_column": 174,
+                "start_line": 1
+              }
+            },
+            "kind": "call",
+            "span": {
+              "end_column": 187,
+              "end_line": 1,
+              "file": "copy.cpp",
+              "start_column": 174,
+              "start_line": 1
+            }
+          },
+          "kind": "declare",
+          "local": {
+            "declaration_id": "c:copy.cpp@160@F@probe#&$@S@View#@result",
+            "name": "result",
+            "span": {
+              "end_column": 187,
+              "end_line": 1,
+              "file": "copy.cpp",
+              "start_column": 161,
+              "start_line": 1
+            },
+            "value_type": {
+              "bits": 32,
+              "is_const": false,
+              "kind": "integer",
+              "signed": true,
+              "source_aliases": []
+            }
+          },
+          "span": {
+            "end_column": 188,
+            "end_line": 1,
+            "file": "copy.cpp",
+            "start_column": 161,
+            "start_line": 1
+          }
+        },
+        {
+          "cleanups": [],
+          "kind": "return",
+          "span": {
+            "end_column": 229,
+            "end_line": 1,
+            "file": "copy.cpp",
+            "start_column": 189,
+            "start_line": 1
+          },
+          "value": {
+            "kind": "binary",
+            "left": {
+              "kind": "binary",
+              "left": {
+                "field": {
+                  "declaration_id": "c:@S@View@FI@size",
+                  "name": "size",
+                  "record_declaration_id": "c:@S@View",
+                  "span": {
+                    "end_column": 206,
+                    "end_line": 1,
+                    "file": "copy.cpp",
+                    "start_column": 202,
+                    "start_line": 1
+                  }
+                },
+                "kind": "member_load",
+                "object": {
+                  "declaration_id": "c:copy.cpp@136@F@probe#&$@S@View#@input",
+                  "name": "input",
+                  "span": {
+                    "end_column": 201,
+                    "end_line": 1,
+                    "file": "copy.cpp",
+                    "start_column": 196,
+                    "start_line": 1
+                  }
+                },
+                "span": {
+                  "end_column": 206,
+                  "end_line": 1,
+                  "file": "copy.cpp",
+                  "start_column": 196,
+                  "start_line": 1
+                },
+                "value_type": {
+                  "bits": 32,
+                  "is_const": false,
+                  "kind": "integer",
+                  "signed": true,
+                  "source_aliases": []
+                }
+              },
+              "operator": "add",
+              "right": {
+                "kind": "load",
+                "place": {
+                  "declaration_id": "c:copy.cpp@160@F@probe#&$@S@View#@result",
+                  "name": "result",
+                  "span": {
+                    "end_column": 215,
+                    "end_line": 1,
+                    "file": "copy.cpp",
+                    "start_column": 209,
+                    "start_line": 1
+                  }
+                },
+                "span": {
+                  "end_column": 215,
+                  "end_line": 1,
+                  "file": "copy.cpp",
+                  "start_column": 209,
+                  "start_line": 1
+                },
+                "value_type": {
+                  "bits": 32,
+                  "is_const": false,
+                  "kind": "integer",
+                  "signed": true,
+                  "source_aliases": []
+                }
+              },
+              "span": {
+                "end_column": 215,
+                "end_line": 1,
+                "file": "copy.cpp",
+                "start_column": 196,
+                "start_line": 1
+              },
+              "value_type": {
+                "bits": 32,
+                "is_const": false,
+                "kind": "integer",
+                "signed": true,
+                "source_aliases": []
+              }
+            },
+            "operator": "add",
+            "right": {
+              "kind": "dereference",
+              "pointer": {
+                "field": {
+                  "declaration_id": "c:@S@View@FI@data",
+                  "name": "data",
+                  "record_declaration_id": "c:@S@View",
+                  "span": {
+                    "end_column": 229,
+                    "end_line": 1,
+                    "file": "copy.cpp",
+                    "start_column": 225,
+                    "start_line": 1
+                  }
+                },
+                "kind": "member_load",
+                "object": {
+                  "declaration_id": "c:copy.cpp@136@F@probe#&$@S@View#@input",
+                  "name": "input",
+                  "span": {
+                    "end_column": 224,
+                    "end_line": 1,
+                    "file": "copy.cpp",
+                    "start_column": 219,
+                    "start_line": 1
+                  }
+                },
+                "span": {
+                  "end_column": 229,
+                  "end_line": 1,
+                  "file": "copy.cpp",
+                  "start_column": 219,
+                  "start_line": 1
+                },
+                "value_type": {
+                  "kind": "pointer",
+                  "pointee": {
+                    "bits": 32,
+                    "is_const": false,
+                    "kind": "integer",
+                    "signed": true,
+                    "source_aliases": []
+                  }
+                }
+              },
+              "span": {
+                "end_column": 229,
+                "end_line": 1,
+                "file": "copy.cpp",
+                "start_column": 218,
+                "start_line": 1
+              },
+              "value_type": {
+                "bits": 32,
+                "is_const": false,
+                "kind": "integer",
+                "signed": true,
+                "source_aliases": []
+              }
+            },
+            "span": {
+              "end_column": 229,
+              "end_line": 1,
+              "file": "copy.cpp",
+              "start_column": 196,
+              "start_line": 1
+            },
+            "value_type": {
+              "bits": 32,
+              "is_const": false,
+              "kind": "integer",
+              "signed": true,
+              "source_aliases": []
+            }
+          }
+        }
+      ],
+      "declaration_id": "c:@F@probe#&$@S@View#",
+      "declared_noexcept": true,
+      "function_kind": {
+        "kind": "free"
+      },
+      "name": "probe",
+      "parameter_type_spellings": [
+        "View &"
+      ],
+      "parameters": [
+        {
+          "declaration_id": "c:copy.cpp@136@F@probe#&$@S@View#@input",
+          "name": "input",
+          "span": {
+            "end_column": 148,
+            "end_line": 1,
+            "file": "copy.cpp",
+            "start_column": 137,
+            "start_line": 1
+          },
+          "value_type": {
+            "kind": "lvalue_reference",
+            "pointee": {
+              "declaration_id": "c:@S@View",
+              "is_const": false,
+              "kind": "record",
+              "name": "View"
+            }
+          }
+        }
+      ],
+      "path": [
+        "probe"
+      ],
+      "return_type": {
+        "bits": 32,
+        "is_const": false,
+        "kind": "integer",
+        "signed": true,
+        "source_aliases": []
+      },
+      "span": {
+        "end_column": 232,
+        "end_line": 1,
+        "file": "copy.cpp",
+        "start_column": 127,
+        "start_line": 1
+      }
+    }
+  ],
+  "language": "c++",
+  "logical_source": "copy.cpp",
+  "preprocessor_files": [
+    {
+      "accessed_path": "$unit/copy.cpp",
+      "canonical_path": "$unit/copy.cpp"
+    }
+  ],
+  "profile": {
+    "compilation_command": [
+      "clang++",
+      "-x",
+      "c++",
+      "-std=c++20",
+      "--target=x86_64-unknown-linux-gnu",
+      "-fno-exceptions",
+      "-fno-rtti",
+      "-O2",
+      "-fno-strict-aliasing",
+      "-funsigned-char",
+      "-ffreestanding",
+      "-nostdinc",
+      "-nostdinc++",
+      "-c",
+      "copy.cpp",
+      "-o",
+      "copy.cpp.o"
+    ],
+    "compilation_directory": "$unit",
+    "compilation_file": "copy.cpp",
+    "exceptions": false,
+    "frontend": "clang",
+    "frontend_version": "clang version 19.1.7",
+    "rtti": false,
+    "standard": "c++20",
+    "target": "x86_64-unknown-linux-gnu"
+  },
+  "reachable_functions": [
+    {
+      "body": [
+        {
+          "field": {
+            "declaration_id": "c:@S@View@FI@size",
+            "name": "size",
+            "record_declaration_id": "c:@S@View",
+            "span": {
+              "end_column": 83,
+              "end_line": 1,
+              "file": "copy.cpp",
+              "start_column": 79,
+              "start_line": 1
+            }
+          },
+          "kind": "member_store",
+          "object": {
+            "declaration_id": "c:copy.cpp@49@F@change#$@S@View#@value",
+            "name": "value",
+            "span": {
+              "end_column": 78,
+              "end_line": 1,
+              "file": "copy.cpp",
+              "start_column": 73,
+              "start_line": 1
+            }
+          },
+          "span": {
+            "end_column": 87,
+            "end_line": 1,
+            "file": "copy.cpp",
+            "start_column": 73,
+            "start_line": 1
+          },
+          "value": {
+            "kind": "integer_literal",
+            "span": {
+              "end_column": 87,
+              "end_line": 1,
+              "file": "copy.cpp",
+              "start_column": 86,
+              "start_line": 1
+            },
+            "value": "7",
+            "value_type": {
+              "bits": 32,
+              "is_const": false,
+              "kind": "integer",
+              "signed": true,
+              "source_aliases": []
+            }
+          }
+        },
+        {
+          "kind": "store",
+          "pointer": {
+            "field": {
+              "declaration_id": "c:@S@View@FI@data",
+              "name": "data",
+              "record_declaration_id": "c:@S@View",
+              "span": {
+                "end_column": 100,
+                "end_line": 1,
+                "file": "copy.cpp",
+                "start_column": 96,
+                "start_line": 1
+              }
+            },
+            "kind": "member_load",
+            "object": {
+              "declaration_id": "c:copy.cpp@49@F@change#$@S@View#@value",
+              "name": "value",
+              "span": {
+                "end_column": 95,
+                "end_line": 1,
+                "file": "copy.cpp",
+                "start_column": 90,
+                "start_line": 1
+              }
+            },
+            "span": {
+              "end_column": 100,
+              "end_line": 1,
+              "file": "copy.cpp",
+              "start_column": 90,
+              "start_line": 1
+            },
+            "value_type": {
+              "kind": "pointer",
+              "pointee": {
+                "bits": 32,
+                "is_const": false,
+                "kind": "integer",
+                "signed": true,
+                "source_aliases": []
+              }
+            }
+          },
+          "span": {
+            "end_column": 104,
+            "end_line": 1,
+            "file": "copy.cpp",
+            "start_column": 89,
+            "start_line": 1
+          },
+          "value": {
+            "kind": "integer_literal",
+            "span": {
+              "end_column": 104,
+              "end_line": 1,
+              "file": "copy.cpp",
+              "start_column": 103,
+              "start_line": 1
+            },
+            "value": "9",
+            "value_type": {
+              "bits": 32,
+              "is_const": false,
+              "kind": "integer",
+              "signed": true,
+              "source_aliases": []
+            }
+          }
+        },
+        {
+          "cleanups": [],
+          "kind": "return",
+          "span": {
+            "end_column": 123,
+            "end_line": 1,
+            "file": "copy.cpp",
+            "start_column": 106,
+            "start_line": 1
+          },
+          "value": {
+            "field": {
+              "declaration_id": "c:@S@View@FI@size",
+              "name": "size",
+              "record_declaration_id": "c:@S@View",
+              "span": {
+                "end_column": 123,
+                "end_line": 1,
+                "file": "copy.cpp",
+                "start_column": 119,
+                "start_line": 1
+              }
+            },
+            "kind": "member_load",
+            "object": {
+              "declaration_id": "c:copy.cpp@49@F@change#$@S@View#@value",
+              "name": "value",
+              "span": {
+                "end_column": 118,
+                "end_line": 1,
+                "file": "copy.cpp",
+                "start_column": 113,
+                "start_line": 1
+              }
+            },
+            "span": {
+              "end_column": 123,
+              "end_line": 1,
+              "file": "copy.cpp",
+              "start_column": 113,
+              "start_line": 1
+            },
+            "value_type": {
+              "bits": 32,
+              "is_const": false,
+              "kind": "integer",
+              "signed": true,
+              "source_aliases": []
+            }
+          }
+        }
+      ],
+      "declaration_id": "c:@F@change#$@S@View#",
+      "declared_noexcept": true,
+      "function_kind": {
+        "kind": "free"
+      },
+      "name": "change",
+      "parameter_type_spellings": [
+        "View"
+      ],
+      "parameters": [
+        {
+          "declaration_id": "c:copy.cpp@49@F@change#$@S@View#@value",
+          "name": "value",
+          "span": {
+            "end_column": 60,
+            "end_line": 1,
+            "file": "copy.cpp",
+            "start_column": 50,
+            "start_line": 1
+          },
+          "value_type": {
+            "declaration_id": "c:@S@View",
+            "is_const": false,
+            "kind": "record",
+            "name": "View"
+          }
+        }
+      ],
+      "path": [
+        "change"
+      ],
+      "return_type": {
+        "bits": 32,
+        "is_const": false,
+        "kind": "integer",
+        "signed": true,
+        "source_aliases": []
+      },
+      "span": {
+        "end_column": 126,
+        "end_line": 1,
+        "file": "copy.cpp",
+        "start_column": 39,
+        "start_line": 1
+      }
+    }
+  ],
+  "records": [
+    {
+      "alignment_bytes": 8,
+      "byte_template_arguments": [],
+      "declaration_id": "c:@S@View",
+      "destructor": null,
+      "fields": [
+        {
+          "declaration_id": "c:@S@View@FI@data",
+          "name": "data",
+          "offset_bytes": 0,
+          "size_bytes": 8,
+          "span": {
+            "end_column": 24,
+            "end_line": 1,
+            "file": "copy.cpp",
+            "start_column": 15,
+            "start_line": 1
+          },
+          "value_type": {
+            "kind": "pointer",
+            "pointee": {
+              "bits": 32,
+              "is_const": false,
+              "kind": "integer",
+              "signed": true,
+              "source_aliases": []
+            }
+          }
+        },
+        {
+          "declaration_id": "c:@S@View@FI@size",
+          "name": "size",
+          "offset_bytes": 8,
+          "size_bytes": 4,
+          "span": {
+            "end_column": 34,
+            "end_line": 1,
+            "file": "copy.cpp",
+            "start_column": 26,
+            "start_line": 1
+          },
+          "value_type": {
+            "bits": 32,
+            "is_const": false,
+            "kind": "integer",
+            "signed": true,
+            "source_aliases": []
+          }
+        }
+      ],
+      "name": "View",
+      "path": [
+        "View"
+      ],
+      "size_bytes": 16,
+      "span": {
+        "end_column": 37,
+        "end_line": 1,
+        "file": "copy.cpp",
+        "start_column": 1,
+        "start_line": 1
+      }
+    }
+  ],
+  "schema": 61
+}

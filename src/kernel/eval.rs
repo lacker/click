@@ -192,7 +192,7 @@ pub(crate) use memory_loads::{
 };
 pub(crate) use memory_loads::{
     arithmetic_comparison_form, comparison_form, comparison_identity_of_exact_read,
-    holds_by_read_over_write, read_over_write_value,
+    holds_by_read_over_write, literal_form, read_over_write_value,
 };
 pub(in crate::kernel) use memory_loads::{
     cached_symbolic_storage_cell_value, symbolic_storage_cell_value,

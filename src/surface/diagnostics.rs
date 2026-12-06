@@ -632,6 +632,28 @@ pub(super) fn describe_pure_facts_for_diagnostic(
     format!("{text}{}", labels.trace_legend())
 }
 
+/// [`describe_pure_facts_for_diagnostic`] with the proof's own spelling for
+/// a fact the renderer cannot spell exactly, such as one that reads a local
+/// the parameter binding does not name.
+pub(super) fn describe_pure_facts_for_diagnostic_spelled(
+    pure_facts: &[Proposition],
+    parameter_binding: ParameterBinding<'_>,
+    spelling: FactSpelling<'_>,
+) -> String {
+    if pure_facts.is_empty() {
+        return "[]".to_string();
+    }
+    use crate::surface::proof_diagnostics::render;
+    let mut labels = render::MemoryStateLabels::naming(parameter_binding);
+    let text = describe_bounded_list(pure_facts, |fact| {
+        (!render::renders_exactly(fact, &mut labels))
+            .then(|| spelling(fact))
+            .flatten()
+            .unwrap_or_else(|| render::render_proposition_labeled(fact, &mut labels))
+    });
+    format!("{text}{}", labels.trace_legend())
+}
+
 pub(super) fn describe_pure_facts(pure_facts: &[Proposition]) -> String {
     if pure_facts.is_empty() {
         return "[]".to_string();
@@ -4872,6 +4894,13 @@ pub(in crate::surface) fn diagnostic_source_pointer_cell(
     {
         return Some(base_point.map_or(cell.clone(), |point| format!("at({point}, {cell})")));
     }
+    // A pointer field of a struct-typed global or local, `first.p`.
+    if let OffsetView::Constant(offset) = pointer.offset.view()
+        && let Ok(offset) = u32::try_from(offset)
+        && let Some(field) = object_fields::object_pointer_field_surface(&pointer.base, offset)
+    {
+        return Some(base_point.map_or(field.clone(), |point| format!("at({point}, {field})")));
+    }
     for (parameter, argument) in parameter_binding
         .parameters
         .iter()
@@ -5731,7 +5760,7 @@ pub(in crate::surface) fn describe_pointer(
     if let Some(read) = pointer.as_loaded_value()
         && matches!(read.displacement.view(), OffsetView::Constant(0))
     {
-        let place = describe_load_at(&read.defining_address, parameter_binding);
+        let place = describe_pointer_load_at(&read.defining_address, parameter_binding);
         if is_place_spelling(&place) {
             return place;
         }
@@ -7420,6 +7449,18 @@ pub(super) fn describe_contract_entry_resource_error(
     message
 }
 
+/// The place a pointer was read from. A pointer field of a struct-typed
+/// global or local is that field, `first.p`, not the object it starts.
+fn describe_pointer_load_at(pointer: &Address, parameter_binding: ParameterBinding<'_>) -> String {
+    if let OffsetView::Constant(offset) = pointer.offset.view()
+        && let Ok(offset) = u32::try_from(offset)
+        && let Some(field) = object_fields::object_pointer_field_surface(&pointer.base, offset)
+    {
+        return field;
+    }
+    describe_load_at(pointer, parameter_binding)
+}
+
 fn describe_load_at(pointer: &Address, parameter_binding: ParameterBinding<'_>) -> String {
     if let Some(field) = describe_struct_field_load(pointer, parameter_binding, None) {
         return field;
@@ -7661,7 +7702,7 @@ fn describe_loaded_pointer_range(
         && range.constant_end() == Some(1)
         && pointee_struct_at(&read.defining_address, parameter_binding).is_none()
     {
-        let name = describe_load_at(&read.defining_address, parameter_binding);
+        let name = describe_pointer_load_at(&read.defining_address, parameter_binding);
         return is_place_spelling(&name).then(|| {
             format!(
                 "{name}[{}]",
@@ -7674,7 +7715,7 @@ fn describe_loaded_pointer_range(
         return None;
     }
     let shift = exact_quotient(&bytes, range.element_width())?;
-    let name = describe_load_at(&address, parameter_binding);
+    let name = describe_pointer_load_at(&address, parameter_binding);
     if !is_place_spelling(&name) {
         return None;
     }

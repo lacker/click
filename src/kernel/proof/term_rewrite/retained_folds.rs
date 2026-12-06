@@ -75,6 +75,86 @@ mod tests {
     use super::*;
 
     #[test]
+    fn mixed_integer_call_replay_preserves_slots_inside_fold_scope() {
+        let _session = crate::kernel::VerificationSession::enter();
+        let source = OldMachineTerm::var(Variable(225));
+        let item = Variable(226);
+        let replacement = OldMachineTerm::var(item);
+        let format = MachineIntegerType::Int32;
+        let point = ProgramPoint::starting_at(&SymbolicMemory::new()).for_indexed_cell_read();
+        let read = OldMachineTerm::read_named(
+            point.clone(),
+            Address::symbolic(Variable(227)),
+            LoadKind::Int32,
+        );
+        let application = SharedPureApplication::intern(
+            "mixed_integer_body".into(),
+            vec![
+                PureFunctionArgument::Value(ProgramValue::Int32(source.clone())),
+                PureFunctionArgument::SharedMachine(SharedMachineIntegerTerm::index(
+                    format,
+                    replacement.clone(),
+                )),
+                PureFunctionArgument::Value(ProgramValue::Int32(read)),
+            ],
+        );
+        let body =
+            SharedIntegerTerm::from(IntegerTerm::PureFunctionApplication(application.clone()));
+        let fold = KernelFold::new(
+            KernelFoldIndex::Int32,
+            Variable(228),
+            item,
+            [
+                KernelTerm::int32_literal(0),
+                KernelTerm::int32_literal(4),
+                KernelTerm::integer_literal(0.into()),
+                body.root().clone(),
+            ],
+        )
+        .unwrap();
+        let exports = KernelTermExport::machine_export_count();
+        let mut replay = TermRewrite::for_bits_checked(&source, &replacement);
+        let result = replay.retained_fold(&fold).unwrap();
+        assert_ne!(result.item, item);
+        let rewritten = result.arguments[3].integer_application().unwrap();
+        assert_ne!(rewritten.payload_id(), application.payload_id());
+        assert!(!rewritten.has_written_scalar_argument_output(0));
+        assert!(!rewritten.has_written_scalar_argument_output(2));
+        assert_eq!(KernelTermExport::machine_export_count(), exports);
+        let boxed = rewritten
+            .written_machine_argument(0)
+            .unwrap()
+            .producer_root()
+            .unwrap();
+        assert_eq!(MachineOperandView::Shared(&boxed).variable(), Some(&item));
+        let Some(PureFunctionArgument::SharedMachine(bound)) = rewritten.descriptor_argument(1)
+        else {
+            panic!("shared machine argument at original index");
+        };
+        assert_eq!(bound.operand_view().variable(), Some(&result.item));
+        let actual_read = rewritten
+            .written_machine_argument(2)
+            .unwrap()
+            .producer_root()
+            .unwrap();
+        let source_read = application
+            .written_machine_argument(2)
+            .unwrap()
+            .producer_root()
+            .unwrap();
+        assert_eq!(actual_read.id(), source_read.id());
+        let (actual_point, _, _) = MachineOperandView::Shared(&actual_read)
+            .written_read_point()
+            .unwrap();
+        assert!(actual_point.written_read_key() == point.written_read_key());
+
+        let mut checked = TermRewrite::for_bits_checked(&source, &replacement);
+        let refused =
+            crate::instrumentation::with_run_work_limit(1, || checked.retained_fold(&fold));
+        assert_eq!(refused, Err(RewriteRefusal::WorkExhausted));
+    }
+
+    #[test]
     fn common_machine_fold_rewrite_matches_native_capture_and_scope() {
         let source = OldMachineTerm::var(Variable(31));
         for replacement in [

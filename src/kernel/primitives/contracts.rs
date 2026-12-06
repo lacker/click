@@ -3205,13 +3205,13 @@ impl MemoryRange {
         memory: &SymbolicMemory,
         point: super::program_point::PathLink,
     ) -> Proposition {
-        Proposition::MemoryLoadable {
-            memory: memory.clone(),
+        Proposition::memory_loadable(
+            memory,
             point,
-            base: self.start_pointer(),
-            bytes: self.loadable_byte_count(),
-            wide: self.kind == RangeIndexKind::UInt64,
-        }
+            self.start_pointer(),
+            self.loadable_byte_count(),
+            self.kind == RangeIndexKind::UInt64,
+        )
     }
 
     /// Keep the existing native count spelling while retaining shared bounds.
@@ -3435,8 +3435,8 @@ impl MemoryRange {
         if &reconstructed != pointer {
             return None;
         }
-        let mut lower =
-            (kind == RangeIndexKind::UInt64).then_some(OldMachineTerm::uint64_constant(0));
+        let zero = OldMachineTerm::uint64_constant(0);
+        let mut lower = (kind == RangeIndexKind::UInt64).then_some(MachineOperandView::Old(&zero));
         let mut upper = None;
         let mut pending = vec![guard];
         while let Some(conjunct) = pending.pop() {
@@ -3446,24 +3446,26 @@ impl MemoryRange {
                     pending.push(right);
                 }
                 Proposition::ConditionIs(condition, true) => {
-                    let expected = match kind {
-                        RangeIndexKind::Int32 => MachineIntegerType::Int32,
-                        RangeIndexKind::UInt64 => MachineIntegerType::UInt64,
-                    };
-                    if let Some((format, relation, operands)) =
-                        condition.producer_view().comparison()
-                        && format == expected
+                    // The general comparison view opens raw written word
+                    // slots. Read the actual predicate children before
+                    // selecting a wide bound's producer.
+                    if let Some((BitvectorComparisonOp::Compare(format, relation), operands)) =
+                        condition
+                            .root()
+                            .and_then(KernelTerm::machine_predicate_roots)
+                        && format == kind.machine_format()
                     {
+                        let operands = operands.map(MachineOperandView::Shared);
                         match (relation, operands) {
                             (CompareRelation::LessEqual, [lo, bound])
                                 if bound.variable() == Some(&variable) =>
                             {
-                                lower = Some(lo.written_predicate_operand().into_owned());
+                                lower = Some(lo);
                             }
                             (CompareRelation::LessThan, [bound, hi])
                                 if bound.variable() == Some(&variable) =>
                             {
-                                upper = Some(hi.written_predicate_operand().into_owned());
+                                upper = Some(hi);
                             }
                             _ => {}
                         }
@@ -3472,24 +3474,37 @@ impl MemoryRange {
                 _ => {}
             }
         }
-        let (lower, upper) = (lower?, upper?);
+        let bounds = [lower?, upper?];
         let mut mentioned = BTreeSet::new();
-        for term in [
-            Term::PointerOffset(StoredPointerOffset::from_written(&base.offset)),
-            Term::Bitvector32(lower.clone().into()),
-            Term::Bitvector32(upper.clone().into()),
-        ] {
-            crate::kernel::reasoning::collect_term_bitvector_variables(&term, &mut mentioned);
-        }
-        if mentioned.contains(&variable) {
-            return None;
-        }
-        Some(match kind {
-            RangeIndexKind::Int32 => {
-                Self::new_with_element_width(base, lower, upper, element_width)
+        use crate::kernel::reasoning::{
+            collect_machine_read_variables, collect_term_bitvector_variables,
+        };
+        collect_term_bitvector_variables(
+            &Term::PointerOffset(StoredPointerOffset::from_written(&base.offset)),
+            &mut mentioned,
+        );
+        let [lower, upper] = bounds.map(|operand| {
+            if kind == RangeIndexKind::UInt64
+                && let MachineOperandView::Shared(root) = operand
+                && let Some(read) = root.retained_uint64_read()
+            {
+                let (point, address, kind) = read.written_read_parts();
+                collect_machine_read_variables(point, address, kind, &mut mentioned);
+                return StoredMachineTerm::from_uint64_read(read);
             }
-            RangeIndexKind::UInt64 => Self::new_wide(base, lower, upper, element_width),
-        })
+
+            let word = operand.written_predicate_operand().into_owned();
+            // This query has historically inspected a written 32-bit syntax
+            // carrier even when the admitted bound is unsigned.
+            let written = StoredMachineTerm::from(word.clone());
+            collect_term_bitvector_variables(&Term::Bitvector32(written.clone()), &mut mentioned);
+            match kind {
+                RangeIndexKind::Int32 => written,
+                RangeIndexKind::UInt64 => StoredMachineTerm::new(kind.machine_format(), word),
+            }
+        });
+        (!mentioned.contains(&variable))
+            .then(|| Self::from_bound_operands(base, lower, upper, element_width, kind))
     }
 
     /// The bytes an access of `extent` at `pointer` reaches: a byte count,
@@ -4782,6 +4797,25 @@ impl ExecutionEnvironment {
         self
     }
 
+    /// Installs the instance binders of the function whose body is stepped,
+    /// read off its own declaration, so a call inside the body names a
+    /// produced instance as the written map would.
+    pub(in crate::kernel) fn with_function_instance_binders(
+        mut self,
+        function: &ProgramFunction,
+    ) -> Self {
+        let binders = crate::kernel::functions::function_instance_binders(function);
+        self.function_binders = Some(std::sync::Arc::new(binders));
+        self.variable_index = ExecutionEnvironmentVariableIndex::default();
+        self
+    }
+
+    pub(in crate::kernel) fn function_instance_binders(
+        &self,
+    ) -> Option<&super::FunctionInstanceBinders> {
+        self.function_binders.as_deref()
+    }
+
     /// Enables proof-only case splitting at verified conditional-resource
     /// call boundaries. The flag is part of the environment identity so a
     /// checked artifact produced with one call policy cannot be reused under
@@ -5137,6 +5171,85 @@ mod guarded_quantified_cell_tests {
     }
 
     #[test]
+    fn unsigned_guard_keeps_selected_read_bounds_without_opening_the_words() {
+        let _session = crate::kernel::VerificationSession::enter();
+        let state = crate::kernel::ExecutionState::new().begin_function_entry_memory();
+        let point = state.program_point();
+        let format = MachineIntegerType::UInt64;
+        let base = parameter();
+        let cell = Address::symbolic(Variable(2_000_001));
+        let kind = LoadKind::Bits64;
+        let index_root = KernelTerm::variable(KernelType::Program(ProgramType::UInt64), index());
+        for exact_first in [false, true] {
+            for retain_slot in [false, true] {
+                let points = [exact_first, !exact_first].map(|exact| {
+                    if exact {
+                        point.clone().for_exact_read()
+                    } else {
+                        point.clone().for_indexed_cell_read()
+                    }
+                });
+                for selected in points {
+                    let word = OldMachineTerm::read_named(selected.clone(), cell.clone(), kind);
+                    let native = MemoryRange::new_wide(
+                        base.clone(),
+                        OldMachineTerm::uint64_constant(0),
+                        word.clone(),
+                        1,
+                    );
+                    let read = if retain_slot {
+                        KernelTerm::owned_written_machine_operand(format, word)
+                    } else {
+                        KernelTerm::scalar_read_descriptor(format, &selected, &cell, kind).unwrap()
+                    };
+                    let guard = holds(StoredConditionTerm::written_machine_comparison(
+                        format,
+                        CompareRelation::LessThan,
+                        [&index_root, &read].map(MachineOperandView::Shared),
+                    ));
+                    let exports = KernelTermExport::machine_export_count();
+                    let stored = MemoryRange::guarded_quantified_cells(
+                        &wide_cell(&base),
+                        index(),
+                        &guard,
+                        1,
+                    )
+                    .unwrap();
+                    assert!(stored == native);
+                    let root = stored
+                        .end_bound
+                        .producer_root()
+                        .expect("selected bound read");
+                    let (actual, address, actual_kind) = root.written_read_descriptor().unwrap();
+                    assert!(actual.written_read_key() == selected.written_read_key());
+                    assert_eq!((address, actual_kind), (cell.clone(), kind));
+                    assert!(!stored.end_bound.has_written_output());
+                    assert!(!read.has_cached_machine_leaf());
+                    if let Some(WrittenWordSlot::Read(_, output)) = read.node().written_word_slot()
+                    {
+                        assert!(output.get().is_none());
+                    }
+                    assert_eq!(KernelTermExport::machine_export_count(), exports);
+                }
+            }
+        }
+
+        let moving_cell = cell.offset_by_elements(OldMachineTerm::var(index()), 8);
+        let read =
+            KernelTerm::scalar_read_descriptor(format, &point.for_exact_read(), &moving_cell, kind)
+                .unwrap();
+        let guard = holds(StoredConditionTerm::written_machine_comparison(
+            format,
+            CompareRelation::LessThan,
+            [&index_root, &read].map(MachineOperandView::Shared),
+        ));
+        assert!(
+            MemoryRange::guarded_quantified_cells(&wide_cell(&base), index(), &guard, 1).is_none()
+        );
+        assert!(!read.has_cached_machine_leaf());
+    }
+
+    #[test]
     fn a_guard_in_another_comparison_or_on_the_binder_names_nothing() {
         let base = parameter();
         let cell = wide_cell(&base);
@@ -5323,4 +5436,26 @@ pub(crate) enum InterfacePart {
 pub(crate) struct InterfaceDifference {
     pub(crate) part: InterfacePart,
     pub(crate) clause: Option<usize>,
+}
+
+impl Proposition {
+    /// `bytes` bytes at `base` are live in the state `point` is at. Every
+    /// producer and exact query builds the fact here, so one point quotes one
+    /// memory: a verified view of the point's state is replaced by that state
+    /// ([`super::program_point::PathLink::state_memory`]).
+    pub(crate) fn memory_loadable(
+        memory: &SymbolicMemory,
+        point: super::program_point::PathLink,
+        base: Address,
+        bytes: StoredMachineTerm,
+        wide: bool,
+    ) -> Self {
+        Proposition::MemoryLoadable {
+            memory: point.state_memory(memory),
+            point,
+            base,
+            bytes,
+            wide,
+        }
+    }
 }

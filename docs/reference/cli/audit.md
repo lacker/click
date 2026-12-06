@@ -63,9 +63,12 @@ defined), `version-alias` (facts selected the cell or version it reads),
 `value-fold` (facts replaced it by another value) and `id-only` (equal but for
 shared-term allocation ids; a shared term prints its content fingerprint). The causes are defined in
 [fact-stable lowering](../../internals/raise-lower-principle.md#lowering-is-fact-stable).
+Each proposition is also lowered without facts a second time with every read
+kept as written; a different result is a `read-resolved` line, a lowering that
+decided something by the value a store left in a cell. These are tracked.
 
 ```text
-fact-stability audit: 418 failing of 570416 lowerings and reads checked (0.1%); 516 refused without facts (tracked); 0 refused but fact-chosen; program reads: 212 prune, 0 definedness, 161 version-alias, 41 value-fold, 0 id-only; records: target/click-audit/fact-stability.tsv
+fact-stability audit: 418 failing of 570416 lowerings and reads checked (0.1%); 516 refused without facts (tracked); 0 refused but fact-chosen; 0 read-resolved (tracked); program reads: 212 prune, 0 definedness, 161 version-alias, 41 value-fold, 0 id-only; records: target/click-audit/fact-stability.tsv
 ```
 
 ### Reading and reproducing failures

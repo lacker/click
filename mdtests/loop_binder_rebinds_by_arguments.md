@@ -7,7 +7,8 @@ that instance's fresh model. No binder map is written anywhere.
 
 The head's model `c.count` is an arbitrary value of its own, so before touching
 the cell the body states what the invariants make it: `c.count == i`. Nothing
-else bounds the cell that the increment writes.
+else bounds the cell that the increment writes. After the fold it states the
+step `i` took from the head, then the ranking decrease that follows from it.
 
 ```c filename=loop_binder_rebinds_by_arguments.c
 struct cell { int32 value; };
@@ -58,6 +59,8 @@ void bump_n(struct cell* p, int32 n) {
             step();
             step();
             let d = fold(counter(p), { count: (old(c.count) + i) });
+            have to_integer(i) == to_integer(at(loop(0).head, i)) + 1 by close();
+            have to_integer(n) - to_integer(i) < to_integer(n) - to_integer(at(loop(0).head, i)) by close();
         }
         otherwise {
             have to_integer(c.count) == to_integer(old(c.count) + i) by close();

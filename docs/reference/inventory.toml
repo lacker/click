@@ -5230,6 +5230,10 @@ id = "library.theorem.integer::uint8_pointer_add_address_uint64"
 path = "reference/library/index.md#integeruint8_pointer_add_address_uint64"
 
 [[item]]
+id = "library.theorem.integer::uint8_pointer_distance_of_offset_uint64"
+path = "reference/library/index.md#integeruint8_pointer_distance_of_offset_uint64"
+
+[[item]]
 id = "library.theorem.integer::int8_pointer_add_address_int32"
 path = "reference/library/index.md#integerint8_pointer_add_address_int32"
 

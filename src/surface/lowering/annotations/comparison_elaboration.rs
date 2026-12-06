@@ -873,6 +873,46 @@ impl AnnotationLowerer<'_> {
                     *element,
                 ))
             }
+            // As the Syntax lowering reads a multidimensional access whose
+            // indexes it lowers apart: the element at the row-major offset
+            // from the base pointer.
+            SurfaceTerm::MultiIndex {
+                base,
+                indexes,
+                dimensions,
+                element,
+            } => {
+                let pointer = self.lower_surface_native(base, environment)?;
+                let mut offset = None;
+                for (position, index) in indexes.iter().enumerate() {
+                    let stride = dimensions[position + 1..]
+                        .iter()
+                        .try_fold(1u32, |stride, dimension| stride.checked_mul(*dimension))
+                        .ok_or_else(|| "array stride overflow".to_string())?;
+                    let mut term = self.lower_surface_native(index, environment)?;
+                    if stride != 1 {
+                        term = SpecExpression::Multiply(
+                            Box::new(term),
+                            Box::new(SpecExpression::int32_literal(stride)),
+                        );
+                    }
+                    offset = Some(match offset {
+                        None => term,
+                        Some(previous) => SpecExpression::Add(Box::new(previous), Box::new(term)),
+                    });
+                }
+                let offset = offset.ok_or_else(|| "array access requires an index".to_string())?;
+                Ok(SpecExpression::MemoryLoad {
+                    point: environment.current_point.clone(),
+                    pointer: Box::new(SpecExpression::PointerOffset {
+                        pointer: Box::new(pointer),
+                        elements: Box::new(offset),
+                        byte_width: element.byte_width(),
+                    }),
+                    value_type: *element,
+                    exact: false,
+                })
+            }
             SurfaceTerm::Exact { operand, place } => {
                 let read = self.lower_surface_native(operand, environment)?;
                 super::exact_memory_read(read, place)
@@ -1615,6 +1655,14 @@ impl AnnotationLowerer<'_> {
                 body,
                 environment,
             ),
+            // As the Syntax lowering reads an Integer resource field: one
+            // unit of integer work, then the field.
+            SurfaceTerm::ResourceField { access }
+                if access.click_type == Some(ClickType::Integer) =>
+            {
+                check_integer_lowering_work(1)?;
+                self.integer_resource_field_to_spec(access, environment)
+            }
             // As the Syntax lowering reads a generated Integer binder.
             SurfaceTerm::GeneratedInteger { binder } => environment
                 .integer_values
@@ -1680,6 +1728,7 @@ impl AnnotationLowerer<'_> {
             | SurfaceTerm::PointerOffsetBytes { .. }
             | SurfaceTerm::Subobject { .. }
             | SurfaceTerm::FieldElement { .. }
+            | SurfaceTerm::MultiIndex { .. }
             | SurfaceTerm::StateField { .. }
             | SurfaceTerm::AddChain { .. }
             | SurfaceTerm::SequenceConcat { .. }
@@ -2410,6 +2459,11 @@ impl Elaborator<'_> {
                 name,
                 ty: LeafType::Integer,
             },
+            // An Integer resource field carries the type the parser resolved
+            // for it.
+            SyntaxTerm::ResourceField(access) if access.click_type == Some(ClickType::Integer) => {
+                SurfaceTerm::ResourceField { access }
+            }
             // An Integer context's operand is an Integer.
             SyntaxTerm::IntegerContext(operand) => SurfaceTerm::IntegerContext {
                 operand: Box::new(self.integer_surface_term(*operand, typing)),
@@ -2727,6 +2781,65 @@ impl Elaborator<'_> {
     /// lowering decides. An access through a pointer with no pointee type
     /// is refused with the reason lowering reports. A `+`
     /// is elaborated by `native_addition`.
+    /// `base[i0][i1]..` of a scalar array field where an index or the base
+    /// names the contract's `program::result`, which lowering reads apart
+    /// from the front end's flattened access: each index and the base read
+    /// on their own, at the field's element type. Any other access is
+    /// `None`; one whose operands do not elaborate stays `Untyped`.
+    fn multidimensional_result_index(
+        &self,
+        term: &SyntaxTerm,
+        typing: &TypingEnvironment<'_>,
+    ) -> Option<SurfaceTerm> {
+        let SyntaxTerm::ArrayIndex {
+            base,
+            indexes,
+            dimensions,
+            lowered: ProgramExpression::Index(..),
+        } = term
+        else {
+            return None;
+        };
+        if !contract_expression_has_explicit_program_result_reference(base)
+            && !indexes
+                .iter()
+                .any(contract_expression_has_explicit_program_result_reference)
+        {
+            return None;
+        }
+        let SyntaxTerm::Field {
+            field_type: Some(field_type),
+            ..
+        } = base.as_ref()
+        else {
+            return None;
+        };
+        let element = field_type.to_kernel_type().array_element_type()?;
+        let surface_base = self.native_surface_term(base.as_ref().clone(), typing);
+        let surface_indexes = indexes
+            .iter()
+            .map(|index| self.native_surface_term(index.clone(), typing))
+            .collect::<Vec<_>>();
+        if let Some(refused) = std::iter::once(&surface_base)
+            .chain(&surface_indexes)
+            .find(|operand| matches!(operand, SurfaceTerm::Refused { .. }))
+        {
+            return Some(refused.clone());
+        }
+        if std::iter::once(&surface_base)
+            .chain(&surface_indexes)
+            .any(|operand| matches!(operand, SurfaceTerm::Untyped(_)))
+        {
+            return Some(SurfaceTerm::Untyped(term.clone()));
+        }
+        Some(SurfaceTerm::MultiIndex {
+            base: Box::new(surface_base),
+            indexes: surface_indexes,
+            dimensions: dimensions.clone(),
+            element,
+        })
+    }
+
     pub(super) fn native_surface_term(
         &self,
         term: SyntaxTerm,
@@ -2753,6 +2866,9 @@ impl Elaborator<'_> {
         // producer's exit for an aggregate result. With no execution here
         // it stays `Untyped`.
         if let Some(read) = self.region_record_read(&term) {
+            return read;
+        }
+        if let Some(read) = self.multidimensional_result_index(&term, typing) {
             return read;
         }
         // A conversion to a machine integer converts an Integer operand.
@@ -3032,11 +3148,18 @@ impl Elaborator<'_> {
                 element,
             };
         }
-        // `base[index]` of an array field whose access path may project a
-        // by-value aggregate, read at the element type its declaration
-        // gives the field. Lowering decides whether it projects.
+        // `base[index]` of an array field, or of a resolved C value such as
+        // a local array, whose access path may project a by-value
+        // aggregate, read at the element type its declaration gives it.
+        // Lowering decides whether it projects. A named C variable is read
+        // through its name instead.
         if let SyntaxTerm::Index(base, _) = &term
-            && let SyntaxTerm::Field { lowered, .. } = base.as_ref()
+            && let SyntaxTerm::Field { lowered, .. } | SyntaxTerm::ProgramExpression(lowered) =
+                base.as_ref()
+            && !matches!(
+                lowered,
+                ProgramExpression::Variable(crate::kernel::BindingName::Named(_))
+            )
             && let Some(root) = super::aggregate_projection_root(lowered)
             && self.declarations.may_project_aggregate(root)
             && let Some(element) = self.pointee_element_type(base, typing)
@@ -3476,17 +3599,19 @@ impl Elaborator<'_> {
         if projection_root.is_some_and(|root| self.declarations.may_project_aggregate(root)) {
             return None;
         }
-        // A read through a region's result or parameter is lowered from
-        // its recorded storage, not as a pointer here.
+        // A read through a region's parameter is lowered from its recorded
+        // storage, not as a pointer here. So is one through a record
+        // result, which `region_record_read` reads before this; any other
+        // region result is a pointer like any other, once the recorded
+        // states that tell the two apart are in hand.
         let mut root = base;
         while let SyntaxTerm::Field { base, .. } | SyntaxTerm::Index(base, _) = root {
             root = base;
         }
-        if matches!(
-            root,
-            SyntaxTerm::RegionResult(_) | SyntaxTerm::RegionParameter { .. }
-        ) {
-            return None;
+        match root {
+            SyntaxTerm::RegionParameter { .. } => return None,
+            SyntaxTerm::RegionResult(_) if self.retained_states.is_none() => return None,
+            _ => {}
         }
         let element = self.pointee_element_type(base, typing)?;
         Some((
@@ -3498,6 +3623,17 @@ impl Elaborator<'_> {
     /// The array `base` names, read from memory as `lower_array_ref_to_spec`
     /// reads it: an aggregate's name there is an array like any other. A
     /// step's offset is typed where its array is read.
+    /// The array `base` names as lowering reads an array ref: a declared
+    /// array, or else a pointer-valued base.
+    fn memory_or_pointer_array(
+        &self,
+        base: &SyntaxTerm,
+        typing: &TypingEnvironment<'_>,
+    ) -> Option<(SurfaceArray, ProgramType)> {
+        self.declared_memory_array(base, typing)
+            .or_else(|| self.pointer_array(base, typing))
+    }
+
     fn declared_memory_array(
         &self,
         base: &SyntaxTerm,
@@ -3531,7 +3667,12 @@ impl Elaborator<'_> {
             SyntaxTerm::Binding(name)
             | SyntaxTerm::ProgramExpression(ProgramExpression::Variable(
                 crate::kernel::BindingName::Named(name),
-            )) => self.declared_name_array(name),
+            )) => self.declared_name_array(name).or_else(|| {
+                Some((
+                    SurfaceArray::Name(name.clone()),
+                    typing.point_local_array_element_type(name)?,
+                ))
+            }),
             // A pointer-valued pure call steps by its result's pointee, as
             // lowering reads it at the current state: `slice::as_ptr(s)[1]`
             // reads the element at offset 1. A call whose result has no
@@ -3550,9 +3691,11 @@ impl Elaborator<'_> {
             }
             SyntaxTerm::Old(array) => {
                 let entry = typing.at_entry(&self.point_inputs()).ok();
+                // Lowering reads the operand's array at entry as it reads one
+                // here: a declared array, or else a pointer-valued base.
                 let (array, element) = match &entry {
-                    Some(entry) => self.declared_memory_array(array, &typing.over(&**entry)),
-                    None => self.declared_memory_array(array, typing),
+                    Some(entry) => self.memory_or_pointer_array(array, &typing.over(&**entry)),
+                    None => self.memory_or_pointer_array(array, typing),
                 }?;
                 Some((SurfaceArray::Old(Box::new(array)), element))
             }
@@ -3565,8 +3708,8 @@ impl Elaborator<'_> {
                     .ok()
                     .flatten();
                 let (array, element) = match &scope {
-                    Some(scope) => self.declared_memory_array(expression, &typing.over(&**scope)),
-                    None => self.declared_memory_array(expression, typing),
+                    Some(scope) => self.memory_or_pointer_array(expression, &typing.over(&**scope)),
+                    None => self.memory_or_pointer_array(expression, typing),
                 }?;
                 Some((
                     SurfaceArray::At {

@@ -346,6 +346,17 @@ pub(crate) enum SurfaceTerm {
         index: Box<SurfaceTerm>,
         element: super::ProgramType,
     },
+    /// `base[i0][i1]..` of a multidimensional C array whose indexes are read
+    /// apart from the front end's flattened access, as for one naming the
+    /// contract's `program::result`: the `element` at row-major offset
+    /// `sum(index * stride)` from the pointer `base` reads, where each
+    /// stride is the product of the later `dimensions`.
+    MultiIndex {
+        base: Box<SurfaceTerm>,
+        indexes: Vec<SurfaceTerm>,
+        dimensions: Vec<u32>,
+        element: super::ProgramType,
+    },
     /// A C expression the front end resolved, such as a constant or a
     /// multidimensional array element: its read has the type it resolved.
     Program {
@@ -2040,6 +2051,28 @@ where
                 width: context_width,
             },
         ) if width == context_width => pair(pointer, context_pointer),
+        (
+            T::MultiIndex {
+                base,
+                indexes,
+                dimensions,
+                element,
+            },
+            T::MultiIndex {
+                base: context_base,
+                indexes: context_indexes,
+                dimensions: context_dimensions,
+                element: context_element,
+            },
+        ) if dimensions == context_dimensions
+            && element == context_element
+            && indexes.len() == context_indexes.len() =>
+        {
+            pair(base, context_base);
+            for (index, context_index) in indexes.iter().zip(context_indexes) {
+                pair(index, context_index);
+            }
+        }
         (
             T::FieldElement {
                 base,

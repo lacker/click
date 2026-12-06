@@ -184,7 +184,9 @@ with a zero length.
 The unsigned address-word library adds thirteen elementary word axioms and thirty
 scalar-pointer offset axioms (ten pointee types, with `int32`, `int64` and
 `uint64` indices). They state bitwise identities and guarded low/high mask laws over
-wrapping `uint64` arithmetic, and the element-width scaling of an address.
+wrapping `uint64` arithmetic, and the element-width scaling of an address. One byte-pointer distance axiom,
+`integer::uint8_pointer_distance_of_offset_uint64`, states that `q - p` is
+`k` when `q == p + k` for non-null pointers within one allocation (C11 6.5.6p9).
 Native additions on their right sides are explicitly cast to `uint64`;
 these laws do not assert an unbounded Integer sum. The parsed word declarations
 are checked by an independent modular arithmetic oracle at small values,

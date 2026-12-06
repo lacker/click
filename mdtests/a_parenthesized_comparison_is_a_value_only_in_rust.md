@@ -18,5 +18,5 @@ bool positive(int32 x) {
 ```
 
 ```expect
-fail: expected `)`
+fail: a parenthesized comparison is not a value in a C or C++ sidecar
 ```

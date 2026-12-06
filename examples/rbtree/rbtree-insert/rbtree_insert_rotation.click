@@ -31,6 +31,7 @@ struct rb_node* rb_red_parent(struct rb_node* red) {
             }
             step_until(function.exit);
             let after = fold(insert_red_tag(red), { link: InsertParent::To(up) });
+            have result == up by close();
         },
     }
 }

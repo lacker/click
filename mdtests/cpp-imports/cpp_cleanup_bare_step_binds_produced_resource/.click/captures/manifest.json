@@ -1,0 +1,73 @@
+{
+  "schema": 1,
+  "units": {
+    "fixture": {
+      "language": "c++",
+      "lock": {
+        "c++": {
+          "sources": {
+            "cleanup_bare.cpp": {
+              "compilation_database_sha256": "a7a582aa21c9a566c7bfa737152eb97964099e9dae2a8781d2a085cd38b87950",
+              "dependencies": {},
+              "logical_source_sha256": "a0de3d8a152c64b9f2a2b4dbe7d21b47cafe7a0f005900ff765d4197b9847d03",
+              "prepared_roots": [
+                "$unit",
+                "$project"
+              ],
+              "profile": {
+                "compilation_command": [
+                  "clang++",
+                  "-x",
+                  "c++",
+                  "-std=c++20",
+                  "--target=x86_64-unknown-linux-gnu",
+                  "-fno-exceptions",
+                  "-fno-rtti",
+                  "-O2",
+                  "-fno-strict-aliasing",
+                  "-funsigned-char",
+                  "-ffreestanding",
+                  "-nostdinc",
+                  "-nostdinc++",
+                  "-c",
+                  "cleanup_bare.cpp",
+                  "-o",
+                  "cleanup_bare.cpp.o"
+                ],
+                "compilation_directory": "$unit",
+                "compilation_file": "cleanup_bare.cpp",
+                "exceptions": false,
+                "frontend": "clang",
+                "frontend_version": "clang version 19.1.7",
+                "rtti": false,
+                "standard": "c++20",
+                "target": "x86_64-unknown-linux-gnu"
+              },
+              "schema": 6,
+              "source_sha256": "a0de3d8a152c64b9f2a2b4dbe7d21b47cafe7a0f005900ff765d4197b9847d03"
+            }
+          }
+        },
+        "envelope": 1,
+        "frontend": {
+          "identity": "abcba821f53be0cf6eaca36f7cf965760fe3ab3912c356ee9682523fe41cb90d",
+          "name": "clang"
+        },
+        "sources": {
+          "cleanup_bare.cpp": {
+            "artifact": {
+              "bytes": 15506,
+              "path": ".click/captures/fixture/cleanup_bare.cpp.click-cpp.json",
+              "sha256": "9d3f33c701aa060a2b0959405d6135630acd57e06bd20e2b748f36d868226209"
+            },
+            "identity": "c2fb7d8c74a27cdeedc40f6c4bdcc81ee7176c965799833ec0ef24e2925df9c1",
+            "inputs": {
+              "$unit/cleanup_bare.cpp": "a0de3d8a152c64b9f2a2b4dbe7d21b47cafe7a0f005900ff765d4197b9847d03"
+            }
+          }
+        },
+        "unit": "8b95ee80bcde429977856d6b86c0d2f4a1d5e1631687ddc1cc61d35821fe8c94"
+      }
+    }
+  }
+}

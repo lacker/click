@@ -721,6 +721,16 @@ impl StoredMemoryValue {
         }
         Self::labeled(self.into_value(), observed)
     }
+    /// The cell owns the defining load and the selected read spelling.
+    pub(in crate::kernel) fn written_machine_read(&self) -> Option<&WrittenMachineRead> {
+        match &self.0.value {
+            StoredProgramPayload::Machine {
+                written: WrittenMachineProducer::Read { read, .. },
+                ..
+            } => Some(read),
+            _ => None,
+        }
+    }
     pub fn native(&self) -> &ProgramValue {
         self.value().stored_native(&self.0.word_output)
     }
@@ -734,6 +744,20 @@ impl StoredMemoryValue {
             value.into()
         };
         stored.with_observed(self.is_observed())
+    }
+    pub(in crate::kernel) fn with_checked_machine_read(
+        &self,
+        producer: &StoredMachineTerm,
+    ) -> Option<Self> {
+        let (carrier, read) = producer.exact_written_read()?;
+        (self.program_type() == carrier.program_type()).then(|| {
+            Self(std::sync::Arc::new(StoredMemoryData {
+                word_output: Default::default(),
+                value: StoredProgramPayload::from_written_read(carrier, read.clone()),
+                key: Default::default(),
+                observed: self.is_observed(),
+            }))
+        })
     }
     pub(crate) fn into_value(self) -> ExecutionValue {
         match std::sync::Arc::try_unwrap(self.0) {
@@ -816,6 +840,13 @@ impl StoredMemoryValue {
             StoredProgramPayload::Value(ExecutionValue::Shared(root)) => {
                 match root.retained_observation_producer().node() {
                     KernelTermNode::Match(_) => return None,
+                    // A slice's metadata already has a checked UInt64 type.
+                    // The native scalar width checker has no rule for pointers.
+                    KernelTermNode::Pointer(pointer)
+                        if pointer.node().program_type.is_slice_pointer() =>
+                    {
+                        return None;
+                    }
                     KernelTermNode::MemoryLoad { kind, .. } => Some(CarrierWidth::of_load(*kind)),
                     KernelTermNode::ApplicationCount(_) | KernelTermNode::ThreadHandle(_) => {
                         Some(CarrierWidth::Bits64)
@@ -889,7 +920,15 @@ impl From<ExecutionValue> for StoredMemoryValue {
 }
 impl StoredMemoryValue {
     fn labeled(value: ExecutionValue, observed: bool) -> Self {
-        let value = if value.shared().is_some_and(|root| {
+        let exact_read = value.shared().and_then(|root| match root.node() {
+            KernelTermNode::ImportedScalar(input) => input.exact_machine_read(),
+            _ => None,
+        });
+        let value = if let Some((carrier, read)) = exact_read {
+            // The imported descriptor already owns the load and its selected
+            // spelling. Admit it without asking for the native argument.
+            StoredProgramPayload::from_written_read(carrier, read.clone())
+        } else if value.shared().is_some_and(|root| {
             root.pointer_payload().is_none()
                 && !root.is_shared_machine_operand()
                 && !matches!(
@@ -899,13 +938,13 @@ impl StoredMemoryValue {
                 && !matches!(root.ty(), KernelType::Algebraic(_))
                 && FloatOperandView::from_shared(root).is_none()
         }) {
-            value.into_native().into()
+            StoredProgramPayload::new(value.into_native().into())
         } else {
-            value
+            StoredProgramPayload::new(value)
         };
         Self(std::sync::Arc::new(StoredMemoryData {
             word_output: Default::default(),
-            value: StoredProgramPayload::new(value),
+            value,
             key: Default::default(),
             observed,
         }))
@@ -2161,12 +2200,12 @@ impl StoredProgramPayload {
 
     fn from_retained_uint64(word: RetainedUInt64) -> Self {
         match word.written_read() {
-            Some(read) => Self::from_machine_read(MachineIntegerType::UInt64, read.clone()),
+            Some(read) => Self::from_written_read(MachineIntegerType::UInt64, read.clone()),
             None => Self::Value(ProgramValue::UInt64(word).into()),
         }
     }
 
-    fn from_machine_read(carrier: MachineIntegerType, read: WrittenMachineRead) -> Self {
+    fn from_written_read(carrier: MachineIntegerType, read: WrittenMachineRead) -> Self {
         Self::Machine {
             carrier,
             written: WrittenMachineProducer::Read {
@@ -2244,7 +2283,7 @@ impl StoredProgramPayload {
                 WrittenMachineProducer::MixedCall(SharedPureApplication::intern(name, arguments))
             }
             read @ OldMachineTerm::MemoryLoad(..) => {
-                return Self::from_machine_read(
+                return Self::from_written_read(
                     carrier,
                     WrittenMachineRead::from_word(read).expect("matched read"),
                 );
@@ -2398,6 +2437,17 @@ impl RetainedProgramValue {
         }))
     }
 
+    pub(in crate::kernel) fn from_uint64_read(read: WrittenMachineRead) -> Self {
+        Self::from_payload(StoredProgramPayload::Machine {
+            carrier: MachineIntegerType::UInt64,
+            written: WrittenMachineProducer::Read {
+                read,
+                root: Default::default(),
+            },
+            output: Default::default(),
+        })
+    }
+
     pub(in crate::kernel) fn from_machine_word(
         carrier: MachineIntegerType,
         word: OldMachineTerm,
@@ -2414,7 +2464,7 @@ impl RetainedProgramValue {
         carrier: MachineIntegerType,
         read: WrittenMachineRead,
     ) -> Self {
-        Self::from_payload(StoredProgramPayload::from_machine_read(carrier, read))
+        Self::from_payload(StoredProgramPayload::from_written_read(carrier, read))
     }
 
     pub(in crate::kernel) fn written_arithmetic(&self) -> Option<crate::kernel::PredicateWord<'_>> {

@@ -9185,10 +9185,17 @@ int read_view(const int *(*f)(const int *), const int *p) {{
         let sources = ProgramSourceContext::bundle(&[("main.c", ONE_CALL_THEOREM_C_SOURCE)]);
         let error = verify_program_with_context(&click, &sources, None, None, None, None)
             .expect_err("an unproved target obligation must still be refused");
+        // The obligation is named at the theorem's conclusion, the claim
+        // `click expand --claim` selects there.
+        let target = crate::surface::claim_labels::claim(
+            &click,
+            &[("main.c", ONE_CALL_THEOREM_C_SOURCE)],
+            "ensures Readable(callback)",
+        );
         assert!(
-            error
-                .message()
-                .contains("did not retain a complete proof for `lift.ensures_0`"),
+            error.message().contains(&format!(
+                "did not retain a complete proof for `{target} (in lift)`"
+            )),
             "unexpected diagnostic: {}",
             error.message()
         );

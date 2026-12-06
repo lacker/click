@@ -9,7 +9,12 @@
 //!
 //! A struct-typed C local is indexed by its typed declaration identity. Every
 //! lifetime and call-frame instance of that declaration uses the same layout.
-//! Non-C legacy bindings keep their named storage keys.
+//! Non-C legacy bindings keep their named storage keys. A front end that
+//! lowers its own body, as C++'s does, names its record locals' records
+//! (`local_struct_values`); their layouts come from the same declarations.
+//! A pointer field is spelled as the field wherever a pointer read from it
+//! is named, `first.p[0]`, and a range over exactly one field's bytes is
+//! that field.
 //!
 //! Diagnostics only: nothing a check decides reads these spellings. The table
 //! is built when a function's verification starts, from its declarations.
@@ -17,10 +22,11 @@
 use super::*;
 
 /// One scalar field of an object: its byte offset inside the object, its
-/// width, and its member path (`payload.number`).
+/// width, whether it holds a pointer, and its member path (`payload.number`).
 struct ObjectField {
     offset: u32,
     width: u32,
+    pointer: bool,
     path: String,
 }
 
@@ -77,18 +83,11 @@ pub(crate) fn enter_ambient_object_fields(
             let mut fields = Vec::new();
             collect_struct_fields(function, layout, "", 0, &mut fields, 0);
             let source = name.source_name().to_owned();
-            let declared = (source, layout.size_bytes(), fields);
-            objects
-                .locals
-                .entry(name.binding().clone())
-                .and_modify(|existing| {
-                    if existing.as_ref().is_some_and(|existing| {
-                        existing.1 != declared.1 || !same_fields(&existing.2, &declared.2)
-                    }) {
-                        *existing = None;
-                    }
-                })
-                .or_insert(Some(declared));
+            declare_local(
+                &mut objects,
+                name.binding().clone(),
+                (source, layout.size_bytes(), fields),
+            );
         }
         let mut expressions = Vec::new();
         crate::languages::c::address_taken::child_statements(
@@ -97,13 +96,51 @@ pub(crate) fn enter_ambient_object_fields(
             &mut pending,
         );
     }
+    // A front end that lowers its own body, as C++'s does, names its record
+    // locals and their records instead of declaring them in `body`.
+    for (binding, record) in function.local_struct_values() {
+        let Some(layout) = function.record_layout(record) else {
+            continue;
+        };
+        let mut fields = Vec::new();
+        collect_struct_fields(function, layout, "", 0, &mut fields, 0);
+        let source = binding.source_name().to_owned();
+        declare_local(
+            &mut objects,
+            binding.clone(),
+            (source, layout.size_bytes(), fields),
+        );
+    }
     AMBIENT_OBJECT_FIELDS.with(|slot| *slot.borrow_mut() = Some(std::sync::Arc::new(objects)));
+}
+
+/// Records a struct-typed local's layout; declarations sharing its kernel
+/// name that differ in layout leave it unnamed.
+fn declare_local(
+    objects: &mut ObjectFields,
+    binding: crate::kernel::BindingName,
+    declared: (String, u32, Vec<ObjectField>),
+) {
+    objects
+        .locals
+        .entry(binding)
+        .and_modify(|existing| {
+            if existing.as_ref().is_some_and(|existing| {
+                existing.1 != declared.1 || !same_fields(&existing.2, &declared.2)
+            }) {
+                *existing = None;
+            }
+        })
+        .or_insert(Some(declared));
 }
 
 fn same_fields(left: &[ObjectField], right: &[ObjectField]) -> bool {
     left.len() == right.len()
         && left.iter().zip(right).all(|(left, right)| {
-            left.offset == right.offset && left.width == right.width && left.path == right.path
+            left.offset == right.offset
+                && left.width == right.width
+                && left.pointer == right.pointer
+                && left.path == right.path
         })
 }
 
@@ -182,7 +219,7 @@ fn collect_struct_fields(
             continue;
         }
         if let Some(nested) = field.struct_name() {
-            if let Some(nested) = function.structs().get(nested) {
+            if let Some(nested) = function.record_layout(nested) {
                 collect_struct_fields(
                     function,
                     nested,
@@ -204,6 +241,7 @@ fn collect_struct_fields(
             out.push(ObjectField {
                 offset,
                 width,
+                pointer: field.interface_type().is_pointer(),
                 path,
             });
         }
@@ -230,7 +268,7 @@ fn collect_union_fields(
             continue;
         }
         if let Some(nested) = field.struct_name() {
-            if let Some(nested) = function.structs().get(nested) {
+            if let Some(nested) = function.record_layout(nested) {
                 collect_struct_fields(
                     function,
                     nested,
@@ -248,6 +286,7 @@ fn collect_union_fields(
             out.push(ObjectField {
                 offset,
                 width,
+                pointer: field.interface_type().is_pointer(),
                 path,
             });
         }
@@ -308,7 +347,24 @@ pub(super) fn object_field_surface(block: &AddressBase, offset: u32, width: u32)
     })
 }
 
-/// The declared object's name when a range covers exactly its complete ABI storage.
+/// The pointer-typed field of a struct-typed global or local at `offset`,
+/// `first.p`, when exactly one scalar field starts there with a pointer's
+/// width and it is a pointer.
+pub(super) fn object_pointer_field_surface(block: &AddressBase, offset: u32) -> Option<String> {
+    AMBIENT_OBJECT_FIELDS.with(|slot| {
+        let slot = slot.borrow();
+        let (name, _, fields) = declared_object(slot.as_ref()?, block)?;
+        let mut matching = fields
+            .iter()
+            .filter(|field| field.offset == offset && field.width == 8);
+        let field = matching.next()?;
+        (matching.next().is_none() && field.pointer).then(|| format!("{name}.{}", field.path))
+    })
+}
+
+/// The declared object's name when a range covers exactly its complete ABI
+/// storage, or its field's, `first.p`, when the range covers exactly the
+/// bytes of one scalar field.
 pub(super) fn object_range_spelling(range: &MemoryRange) -> Option<String> {
     let block = &range.base().base;
     let OffsetView::Constant(offset) = range.base().offset.view() else {
@@ -320,8 +376,19 @@ pub(super) fn object_range_spelling(range: &MemoryRange) -> Option<String> {
     let end = offset.checked_add(u64::from(range.constant_end()?).checked_mul(width)?)?;
     AMBIENT_OBJECT_FIELDS.with(|slot| {
         let slot = slot.borrow();
-        let (name, size, _) = declared_object(slot.as_ref()?, block)?;
-        (start == 0 && end == u64::from(*size)).then(|| name.clone())
+        let (name, size, fields) = declared_object(slot.as_ref()?, block)?;
+        if start == 0 && end == u64::from(*size) {
+            return Some(name.clone());
+        }
+        let mut matching = fields.iter().filter(|field| {
+            u64::from(field.offset) == start
+                && u64::from(field.offset) + u64::from(field.width) == end
+        });
+        let field = matching.next()?;
+        matching
+            .next()
+            .is_none()
+            .then(|| format!("{name}.{}", field.path))
     })
 }
 

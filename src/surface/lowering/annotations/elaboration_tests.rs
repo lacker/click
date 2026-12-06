@@ -96,6 +96,7 @@ impl Declared {
                 ),
                 spelled_local_types: Default::default(),
                 aggregate_parameters: Default::default(),
+                statement_declarations: None,
                 parameter_pointer_structs: Default::default(),
                 result_pointer_struct: None,
                 click_parameter_types: Default::default(),
@@ -1167,4 +1168,66 @@ fn a_struct_pointer_steps_by_its_layout_or_refuses() {
             Ok(Some(24))
         );
     });
+}
+
+#[test]
+fn a_body_local_under_at_a_statement_is_typed_from_the_declaration_in_scope_there() {
+    // `y` and `values` are body locals, out of scope at the contract's own
+    // point; under `at(region(N).exit, ..)` a contract clause reads each at
+    // the declaration the front end recorded in scope throughout statement N.
+    let functions = crate::languages::c::syntax::parse_functions(
+        "int32 f(void) { int32 y = 0; int32 values[1]; y = 1; values[0] = 3; return y; }",
+    )
+    .unwrap();
+    let predicates = PredicateEnvironment::new(&[]);
+    let click_functions = ClickFunctionEnvironment::new(&[]);
+    let elaborator = Elaborator::of_function(
+        &functions[0],
+        SpecDefinitions::new(&predicates, &click_functions),
+    );
+    let context = SpecElaborationContext::for_function_contract();
+    let at = |region, term: SyntaxTerm| SyntaxProposition::At {
+        selector: ProgramPointSelector::ProgramPoint(ProgramPointRef {
+            region: CodeRegionRef::Region(region),
+            kind: ProgramPointKind::Exit,
+        }),
+        proposition: Box::new(SyntaxProposition::Comparison {
+            left: term,
+            operator: ComparisonOperator::Equal,
+            right: literal("3"),
+        }),
+    };
+    let layout =
+        crate::surface::lowering::source_layout::SourceExecutionLayout::for_function(&functions[0])
+            .unwrap();
+    let statement = |text: &str| {
+        (0..64)
+            .find(|region| {
+                layout
+                    .site(*region)
+                    .is_some_and(|site| site.text().trim_start().starts_with(text))
+            })
+            .unwrap()
+    };
+    let scalar = at(statement("y = 1"), c_variable("y"));
+    let element = at(
+        statement("values[0] = 3"),
+        SyntaxTerm::Index(Box::new(c_variable("values")), Box::new(literal("0"))),
+    );
+    for proposition in [&scalar, &element] {
+        let (surface, failure) = elaborator.elaborate_contract_clause(proposition, &context);
+        assert_eq!(failure, None);
+        let SurfaceProposition::At { body, .. } = surface else {
+            panic!("{surface:?}");
+        };
+        let SurfaceProposition::Comparison {
+            kind, left, right, ..
+        } = *body
+        else {
+            panic!("{body:?}");
+        };
+        assert_eq!(kind, ComparisonKind::Native, "{left:?}");
+        assert!(!format!("{left:?}").contains("Untyped"), "{left:?}");
+        assert_eq!(right, program_literal("3", ProgramType::Int32));
+    }
 }

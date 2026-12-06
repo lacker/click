@@ -23,6 +23,8 @@ mod class_links;
 mod congruence;
 use class_links::ClassLinks;
 pub(super) mod constants;
+mod integer_identities;
+use integer_identities::IntegerUnit;
 mod machine_relations;
 mod shared_machine;
 pub(super) use congruence::has_machine_operands;
@@ -737,6 +739,10 @@ pub(super) struct TermClasses {
     root_cache: RootLookupCache,
     int32_constants: PersistentMap<u64, i32>,
     uint64_constants: PersistentMap<u64, u64>,
+    // Integer zero/unit literals per class and the Integer operations that
+    // use each class: the Integer counterpart of `int32_constants` and
+    // `constant_uses` for the zero/unit identities.
+    integer_identities: integer_identities::IntegerIdentities,
     /// A typed creation identity witnessed in a word class. `None` records
     /// multiple identities: numeric equality alone cannot choose between them.
     thread_handles: PersistentMap<u64, Option<crate::kernel::ThreadHandleId>>,
@@ -3217,6 +3223,7 @@ impl TermClasses {
                 }
             }
             self.int32_constants.remove(&moved);
+            self.merge_integer_identities(moved, kept, &mut pending);
             // Rule C1: a cast class that learned a constant decides its `Bool`.
             self.cast_value_truth(kept);
             self.merge_scalar_witnesses(moved, kept, kept_was_settled, &mut pending);

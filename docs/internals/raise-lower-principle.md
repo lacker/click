@@ -223,12 +223,20 @@ Review frontend and lowering changes against these checks.
   Recorded points index each integer value, and each pointer's block, by the
   point and the local it was first given to (`RecordedStates::value_points`
   and `pointer_points`, filled from the locals each recorded state changed),
-  and each symbolic integer or algebraic model-field value by the point whose
-  resource instance first held it (`field_points`, filled from the instances each state changed), and
-  each integer a memory cell came to hold by the point that recorded it there
+  and each integer a memory cell came to hold by the point that recorded it there
   (`cell_points`, filled from the cells each memory changed). The structural
   raiser writes `at(point, ...)` from these indexes for a value no nearer
-  state names. A read names its version point, so it is raised at the
+  state names. A resource instance, or a model-field value, that the state
+  being read no longer holds is named by the mint that introduced it, never
+  by the first recorded state that held it: `old(...)` for a contract-entry
+  mint, and otherwise `at(P, ...)` at the narrowest recorded transition that
+  made the mint (`RecordedStates::mint_transitions`, keyed by the mint and
+  ranked innermost in any recording order; `minted_point` and
+  `introduced_instance_point` look it up in one step and confirm the state
+  there holds this very value). The instance is spelled by the binder that
+  names it in the proof scope recorded at that point. An instance no mint
+  introduced (one an `unfold`, `fold` or `let` bound) has no such point and is
+  refused once its binder no longer names it. A read names its version point, so it is raised at the
   recorded point with that point's name (`RecordedStates::point_naming_read`),
   in one lookup.
   The raiser never tries recorded states, nearby memories or candidate
@@ -487,6 +495,15 @@ that only refuses the term or discharges an obligation is no such route,
 and one between branches shows as `paths:N` without help. Statement
 evaluation (allocation classes, `realloc` prefixes) also decides from
 facts, but no audit evaluates statements a second time without them.
+
+A read names its version point, never the value a store left there, and
+lowering keeps it so with or without facts. The fact-stability audit lowers
+each proposition without facts a second time inside
+`assumptions::with_reads_as_written`, where an intrinsic decision does not
+replace a read by its stored value (a string literal's byte, part of the
+immutable object's definition, is still its byte). A different result is a
+`read-resolved` line: the fact-free term in the third field, the
+reads-as-written term in the fourth. These are tracked, not failing.
 
 The raise-lower audit raises each fact a checked step adds, and the goal
 it leaves focused, as goal presentation does

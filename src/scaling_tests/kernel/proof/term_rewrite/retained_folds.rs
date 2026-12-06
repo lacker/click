@@ -436,3 +436,41 @@ fn literal_machine_guards_in_integer_folds_keep_retained_arms() {
         }
     }
 }
+
+#[test]
+fn mixed_integer_call_replay_scales_with_ordered_slots() {
+    let mut work = Vec::new();
+    for size in [16, 64, 256] {
+        let _session = VerificationSession::enter();
+        let source = OldMachineTerm::var(Variable(229));
+        let replacement = OldMachineTerm::constant(7);
+        let mut arguments =
+            vec![PureFunctionArgument::Value(ProgramValue::Int32(source.clone())); size];
+        arguments.push(PureFunctionArgument::Integer(
+            IntegerTerm::constant_i64(3).into(),
+        ));
+        let application = SharedPureApplication::intern("mixed_integer_scaling".into(), arguments);
+        let input = IntegerTerm::PureFunctionApplication(application);
+        let (result, cost) = crate::instrumentation::measure_deterministic_work(|| {
+            let mut rewrite = TermRewrite::for_bits_checked(&source, &replacement);
+            let result = rewrite.integer(&input);
+            assert_eq!(rewrite.refusal(), None);
+            result
+        });
+        let IntegerTerm::PureFunctionApplication(result) = result else {
+            panic!("rebuilt mixed Integer application");
+        };
+        assert_eq!(result.arity(), size + 1);
+        assert!(!result.has_written_scalar_argument_output(size - 1));
+        let root = result
+            .written_machine_argument(size - 1)
+            .unwrap()
+            .producer_root()
+            .unwrap();
+        assert_eq!(MachineOperandView::Shared(&root).written_word32(), Some(7));
+        work.push(cost);
+    }
+    for pair in work.windows(2) {
+        assert!(pair[0] < pair[1] && pair[1] <= 5 * pair[0], "{work:?}");
+    }
+}

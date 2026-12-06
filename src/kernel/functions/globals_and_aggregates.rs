@@ -1510,11 +1510,10 @@ pub(super) fn copy_aggregate_fields_from(
                                 point.ordinary_typed_version(&source_field, element_type)
                             })
                             .or_else(|| {
-                                crate::kernel::AccessExtent::of_type(element_type)
-                                    .bytes()
-                                    .and_then(|bytes| {
-                                        source_point.unchanged_since(&source_field, bytes)
-                                    })
+                                source_point.unchanged_since_extent(
+                                    &source_field,
+                                    crate::kernel::AccessExtent::of_type(element_type),
+                                )
                             })
                             .unwrap_or_else(|| source_point.clone().for_exact_read());
                         Some(crate::kernel::AlgebraicTermNode::parameter_load_at(

@@ -59,6 +59,13 @@ extracted Click block.
   C it left, or, where the script already reaches function exit, the
   closers. Closers after a split stay with the rewritten script's own tail,
   which `--claim` writes out.
+- A loop phase's `by { ... }` script is the exception: its closing brace
+  selects nothing, and the closer that ends the phase at the back edge has
+  no location of its own. Expand it through the phase claim, `--claim` at
+  the `initialize` or `maintain` keyword, which rewrites the whole phase from
+  its checked certificate. Selecting a `maintain` script's written trailing
+  `close()` also rewrites the whole phase, so each closer stays with the
+  states and premises it used.
 - A location outside every smart tactic, such as a blank column or the brace
   that closes a non-smart `have`, fails with a diagnostic instead of selecting
   a neighbor.

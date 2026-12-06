@@ -290,7 +290,9 @@ pub(crate) fn rust_binding_spelling(name: &crate::kernel::BindingName) -> Option
 
 /// The source spelling of a recorded local a report may cite as
 /// `at(point, name)`, or `None` for a translation temporary or a binding
-/// with no source spelling.
+/// with no source spelling. A recorded local is a program binding, so one
+/// named like a Click value is `program::result`: bare `result` would be the
+/// contract's result.
 pub(crate) fn citable_local_spelling(name: &crate::kernel::BindingName) -> Option<String> {
     if name
         .local_id()
@@ -304,7 +306,13 @@ pub(crate) fn citable_local_spelling(name: &crate::kernel::BindingName) -> Optio
     {
         return None;
     }
-    Some(rust_binding_spelling(name).unwrap_or_else(|| name.to_string()))
+    Some(rust_binding_spelling(name).unwrap_or_else(|| {
+        if crate::surface::is_click_value_name(name.clone()) {
+            format!("program::{name}")
+        } else {
+            name.to_string()
+        }
+    }))
 }
 
 /// Only the loop's iterator fields have selectors. Raise the values held

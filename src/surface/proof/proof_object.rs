@@ -1561,33 +1561,6 @@ impl Proof<'_> {
         BTreeMap<Variable, SurfaceBinder>,
         BTreeMap<Variable, SurfaceBinder>,
     ) {
-        fn variable(value: &crate::kernel::StoredProgramValue) -> Option<Variable> {
-            if matches!(value.program_type(), ProgramType::Parameter(_)) {
-                return diagnostic_result_variable(value.value());
-            }
-            if let Some((_, word)) = value.value().written_machine() {
-                return word.written_input_view().variable().copied();
-            }
-            use crate::surface::proof_diagnostics::render::{
-                diagnostic_arithmetic_word, diagnostic_written_variable,
-            };
-            match value.old_form().numeric_value() {
-                // Only the variable's own pointer: a read at its address keeps
-                // the read's provenance, and the binding's name lowers to it.
-                ProgramValue::Pointer(pointer) => {
-                    match (&pointer.address().base, &pointer.address().offset) {
-                        (crate::kernel::AddressBase::Symbolic(variable), offset)
-                            if matches!(offset.view(), OffsetView::Constant(0))
-                                && pointer.provenance() == pointer.address() =>
-                        {
-                            Some(*variable)
-                        }
-                        _ => None,
-                    }
-                }
-                value => diagnostic_arithmetic_word(value).and_then(diagnostic_written_variable),
-            }
-        }
         // A goal's `intro` binder shadows a proof local of the same name:
         // that local is out of scope, and its name now spells the binder.
         let shadowing = goal_binder_program_values(&self.state)
@@ -1602,7 +1575,9 @@ impl Proof<'_> {
             Item = (&SurfaceBinder, &crate::kernel::StoredProgramValue),
         >| {
             values
-                .filter_map(|(name, value)| Some((variable(value)?, name.to_owned())))
+                .filter_map(|(name, value)| {
+                    Some((proof_binder_declaration(value)?, name.to_owned()))
+                })
                 .collect::<BTreeMap<_, _>>()
         };
         let mut intro = named(&mut goal_binder_program_values(&self.state));
@@ -1627,7 +1602,7 @@ impl Proof<'_> {
             .filter_map(|(name, expression)| {
                 let variable = match expression {
                     SyntaxTerm::ProgramExpression(ProgramExpression::Value(value)) => {
-                        variable(value)?
+                        proof_binder_declaration(value)?
                     }
                     SyntaxTerm::AlgebraicVariable { binder_index, .. } => {
                         crate::surface::lowering::algebraic_binder_variable(*binder_index).ok()?
@@ -1651,6 +1626,41 @@ impl Proof<'_> {
     }
 }
 
+fn proof_binder_declaration(value: &crate::kernel::StoredProgramValue) -> Option<Variable> {
+    use crate::kernel::{FloatOperandView, MachineIntegerType};
+
+    if matches!(value.program_type(), ProgramType::Parameter(_)) {
+        return diagnostic_result_variable(value.value());
+    }
+    if let Some((_, word)) = value.value().written_machine() {
+        return word.written_input_view().variable().copied();
+    }
+    if let Some(variable) = value.value().float().and_then(FloatOperandView::variable) {
+        return Some(variable);
+    }
+
+    match value.old_form().numeric_value() {
+        ProgramValue::Bool(word) => word.written_variable().copied(),
+        // Only the variable's own pointer: a read at its address keeps
+        // the read's provenance, and the binding's name lowers to it.
+        ProgramValue::Pointer(pointer) => {
+            match (&pointer.address().base, &pointer.address().offset) {
+                (crate::kernel::AddressBase::Symbolic(variable), offset)
+                    if matches!(offset.view(), OffsetView::Constant(0))
+                        && pointer.provenance() == pointer.address() =>
+                {
+                    Some(*variable)
+                }
+                _ => None,
+            }
+        }
+        value if MachineIntegerType::from_program_type(value.program_type()).is_some() => {
+            crate::kernel::proof::term_rewrite::program_declaration_variable(value)
+        }
+        value => FloatOperandView::from_value(value)?.variable(),
+    }
+}
+
 fn diagnostic_value_variable(value: &ProgramValue) -> Option<Variable> {
     match value.numeric_value() {
         ProgramValue::PointerInteger(_) => unreachable!("numeric projection"),
@@ -1668,16 +1678,25 @@ fn diagnostic_value_variable(value: &ProgramValue) -> Option<Variable> {
             }
             _ => None,
         },
-        value => {
-            use crate::surface::proof_diagnostics::render::{
-                diagnostic_arithmetic_word, diagnostic_machine_binder,
-            };
-            let word = match diagnostic_arithmetic_word(value)? {
-                crate::kernel::MachineOperandView::Old(term) => term.into(),
-                word => word,
-            };
-            diagnostic_machine_binder(word)
-        }
+        arithmetic => crate::surface::proof_diagnostics::render::diagnostic_machine_binder(
+            diagnostic_arithmetic_word(arithmetic)?,
+        ),
+    }
+}
+
+fn diagnostic_arithmetic_word(
+    value: &ProgramValue,
+) -> Option<crate::kernel::MachineOperandView<'_>> {
+    use crate::kernel::{FloatOperandView, MachineOperandView};
+
+    if let Some((_, word)) = value.written_integer_operand() {
+        return Some(word);
+    }
+    match value {
+        ProgramValue::Bool(word) => Some(MachineOperandView::Old(word)),
+        value => FloatOperandView::from_value(value)?
+            .written_input()
+            .map(MachineOperandView::Old),
     }
 }
 
@@ -1797,17 +1816,14 @@ impl DiagnosticSourceValue {
                 _ => {}
             }
         }
-        use crate::surface::proof_diagnostics::render::{
-            diagnostic_arithmetic_word, diagnostic_written_variable,
-        };
         let native = value.native();
         let numeric = native.numeric_value();
         if let ProgramValue::Pointer(pointer) = numeric {
             return Some(Self::Pointer(pointer.clone()));
         }
         let word = diagnostic_arithmetic_word(numeric)?;
-        if let Some(variable) = diagnostic_written_variable(word) {
-            return Some(Self::Variable(variable, value.program_type()));
+        if let Some(variable) = word.variable() {
+            return Some(Self::Variable(*variable, value.program_type()));
         }
         word.written_cell().map(Self::Read)
     }

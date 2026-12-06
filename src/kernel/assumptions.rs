@@ -1666,6 +1666,31 @@ impl Drop for PureFactContextIdScope {
 thread_local! {
     static ATTEMPT_SALT_STACK: RefCell<Vec<u64>> = const { RefCell::new(Vec::new()) };
     static NEXT_ATTEMPT_SALT: Cell<u64> = const { Cell::new(1) };
+    static READS_AS_WRITTEN_DEPTH: Cell<u32> = const { Cell::new(0) };
+}
+
+/// Runs `body` with each read of a stored cell decided as written: a
+/// decision does not replace the read by the value its version point stored
+/// (`eval::comparison_form`). Lowering decides by this, since a read names
+/// its version point, never the value a store left there
+/// (`docs/internals/raise-lower-principle.md`). Memo ids are salted while it
+/// is active, so these answers and the read-resolving ones never share an
+/// entry.
+pub(in crate::kernel) fn with_reads_as_written<T>(body: impl FnOnce() -> T) -> T {
+    struct Depth;
+    impl Drop for Depth {
+        fn drop(&mut self) {
+            READS_AS_WRITTEN_DEPTH.with(|depth| depth.set(depth.get() - 1));
+        }
+    }
+    READS_AS_WRITTEN_DEPTH.with(|depth| depth.set(depth.get() + 1));
+    let _depth = Depth;
+    body()
+}
+
+/// Whether decisions currently keep reads as written ([`with_reads_as_written`]).
+pub(super) fn reads_as_written() -> bool {
+    READS_AS_WRITTEN_DEPTH.with(|depth| depth.get() > 0)
 }
 
 /// Runs one candidate search attempt whose memo footprint must not outlive a
@@ -1703,7 +1728,8 @@ fn attempt_memo_salt() -> u64 {
 }
 
 fn apply_attempt_salt(id: u64) -> u64 {
-    let salt = attempt_memo_salt();
+    // A fixed odd tag keeps reads-as-written answers in their own namespace.
+    let salt = attempt_memo_salt() ^ if reads_as_written() { 0x5EAD_0F0D } else { 0 };
     if salt == 0 {
         id
     } else {

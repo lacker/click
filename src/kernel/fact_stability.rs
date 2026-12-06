@@ -288,6 +288,67 @@ fn compare_uncharged(
     crate::instrumentation::FACT_STABILITY_RECORDS.write(&line);
 }
 
+/// Records `site` when its fact-free lowering differs from the same
+/// lowering with each read kept as written
+/// ([`crate::kernel::assumptions::with_reads_as_written`]), as a
+/// `read-resolved` line: lowering decided something by the value a store
+/// left in a cell, where a read names its version point
+/// (`docs/internals/raise-lower-principle.md`). The fact-free term is the
+/// third field, the reads-as-written one the fourth.
+pub(crate) fn compare_read_resolution(
+    site: &str,
+    fact_free: &FactFree,
+    reads_as_written: &FactFree,
+) {
+    crate::instrumentation::without_charging(|| {
+        let same = match (fact_free, reads_as_written) {
+            (FactFree::Term(left), FactFree::Term(right)) => same_up_to_binders(left, right),
+            (FactFree::Paths(left), FactFree::Paths(right)) => left == right,
+            (FactFree::Refused, FactFree::Refused) => true,
+            _ => false,
+        };
+        if same {
+            return;
+        }
+        let printed = |outcome: &FactFree| match outcome {
+            FactFree::Term(term) => format!("{term:?}"),
+            FactFree::Paths(count) => format!("paths:{count}"),
+            FactFree::Refused => "refused".to_string(),
+        };
+        let (left, right) = (printed(fact_free), printed(reads_as_written));
+        // Two lowerings of one proposition share a long prefix; show each
+        // from shortly before the first character where they differ.
+        let start = left
+            .char_indices()
+            .zip(right.chars())
+            .find(|((_, a), b)| a != b)
+            .map_or(0, |((at, _), _)| at)
+            .saturating_sub(200);
+        let window = |printed: &str| {
+            let start = (0..=start.min(printed.len()))
+                .rev()
+                .find(|at| printed.is_char_boundary(*at))
+                .unwrap_or(0);
+            let shown = printed[start..]
+                .chars()
+                .filter(|c| *c != '\n' && *c != '\t')
+                .take(4000)
+                .collect::<String>();
+            if start == 0 {
+                shown
+            } else {
+                format!("…{shown}")
+            }
+        };
+        record(format!(
+            "read-resolved\t{site}\t{}\t{}\t{}\n",
+            window(&left),
+            window(&right),
+            thread_name()
+        ));
+    });
+}
+
 /// Records a C program read whose outcomes under facts differ from its
 /// fact-free outcomes, as a `differs` line at site `program read: <cause>`.
 /// The cause names the first difference ([`program_read_cause`]).
@@ -549,6 +610,43 @@ int32 g(int32 x) {
         assert_eq!(
             cause(&[value("Constant(1)")], &[value("MemoryLoad(q, a)")]),
             "value-fold"
+        );
+    }
+
+    #[test]
+    fn a_lowering_that_resolved_a_read_is_reported() {
+        let decided =
+            Proposition::condition_is(crate::kernel::StoredConditionTerm::constant(true), true);
+        let written = Proposition::condition_is(
+            crate::kernel::StoredConditionTerm::from_written_machine_comparison(
+                MachineIntegerType::Int32,
+                CompareRelation::Equal,
+                [
+                    &OldMachineTerm::var(Variable(7)),
+                    &OldMachineTerm::constant(0),
+                ],
+            ),
+            true,
+        );
+        let lines = capture(|| {
+            compare_read_resolution(
+                "site",
+                &FactFree::Term(decided.clone()),
+                &FactFree::Term(written.clone()),
+            );
+            compare_read_resolution(
+                "site",
+                &FactFree::Term(written.clone()),
+                &FactFree::Term(written.clone()),
+            );
+            compare_read_resolution("site", &FactFree::Refused, &FactFree::Refused);
+            compare_read_resolution("site", &FactFree::Paths(2), &FactFree::Refused);
+        });
+        assert_eq!(lines.len(), 2, "{lines:#?}");
+        assert!(lines[0].starts_with("read-resolved\tsite\t"), "{lines:#?}");
+        assert!(
+            lines[1].starts_with("read-resolved\tsite\tpaths:2\trefused\t"),
+            "{lines:#?}"
         );
     }
 

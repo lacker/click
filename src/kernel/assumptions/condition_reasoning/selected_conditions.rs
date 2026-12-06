@@ -726,15 +726,6 @@ impl SelectedFacts<'_> {
         }
     }
 
-    fn known_selected_overflow(&self, field: &StoredConditionTerm) -> Option<bool> {
-        let (crate::kernel::BitvectorComparisonOp::Overflows(format, op), operands) =
-            field.written_machine_predicate_operands()?
-        else {
-            return None;
-        };
-        self.known_overflow_as_written(field, format, op, operands)
-    }
-
     fn known_boolean_field(&self, field: &StoredConditionTerm) -> Option<bool> {
         let value = self.condition_facts.stored_value(field).or_else(|| {
             [true, false].into_iter().find(|v| {

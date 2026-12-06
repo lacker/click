@@ -11055,7 +11055,10 @@ impl Parser {
     /// verifying Rust needs no parentheses.
     fn parse_comparison_operand(&mut self) -> Result<SyntaxTerm, ClickError> {
         let start = self.position;
-        let operand = self.parse_contract_expression()?;
+        let operand = match self.parse_contract_expression() {
+            Ok(operand) => operand,
+            Err(error) => return Err(self.refuse_parenthesized_comparison_value(start, error)),
+        };
         let operand = self.by_value_struct_value(operand)?;
         if self.verifies_rust() {
             return Ok(operand);
@@ -11076,6 +11079,39 @@ impl Parser {
              `a {operator} b == c` as `a {operator} (b == c)` and Click as \
              `(a {operator} b) == c`, so write `(a {operator} b) == c`"
         )))
+    }
+
+    /// A C or C++ sidecar reads a comparison as a proposition, never as a
+    /// `Bool` operand, so `(c <= 57) == true` stops at the inner `<=` where a
+    /// `)` closes a value. Name that rule instead of the missing `)`.
+    fn refuse_parenthesized_comparison_value(&self, start: usize, error: ClickError) -> ClickError {
+        let is_comparison = |index: Option<usize>| {
+            matches!(
+                index.and_then(|index| self.tokens.get(index)),
+                Some(
+                    Token::LessThan
+                        | Token::LessEqual
+                        | Token::GreaterThan
+                        | Token::GreaterEqual
+                        | Token::EqualEqual
+                        | Token::BangEqual
+                )
+            )
+        };
+        let comparison =
+            is_comparison(Some(self.position)) || is_comparison(self.position.checked_sub(1));
+        if self.verifies_rust()
+            || self.tokens.get(start) != Some(&Token::LParen)
+            || !comparison
+            || !error.message().contains("expected `)`")
+        {
+            return error;
+        }
+        self.error(
+            "a parenthesized comparison is not a value in a C or C++ sidecar: \
+             a comparison is a proposition, so state it directly, `P` for \
+             `(P) == true` and `not P` for `(P) == false`",
+        )
     }
 
     fn parse_comparison_operator(
@@ -13165,8 +13201,21 @@ impl Parser {
         let mut tactics = Vec::new();
         let mut starts = Vec::new();
         while self.peek() != Some(&Token::RBrace) {
-            starts.push(self.positions[self.position].clone());
-            tactics.push(self.parse_proof_tactic()?);
+            let start = self.positions[self.position].clone();
+            starts.push(start.clone());
+            let tactic = self.parse_proof_tactic()?;
+            if matches!(tactic, ProofTactic::Finish)
+                && tactics
+                    .iter()
+                    .any(|tactic| matches!(tactic, ProofTactic::Finish))
+            {
+                return Err(self.error_at(
+                    Some(start),
+                    "this block already wrote `finish()`: the tactics after the first \
+                     `finish()` already run privately, so remove the repeated one",
+                ));
+            }
+            tactics.push(tactic);
         }
         if let Some(open) = open {
             self.record_proof_block(open, starts);

@@ -990,18 +990,16 @@ tactic impossible(x: int32) { ensures x == x + 1; } by { close(); }
 "#,
             [],
         );
-        let entry = ClickModuleSource::new(
-            "entry.click",
-            r#"
+        let entry_source = r#"
 import "library.click";
 verifying "test.c";
 int32 caller(int32 x) {
     ensures result == x + 1 by { step_until(function.exit); close(); }
 }
-void user() { ensures 0 == 1; } by { impossible(0); step_until(function.exit); close(); }
-"#,
-            ["library.click".to_string()],
-        );
+void user() { ensures 0 == 1; } by { impossible(0); step_until(function.exit); have false by close(); close(); }
+"#;
+        let entry =
+            ClickModuleSource::new("entry.click", entry_source, ["library.click".to_string()]);
         let c = [(
             "test.c",
             "int helper(int x) { return x; } int caller(int x) { return helper(x); } void user() {}",
@@ -1020,11 +1018,11 @@ void user() { ensures 0 == 1; } by { impossible(0); step_until(function.exit); c
         assert_eq!(selection.assumed_functions, ["helper", "impossible"]);
         let inputs = ProgramInputs::Bundle(c.to_vec());
         let sites = expansion::project_smart_tactic_source_sites(&project, &inputs).unwrap();
+        let owners = crate::surface::claim_owners(Some(&project), entry_source, &inputs).unwrap();
         assert!(
             sites
                 .iter()
-                .all(|site| site.claim_label.starts_with("caller.")
-                    || site.claim_label.starts_with("user.")),
+                .all(|site| ["caller", "user"].contains(&owners[&site.claim_label].as_str())),
             "{sites:?}"
         );
         let position = expansion::project_tactic_source_position(

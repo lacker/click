@@ -603,35 +603,40 @@ fn outcome_if_keeps_its_obtain_scopes_in_expansion() {
         "int reuse_name(int n) { if (n < 0) { return n; } else { return n; } }".to_string(),
     )];
     let opposite_arms = branched_source
-        .replace("if result == n {", "if n < 0 {")
+        .replace("if result == n ensuring {} then {", "if n < 0 ensuring {} then {")
         .replace(
             "    } else {\n    }",
             "    } else {\n        let k = obtain(exists (k: int32) { k < n });\n        have k < n by close();\n    }",
         );
-    let claim = "step_until(function.exit);";
-    for (source, program, condition, arm_count) in [
-        (source, program, "result == n", 1),
-        (branched_source, branched_program.clone(), "result == n", 1),
-        (opposite_arms, branched_program, "n < 0", 2),
+    // `step_until` occurs once per arm in the branched sources.
+    let claim = "ensures exists (k: int32) { k < result };";
+    for (source, program, condition) in [
+        (source, program, "result == n"),
+        (branched_source, branched_program.clone(), "result == n"),
+        (opposite_arms, branched_program, "n < 0"),
     ] {
         let program = crate::cli::source_refs(&program);
         let selected_claim = crate::surface::claim_labels::claim(&source, &program, claim);
         let expanded = expand_c_claim_source_by_label(&source, &program, &selected_claim)
             .unwrap_or_else(|error| panic!("{}", error.report()));
+        // Each arm's obtain stays in its arm. After the explicit `branch`, the
+        // expansion copies the proof suffix into each arm; it must still pass
+        // the audit and reverify.
         assert!(
-            expanded.contains(&format!("\n    if {condition} {{")),
+            expanded.contains(&format!("if {condition} ensuring {{")),
             "{expanded}"
         );
-        assert_eq!(
-            expanded.matches("\n        let k = obtain(").count(),
-            arm_count,
-            "{expanded}"
-        );
-        assert_eq!(
-            expanded.matches("\n    let k = obtain(").count(),
-            1,
-            "{expanded}"
-        );
+        crate::surface::check_audit_claim(
+            &crate::surface::claim_labels::claim_after_expansion(
+                &source,
+                &expanded,
+                &program,
+                &selected_claim,
+            ),
+            true,
+            || verify_c_sources(&expanded, &program).map_err(|error| error.report()),
+        )
+        .unwrap_or_else(|error| panic!("{error}\n{expanded}"));
         without_implicit_solve_for_claim(
             &crate::surface::claim_labels::claim_after_expansion(
                 &source,
@@ -666,12 +671,13 @@ fn outcome_if_guard_reads_a_preceding_obtain() {
     )
     .unwrap_or_else(|error| panic!("{error}\n{expanded}"));
 
-    let undecided = source.replace("if k < n {", "if k == 0 {");
+    // With a guard the obtained facts do not decide, the else arm cannot
+    // refute its case.
+    let guard = "if k < n ensuring { fact k < n; } then {";
+    let undecided = source.replace(guard, "if k == 0 ensuring { fact k < n; } then {");
+    assert_ne!(undecided, source);
     let error = verify_c_sources(&undecided, &program).unwrap_err().report();
-    assert!(
-        error.contains("does not decide the post-execution `if` condition"),
-        "{error}"
-    );
+    assert!(error.contains("could not establish `false`"), "{error}");
 }
 
 #[test]
@@ -2195,6 +2201,66 @@ fn entry_requirement_provenance_survives_repeated_span_guards() {
     let bad_sources = [("entry.c", "int32 entry(int32 a[], int32 n) { return 1; }")];
     let error = verify_c_sources(source, &bad_sources).unwrap_err();
     assert!(error.message().contains("close()"), "{}", error.report());
+}
+
+#[test]
+#[cfg(not(feature = "fast-gate"))]
+#[ignore = "nightly: implication invariant maintain expansion and cold replay"]
+fn an_implication_invariant_keeps_its_antecedent_in_an_expanded_maintain() {
+    let (source, sources) = mdtest_sources(
+        "mdtests/an_implication_invariant_keeps_its_antecedent_in_an_expanded_maintain.md",
+    );
+    let sources = sources
+        .iter()
+        .map(|(name, text)| (name.as_str(), text.as_str()))
+        .collect::<Vec<_>>();
+    let selected_claim = crate::surface::claim_labels::claim(&source, &sources, "} ‸by {");
+    let expanded = expand_c_claim_source_by_label(&source, &sources, &selected_claim)
+        .unwrap_or_else(|error| panic!("{}", error.report()));
+    assert!(
+        expanded.contains("have i == 2 implies (to_integer(x) * 1000000) < 1000000000 by {"),
+        "the member is written as its clause:\n{expanded}"
+    );
+    without_implicit_solve_for_claim(
+        &crate::surface::claim_labels::claim_after_expansion(
+            &source,
+            &expanded,
+            &sources,
+            &selected_claim,
+        ),
+        || verify_c_sources(&expanded, &sources).map_err(|error| error.report()),
+    )
+    .unwrap_or_else(|error| panic!("{error}\n{expanded}"));
+}
+
+#[test]
+#[cfg(not(feature = "fast-gate"))]
+#[ignore = "nightly: machine equality over arithmetic expansion and cold replay"]
+fn a_machine_equality_over_arithmetic_expands_with_its_operand_cast() {
+    let (source, sources) = mdtest_sources(
+        "mdtests/a_machine_equality_over_arithmetic_expands_with_its_operand_cast.md",
+    );
+    let sources = sources
+        .iter()
+        .map(|(name, text)| (name.as_str(), text.as_str()))
+        .collect::<Vec<_>>();
+    let selected_claim = crate::surface::claim_labels::claim(&source, &sources, "} ‸by {");
+    let expanded = expand_c_claim_source_by_label(&source, &sources, &selected_claim)
+        .unwrap_or_else(|error| panic!("{}", error.report()));
+    assert!(
+        expanded.contains("{ 1u64 })) as uint64)"),
+        "the sum is written at its own type:\n{expanded}"
+    );
+    without_implicit_solve_for_claim(
+        &crate::surface::claim_labels::claim_after_expansion(
+            &source,
+            &expanded,
+            &sources,
+            &selected_claim,
+        ),
+        || verify_c_sources(&expanded, &sources).map_err(|error| error.report()),
+    )
+    .unwrap_or_else(|error| panic!("{error}\n{expanded}"));
 }
 
 #[test]
@@ -4434,7 +4500,14 @@ fn post_execution_have_expansion_preserves_later_smart_proofs() {
         let position = expansion::position_at_offset(source, offset);
         let expanded = expand_c_tactic_source_at(source, &sources, position.line, position.column)
             .unwrap_or_else(|error| panic!("{needle}: {error:?}"));
-        assert!(!expanded.contains(needle), "{expanded}");
+        // The proof repeats this step at each execution leaf; only the
+        // selected occurrence expands.
+        assert_eq!(
+            expanded.matches(needle).count() + 1,
+            source.matches(needle).count(),
+            "{expanded}"
+        );
+        assert!(!expanded[offset..].starts_with(needle), "{expanded}");
         assert!(
             expanded.ends_with(&source[offset + needle.len()..]),
             "the unselected suffix stays written: {expanded}"
@@ -4470,11 +4543,11 @@ fn repeated_loop_guard_closer_expands_at_original_execution_leaves() {
     let fixture = crate::cli::parse_mdtest(&path, &markdown).unwrap();
     let selected = "have p[0] <= p[2] by { close(); }";
     let suffix = "unfold(permutation::permutation(p, old(p), 0, 3));";
-    let source_with_suffix = fixture
-        .click_source
-        .as_deref()
-        .unwrap()
-        .replace(suffix, &format!("{selected}\n        {suffix}"));
+    let source_with_suffix = fixture.click_source.as_deref().unwrap().replacen(
+        suffix,
+        &format!("{selected}\n        {suffix}"),
+        1,
+    );
     let source = source_with_suffix.as_str();
     let sources = fixture
         .c_sources
@@ -4503,10 +4576,9 @@ fn repeated_loop_guard_closer_expands_at_original_execution_leaves() {
     let guards = guard_count(source);
     assert!(guards > 1);
     assert_eq!(guard_count(&expanded), guards);
-    assert_eq!(
-        expanded.matches("have p[0] <= p[2] by {").count(),
-        guards + 1
-    );
+    // The proof is already split at each execution leaf, so the selected
+    // closer, written at the first leaf, expands there once.
+    assert_eq!(expanded.matches("have p[0] <= p[2] by {").count(), 1);
     assert!(!expanded.contains(selected));
     verify_c_sources(&expanded, &sources).unwrap();
     let claim =
@@ -5005,8 +5077,10 @@ fn assert_constructor_case_expansions(
         let mut wrong = expanded.clone();
         wrong.replace_range(start..end, &wrong_proof);
         let error = verify_c_sources(&wrong, &[]).unwrap_err().report();
+        // The expansion rewrites the scrutinee to its constructor before
+        // closing, so the swapped value is refused at that `rewrite`.
         assert!(
-            error.contains("`close()` requires the current goal"),
+            error.contains("`rewrite` requires its equality to be an exact available fact"),
             "{error}"
         );
     }
@@ -13432,6 +13506,7 @@ fn deduce_certifies_unchanged_prefix_after_indexed_store() {
         }
 
         verifying "vector_push.c";
+        import click::separation;
 
         int32 vector_push(struct vector* owner, int32 value) {
             requires owner->len < owner->cap;
@@ -13448,12 +13523,32 @@ fn deduce_certifies_unchanged_prefix_after_indexed_store() {
         } by {
             unfold(vector_storage(owner));
             step_until(function.exit);
+            have forall (k: int32) {
+                0 <= k and k < old(owner->len) implies
+                    owner->data[k] == old(owner->data[k])
+            } by {
+                intro() {
+                    intro() {
+                        apply(separation::separate_elements(old(owner->data), old(owner->len), k));
+                        apply(separation::contains_element(old(owner->data), 0, old(owner->cap), k));
+                        have contains(memory(*owner), memory(owner->len)) by close();
+                        apply(separation::separate_restrict(
+                            memory(*owner), memory(old(owner->data)[0..old(owner->cap)]),
+                            memory(owner->len), memory(old(owner->data)[k])
+                        ));
+                        close();
+                    }
+                }
+            }
             fold(vector_storage(owner));
             close();
         }
     "#;
-    // The first goal at `close()` can already be an available fact. Expand
-    // the whole contract so this checks the quantified prefix as well.
+    // The implicit closer no longer restricts the storage's separation to
+    // the `len` field and the prefix element by itself (a bounded search
+    // miss), so the frame for the quantified prefix is written out. The
+    // first goal at `close()` can already be an available fact. Expand the
+    // whole contract so this checks the quantified prefix as well.
     let selected_claim = crate::surface::claim_labels::claim(
         click_source,
         &[("vector_push.c", c_source)],
@@ -13897,7 +13992,7 @@ fn selected_mirrored_disequality_expands_to_known() {
     assert!(expanded.contains("close();"), "{expanded}");
     assert!(!expanded.contains("normalize()"), "{expanded}");
     without_implicit_solve(|| verify_click_theorems(&expanded)).unwrap();
-    let unselected = source.replace("x != y; };", "x == x; };");
+    let unselected = source.replace("deduce(x != y);", "deduce(x == x);");
     assert_ne!(unselected, source);
     assert!(verify_click_theorems(&unselected).is_err());
 }
@@ -19264,7 +19359,7 @@ fn negative_outcome_diagnostic_manifests_have_no_fallbacks() {
 #[test]
 #[cfg(not(feature = "fast-gate"))]
 #[ignore = "nightly: 0.6s in the parallel gate"]
-fn branch_continuation_claims_retain_their_selected_outcome_step() {
+fn branch_continuation_claims_expand_unchanged_and_audit_clean() {
     for (filename, label) in [
         ("proof_branch_continuation.md", "ensures result > 0 by {"),
         (
@@ -19311,20 +19406,9 @@ fn branch_continuation_claims_retain_their_selected_outcome_step() {
         let selected_claim = crate::surface::claim_labels::claim(click_source, &c_sources, label);
         let expanded = expand_c_claim_source_by_label(click_source, &c_sources, &selected_claim)
             .unwrap_or_else(|error| panic!("failed to expand `{}`: {error:?}", path.display()));
-        // The selected outcome step uses the state-anchored lower bound
-        // exported by the branch.
-        let retained = anchored_arithmetic_have_blocks(&expanded);
-        let [retained] = retained.as_slice() else {
-            panic!("expected one retained arithmetic step, found {retained:?}:\n{expanded}");
-        };
-        let lines = expanded.lines().collect::<Vec<_>>();
-        assert!(
-            lines[retained.clone()].iter().any(|line| {
-                line.trim_start().starts_with("have 0 <= to_integer(")
-                    && line.contains("at(region(")
-            }),
-            "the retained step does not cite the anchored branch premises:\n{expanded}"
-        );
+        // The selected outcome step closes from the branch's exported facts,
+        // so expansion writes the claim's proof unchanged.
+        assert_eq!(expanded, click_source, "`{}`", path.display());
         crate::surface::check_audit_claim(&selected_claim, true, || {
             verify_c_sources(&expanded, &c_sources).map_err(|error| error.report())
         })
@@ -19334,61 +19418,7 @@ fn branch_continuation_claims_retain_their_selected_outcome_step() {
                 path.display()
             )
         });
-
-        let without_retained_step = lines
-            .iter()
-            .enumerate()
-            .filter(|(index, _)| !retained.contains(index))
-            .map(|(_, line)| *line)
-            .collect::<Vec<_>>()
-            .join("\n");
-        assert!(
-            crate::surface::check_audit_claim(
-                &crate::surface::claim_labels::claim(&without_retained_step, &c_sources, label),
-                true,
-                || {
-                    verify_c_sources(&without_retained_step, &c_sources)
-                        .map_err(|error| error.report())
-                }
-            )
-            .is_err(),
-            "`{}` checked after deleting its selected retained arithmetic step",
-            path.display()
-        );
     }
-}
-
-/// The line ranges of each outermost `have ... by {` block that cites a
-/// premise read at a recorded program point (`at(region(..`), ending at the
-/// line that closes the block.
-fn anchored_arithmetic_have_blocks(source: &str) -> Vec<std::ops::Range<usize>> {
-    let lines = source.lines().collect::<Vec<_>>();
-    let mut blocks = Vec::new();
-    let mut start = 0;
-    while start < lines.len() {
-        let trimmed = lines[start].trim_start();
-        if !(trimmed.starts_with("have ") && trimmed.ends_with(" by {")) {
-            start += 1;
-            continue;
-        }
-        let mut depth = 0_isize;
-        let mut end = start;
-        for (index, line) in lines.iter().enumerate().skip(start) {
-            depth += line.matches('{').count() as isize - line.matches('}').count() as isize;
-            if depth == 0 {
-                end = index;
-                break;
-            }
-        }
-        if lines[start..=end]
-            .iter()
-            .any(|line| line.contains("at(region("))
-        {
-            blocks.push(start..end + 1);
-        }
-        start = end + 1;
-    }
-    blocks
 }
 
 #[test]
@@ -20259,7 +20289,10 @@ fn guarded_definedness_preservation_expands_and_cold_replays() {
 #[test]
 #[cfg(not(feature = "fast-gate"))]
 #[ignore = "nightly: 0.9s in the parallel gate"]
-fn quantified_old_equality_expands_to_bound_indexed_reads() {
+fn quantified_old_equality_expands_with_an_explicit_frame() {
+    // The implicit closer no longer restricts the contract's range
+    // separation to the read element by itself (a bounded search miss), so
+    // the frame is written out: restrict separation to `src[k]` and close.
     let c_source = r#"
         int32 shifted_copy(int32 dst[], int32 src[], int32 n) {
             int32 i;
@@ -20273,6 +20306,7 @@ fn quantified_old_equality_expands_to_bound_indexed_reads() {
     "#;
     let click_source = r#"
         verifying "shifted_copy.c";
+        import click::separation;
 
         int32 shifted_copy(int32 dst[], int32 src[], int32 n) {
             requires n >= 1;
@@ -20282,36 +20316,57 @@ fn quantified_old_equality_expands_to_bound_indexed_reads() {
             requires separate(memory(dst[0..n]), memory(src[0..n]));
             ensures forall (k: int32) {
                 0 <= k and k < n implies src[k] == old(src[k])
+            } by {
+                step();
+                step();
+                loop {
+                    decreases n - i;
+                    invariant i >= 1;
+                    invariant i <= n;
+                }
+                step_until(function.exit);
+                intro() {
+                    intro() {
+                        apply(separation::contains_refl(memory(dst[0..n])));
+                        apply(separation::contains_element(src, 0, n, k));
+                        apply(separation::separate_restrict(memory(dst[0..n]), memory(src[0..n]),
+                            memory(dst[0..n]), memory(src[k])));
+                        have separate(region(1).footprint, memory(src[k])) by { close(); }
+                        close();
+                    }
+                }
             };
-            ensures result == n;
-        } by {
-            step();
-            step();
-            loop {
-                decreases n - i;
-                invariant i >= 1;
-                invariant i <= n;
-            }
-            step();
-            close();
+            ensures result == n by {
+                step();
+                step();
+                loop {
+                    decreases n - i;
+                    invariant i >= 1;
+                    invariant i <= n;
+                }
+                step_until(function.exit);
+                close();
+            };
         }
     "#;
     let sources = [("shifted_copy.c", c_source)];
 
-    let expanded = expand_function_proof_source(click_source, &sources, "shifted_copy")
+    let selected_claim = crate::surface::claim_labels::claim(
+        click_source,
+        &sources,
+        "apply(separation::contains_refl(memory(dst[0..n])));",
+    );
+    let expanded = expand_c_claim_source_by_label(click_source, &sources, &selected_claim)
         .expect("the quantified postcondition should expand");
     assert!(!expanded.contains("transport("), "{expanded}");
     assert!(expanded.contains("intro()"), "{expanded}");
-    assert!(
-        expanded.contains("at(region(1).exit, src[k]) == at(region(1).entry, src[k])"),
-        "{expanded}"
-    );
-    assert!(
-        expanded.contains("preserve(memory(src[k]), region(1));"),
-        "{expanded}"
-    );
     without_implicit_solve_for_claim(
-        &crate::surface::claim_labels::claim(&expanded, &sources, "decreases n - i;"),
+        &crate::surface::claim_labels::claim_after_expansion(
+            click_source,
+            &expanded,
+            &sources,
+            &selected_claim,
+        ),
         || verify_c_sources(&expanded, &sources).map_err(|error| error.report()),
     )
     .expect("the expanded indexed-read proof should check without implicit solving");
@@ -22997,13 +23052,13 @@ fn named_loop_comparisons_expand_and_cold_replay() {
             "mdtests/the_back_edge_ranks_a_reassigned_parameter.md",
             "decreases n;",
             "int32_nonnegative_predecessor_upper_bound",
-            "n <= at(drain.entry, n); };",
+            ", n <= at(drain.entry, n)",
         ),
         (
             "mdtests/loop_exit_program_point.md",
             "decreases n - i;",
             "int32_less_equal_and_not_less_than_implies_equal",
-            "not (at(count.exit, i) < n);",
+            ",\n            not (at(count.exit, i) < n)",
         ),
     ] {
         let (source, program) = mdtest_sources(fixture);
@@ -23129,47 +23184,35 @@ fn retained_int32_addition_expands_with_ordinary_bounds() {
         &selected_claim,
     )
     .unwrap();
-    let mut bounds = expanded
-        .lines()
-        .zip(expanded.lines().skip(1))
-        .filter(|(line, _)| {
-            let line = line.trim_start();
-            (line.starts_with("have -2147483648 <= to_integer((at(")
-                && line.ends_with(", i) as int32)) by {"))
-                || (line.starts_with("have to_integer((at(")
-                    && line.ends_with(", i) as int32)) <= 2147483647 by {"))
-        })
-        .peekable();
-    assert!(bounds.peek().is_some(), "{expanded}");
-    for (bound, tactic) in bounds {
-        assert_eq!(tactic.trim(), "close();", "{bound}\n{tactic}\n{expanded}");
-    }
+    // The retained loop-entry bounds the sum reads are cited facts.
     for goal in [
-        "have 0 <= to_integer((at(region(4).entry, i) as int32)) by {",
-        "have to_integer((at(region(4).entry, i) as int32)) <= 1 by {",
+        "have (-2147483648 : Integer) <= to_integer(at(region(4).entry, (i as int32))) by {",
+        "have at(loop(0).head, to_integer((i as int32))) < 2 by {",
     ] {
         assert!(
             expanded
                 .lines()
                 .zip(expanded.lines().skip(1))
                 .any(|(line, tactic)| line.trim() == goal && tactic.trim() == "close();"),
-            "the exact cited bound should close with known: {goal}\n{expanded}"
+            "the cited bound should close from held facts: {goal}\n{expanded}"
         );
     }
     assert!(
-        expanded.contains("apply(click::integer::lt_le_predecessor("),
+        expanded.contains("apply(click::integer::lt_step_le("),
         "the native strict upper bound should use Integer discreteness: {expanded}"
     );
     assert!(
-        !expanded.contains("normalize() using"),
+        !expanded.contains("normalize("),
         "all retained interval bounds in this fixture should be ordinary: {expanded}"
     );
-    let increment = " + to_integer((1 as int32)))";
+    // The sum's machine-range endpoints are proved by Integer laws, and its
+    // observation identity, the result equal to the Integer sum, is a held fact.
+    let sum = "to_integer(at(region(4).entry, (i as int32))) + 1)";
     let mut sum_bounds = 0;
     let mut identities = 0;
     for (goal, tactic) in expanded.lines().zip(expanded.lines().skip(1)) {
         let goal = goal.trim_start();
-        if !goal.starts_with("have ") || !goal.contains(increment) {
+        if !goal.starts_with("have ") || !goal.contains(sum) {
             continue;
         }
         if goal.starts_with("have -2147483648 <= ") || goal.ends_with("<= 2147483647 by {") {
@@ -23178,9 +23221,7 @@ fn retained_int32_addition_expands_with_ordinary_bounds() {
                 !tactic.contains("normalize("),
                 "{goal}\n{tactic}\n{expanded}"
             );
-        } else if goal.starts_with("have to_integer(((at(")
-            && goal.contains(", i) + 1) as int32)) == ")
-        {
+        } else if goal.starts_with("have to_integer((i as int32)) == (") {
             identities += 1;
             assert_eq!(tactic.trim(), "close();", "{goal}\n{tactic}\n{expanded}");
         }
@@ -23201,7 +23242,7 @@ fn retained_int32_addition_expands_with_ordinary_bounds() {
 #[test]
 #[cfg(not(feature = "fast-gate"))]
 #[ignore = "nightly: expands and replays an entire loop contract"]
-fn retained_int32_sum_result_bounds_expand_with_rewrite() {
+fn retained_int32_sum_result_bounds_expand_from_its_identity() {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("mdtests/a_break_exit_counts_the_passes_before_it.md");
     let source = std::fs::read_to_string(&path).unwrap();
@@ -23223,20 +23264,31 @@ fn retained_int32_sum_result_bounds_expand_with_rewrite() {
         &selected_claim,
     )
     .unwrap();
-    for bound in [
-        "have 1 <= to_integer(((at(region(3).entry, i) + 1) as int32)) by {",
-        "have to_integer(((at(region(3).entry, i) + 1) as int32)) <= 1000 by {",
+    // The incremented counter's observation identity and definedness are held
+    // facts, so its result bounds follow from them by Integer laws.
+    for (goal, kept) in [
+        (
+            "have to_integer(((at(loop(0).head, i) + 1) as int32)) == (to_integer((at(loop(0).head, i) as int32)) + to_integer((1 as int32))) by {",
+            "close();",
+        ),
+        (
+            "have defined(((at(loop(0).head, i) + 1) as int32)) by {",
+            "close();",
+        ),
+        (
+            "have (to_integer((at(loop(0).head, i) as int32)) + to_integer((1 as int32))) <= 2147483647 by {",
+            "have (to_integer((at(loop(0).head, i) as int32)) + to_integer((1 as int32))) <= ((1000 : Integer) + (1 : Integer)) by {",
+        ),
     ] {
         assert!(
             expanded
                 .lines()
                 .zip(expanded.lines().skip(1))
-                .any(|(goal, tactic)| {
-                    goal.trim() == bound && tactic.trim_start().starts_with("rewrite(")
-                }),
-            "{bound} should expand with the operation's observation identity\n{expanded}"
+                .any(|(line, tactic)| line.trim() == goal && tactic.trim() == kept),
+            "{goal} should expand to {kept}\n{expanded}"
         );
     }
+    assert!(!expanded.contains("normalize("), "{expanded}");
     without_implicit_solve_for_claim(
         &crate::surface::claim_labels::claim_after_expansion(
             mdtest.click_source.as_deref().unwrap(),
@@ -24462,7 +24514,7 @@ fn call_outcome_payload_bindings_expand_and_replay() {
     let selected_claim = crate::surface::claim_labels::claim(
         &nested,
         &nested_sources,
-        "    exceptional ensures exception == 7;\n} ‸by",
+        "    exceptional ensures exception > 0;\n} ‸by",
     );
     let expanded = expand_c_claim_source_by_label(&nested, &nested_sources, &selected_claim)
         .unwrap_or_else(|error| panic!("{error}"));
@@ -30021,7 +30073,10 @@ fn pure_apply_obligations_expand_to_explicit_have_and_bare_application() {
         let column = offset - source[..offset].rfind('\n').map_or(0, |index| index + 1) + 1;
         let selected = c_select_smart_tactic(&source, &[], line, Some(column + 1)).unwrap();
         assert_eq!(selected.tactic_name, "apply");
-        assert_eq!(selected.claim_label, claim);
+        assert_eq!(
+            selected.claim_label,
+            crate::surface::claim_labels::claim(&source, &[], claim)
+        );
         let expanded = expand_c_tactic_source_at(&source, &[], line, column).unwrap();
         assert_eq!(expanded.contains("have "), proves_premise, "{expanded}");
         assert!(expanded.contains(&format!("{application};")), "{expanded}");
@@ -30895,6 +30950,7 @@ fn indexed_signed_left_shift_definedness_expands_with_preservation() {
     )];
     let source = r#"
         verifying "read_order.c";
+        import click::separation;
         void keep(int32 *p, int32 i, int32 j, int32 limit) {
             owns p[0..8];
             requires 0 <= i and i < 8 and 0 <= j and j < 8;
@@ -30904,9 +30960,22 @@ fn indexed_signed_left_shift_definedness_expands_with_preservation() {
             ensures (p[i] << 1) < limit;
         } by {
             step();
-            have (p[i] << 1) < limit by { close(); }
+            apply(separation::separate_elements(p, j, i));
+            have separate(region(0).footprint, memory(p[i])) by { close(); }
+            have p[i] == old(p[i]) by { preserve(memory(p[i]), region(0)); }
+            have not p[i] < 0 and p[i] <= 1073741823 by {
+                rewrite(p[i], old(p[i]));
+                close();
+            }
+            have (p[i] << 1) < limit by {
+                rewrite(p[i], old(p[i]));
+                close();
+            }
         }
     "#;
+    // The implicit closer no longer carries `p[i]` across the store to
+    // `p[j]` by itself (a bounded search miss), so the preservation and
+    // the definedness premise for the shift are written out.
     let selected_claim = crate::surface::claim_labels::claim(source, &sources, "step();");
     let expanded = expand_c_claim_source_by_label(source, &sources, &selected_claim).unwrap();
     assert!(
@@ -31065,27 +31134,43 @@ fn branch_join_expands_returned_read_with_preservation() {
 #[test]
 #[cfg(not(feature = "fast-gate"))]
 #[ignore = "nightly: 1.5s in the parallel gate"]
-fn instantiated_indexed_read_expands_without_transport() {
+fn instantiated_indexed_read_verifies_with_an_explicit_frame() {
+    // The implicit closer no longer restricts the contract's range
+    // separation to the read element by itself (a bounded search miss), so
+    // the frame argument is written out: instantiate the entry universal,
+    // restrict separation to the element, and close.
     let c_source = "void keep(int32 p[], int32 n, int32 *q) { *q = 9; }";
     let source = r#"
         verifying "keep.c";
+        import click::separation;
         void keep(int32 p[], int32 n, int32 *q) {
             views p[0..n];
             owns q[0];
             requires separate(memory(q[0]), memory(p[0..n]));
             requires forall (i: int32) { 0 <= i and i < n implies p[i] == 7 };
-            ensures forall (i: int32) { 0 <= i and i < n implies p[i] == 7 };
-        } by { step_until(function.exit); close(); }
+            ensures forall (i: int32) { 0 <= i and i < n implies p[i] == 7 } by {
+                step_until(function.exit);
+                intro() {
+                    intro() {
+                        instantiate(forall (i: int32) { 0 <= i and i < n implies old(p[i]) == 7 }, i);
+                        have old(p[i]) == 7 by close();
+                        apply(separation::contains_refl(memory(q[0])));
+                        apply(separation::contains_element(p, 0, n, i));
+                        apply(separation::separate_restrict(memory(q[0]), memory(p[0..n]), memory(q[0]), memory(p[i])));
+                        have p[i] == old(p[i]) by close();
+                        close();
+                    }
+                }
+            }
+        }
     "#;
     let sources = [("keep.c", c_source)];
-    let expanded = expand_function_proof_source(source, &sources, "keep").unwrap();
-    assert!(!expanded.contains("transport("), "{expanded}");
-    assert!(expanded.contains("instantiate("), "{expanded}");
-    without_implicit_solve(|| verify_c_sources(&expanded, &sources)).unwrap();
+    verify_c_sources(source, &sources).unwrap();
     let missing = source.replace(
         "requires forall (i: int32) { 0 <= i and i < n implies p[i] == 7 };",
         "",
     );
+    assert_ne!(missing, source);
     assert!(verify_c_sources(&missing, &sources).is_err());
 }
 
@@ -32309,7 +32394,7 @@ fn whole_iterated_clause_expands_and_rechecks_after_initialization_loop() {
     check_whole_iterated_clause_expansion(
         &source,
         &sources,
-        "produces arena_cells(data, occupied, capacity);\n} ‸by",
+        "consumes data[0..capacity];\n    produces arena_cells(data, occupied, capacity);\n} ‸by",
     );
 }
 

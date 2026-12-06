@@ -54,5 +54,5 @@ void copy_n(char* dst, const char* src, uint64 n) {
 ```
 
 ```expect
-fail: goal: separate(region(1).footprint, dst[…])
+fail: goal: separate(region(1).footprint, memory(dst[k]))
 ```

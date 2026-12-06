@@ -233,7 +233,13 @@ theorem adler_chunk_bytes_none(size: uint64) {
 theorem adler_chunk_bytes_exact_4(count: uint64, n: uint64) {
  requires count <= n / 4u64;
  ensures to_integer(adler_chunk_bytes(count, 4u64)) == to_integer(count) * 4 by {
-  have n / 4u64 <= 4611686018427387903u64;
+  have n / 4u64 <= 4611686018427387903u64 by {
+   have 0 <= to_integer(n);
+   have to_integer(n) <= 18446744073709551615;
+   apply(integer::positive_divisor_quotient_upper_rounded(to_integer(n), 4, 4611686018427387903));
+   apply(integer::uint64_divide_to_integer(n, 4u64));
+   deduce(to_integer(n / 4u64) == truncating_quotient(to_integer(n), to_integer(4u64)), truncating_quotient(to_integer(n), 4) <= 4611686018427387903);
+  }
   have count <= 4611686018427387903u64;
   have to_integer(count * 4u64) == to_integer(count) * 4;
   unfold(adler_chunk_bytes(count, 4u64));
@@ -243,7 +249,13 @@ theorem adler_chunk_bytes_exact_4(count: uint64, n: uint64) {
 theorem adler_chunk_bytes_exact_22208(count: uint64, n: uint64) {
  requires count <= n / 22208u64;
  ensures to_integer(adler_chunk_bytes(count, 22208u64)) == to_integer(count) * 22208 by {
-  have n / 22208u64 <= 830635089774385u64;
+  have n / 22208u64 <= 830635089774385u64 by {
+   have 0 <= to_integer(n);
+   have to_integer(n) <= 18446744073709551615;
+   apply(integer::positive_divisor_quotient_upper_rounded(to_integer(n), 22208, 830635089774385));
+   apply(integer::uint64_divide_to_integer(n, 22208u64));
+   deduce(to_integer(n / 22208u64) == truncating_quotient(to_integer(n), to_integer(22208u64)), truncating_quotient(to_integer(n), 22208) <= 830635089774385);
+  }
   have count <= 830635089774385u64;
   have to_integer(count * 22208u64) == to_integer(count) * 22208;
   unfold(adler_chunk_bytes(count, 22208u64));
@@ -337,7 +349,13 @@ theorem adler_chunk_bytes_offset_4(count: uint64, n: uint64) {
   apply(adler_chunk_bytes_exact_4(count, n));
   apply(adler_quotient_4(n));
   have to_integer(n / 4u64 - count) == to_integer(n / 4u64) - to_integer(count) by deduce(count <= n / 4u64);
-  have n / 4u64 <= 4611686018427387903u64;
+  have n / 4u64 <= 4611686018427387903u64 by {
+   have 0 <= to_integer(n);
+   have to_integer(n) <= 18446744073709551615;
+   apply(integer::positive_divisor_quotient_upper_rounded(to_integer(n), 4, 4611686018427387903));
+   apply(integer::uint64_divide_to_integer(n, 4u64));
+   deduce(to_integer(n / 4u64) == truncating_quotient(to_integer(n), to_integer(4u64)), truncating_quotient(to_integer(n), 4) <= 4611686018427387903);
+  }
   have n / 4u64 - count <= 4611686018427387903u64 by deduce(n / 4u64 <= 4611686018427387903u64, count <= n / 4u64, to_integer(n / 4u64 - count) == to_integer(n / 4u64) - to_integer(count));
   have to_integer((n / 4u64 - count) * 4u64) == to_integer(n / 4u64 - count) * 4;
   have to_integer(adler_chunk_bytes(count, 4u64)) <= to_integer(n - n % 4u64) by deduce(to_integer(adler_chunk_bytes(count, 4u64)) == to_integer(count) * 4, to_integer(n / 4u64) * 4 == to_integer(n - n % 4u64), count <= n / 4u64);
@@ -421,7 +439,13 @@ theorem adler_chunk_bytes_offset_22208(count: uint64, n: uint64) {
   apply(adler_chunk_bytes_exact_22208(count, n));
   apply(adler_quotient_22208(n));
   have to_integer(n / 22208u64 - count) == to_integer(n / 22208u64) - to_integer(count) by deduce(count <= n / 22208u64);
-  have n / 22208u64 <= 830635089774385u64;
+  have n / 22208u64 <= 830635089774385u64 by {
+   have 0 <= to_integer(n);
+   have to_integer(n) <= 18446744073709551615;
+   apply(integer::positive_divisor_quotient_upper_rounded(to_integer(n), 22208, 830635089774385));
+   apply(integer::uint64_divide_to_integer(n, 22208u64));
+   deduce(to_integer(n / 22208u64) == truncating_quotient(to_integer(n), to_integer(22208u64)), truncating_quotient(to_integer(n), 22208) <= 830635089774385);
+  }
   have n / 22208u64 - count <= 830635089774385u64 by deduce(n / 22208u64 <= 830635089774385u64, count <= n / 22208u64, to_integer(n / 22208u64 - count) == to_integer(n / 22208u64) - to_integer(count));
   have to_integer((n / 22208u64 - count) * 22208u64) == to_integer(n / 22208u64 - count) * 22208;
   have to_integer(adler_chunk_bytes(count, 22208u64)) <= to_integer(n - n % 22208u64) by deduce(to_integer(adler_chunk_bytes(count, 22208u64)) == to_integer(count) * 22208, to_integer(n / 22208u64) * 22208 == to_integer(n - n % 22208u64), count <= n / 22208u64);

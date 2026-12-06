@@ -86,6 +86,11 @@ fn omitted_finalization_steps_run_in_checked_only_replay() {
         error.contains("checked-only verification forbids implicit tail"),
         "{error}"
     );
+    assert!(error.contains("error kind: tactic error"), "{error}");
+    assert!(
+        !error.contains("Click did not classify this verifier failure"),
+        "{error}"
+    );
 }
 
 #[test]

@@ -1,6 +1,7 @@
 //! Evaluated machine operands in immutable resource descriptors.
 //! Native input and selected native output retain their exact syntax; shared
 //! producers own their common root and reuse its existing compatibility reader.
+use super::kernel_term::ExactWrittenKey;
 use super::*;
 mod condition_facts;
 mod retained_arithmetic_word;
@@ -624,6 +625,10 @@ impl StoredMachineTerm {
             }
         }
     }
+    pub(in crate::kernel) fn from_uint64_read(read: WrittenMachineRead) -> Self {
+        Self(RetainedProgramValue::from_uint64_read(read))
+    }
+
     pub(in crate::kernel) fn format(&self) -> MachineIntegerType {
         MachineIntegerType::from_program_type(self.0.program_type()).expect("machine descriptor")
     }
@@ -691,6 +696,7 @@ impl StoredMachineTerm {
         Some(ExactWrittenKey::Read(load, kind))
     }
 
+    /// Recover an exact retained producer, including a cold input read.
     pub(crate) fn producer_root(&self) -> Option<KernelTerm> {
         self.0.producer_root()
     }

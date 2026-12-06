@@ -16,6 +16,23 @@ fn option_refs::fill(o: &mut Option<u32>, x: u32) {
 fn option_refs::peek(o: &Option<u32>) -> u32 {
     views *o;
     ensures result == (match *o { Option::Some(v) => v, Option::None => 0u32 });
+} by {
+    // The implicit tail does not close this claim: at the return it holds
+    // `old(*o) == Option::None` (or `Some`) but leaves the claim's `match`
+    // unreduced, so each arm rewrites `old(*o)` to its variant.
+    step(); step(); step(); step(); step(); step(); step(); step();
+    match statement(0).region(1).result {
+        Option::None => {
+            step_until(function.exit);
+            rewrite(old(*o), Option<u32>::None);
+            close();
+        },
+        Option::Some(field_some_0) => {
+            step_until(function.exit);
+            rewrite(old(*o), Option<u32>::Some(field_some_0));
+            close();
+        },
+    }
 }
 
 // A borrowed local keeps its value in memory, where the callees' writes

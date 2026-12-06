@@ -21,5 +21,5 @@ int32 identity(int32 x) {
 ```
 
 ```expect
-fail: identity.bad
+fail: (bad in identity)
 ```

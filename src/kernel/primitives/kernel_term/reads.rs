@@ -205,6 +205,34 @@ impl KernelTerm {
         Some((point, address.written().ok()?, *kind))
     }
 
+    /// Own the selected UInt64 read before opening a compatibility word.
+    pub(in crate::kernel) fn retained_uint64_read(&self) -> Option<WrittenMachineRead> {
+        if self.ty() != &KernelType::Program(ProgramType::UInt64) {
+            return None;
+        }
+        let expected_kind = LoadKind::of_type(ProgramType::UInt64)?;
+        if let Some(WrittenWordSlot::Read(read, _)) = self.node().written_word_slot() {
+            let (point, _, kind) = read.written_read_parts();
+            return (kind == expected_kind && point.read_version_id().is_some())
+                .then(|| read.clone());
+        }
+        let (point, address, kind) = self.borrowed_read_descriptor()?;
+        if kind != expected_kind {
+            return None;
+        }
+        if let Some(MachineLeaf::Old(word @ OldMachineTerm::MemoryLoad(..))) =
+            self.0.machine_leaf.0.get()
+        {
+            return WrittenMachineRead::from_word(word.clone()).ok();
+        }
+        point.read_version_id()?;
+        Some(WrittenMachineRead::named(
+            point.clone(),
+            Box::new(address.clone()),
+            kind,
+        ))
+    }
+
     /// Selected native read leaf for consumers still using the native atom
     /// interface. Never expands a surrounding shared arithmetic expression.
     pub(crate) fn machine_read_leaf(&self) -> Option<&OldMachineTerm> {

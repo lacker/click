@@ -1980,14 +1980,23 @@ type parameter, is the same call at the struct's type, `mem::drop<Wrap<T>>`,
 a step at the drop that consumes `Wrap<T>(w)`. A by-value `w: Wrap<T>` and a
 result `-> Wrap<T>` move it with no clause written, and a generic call at a
 box type argument moves the box's: the fixture's `wrap_nested` moves a box
-into a `Wrap<Box<u32>>` and frees it by dropping that. A box
-of a box or of a type parameter drops the value in it the same way,
-`mem::drop<Box<u32>>(*b)`, before `Box::drop` frees the box, so the
-fixture's `drop_nested` and `discard_nested` free both boxes of a
-`Box<Box<u32>>`, and a generic `discard_box<T>(b: Box<T>)` consuming
+into a `Wrap<Box<u32>>` and frees it by dropping that. A box's drop is
+Rust's: the drop of the value in it, the same drop a local of its type has,
+then `Box::drop`, which frees the box. A value of a type parameter is dropped
+by `mem::drop<T>(*b)`, a struct with a `Drop` of its own or with drop glue by
+that destructor, and a box in the box by the same rule again, each a step at
+the drop. The fixture's `discard_nested` frees both boxes of a
+`Box<Box<u32>>` through `discard_box`'s `mem::drop<T>`, and `drop_nested`
+frees them as `Box::drop<u32>(*b)` and then `Box::drop<Box<u32>>(b)`, over
+the boxes' allocations and cells, unfolded from the `Box<Box<u32>>(b)` the
+generic `boxed` returns. A box of a generic struct holds the library's
+`Box<T>` clauses at the struct, so `Box<Wrap<T>>(b)` holds `T((*b).value)`:
+the fixture's `discard_boxed_wrap<T>` drops its box by `mem::drop<Wrap<T>>`
+of the struct and `Box::drop`, and `boxed_wrap_nested` frees both boxes of a
+`Box<Wrap<Box<u32>>>`. A generic `discard_box<T>(b: Box<T>)` consuming
 `Box<T>(b)` cannot also hand `T(*b)` back. A sidecar type resource whose box
-holds a name that is not a crate struct, a Rust scalar, a box, or a type
-parameter some function of the sidecar declares, such as `Box<Integer>(b)`,
+holds a name that is not a crate struct, a Rust scalar, a box, a generic
+struct instance, or a type parameter some function of the sidecar declares, such as `Box<Integer>(b)`,
 is a type error.
 
 Click `==` is equality of values, never executed. A value of a type whose
@@ -2030,9 +2039,11 @@ address; `Box::new(R { a, b })` builds the record in a local first.
 result is ([Fresh allocations](language/c.md#fresh-allocations)), so a
 field the proof knows keeps its value across the caller's later stores.
 Allocation failure aborts the process, so `Box::new` returns only a non-null
-box. The compiler places the drop: a box of a struct with drop glue calls the
-glue on the contents first, then `Box::drop`, which needs only the box's
-storage, initialized or not, and frees it. An `Option<Box<R>>` drops through
+box. The compiler places the drop: a box of a struct with drop glue or a
+`Drop` of its own calls that destructor on the contents first, then
+`Box::drop`, which needs only the box's storage, initialized or not, and
+frees it; the fixture's `latched` drops a boxed `Latch` through `Latch`'s
+`Drop::drop`. An `Option<Box<R>>` drops through
 `Box::drop` when it is `Some`. A struct with fields of an abstract type `T`
 has a symbolic layout, and `Box::new` and `Box::drop` are instantiated at it
 as at any struct.

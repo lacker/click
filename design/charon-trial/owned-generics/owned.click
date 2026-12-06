@@ -30,9 +30,10 @@ fn owned_generics::unboxed_word(x: u32) -> u32 {
 }
 
 // `drop_nested` boxes a box by the generic `boxed` and reads the word back
-// out. Dropping the outer box drops the box in it first, through the
-// abstract drop `mem::drop<Box<u32>>`, which consumes `Box<u32>(*b)`, and
-// then frees the outer allocation, so nothing leaks.
+// out. Dropping the outer box is Rust's box drop: the box in it is dropped
+// first, by the same rule, `Box::drop<u32>(*b)`, and then the outer one,
+// `Box::drop<Box<u32>>(b)`, so nothing leaks. Each frees its allocation and
+// cell, unfolded from the whole `Box<Box<u32>>` that `boxed` returns.
 
 fn owned_generics::drop_nested(x: u32) -> u32 {
     ensures result == x;
@@ -40,6 +41,10 @@ fn owned_generics::drop_nested(x: u32) -> u32 {
     // `Box::new` gives its box's parts; `boxed` takes a whole `Box<u32>`.
     step_until(statement(0).call(1).entry);
     fold(Box<u32>(statement(0).call(Box::new<u32>, 0).result));
+    // `boxed` returns a whole `Box<Box<u32>>`; dropping it frees each box.
+    step_until(call(Box::drop<u32>, 0).entry);
+    unfold(Box<Box<u32>>(b));
+    unfold(Box<u32>(*b));
     step_until(function.exit);
 }
 
@@ -134,6 +139,22 @@ fn owned_generics::discard_wrap<T>(w: owned_generics::Wrap<T>) {
 }
 
 fn owned_generics::wrap_nested(x: u32) -> u32 {
+    ensures result == x;
+} by {
+    step_until(statement(0).call(1).entry);
+    fold(Box<u32>(statement(0).call(Box::new<u32>, 0).result));
+    step_until(function.exit);
+}
+
+// A box of a generic struct owns the struct's resource: `Box<Wrap<T>>(b)` is
+// the library's `Box<T>` clauses at `Wrap<T>`, so it holds `T((*b).value)`.
+// Dropping it drops the struct by `mem::drop<Wrap<T>>` before `Box::drop`
+// frees the box. At `Wrap<Box<u32>>`, `boxed_wrap_nested` frees both boxes.
+
+fn owned_generics::discard_boxed_wrap<T>(w: owned_generics::Wrap<T>) {
+}
+
+fn owned_generics::boxed_wrap_nested(x: u32) -> u32 {
     ensures result == x;
 } by {
     step_until(statement(0).call(1).entry);

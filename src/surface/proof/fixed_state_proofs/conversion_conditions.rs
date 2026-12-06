@@ -240,13 +240,13 @@ fn spell_condition(
         // the same reconstruction for the loadability of that cell, which is
         // where the array-index spelling lives.
         let cell = loadable_cell(
-            site.spell_proposition(&Proposition::MemoryLoadable {
-                point: site.state.memory_point(),
-                memory: site.state.memory().clone(),
-                base: pointer.clone(),
-                bytes: (OldMachineTerm::constant(4)).into(),
-                wide: false,
-            })
+            site.spell_proposition(&Proposition::memory_loadable(
+                site.state.memory(),
+                site.state.memory_point(),
+                pointer.clone(),
+                OldMachineTerm::constant(4).into(),
+                false,
+            ))
             .as_ref(),
         );
         return SpelledCondition {

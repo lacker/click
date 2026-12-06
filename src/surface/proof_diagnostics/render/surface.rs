@@ -1743,6 +1743,11 @@ impl Printer<'_> {
         }
         if let Some((format, op, [left, right])) = view.binary() {
             use MachineBinaryOp as Op;
+            if (format, op) == (MachineIntegerType::Int64, Op::Subtract)
+                && let Some(difference) = self.parameter_pointer_difference(left, right)
+            {
+                return Some(difference);
+            }
             if !self.source_mode()
                 && !matches!(
                     (format, op),
@@ -1923,6 +1928,49 @@ impl Printer<'_> {
             WrittenMachineLeaf::Variable(variable) => self.machine_variable(&variable, depth),
             WrittenMachineLeaf::ThreadHandle(_) => self.placeholder(|_| "<value>".into()),
         }
+    }
+
+    /// `x - y` for two named pointer parameters of one element width. Their
+    /// addresses share the external-argument base and keep their coordinates
+    /// as `int32` element indices, so lowering `x - y` subtracts the two
+    /// sign-extended coordinates: the term this spelling is asked about.
+    fn parameter_pointer_difference(
+        &self,
+        left: MachineOperandView<'_>,
+        right: MachineOperandView<'_>,
+    ) -> Option<Spelled> {
+        let coordinate = |view: MachineOperandView<'_>| match view.cast()? {
+            (MachineCastSpelling::Int64From32, _, _, child) => child.variable().copied(),
+            _ => None,
+        };
+        let coordinates = [coordinate(left)?, coordinate(right)?];
+        let mut found = [None, None];
+        for (pointer, name) in &self.labels.pointer_sources {
+            if pointer.base != crate::kernel::AddressBase::ExternalArgument {
+                continue;
+            }
+            let OffsetView::Int32Scaled { index, byte_width } = pointer.offset.view() else {
+                continue;
+            };
+            let Some(variable) = index.operand_view().variable().copied() else {
+                continue;
+            };
+            for (slot, wanted) in found.iter_mut().zip(coordinates) {
+                // Prefer the shortest, then first, name for one parameter so
+                // the spelling does not depend on map order.
+                if variable == wanted
+                    && slot.is_none_or(|(current, _): (&str, _)| {
+                        (name.len(), name.as_str()) < (current.len(), current)
+                    })
+                {
+                    *slot = Some((name.as_str(), byte_width));
+                }
+            }
+        }
+        let [Some((left, left_width)), Some((right, right_width))] = found else {
+            return None;
+        };
+        (left_width == right_width).then(|| spelled(format!("{left} - {right}"), ADD))
     }
 
     fn machine_variable(&mut self, variable: &Variable, depth: usize) -> Option<Spelled> {
