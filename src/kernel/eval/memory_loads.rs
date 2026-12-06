@@ -1345,13 +1345,22 @@ fn read_value_equation(
             if MachineIntegerType::from_program_type(selected.program_type())? != format {
                 return None;
             }
-            let left = crate::kernel::spec::program_value_bitvector_input(&written)?;
-            let right = crate::kernel::spec::program_value_bitvector_input(&selected)?;
-            StoredConditionTerm::from_written_machine_comparison(
-                format,
-                CompareRelation::Equal,
-                [left, right],
-            )
+            let left = crate::kernel::spec::program_value_bitvector_input(written)?;
+            let right = crate::kernel::spec::program_value_bitvector_input(selected)?;
+            match (left, right) {
+                (MachineOperandView::Old(left), MachineOperandView::Old(right)) => {
+                    StoredConditionTerm::from_written_machine_comparison(
+                        format,
+                        CompareRelation::Equal,
+                        [left, right],
+                    )
+                }
+                _ => StoredConditionTerm::written_machine_comparison_with_raw_reads(
+                    format,
+                    CompareRelation::Equal,
+                    [left, right],
+                ),
+            }
         }
     };
     Some(ExecutionPureFact {
@@ -4418,11 +4427,11 @@ pub(in crate::kernel) fn with_read_over_write_operand<T>(
         return with_read_over_write_operand(&source, inspect);
     };
     let read = kind.read_cell(&stored)?;
-    let value = crate::kernel::spec::program_value_bitvector_input(&read)?;
-    if value == term {
+    let value = crate::kernel::spec::program_value_bitvector_input(read.numeric_value())?;
+    if value.same_predicate_operand(MachineOperandView::Old(term)) {
         return None;
     }
-    inspect(MachineOperandView::Old(value))
+    inspect(value)
 }
 
 /// `address` with its base read through the pointer read-over-write

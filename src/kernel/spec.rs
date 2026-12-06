@@ -3652,11 +3652,13 @@ fn rewrite_integer_match_typed_fields(
             }
             (AlgebraicValue::Program(from), AlgebraicValue::Program(to)) => match (from, to) {
                 (ProgramValue::Void, ProgramValue::Void) => {}
-                (from, to) if let Some(word) = program_value_bitvector_input(from) => {
+                (from, to)
+                    if let Some(word) = program_value_bitvector_input(from.numeric_value()) =>
+                {
                     if from.program_type() != to.program_type() {
                         return None;
                     }
-                    let from = *word.written_variable()?;
+                    let from = *word.variable()?;
                     if !ExecutionBudget::is_match_binder_variable(from) {
                         return None;
                     }
@@ -9388,16 +9390,22 @@ fn indexed_array_version(source: &ProgramPoint, block: &AddressBase) -> Option<P
 pub(in crate::kernel) fn program_value_bitvector_term(
     value: &ProgramValue,
 ) -> Option<OldMachineTerm> {
-    program_value_bitvector_input(value).cloned()
+    match program_value_bitvector_input(value.numeric_value())? {
+        MachineOperandView::Old(word) => Some(word.clone()),
+        MachineOperandView::Shared(root) => KernelTermExport::machine(root).ok(),
+    }
 }
 
+/// Borrow the scalar's written bitvector, including the legacy Bool and float
+/// bit patterns. A caller must explicitly project a complete pointer word.
 pub(in crate::kernel) fn program_value_bitvector_input(
     value: &ProgramValue,
-) -> Option<&OldMachineTerm> {
-    match value.numeric_value() {
-        crate::kernel::arithmetic_c_value!(term) => Some(term),
-        ProgramValue::PointerInteger(_) => unreachable!("numeric projection"),
-        ProgramValue::Void | ProgramValue::Pointer(_) | ProgramValue::Parameter(_) => None,
+) -> Option<MachineOperandView<'_>> {
+    match value {
+        ProgramValue::Bool(word) | ProgramValue::Float32(word) | ProgramValue::Float64(word) => {
+            Some(MachineOperandView::Old(word))
+        }
+        _ => value.written_integer_operand().map(|(_, word)| word),
     }
 }
 

@@ -3604,7 +3604,7 @@ fn record_call_output_read(
             return;
         };
         let read = exact_read();
-        if *bits == read {
+        if bits.same_predicate_operand(MachineOperandView::Old(&read)) {
             return;
         }
         if format.format().bits() == 128 {
@@ -3617,7 +3617,11 @@ fn record_call_output_read(
             };
             comparison
         } else {
-            StoredConditionTerm::machine_compare(format, CompareRelation::Equal, read, bits.clone())
+            StoredConditionTerm::machine_compare_views(
+                format,
+                CompareRelation::Equal,
+                [MachineOperandView::Old(&read), bits],
+            )
         }
     };
     facts.push(ExecutionPureFact {
