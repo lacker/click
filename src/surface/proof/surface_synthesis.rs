@@ -9594,28 +9594,7 @@ fn synthesize_local_struct_pointer_field(
             let ExpressionOutcome::Value(loaded) = state.memory().load(&pointer) else {
                 continue;
             };
-            let loaded = match loaded.numeric_value().clone() {
-                ProgramValue::PointerInteger(_) => unreachable!("numeric projection"),
-                ProgramValue::Int8(value) => value,
-                ProgramValue::Bool(value)
-                | ProgramValue::Int16(value)
-                | ProgramValue::Int32(value)
-                | ProgramValue::UInt8(value)
-                | ProgramValue::UInt16(value)
-                | ProgramValue::UInt32(value)
-                | ProgramValue::Int64(value)
-                | ProgramValue::UInt64(value)
-                | ProgramValue::Int128(value)
-                | ProgramValue::UInt128(value) => value,
-                ProgramValue::Pointer(_)
-                | ProgramValue::Parameter(_)
-                | ProgramValue::Void
-                | ProgramValue::Float32(_)
-                | ProgramValue::Float64(_) => {
-                    continue;
-                }
-            };
-            if loaded != *term {
+            if !crate::kernel::ExecutionValue::Native(loaded).matches_written_integer(term) {
                 continue;
             }
             return Some(SyntaxTerm::Field {
@@ -9669,26 +9648,7 @@ fn synthesize_local_aggregate_field(
                     let ExpressionOutcome::Value(value) = state.memory().load(&pointer) else {
                         return None;
                     };
-                    let value_term = match value.numeric_value().clone() {
-                        ProgramValue::PointerInteger(_) => unreachable!("numeric projection"),
-                        ProgramValue::Int8(value) => value,
-                        ProgramValue::Bool(value)
-                        | ProgramValue::Int16(value)
-                        | ProgramValue::Int32(value)
-                        | ProgramValue::UInt8(value)
-                        | ProgramValue::UInt16(value)
-                        | ProgramValue::UInt32(value)
-                        | ProgramValue::Int64(value)
-                        | ProgramValue::UInt64(value)
-                        | ProgramValue::Int128(value)
-                        | ProgramValue::UInt128(value) => value,
-                        ProgramValue::Pointer(_)
-                        | ProgramValue::Parameter(_)
-                        | ProgramValue::Void
-                        | ProgramValue::Float32(_)
-                        | ProgramValue::Float64(_) => return None,
-                    };
-                    if value_term != *term {
+                    if !crate::kernel::ExecutionValue::Native(value).matches_written_integer(term) {
                         return None;
                     }
                     let base = ProgramExpression::Variable(surface_local_name(name));
@@ -10950,13 +10910,14 @@ fn synthesize_pointer_equality_operand(
         // would default to `int64` and lower with a conversion.
         let root = match operand.producer_root() {
             Some(root) => root,
-            None => {
-                let ProgramValue::UInt64(bits) = operand.old_form() else {
-                    unreachable!("uint64 integer address");
-                };
-                crate::kernel::KernelTermImport::for_exact_field_inputs()
-                    .machine(MachineIntegerType::UInt64, bits)
-            }
+            None => match operand.old_form().written_integer_operand()? {
+                (MachineIntegerType::UInt64, MachineOperandView::Shared(root)) => root.clone(),
+                (MachineIntegerType::UInt64, MachineOperandView::Old(word)) => {
+                    crate::kernel::KernelTermImport::for_exact_field_inputs()
+                        .machine(MachineIntegerType::UInt64, word)
+                }
+                _ => unreachable!("uint64 integer address"),
+            },
         };
         let bits = MachineOperandView::Shared(&root);
         let (read, format, mask_on_left) = match bits.binary() {

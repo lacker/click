@@ -5388,11 +5388,14 @@ impl AlgebraicTerm {
                     | ProgramValue::Int32(v)
                     | ProgramValue::UInt32(v)
                     | ProgramValue::Int64(v)
-                    | ProgramValue::UInt64(v)
                     | ProgramValue::Int128(v)
                     | ProgramValue::UInt128(v)
                     | ProgramValue::Float32(v)
                     | ProgramValue::Float64(v) => visit(MachineOperandView::Old(v)),
+                    value @ ProgramValue::UInt64(_) => {
+                        let (_, word) = value.written_integer_operand().expect("UInt64 word");
+                        visit(word);
+                    }
                 },
                 Node::Offset(offset) => match offset.view() {
                     OffsetView::Constant(_) | OffsetView::Variable(_) => {}

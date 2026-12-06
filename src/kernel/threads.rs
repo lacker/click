@@ -735,17 +735,22 @@ impl ThreadHandle {
         value: &ProgramValue,
         assumptions: &PureFactContext,
     ) -> Option<Self> {
-        Self::from_program_value(value).or_else(|| match value.numeric_value() {
-            ProgramValue::UInt64(term) => assumptions.equality_graph.thread_handle_for_word(term),
-            _ => None,
-        })
+        let (crate::kernel::MachineIntegerType::UInt64, word) =
+            value.numeric_value().written_integer_operand()?
+        else {
+            return None;
+        };
+        word.thread_handle()
+            .or_else(|| assumptions.equality_graph.thread_handle_for_word(word))
     }
 
     pub(super) fn from_program_value(value: &ProgramValue) -> Option<Self> {
-        match value.numeric_value() {
-            ProgramValue::UInt64(term) => super::MachineOperandView::Old(term).thread_handle(),
-            _ => None,
-        }
+        let (crate::kernel::MachineIntegerType::UInt64, word) =
+            value.numeric_value().written_integer_operand()?
+        else {
+            return None;
+        };
+        word.thread_handle()
     }
 }
 

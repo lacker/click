@@ -76,16 +76,7 @@ impl SequenceValues {
                 }
                 item.value().written_machine()
             }
-            SequenceValuesStorage::Input(values) => {
-                let value = values.get(index)?;
-                let (crate::kernel::integer_c_value!(word)) = value else {
-                    return None;
-                };
-                Some((
-                    MachineIntegerType::from_program_type(value.program_type())?,
-                    word.into(),
-                ))
-            }
+            SequenceValuesStorage::Input(values) => values.get(index)?.machine_operand(),
         }
     }
     /// The scalar comparison of an admitted integer may project the numeric

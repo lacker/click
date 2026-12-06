@@ -2978,6 +2978,10 @@ fn integer_carrier_in_program_value(value: &ProgramValue, variable: Variable) ->
         ProgramValue::Parameter(term) => integer_carrier_in_algebraic(term, variable),
         ProgramValue::Void => false,
         ProgramValue::Int8(term) => integer_carrier_in_bitvector(term, variable),
+        value @ ProgramValue::UInt64(_) => {
+            let (_, word) = value.written_integer_operand().expect("UInt64 word");
+            integer_carrier_in_machine_operand(word, variable)
+        }
         ProgramValue::Bool(term)
         | ProgramValue::Int16(term)
         | ProgramValue::Int32(term)
@@ -2985,7 +2989,6 @@ fn integer_carrier_in_program_value(value: &ProgramValue, variable: Variable) ->
         | ProgramValue::UInt16(term)
         | ProgramValue::UInt32(term)
         | ProgramValue::Int64(term)
-        | ProgramValue::UInt64(term)
         | ProgramValue::Int128(term)
         | ProgramValue::UInt128(term)
         | ProgramValue::Float32(term)

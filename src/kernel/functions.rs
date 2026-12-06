@@ -3187,7 +3187,10 @@ fn representation_copy_arguments(
 
 fn constant_representation_copy_count(bytes: &ProgramValue) -> Option<i64> {
     match bytes {
-        ProgramValue::UInt64(bytes) => i64::try_from(bytes.uint64_as_const()?).ok(),
+        ProgramValue::UInt64(_) => {
+            let (_, word) = bytes.written_integer_operand()?;
+            i64::try_from(word.uint64_constant()?).ok()
+        }
         ProgramValue::Int32(bytes) => Some(i64::from(bytes.as_const()? as i32)),
         _ => None,
     }

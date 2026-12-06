@@ -1149,8 +1149,18 @@ impl<'a> Proof<'a> {
             _ => return Err(self.step_error("unsupported existential choice sort")),
         };
         let chosen_fact = match &chosen {
-            crate::kernel::integer_c_value!(value) => {
-                substitute_int32_variable_in_proposition(&body, *var, value.clone())
+            crate::kernel::integer_c_value!(_) => {
+                let (_, word) = chosen
+                    .written_integer_operand()
+                    .expect("integer choice sort");
+                let witness = match word {
+                    crate::kernel::MachineOperandView::Old(word) => word.clone().into(),
+                    crate::kernel::MachineOperandView::Shared(root) => {
+                        crate::kernel::StoredMachineTerm::from_root(root.clone())
+                            .expect("machine integer witness")
+                    }
+                };
+                substitute_int32_variable_in_proposition(&body, *var, witness)
             }
             ProgramValue::Pointer(pointer) => {
                 crate::kernel::substitute_pointer_value_in_proposition(&body, *var, pointer)

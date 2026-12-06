@@ -2760,7 +2760,17 @@ fn literal_completion_key(outcome: &FunctionOutcome) -> Option<(bool, Completion
 }
 
 fn native_literal_completion_key(value: &ProgramValue) -> Option<CompletionLiteral> {
-    let term = match value.numeric_value() {
+    let numeric = value.numeric_value();
+    let (format, bits) = match numeric {
+        ProgramValue::UInt64(_) => {
+            let (_, word) = numeric.written_integer_operand()?;
+            if matches!(word, crate::kernel::MachineOperandView::Old(term)
+                if !matches!(term, OldMachineTerm::RetainedLiteral(_)))
+            {
+                return None;
+            }
+            word.written_literal_bits()?
+        }
         ProgramValue::PointerInteger(_) => unreachable!("numeric projection"),
         ProgramValue::Void => return Some(CompletionLiteral::Void),
         ProgramValue::Bool(term)
@@ -2771,17 +2781,17 @@ fn native_literal_completion_key(value: &ProgramValue) -> Option<CompletionLiter
         | ProgramValue::UInt16(term)
         | ProgramValue::UInt32(term)
         | ProgramValue::Int64(term)
-        | ProgramValue::UInt64(term)
         | ProgramValue::Int128(term)
         | ProgramValue::UInt128(term)
         | ProgramValue::Float32(term)
-        | ProgramValue::Float64(term) => term,
+        | ProgramValue::Float64(term) => {
+            let OldMachineTerm::RetainedLiteral(_) = term else {
+                return None;
+            };
+            term.written_literal_bits()?
+        }
         ProgramValue::Pointer(_) | ProgramValue::Parameter(_) => return None,
     };
-    let OldMachineTerm::RetainedLiteral(_) = term else {
-        return None;
-    };
-    let (format, bits) = term.written_literal_bits()?;
     if matches!(value, ProgramValue::PointerInteger(_)) {
         Some(CompletionLiteral::PointerInteger(
             ProgramStorageKey::native(value),

@@ -919,18 +919,15 @@ pub(super) fn spec_expression_constant(expression: &SpecExpression) -> Option<u3
             .then(|| word.word32_constant())
             .flatten();
     }
-    match value.old_form().numeric_value() {
+    let value = value.old_form().numeric_value();
+    if let Some((format, word)) = value.written_integer_operand() {
+        return (format.format().bits() <= 64)
+            .then(|| word.word32_constant())
+            .flatten();
+    }
+    match value {
         ProgramValue::PointerInteger(_) => unreachable!("numeric projection"),
-        ProgramValue::Int8(term) => term.as_const(),
-        ProgramValue::Int16(term)
-        | ProgramValue::Int32(term)
-        | ProgramValue::UInt8(term)
-        | ProgramValue::UInt16(term)
-        | ProgramValue::UInt32(term)
-        | ProgramValue::Int64(term)
-        | ProgramValue::UInt64(term) => term.as_const(),
-        ProgramValue::Int128(_)
-        | ProgramValue::UInt128(_)
+        crate::kernel::integer_c_value!(_)
         | ProgramValue::Void
         | ProgramValue::Float32(_)
         | ProgramValue::Float64(_)

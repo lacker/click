@@ -12416,13 +12416,11 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
                                 ProgramValue::Int32(OldMachineTerm::constant(bits)),
                             )))
                         }
-                        word if matches!(
-                            word.written_literal_bits(),
-                            Some((crate::kernel::MachineIntegerType::UInt64, _))
-                        ) =>
+                        word if let Some((MachineIntegerType::UInt64, bits)) =
+                            word.written_literal_bits() =>
                         {
                             Some(SyntaxTerm::ProgramExpression(ProgramExpression::value(
-                                ProgramValue::UInt64(value.clone()),
+                                ProgramValue::uint64_literal(bits as u64),
                             )))
                         }
                         word if matches!(

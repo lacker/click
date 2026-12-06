@@ -32,14 +32,7 @@ pub(super) fn pointer_index_displacement(
     } else {
         let (source, word) = match value {
             SpecValue::Native(ProgramValue::PointerInteger(record)) => {
-                let numeric = record.numeric.numeric_value();
-                let (crate::kernel::integer_c_value!(word)) = numeric else {
-                    return None;
-                };
-                (
-                    T::from_program_type(numeric.program_type())?,
-                    MachineOperandView::Old(word),
-                )
+                record.numeric.numeric_value().written_integer_operand()?
             }
             _ => value.written_machine()?,
         };
