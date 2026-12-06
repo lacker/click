@@ -2744,9 +2744,11 @@ fn finish_unresolved_load(
             ProgramType::Int128 | ProgramType::UInt128 => {
                 let format =
                     MachineIntegerType::from_program_type(value_type).expect("wide integer");
-                format.value_from_term(OldMachineTerm::machine_constant(
-                    MachineIntegerConstant::from_term_bits(format.format(), 0),
-                ))
+                format
+                    .value_from_term(OldMachineTerm::machine_constant(
+                        MachineIntegerConstant::from_term_bits(format.format(), 0),
+                    ))
+                    .expect("zero at its wide integer format")
             }
             ProgramType::Float32 => ProgramValue::Float32(OldMachineTerm::constant(0)),
             ProgramType::Float64 => ProgramValue::Float64(OldMachineTerm::uint64_constant(0)),
@@ -3945,9 +3947,10 @@ fn canonicalized_retained_symbolic_load_value_at(
             let read = canonical_scalar_read(bits);
             return Some((complete_loaded_word(ProgramValue::Int64(read), site, &address)).into());
         }
-        ProgramValue::UInt64(bits @ OldMachineTerm::MemoryLoad(_, _, _)) => {
-            let read = canonical_scalar_read(bits);
-            return Some((complete_loaded_word(ProgramValue::UInt64(read), site, &address)).into());
+        ProgramValue::UInt64(bits) if bits.written_read().is_some() => {
+            // The checked read already holds its selected version. Named
+            // scalar reads with a version bypass legacy canonicalization.
+            return Some(complete_loaded_word(value, site, &address).into());
         }
         ProgramValue::Int128(bits @ OldMachineTerm::MemoryLoad(_, _, _)) => {
             let read = canonical_scalar_read(bits);
@@ -5350,22 +5353,21 @@ fn outcome_cell_word(
             }
             MachineOperandView::Old(term) => {
                 let word = OldMachineTerm::machine_integer_cast(source, target, term.clone());
-                return Some(ExecutionValue::Native(
-                    crate::kernel::primitives::wrap_exact_machine_value(format, word),
-                ));
+                return crate::kernel::primitives::wrap_exact_machine_value(format, word)
+                    .map(ExecutionValue::Native);
             }
             _ => {}
         }
     }
     // Cross-kind cells use the same reinterpretation as execution. Rewrap the
     // decoded bits in the carrier of the read, including a signed 64-bit reader.
-    kind.read_cell(&stored.native())
-        .and_then(|decoded| crate::kernel::spec::program_value_bitvector_term(&decoded))
-        .map(|bits| {
-            ExecutionValue::Native(crate::kernel::primitives::wrap_exact_machine_value(
-                format, bits,
-            ))
-        })
+    let decoded = kind.read_cell(&stored.native())?;
+    let numeric = decoded.numeric_value();
+    if format == MachineIntegerType::UInt64 && matches!(numeric, ProgramValue::UInt64(_)) {
+        return Some(numeric.clone().into());
+    }
+    let bits = crate::kernel::spec::program_value_bitvector_term(numeric)?;
+    crate::kernel::primitives::wrap_exact_machine_value(format, bits).map(ExecutionValue::Native)
 }
 
 /// The load represented by a load variable minted on this thread.
@@ -8143,7 +8145,14 @@ pub(in crate::kernel) fn cached_symbolic_storage_cell_value(
         ProgramType::UInt16 => (LoadKind::UInt16, ProgramValue::UInt16),
         ProgramType::UInt32 => (LoadKind::UInt32, ProgramValue::UInt32),
         ProgramType::Int64 => (LoadKind::Bits64, ProgramValue::Int64),
-        ProgramType::UInt64 => (LoadKind::Bits64, ProgramValue::UInt64),
+        ProgramType::UInt64 => {
+            let kind = LoadKind::Bits64;
+            let version = at.point_for_read(pointer, kind)?;
+            let read = crate::kernel::KernelMemoryRead::at(version, pointer).written_read(kind);
+            return crate::kernel::RetainedUInt64::from_read(read)
+                .ok()
+                .map(ProgramValue::UInt64);
+        }
         _ if program_type.is_object_pointer() => {
             let version = at.unchanged_since(pointer, program_type.byte_width())?;
             return Some(ProgramValue::Pointer(Pointer::from_point_read(
@@ -8187,7 +8196,7 @@ pub(in crate::kernel) fn symbolic_storage_cell_value(
         ProgramValue::UInt16(bits) => ProgramValue::UInt16(canonical_scalar_read(&bits)),
         ProgramValue::UInt32(bits) => ProgramValue::UInt32(canonical_scalar_read(&bits)),
         ProgramValue::Int64(bits) => ProgramValue::Int64(canonical_scalar_read(&bits)),
-        ProgramValue::UInt64(bits) => ProgramValue::UInt64(canonical_scalar_read(&bits)),
+        value @ ProgramValue::UInt64(_) => value,
         ProgramValue::Int128(bits) => ProgramValue::Int128(canonical_scalar_read(&bits)),
         ProgramValue::UInt128(bits) => ProgramValue::UInt128(canonical_scalar_read(&bits)),
         other => other,
@@ -12583,6 +12592,66 @@ mod pointer_comparison_tests {
             read_over_write_execution_value(ExecutionValue::Shared(narrow.clone())).shared(),
             Some(&narrow)
         );
+        assert_eq!(KernelTermExport::machine_export_count(), exports);
+    }
+
+    #[test]
+    fn uint64_readback_and_value_equation_borrow_the_selected_word() {
+        let _session = crate::kernel::VerificationSession::enter();
+        let kind = LoadKind::Bits64;
+        let slot = Address::symbolic(Variable(989_562));
+        let source = Address::symbolic(Variable(989_563));
+        let empty = SymbolicMemory::new();
+        let selected = ProgramPoint::starting_at(&empty).for_exact_read();
+        let held = crate::kernel::KernelMemoryRead::at(selected, &source).written_read(kind);
+        let selected = crate::kernel::RetainedUInt64::from_read(held).unwrap();
+        let value = ProgramValue::UInt64(selected.clone());
+        let memory = empty.store(slot.clone(), value.clone());
+        let read = OldMachineTerm::read_named(
+            ProgramPoint::starting_at(&memory).for_exact_read(),
+            slot.clone(),
+            kind,
+        );
+        let written = crate::kernel::RetainedUInt64::from_read(
+            crate::kernel::WrittenMachineRead::from_word(read.clone()).unwrap(),
+        )
+        .unwrap();
+        let written = ProgramValue::UInt64(written);
+        let exports = KernelTermExport::machine_export_count();
+
+        assert_eq!(
+            with_read_over_write_operand(&read, |operand| {
+                Some(matches!(operand, MachineOperandView::Shared(root)
+                    if root == selected.operand_root()))
+            }),
+            Some(true),
+        );
+        let equation = read_value_equation(&written, &value).expect("typed read value equation");
+        let Proposition::ConditionIs(condition, true) = equation.proposition.as_ref() else {
+            panic!("written equality");
+        };
+        let Some((carrier, CompareRelation::Equal, [_, right])) =
+            condition.producer_view().comparison()
+        else {
+            panic!("written UInt64 operands");
+        };
+        assert_eq!(carrier, MachineIntegerType::UInt64);
+        assert!(matches!(right, MachineOperandView::Shared(root)
+            if root == selected.operand_root()));
+        assert!(
+            read_value_equation(
+                &written,
+                &ProgramValue::Int64(OldMachineTerm::int64_constant(0)),
+            )
+            .is_none()
+        );
+
+        let tagged = value.complete_word(source);
+        assert!(crate::kernel::spec::program_value_bitvector_input(&tagged).is_none());
+        assert!(matches!(
+            crate::kernel::spec::program_value_bitvector_input(tagged.numeric_value()),
+            Some(MachineOperandView::Shared(root)) if root == selected.operand_root()
+        ));
         assert_eq!(KernelTermExport::machine_export_count(), exports);
     }
 

@@ -234,14 +234,24 @@ impl SpecValue {
             // record remains in its execution carrier; it is not an integer term.
             Self::Native(ProgramValue::PointerInteger(record)) => {
                 let numeric = *record.numeric;
-                if matches!(
-                    &numeric,
-                    ProgramValue::Int64(OldMachineTerm::IntegerAddress(..))
-                        | ProgramValue::UInt64(OldMachineTerm::IntegerAddress(..))
-                ) {
-                    let root = KernelTermImport::default()
-                        .argument(&PureFunctionArgument::Value(numeric.clone()));
-                    if matches!(root.node(), KernelTermNode::IntegerAddress { .. }) {
+                if let Some((MachineIntegerType::Int64 | MachineIntegerType::UInt64, operand)) =
+                    numeric.written_integer_operand()
+                {
+                    let root = match operand {
+                        MachineOperandView::Shared(root)
+                            if matches!(root.node(), KernelTermNode::IntegerAddress { .. }) =>
+                        {
+                            Some(root.clone())
+                        }
+                        MachineOperandView::Old(OldMachineTerm::IntegerAddress(..)) => {
+                            let root = KernelTermImport::default()
+                                .argument(&PureFunctionArgument::Value(numeric.clone()));
+                            matches!(root.node(), KernelTermNode::IntegerAddress { .. })
+                                .then_some(root)
+                        }
+                        _ => None,
+                    };
+                    if let Some(root) = root {
                         return root.into();
                     }
                 }
@@ -517,8 +527,12 @@ impl SpecValue {
             let condition = StoredConditionTerm::from_root(root).expect("logical float comparison");
             return Ok(Some(Proposition::condition_is(condition, true)));
         }
-        let left = native_comparison_operand(self);
-        let right = native_comparison_operand(right);
+        let (Some(left), Some(right)) = (
+            native_comparison_operand(self),
+            native_comparison_operand(right),
+        ) else {
+            return Ok(None);
+        };
         if let (ProgramValue::Pointer(a), ProgramValue::Pointer(b)) =
             (left.numeric_value(), right.numeric_value())
             && a == b
@@ -553,18 +567,16 @@ impl SpecValue {
 }
 
 /// Borrow a machine read's written atom for the native comparison rules.
-fn native_comparison_operand(value: &SpecValue) -> std::borrow::Cow<'_, ProgramValue> {
+fn native_comparison_operand(value: &SpecValue) -> Option<std::borrow::Cow<'_, ProgramValue>> {
     if let Some(root) = value.shared()
         && let KernelType::Program(ty) = root.ty()
         && let Some(format) = MachineIntegerType::from_program_type(*ty)
         && let Some(read) = root.machine_read_leaf()
     {
-        return std::borrow::Cow::Owned(crate::kernel::wrap_exact_machine_value(
-            format,
-            read.clone(),
-        ));
+        return crate::kernel::wrap_exact_machine_value(format, read.clone())
+            .map(std::borrow::Cow::Owned);
     }
-    value.native()
+    Some(value.native())
 }
 
 /// The undecided native comparison of two machine words of one 32- or
@@ -574,22 +586,18 @@ fn retained_word_comparison(
     op: ComparisonOperator,
     right: &ProgramValue,
 ) -> Option<Proposition> {
-    let word = |value: &ProgramValue| -> Option<(MachineIntegerType, OldMachineTerm)> {
-        Some(match value.numeric_value() {
-            ProgramValue::Int32(term) => (MachineIntegerType::Int32, term.clone()),
-            ProgramValue::UInt32(term) => (MachineIntegerType::UInt32, term.clone()),
-            ProgramValue::Int64(term) => (MachineIntegerType::Int64, term.clone()),
-            ProgramValue::UInt64(term) => (MachineIntegerType::UInt64, term.clone()),
-            _ => return None,
-        })
-    };
-    let ((format, left), (right_format, right)) = (word(left)?, word(right)?);
+    let (left, right) = (left.numeric_value(), right.numeric_value());
+    let (format, left_word) = left.written_integer_operand()?;
+    let (right_format, right_word) = right.written_integer_operand()?;
+    if !matches!(format.format().bits(), 32 | 64) {
+        return None;
+    }
     // Identical or literal words only; a comparison the type range decides
     // keeps its established decision.
     if format != right_format
-        || !(left == right
-            || (format.constant_from_term(&left).is_some()
-                && format.constant_from_term(&right).is_some()))
+        || !(left_word.same_predicate_operand(right_word)
+            || (format.constant_from_value(left).is_some()
+                && format.constant_from_value(right).is_some()))
     {
         return None;
     }
@@ -603,10 +611,7 @@ fn retained_word_comparison(
     let condition = crate::kernel::machine_integer::comparison::stored_logical_comparison(
         format,
         relation,
-        [
-            crate::kernel::MachineOperandView::Old(&left),
-            crate::kernel::MachineOperandView::Old(&right),
-        ],
+        [left_word, right_word],
         false,
     );
     condition
