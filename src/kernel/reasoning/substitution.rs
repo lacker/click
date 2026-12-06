@@ -6880,6 +6880,136 @@ fn substitute_through_load_variable(
     ))
 }
 
+fn substitute_selected_uint64_read<'a>(
+    read: &WrittenMachineRead,
+    from: Variable,
+    to: MachineOperandView<'a>,
+) -> Option<WrittenMachineRead> {
+    let parts @ (_, _, kind) = read.written_read_parts();
+    substitute_structural_read(parts, from, to, || {
+        crate::kernel::eval::written_read_observation(read).bytes
+    })
+    .map(|cell| cell.written_read(kind))
+}
+
+// Use the same selected-cell substitution for arithmetic children as for a
+// standalone read. Generic equality rewriting leaves some index slots opaque.
+fn substitute_uint64_arithmetic(
+    root: &KernelTerm,
+    substitution: &BitvectorSubstitution<'_>,
+) -> Option<KernelTerm> {
+    use crate::kernel::proof::equality_rewrite::{
+        rebuild_transported_machine_node, selected_rewritten_uint64_read,
+    };
+    if !matches!(
+        root.node(),
+        KernelTermNode::MachineBinary { .. } | KernelTermNode::MachineUnary { .. }
+    ) {
+        return None;
+    }
+    let format = MachineIntegerType::UInt64;
+    let original = SharedMachineIntegerTerm::from_shared(format, root.clone())?;
+    let rewrite = crate::kernel::memory_history::map_shared_pointer_index_with_selected_roots(
+        &original,
+        |leaf| Some(substitution.bitvector(leaf)),
+        |node, children| {
+            let previous: &[KernelTerm] = match node.node() {
+                KernelTermNode::MachineBinary { arguments, .. } => arguments,
+                KernelTermNode::MachineUnary { operand, .. }
+                | KernelTermNode::MachineCast { operand, .. } => std::slice::from_ref(operand),
+                _ => return None,
+            };
+            if children == previous {
+                return Some(node.clone());
+            }
+            let children = children
+                .iter()
+                .zip(previous)
+                .map(|(child, original)| {
+                    if child != original
+                        && let Some(read) = selected_rewritten_uint64_read(child)
+                    {
+                        return KernelTerm::written_machine_operand(format, &read.into_word());
+                    }
+                    child.clone()
+                })
+                .collect::<Vec<_>>();
+            rebuild_transported_machine_node(node, &children)
+        },
+        |_| true,
+        |leaf| {
+            if !matches!(leaf.node(), KernelTermNode::MemoryLoad { .. }) {
+                return Err(());
+            }
+            Ok(Some(substitute_shared_read(
+                leaf,
+                substitution.from,
+                substitution.operand(),
+            )))
+        },
+    )?;
+    rewrite.shared_operand().cloned()
+}
+
+#[test]
+fn selected_uint64_runtime_substitution_matches_written_read_and_ordered_compound() {
+    let _session = crate::kernel::VerificationSession::enter();
+    let format = MachineIntegerType::UInt64;
+    let kind = LoadKind::of_type(ProgramType::UInt64).unwrap();
+    let state = ExecutionState::new().begin_function_entry_memory();
+    let point = state.program_point().for_exact_read();
+    let from = Variable(612);
+    let base = Address::symbolic(Variable(613));
+    let address = base.with_offset(AddressOffset::scale_int32(OldMachineTerm::var(from), 8));
+    let sibling_addr = base.with_offset(AddressOffset::constant(64));
+    let read =
+        crate::kernel::eval::select_exact_scalar_cell(&point, &address, kind, 8).written_read(kind);
+    let sibling = crate::kernel::eval::select_exact_scalar_cell(&point, &sibling_addr, kind, 8)
+        .written_read(kind);
+    let replacement = OldMachineTerm::constant(2);
+    let operand = MachineOperandView::Old(&replacement);
+    let changed = substitute_selected_uint64_read(&read, from, operand).unwrap();
+    let native = substitute_bitvector_variable(&read.clone().into_word(), from, operand);
+    assert_eq!(changed.clone().into_word(), native);
+    assert_eq!(read.written_read_parts().1, &address);
+    assert_eq!(
+        changed.written_read_parts().1,
+        &base.with_offset(AddressOffset::constant(16))
+    );
+    assert_eq!(
+        changed.written_read_parts().0.read_version_id(),
+        point.read_version_id()
+    );
+    assert!(substitute_selected_uint64_read(&sibling, from, operand).is_none());
+    assert!(substitute_selected_uint64_read(&read, Variable(614), operand).is_none());
+
+    let old_compound =
+        OldMachineTerm::uint64_subtract(read.into_word(), sibling.clone().into_word());
+    let shared_compound =
+        KernelTerm::retained_machine_operand(format, MachineOperandView::Old(&old_compound));
+    let substitution = BitvectorSubstitution::from_operand(from, operand);
+    let rewritten = substitute_uint64_arithmetic(&shared_compound, &substitution).unwrap();
+    let (_, _, [_, MachineOperandView::Shared(before)]) =
+        MachineOperandView::Shared(&shared_compound)
+            .binary()
+            .unwrap()
+    else {
+        panic!("the original compound has a retained sibling");
+    };
+    let (actual_format, operation, [_, MachineOperandView::Shared(after)]) =
+        MachineOperandView::Shared(&rewritten).binary().unwrap()
+    else {
+        panic!("the rewritten compound has a retained sibling");
+    };
+    assert_eq!(
+        (actual_format, operation),
+        (format, MachineBinaryOp::Subtract)
+    );
+    assert_eq!(before.id(), after.id());
+    let expected = OldMachineTerm::uint64_subtract(native, sibling.into_word());
+    assert_eq!(KernelTermExport::machine(&rewritten).unwrap(), expected);
+}
+
 fn substitute_read<'r>(
     operand: MachineOperandView<'_>,
     from: Variable,
@@ -7761,7 +7891,26 @@ pub(in crate::kernel) fn substitute_bitvector_variable_in_program_value<'r>(
         ProgramValue::UInt32(bits) => uint32(substitution.bitvector(bits)),
         ProgramValue::Int64(bits) => ProgramValue::Int64(substitution.bitvector(bits)),
         ProgramValue::UInt64(bits) => {
+            if let Some(read) = bits.written_read() {
+                return substitute_selected_uint64_read(read, from, substitution.operand())
+                    .map_or_else(
+                        || value.clone(),
+                        |read| {
+                            let word = RetainedUInt64::from_read(read)
+                                .expect("substitution selects a registered UInt64 read");
+                            ProgramValue::UInt64(word)
+                        },
+                    );
+            }
             let root = bits.operand_root();
+            if let Some(rewritten) = substitute_uint64_arithmetic(root, &substitution) {
+                if rewritten == *root {
+                    return value.clone();
+                }
+                if let Ok(rewritten) = RetainedUInt64::from_operator_result(rewritten) {
+                    return ProgramValue::UInt64(rewritten);
+                }
+            }
             let stored = StoredMachineTerm::from_root(root.clone()).expect("retained UInt64");
             let rewritten = substitution.stored_word(&stored);
             rewritten
@@ -9439,6 +9588,33 @@ mod integer_to_machine_substitution_tests {
 #[cfg(test)]
 mod machine_integer_pointer_substitution_tests {
     use super::*;
+
+    #[test]
+    fn retained_uint64_substitution_reselects_the_written_indexed_cell() {
+        let _session = crate::kernel::VerificationSession::enter();
+        let state = ExecutionState::new().begin_function_entry_memory();
+        let point = state.program_point().for_exact_read();
+        let from = Variable(612);
+        let base = Address::symbolic(Variable(613));
+        let address = base.with_offset(AddressOffset::scale_int32(OldMachineTerm::var(from), 8));
+        let kind = LoadKind::Bits64;
+        let original = crate::kernel::eval::select_exact_scalar_cell(&point, &address, kind, 8);
+        let word = RetainedUInt64::from_read(original.written_read(kind)).unwrap();
+        let source = word.operand_root().clone();
+        let expected = base.with_offset(AddressOffset::constant(16));
+        let replacement = OldMachineTerm::constant(2);
+        let result = substitute_bitvector_variable_in_program_value(
+            &ProgramValue::UInt64(word),
+            from,
+            &replacement,
+        );
+        let (format, result) = result.written_integer_operand().unwrap();
+        assert_eq!(format, MachineIntegerType::UInt64);
+        let (selected, actual, load_kind) = result.written_read_point().unwrap();
+        assert_eq!((actual, load_kind), (expected, kind));
+        assert_eq!(selected.read_version_id(), point.read_version_id());
+        assert!(!matches!(result, MachineOperandView::Shared(root) if root.id() == source.id()));
+    }
 
     #[test]
     fn pointer_substitution_reaches_integer_observations_and_composes_offsets() {

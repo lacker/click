@@ -33,7 +33,78 @@ fn rewrite_retained_uint64(
     else {
         return word.clone();
     };
-    RetainedUInt64::from_operator_result(rewritten.clone()).unwrap_or_else(|_| word.clone())
+    RetainedUInt64::from_operator_result(rewritten.clone()).unwrap_or_else(|root| {
+        selected_rewritten_uint64_read(&root)
+            .and_then(|read| RetainedUInt64::from_read(read).ok())
+            .unwrap_or_else(|| word.clone())
+    })
+}
+
+// The checked transport can return a descriptor instead of an owned read.
+// Only its exact selected coordinate can supply public UInt64 replay evidence.
+pub(in crate::kernel) fn selected_rewritten_uint64_read(
+    root: &KernelTerm,
+) -> Option<WrittenMachineRead> {
+    let (point, address, kind) = root.borrowed_read_descriptor()?;
+    if root.ty() != &KernelType::Program(ProgramType::UInt64)
+        || Some(kind) != LoadKind::of_type(ProgramType::UInt64)
+        || point.read_version_id().is_none()
+        || !crate::kernel::eval::is_selected_scalar_read(point, address, kind)
+    {
+        return None;
+    }
+    Some(KernelMemoryRead::at(point.clone(), address).written_read(kind))
+}
+
+#[test]
+fn selected_uint64_runtime_transport_admits_only_the_checked_coordinate() {
+    let _session = VerificationSession::enter();
+    let format = MachineIntegerType::UInt64;
+    let kind = LoadKind::of_type(ProgramType::UInt64).unwrap();
+    let narrow_kind = LoadKind::of_type(ProgramType::UInt32).unwrap();
+    let memory = SymbolicMemory::new().with_block("uint64-replay", 32);
+    let point = ProgramPoint::starting_at(&memory).for_exact_read();
+    let address = Address::new("uint64-replay".into(), AddressOffset::constant(0));
+    let replacement = address.with_offset(AddressOffset::constant(8));
+    let sibling = address.with_offset(AddressOffset::constant(16));
+    let later_memory = memory.clone().store(
+        replacement.clone(),
+        ProgramValue::Int32(OldMachineTerm::constant(9)),
+    );
+    let changed_point = ProgramPoint::starting_at(&later_memory).for_exact_read();
+    let stale_memory = memory.with_block("different-version", 8);
+    let stale_point = ProgramPoint::starting_at(&stale_memory).for_exact_read();
+    assert_ne!(point.read_version_id(), changed_point.read_version_id());
+    assert_ne!(point.read_version_id(), stale_point.read_version_id());
+    let original = crate::kernel::eval::select_exact_scalar_cell(&point, &address, kind, 8);
+    let source = original.scalar_operand(format, kind);
+    let source_read = original.written_read(kind);
+    let input = SharedMachineIntegerTerm::from_shared(format, source.clone()).unwrap();
+    let transported = crate::kernel::memory_history::map_shared_pointer_index(
+        &input,
+        |leaf| Some(rewrite_read_address(leaf, replacement.clone())),
+        rebuild_transported_machine_node,
+    )
+    .expect("checked address transport");
+    let retained = selected_rewritten_uint64_read(transported.shared_operand().unwrap())
+        .expect("exact transported read authority");
+    let legacy = rewrite_read_address(&source_read.clone().into_word(), replacement.clone());
+    assert_eq!(retained.clone().into_word(), legacy);
+    let (selected_point, selected_address, selected_kind) = retained.written_read_parts();
+    assert_eq!((selected_address, selected_kind), (&replacement, kind));
+    assert_eq!(selected_point.read_version_id(), point.read_version_id());
+    assert!(selected_point.written_read_key() == point.written_read_key());
+    assert_eq!(source_read.written_read_parts().1, &address);
+    for (query_point, query_address, query_kind) in [
+        (&point, &sibling, kind),
+        (&stale_point, &replacement, kind),
+        (&changed_point, &replacement, kind),
+        (&point, &replacement, narrow_kind),
+    ] {
+        let root = KernelMemoryRead::at(query_point.clone(), query_address)
+            .scalar_operand(format, query_kind);
+        assert!(selected_rewritten_uint64_read(&root).is_none());
+    }
 }
 
 fn rewrite_pointer_index<'a>(
