@@ -654,8 +654,16 @@ pub(in crate::kernel) fn evaluate_indexed_read(
     facts: ExecutionFacts,
     obligations: Vec<ProofObligation>,
 ) -> ExpressionPath {
-    evaluate_retained_indexed_read(version, origin, pointer, value_type, facts, obligations)
-        .into_native()
+    evaluate_indexed_read_with_output(
+        version,
+        origin,
+        pointer,
+        value_type,
+        facts,
+        obligations,
+        value_type == ProgramType::UInt64 && !crate::kernel::fact_stability::shadowing(),
+    )
+    .into_native()
 }
 
 pub(in crate::kernel) fn evaluate_retained_indexed_read(
@@ -663,8 +671,28 @@ pub(in crate::kernel) fn evaluate_retained_indexed_read(
     origin: &ProgramPoint,
     pointer: Address,
     value_type: ProgramType,
+    facts: ExecutionFacts,
+    obligations: Vec<ProofObligation>,
+) -> ExpressionPath<ExecutionValue> {
+    evaluate_indexed_read_with_output(
+        version,
+        origin,
+        pointer,
+        value_type,
+        facts,
+        obligations,
+        false,
+    )
+}
+
+fn evaluate_indexed_read_with_output(
+    version: ProgramPoint,
+    origin: &ProgramPoint,
+    pointer: Address,
+    value_type: ProgramType,
     mut facts: ExecutionFacts,
     obligations: Vec<ProofObligation>,
+    commit_uint64_output: bool,
 ) -> ExpressionPath<ExecutionValue> {
     if let ProgramType::Parameter(parameter) = value_type {
         if let Some(stored) = version.indexed_stored_value() {
@@ -782,6 +810,21 @@ pub(in crate::kernel) fn evaluate_retained_indexed_read(
         let word = RetainedProgramValue::from_machine_read(format, cell.written_read(kind));
         match complete_registered_loaded_word(&word, origin, &pointer) {
             Some(value) => ExpressionOutcome::Value(value.into()),
+            None => ExpressionOutcome::RuntimeError(RuntimeError::LoadTypeMismatch {
+                pointer,
+                value_type,
+                stored: None,
+            }),
+        }
+    } else if commit_uint64_output {
+        // The public output names this exact read after recording the
+        // observation and store equation. Retained callers keep the descriptor.
+        let admitted =
+            cell.parts().0.read_version_id().and_then(|_| {
+                crate::kernel::RetainedUInt64::from_read(cell.written_read(kind)).ok()
+            });
+        match admitted {
+            Some(value) => ExpressionOutcome::Value(ProgramValue::UInt64(value).into()),
             None => ExpressionOutcome::RuntimeError(RuntimeError::LoadTypeMismatch {
                 pointer,
                 value_type,
@@ -10597,6 +10640,68 @@ mod tests {
             path.outcome.clone()
         };
         assert_eq!(read(&facts), read(&empty));
+    }
+
+    #[test]
+    fn indexed_public_uint64_output_carries_the_selected_registered_word() {
+        let _session = crate::kernel::VerificationSession::enter();
+        let _numeric = WordRepresentationScope::enter(false);
+        let ty = ProgramType::UInt64;
+        let kind = LoadKind::Bits64;
+        let address = Address::new(
+            AddressBase::Concrete("local:selected-unsigned-output".into()),
+            AddressOffset::constant(0),
+        );
+        let start = ExecutionState::new()
+            .with_memory(SymbolicMemory::new().with_block("local:selected-unsigned-output", 8));
+        for bits in [0, u64::MAX] {
+            let stored = start
+                .memory()
+                .clone()
+                .store(address.clone(), ProgramValue::uint64_literal(bits));
+            let state = start.clone().with_memory(stored);
+            let origin = state.program_point();
+            let version = origin.indexed_integer_version(&address, kind).unwrap();
+            assert!(version.indexed_integer_store_bits().is_some());
+
+            let retained = evaluate_retained_indexed_read(
+                version.clone(),
+                &origin,
+                address.clone(),
+                ty,
+                ExecutionFacts::new(),
+                Vec::new(),
+            );
+            let ExpressionOutcome::Value(ExecutionValue::Shared(root)) = retained.outcome else {
+                panic!("the retained path supplies the descriptor");
+            };
+            assert!(crate::kernel::RetainedUInt64::from_exact_root(&root).is_none());
+
+            let output = evaluate_indexed_read(
+                version.clone(),
+                &origin,
+                address.clone(),
+                ty,
+                ExecutionFacts::new(),
+                Vec::new(),
+            );
+            assert_eq!(retained.facts.len(), output.facts.len());
+            let ExpressionOutcome::Value(ProgramValue::UInt64(value)) = output.outcome else {
+                panic!("the public path carries the admitted UInt64 read");
+            };
+            let read = value.written_read().expect("registered output read");
+            let same_cell = crate::kernel::KernelMemoryRead::at(version.clone(), &address);
+            assert!(read.identity() == same_cell.written_read(kind).identity());
+            let (selected, selected_address, selected_kind) = read.written_read_parts();
+            assert!(read.is_registered());
+            assert!(selected.written_read_key() == version.written_read_key());
+            assert_eq!(selected_address, &address);
+            assert_eq!(selected_kind, kind);
+            assert_eq!(
+                read_access_width(selected, selected_address, selected_kind),
+                Some(8)
+            );
+        }
     }
 
     #[test]
