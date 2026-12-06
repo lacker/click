@@ -14909,10 +14909,17 @@ fn bind_composite_witness_values(
             let [path] = paths.as_slice() else {
                 return None;
             };
-            match path.value.native().as_ref() {
-                ProgramValue::UInt64(term) | ProgramValue::Int64(term) => Some(term.clone()),
-                _ => None,
+            // A complete pointer-sized record is not a scalar witness.
+            // The tag recognizer and canonical witness name consume written words.
+            let value = path.value.native();
+            let (format, _) = value.written_integer_operand()?;
+            if !matches!(
+                format,
+                MachineIntegerType::Int64 | MachineIntegerType::UInt64
+            ) {
+                return None;
             }
+            super::spec::program_value_bitvector_term(&value)
         });
         let origin = word
             .as_ref()

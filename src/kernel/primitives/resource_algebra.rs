@@ -14349,20 +14349,28 @@ impl ResourceFact {
         if !self.has_proven_positive_quantity(assumptions) {
             return None;
         }
-        // The coverage range has the token's size kind.
-        let (base, bytes) = self.allocation_arguments()?;
-        let range = match bytes {
-            ProgramValue::Int32(bytes) => {
-                MemoryRange::from_pointer_value(base, 0u32.into(), bytes.clone(), 1)
-            }
-            ProgramValue::UInt64(bytes) => MemoryRange::from_pointer_value_wide(
-                base,
-                OldMachineTerm::uint64_constant(0),
-                bytes.clone(),
-                1,
+        // The coverage range has the token's size kind and selected bound.
+        let (base, size) = self.allocation_size()?;
+        let (format, zero, kind) = match size.kind() {
+            AllocationSizeKind::Int32 => (
+                MachineIntegerType::Int32,
+                OldMachineTerm::constant(0),
+                RangeIndexKind::Int32,
             ),
-            _ => return None,
+            AllocationSizeKind::UInt64 => (
+                MachineIntegerType::UInt64,
+                OldMachineTerm::uint64_constant(0),
+                RangeIndexKind::UInt64,
+            ),
         };
+        let range = MemoryRange::from_bound_operands(
+            base.address().clone(),
+            StoredMachineTerm::new(format, zero),
+            size.bytes,
+            1,
+            kind,
+        )
+        .with_pointer_carrier(base);
         base.opaque_coverage_fact(&range)
     }
 
