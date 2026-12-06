@@ -520,7 +520,7 @@ fn canonical_memory_deep_uncached(memory: &SymbolicMemory) -> SymbolicMemory {
             kind: record.kind.clone(),
             numeric: Box::new(match record.numeric.as_ref() {
                 ProgramValue::Int64(t) => ProgramValue::Int64(canonicalize_atomic_loads(t)),
-                ProgramValue::UInt64(t) => ProgramValue::UInt64(canonicalize_atomic_loads(t)),
+                ProgramValue::UInt64(word) => canonicalize_retained_uint64(word, false),
                 _ => unreachable!("LP64 representation"),
             }),
             pointer: Box::new(
@@ -539,7 +539,7 @@ fn canonical_memory_deep_uncached(memory: &SymbolicMemory) -> SymbolicMemory {
         ProgramValue::UInt16(term) => ProgramValue::UInt16(scalar(term)),
         ProgramValue::UInt32(term) => ProgramValue::UInt32(scalar(term)),
         ProgramValue::Int64(term) => ProgramValue::Int64(scalar(term)),
-        ProgramValue::UInt64(term) => ProgramValue::UInt64(scalar(term)),
+        ProgramValue::UInt64(word) => canonicalize_retained_uint64(word, true),
         ProgramValue::Int128(term) => ProgramValue::Int128(scalar(term)),
         ProgramValue::UInt128(term) => ProgramValue::UInt128(scalar(term)),
         ProgramValue::Float32(term) => ProgramValue::Float32(scalar(term)),
@@ -4123,20 +4123,16 @@ fn canonical_read_cell_value(
     let ExpressionOutcome::Value(cell) = memory.load(pointer) else {
         return None;
     };
-    // The whole slice supplies its count even if the count is itself a
-    // SliceCount read. That producer is not an ordinary UInt64 read slot.
-    if kind == LoadKind::SliceCount {
-        let ProgramValue::Pointer(slice) = cell else {
-            return None;
-        };
-        let word = slice.written_element_count()?;
-        return (word != load).then(|| word.clone());
-    }
     // A character read of a one-byte cell of the other signedness reads
     // the same bits (`LoadKind::read_cell`).
     let cell = kind.read_cell(&cell)?;
     match cell {
-        crate::kernel::integer64_c_value!(value) => Some(CanonicalReadValue::Written(value)),
+        ProgramValue::UInt64(word) => {
+            uint64_word_for_canonicalization(&word).map(CanonicalReadValue::Written)
+        }
+        crate::kernel::integer32_c_value!(value) | ProgramValue::Int64(value) => {
+            Some(CanonicalReadValue::Written(value))
+        }
         _ => None,
     }
 }
