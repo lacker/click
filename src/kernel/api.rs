@@ -180,18 +180,19 @@ pub(crate) fn retained_bool_cast_range_facts(value: &ExecutionValue) -> Option<V
 /// that is a cast states its own. `None` for a constant, which has nothing
 /// left to state, and for every other value.
 pub(crate) fn program_bool_cast_range_facts(value: &ProgramValue) -> Option<Vec<Proposition>> {
-    let word = match value.numeric_value() {
-        ProgramValue::Bool(word) => {
-            let (_, guard) = MachineOperandView::Old(word).boolean_conversion()?;
-            return bool_cast_range_facts(&KernelTerm::boolean_cast(
-                MachineIntegerType::Int32,
-                guard.kernel_operand(),
-            ));
-        }
-        crate::kernel::integer64_c_value!(word) => word,
-        _ => return None,
-    };
-    let (destination, guard) = MachineOperandView::Old(word).boolean_conversion()?;
+    let numeric = value.numeric_value();
+    if let ProgramValue::Bool(word) = numeric {
+        let (_, guard) = MachineOperandView::Old(word).boolean_conversion()?;
+        return bool_cast_range_facts(&KernelTerm::boolean_cast(
+            MachineIntegerType::Int32,
+            guard.kernel_operand(),
+        ));
+    }
+    let (format, word) = numeric.written_integer_operand()?;
+    if format.format().bits() > 64 {
+        return None;
+    }
+    let (destination, guard) = word.boolean_conversion()?;
     bool_cast_range_facts(&KernelTerm::bool_cast(destination, guard.kernel_operand()).ok()?)
 }
 

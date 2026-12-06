@@ -21421,9 +21421,9 @@ fn evaluate_function_declared_resource_spec(
             && matches!(&value, ProgramValue::Pointer(pointer) if pointer.program_type().pointee_type().is_some());
         let value = if name == ResourceFact::ALLOCATION_RESOURCE_NAME
             && index == 1
-            && let ProgramValue::UInt64(bytes) = value.numeric_value()
+            && matches!(value.numeric_value(), ProgramValue::UInt64(_))
         {
-            match uint64_allocation_size_argument(bytes, assumptions) {
+            match uint64_allocation_size_argument(value.numeric_value(), assumptions) {
                 Ok(value) => value,
                 Err(error) => return Ok(Err(error)),
             }
@@ -21501,10 +21501,16 @@ fn evaluate_function_declared_resource_spec(
 /// evaluation decides: a requirement at a call, a clause a function produces
 /// at its exit, and one an opaque or extern call returns to its caller.
 fn uint64_allocation_size_argument(
-    bytes: &OldMachineTerm,
+    value: &ProgramValue,
     assumptions: &PureFactContext,
 ) -> Result<ProgramValue, RuntimeError> {
-    if let Some(constant) = bytes.uint64_as_const()
+    let (MachineIntegerType::UInt64, bytes) = value
+        .written_integer_operand()
+        .expect("UInt64 allocation size")
+    else {
+        unreachable!("UInt64 allocation size");
+    };
+    if let Some(constant) = bytes.uint64_constant()
         && (1..=i32::MAX as u64).contains(&constant)
     {
         return Ok(int32(OldMachineTerm::constant(constant as u32)));
@@ -21513,18 +21519,15 @@ fn uint64_allocation_size_argument(
     // `isize::MAX`, `PTRDIFF_MAX`, and possibly 0. A zero-sized type's
     // allocation is zero bytes, as Rust's `Box` of one allocates none
     // (`design/abstract-types.md`, section 2).
-    if crate::kernel::TypeParameterName::of_size_term(bytes).is_some()
+    if crate::kernel::TypeParameterName::of_size_operand(bytes).is_some()
         || matches!(
-            crate::kernel::SymbolicLayoutName::of_term(bytes),
+            crate::kernel::SymbolicLayoutName::of_operand(bytes),
             Some((_, None))
         )
-    {
-        return Ok(ProgramValue::UInt64(bytes.clone()));
-    }
-    if assumptions.should_assume_entry_clause_spans()
+        || assumptions.should_assume_entry_clause_spans()
         || crate::kernel::eval::uint64_allocation_size_bytes_are_exact(bytes, assumptions)
     {
-        Ok(ProgramValue::UInt64(bytes.clone()))
+        Ok(value.clone())
     } else {
         Err(RuntimeError::FunctionContract(
             "resource `allocation` has a 64-bit byte count not proved to fit a heap block: \
