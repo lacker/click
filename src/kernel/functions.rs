@@ -15737,11 +15737,15 @@ pub enum ResourceRewriteRefusal {
 
 impl ResourceRewriteRefusal {
     pub fn describe(&self) -> String {
+        self.describe_for("fold")
+    }
+
+    pub(crate) fn describe_for(&self, operation: &str) -> String {
         match self {
             ResourceRewriteRefusal::Message(message) => (*message).to_string(),
             ResourceRewriteRefusal::OwnedMessage(message) => message.clone(),
             ResourceRewriteRefusal::BodyResourceMissing(_) => {
-                "fold requires ownership of the complete instance body".into()
+                format!("{operation} requires ownership of the complete instance body")
             }
             ResourceRewriteRefusal::ChildArgumentNotEstablished { child, index, .. } => format!(
                 "child `{child}` is not proven to have the arguments the parent body gives it: argument {} equality is not established",
@@ -15777,7 +15781,7 @@ impl ResourceRewriteRefusal {
                     .map(|fact| format!(": `{fact}`"))
                     .unwrap_or_default();
                 format!(
-                    "fold requires the instance body facts for the proposed fields: fact {} of {count} {place} is not established{spelled}",
+                    "{operation} requires the instance body facts for the proposed fields: fact {} of {count} {place} is not established{spelled}",
                     index + 1
                 )
             }
@@ -16471,6 +16475,13 @@ fn rewrite_resource_instance_selecting_children_unspelled(
         operation,
         InstanceBodyOperation::Fold | InstanceBodyOperation::Create
     );
+    let tactic = match operation {
+        InstanceBodyOperation::Create => "create",
+        InstanceBodyOperation::Destroy => "destroy",
+        InstanceBodyOperation::Unfold | InstanceBodyOperation::UnfoldNamingCells => "unfold",
+        InstanceBodyOperation::Fold => "fold",
+        InstanceBodyOperation::Observe => "observe",
+    };
     let observe = matches!(operation, InstanceBodyOperation::Observe);
     if definition.name() != instance.name()
         || definition.instance_schema.as_ref() != Some(instance.schema())
@@ -16488,7 +16499,7 @@ fn rewrite_resource_instance_selecting_children_unspelled(
             })
         || !instance_body_clauses_are_exchangeable(&definition.contains)
     {
-        return Err("instance fold/unfold requires a supported nonrecursive memory body".into());
+        return Err("resource instance requires a supported nonrecursive memory body".into());
     }
     let folded_instance = instance.clone();
     let folded = ResourceFact::own(Resource::Instance(folded_instance.clone()));
@@ -16497,7 +16508,9 @@ fn rewrite_resource_instance_selecting_children_unspelled(
             return Err("instance is not exclusively owned in folded form".into());
         }
     } else if state.resources.owned_instance(instance.identity).is_some() {
-        return Err("fold result identity is already in use".into());
+        return Err(ResourceRewriteRefusal::OwnedMessage(format!(
+            "{tactic} result identity is already in use"
+        )));
     }
     // Capture the caller's closed graph before opening adds temporary facts.
     // Only an empty memory input is attached here; ambient frames keep their
@@ -16539,7 +16552,7 @@ fn rewrite_resource_instance_selecting_children_unspelled(
                     .map(|(name, _)| name.as_str())
                     .unwrap_or("<matched field>");
                 ResourceRewriteRefusal::OwnedMessage(format!(
-                    "cannot fold or unfold resource `{}`: matched field `{field_name}` has no known constructor; match the field first or prove an exact constructor equality",
+                    "cannot {tactic} resource `{}`: matched field `{field_name}` has no known constructor; match the field first or prove an exact constructor equality",
                     instance.name(),
                 ))
             } else {
@@ -16593,7 +16606,7 @@ fn rewrite_resource_instance_selecting_children_unspelled(
         assumptions,
         &mut budget,
     )
-    .ok_or("instance fold/unfold requires a proved body guard case")?;
+    .ok_or("resource instance requires a proved body guard case")?;
     let retained_witnesses = if !unfold && active && !definition.witnesses.is_empty() {
         match state.resources.instance_consumption(instance.identity) {
             Some(InstanceConsumption::Opened {
@@ -16696,7 +16709,7 @@ fn rewrite_resource_instance_selecting_children_unspelled(
                         let (occurrence, _) = state
                             .resources
                             .unique_owned_occurrence_for_fact(&folded)
-                            .ok_or("unfold requires the exact parent occurrence")?;
+                            .ok_or("resource access requires the exact parent occurrence")?;
                         opening_occurrence = Some(occurrence);
                         occurrence
                     }
@@ -16718,21 +16731,29 @@ fn rewrite_resource_instance_selecting_children_unspelled(
         .iter()
         .find(|child| !explicit_children.contains_key(child.name.as_str()))
     {
-        return Err(ResourceRewriteRefusal::OwnedMessage(if unfold {
-            format!(
-                "unfold of `{}` must bind its named child `{}`: `let {{ {}: name }} = unfold(...)`",
-                definition.name(),
-                child.name,
-                child.name
-            )
-        } else {
-            format!(
-                "fold of `{}` must supply its named child `{}` in its input map: `{{ {}: name }}`",
-                definition.name(),
-                child.name,
-                child.name
-            )
-        }));
+        return Err(ResourceRewriteRefusal::OwnedMessage(
+            if matches!(operation, InstanceBodyOperation::Destroy) {
+                format!(
+                    "destroy of `{}` could not select its named child `{}`",
+                    definition.name(),
+                    child.name
+                )
+            } else if unfold {
+                format!(
+                    "unfold of `{}` must bind its named child `{}`: `let {{ {}: name }} = unfold(...)`",
+                    definition.name(),
+                    child.name,
+                    child.name
+                )
+            } else {
+                format!(
+                    "{tactic} of `{}` must supply its named child `{}` in its input map: `{{ {}: name }}`",
+                    definition.name(),
+                    child.name,
+                    child.name
+                )
+            },
+        ));
     }
     if let Some(extra) = explicit_children.keys().find(|name| {
         !body_children
@@ -17052,7 +17073,7 @@ fn rewrite_resource_instance_selecting_children_unspelled(
         let fields = ResourceFieldValues::from_stored(fields);
         let identity = explicit_children[child.name.as_str()];
         if unfold && state.resources.owned_instance(identity).is_some() {
-            return Err("unfold child result identity is already in use".into());
+            return Err("child result identity is already in use".into());
         }
         if !child_definition.resource_parameters().is_empty() {
             return Err("nested resource reference arguments require explicit bindings".into());
@@ -17084,10 +17105,11 @@ fn rewrite_resource_instance_selecting_children_unspelled(
             return Err("owned child does not match the resource argument".into());
         }
         if !unfold {
-            let actual = state
-                .resources
-                .owned_instance(identity)
-                .ok_or("fold requires an owned, folded child")?;
+            let actual = state.resources.owned_instance(identity).ok_or_else(|| {
+                ResourceRewriteRefusal::OwnedMessage(format!(
+                    "{tactic} requires an owned, folded child"
+                ))
+            })?;
             if actual.name != child_instance.name
                 || actual.schema != child_instance.schema
                 || actual.fields.len() != child_instance.fields.len()
@@ -17204,7 +17226,7 @@ fn rewrite_resource_instance_selecting_children_unspelled(
             .try_compose_into_valid_context_delaying_normalization([folded.clone()], assumptions)
             .map_err(|error| {
                 ResourceRewriteRefusal::OwnedMessage(format!(
-                    "fold would duplicate instance ownership: {error}"
+                    "{tactic} would duplicate instance ownership: {error}"
                 ))
             })?;
     }

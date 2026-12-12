@@ -47,5 +47,5 @@ int32 run() { ensures result == 0 or result == 9; } by {
 ```
 
 ```expect
-fail: fold field `model`
+fail: create field `model`
 ```

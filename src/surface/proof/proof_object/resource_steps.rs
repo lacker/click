@@ -519,7 +519,7 @@ impl<'a> Proof<'a> {
             return Err(self.step_error(format!("`{name}` has no resource body to {operation}")));
         }
         let ProofContext::Execution(context) = self.context.as_ref() else {
-            return Err(self.step_error("instance fold/unfold requires a C execution proof"));
+            return Err(self.step_error(format!("{operation} requires a C execution proof")));
         };
         if let ResourceClause::Named { resource, .. } = resource
             && let ResourceClause::Declared { name, .. } = resource.as_ref()
@@ -545,7 +545,7 @@ impl<'a> Proof<'a> {
         let outcome = match self.focused_obligation() {
             Some(Obligation::FunctionOutcome(goal)) => Some(goal),
             _ => {
-                self.require_execution_frontier("instance fold/unfold")?;
+                self.require_execution_frontier(operation)?;
                 None
             }
         };
@@ -566,7 +566,7 @@ impl<'a> Proof<'a> {
             instance
         } else if let Some(fields) = &binding.fold_fields {
             if unfold || !binding.children.is_empty() {
-                return Err(self.step_error("explicit fields require a fold construction"));
+                return Err(self.step_error("explicit fields require a resource construction"));
             }
             let ResourceClause::Named { resource, .. } = resource else {
                 unreachable!()
@@ -585,23 +585,29 @@ impl<'a> Proof<'a> {
                 self.facts().assumptions(),
             )?;
             let ResourceFact::Own(Resource::Composite { name, arguments }, _) = lowered else {
-                return Err(self.step_error("fold construction requires an owned resource"));
+                return Err(self.step_error(format!(
+                    "{operation} construction requires an owned resource"
+                )));
             };
             let definition = context
                 .function
                 .composite_resource_definition(&name)
-                .ok_or_else(|| self.step_error("fold resource has no checked definition"))?;
+                .ok_or_else(|| {
+                    self.step_error(format!("{operation} resource has no checked definition"))
+                })?;
             let schema = definition
                 .instance_field_schema()
-                .ok_or_else(|| self.step_error("fold resource has no fields"))?;
+                .ok_or_else(|| self.step_error(format!("{operation} resource has no fields")))?;
             let mut supplied = BTreeMap::new();
             for (name, value) in fields {
                 if supplied.insert(name.as_str(), value).is_some() {
-                    return Err(self.step_error(format!("duplicate fold field `{name}`")));
+                    return Err(self.step_error(format!("duplicate {operation} field `{name}`")));
                 }
             }
             if supplied.len() != schema.fields().len() {
-                return Err(self.step_error("fold must explicitly supply every resource field"));
+                return Err(self.step_error(format!(
+                    "{operation} must explicitly supply every resource field"
+                )));
             }
             let values = parameter_values(context.parameter_binding())?;
             let array_refs = array_refs_for_parameters(
@@ -612,9 +618,9 @@ impl<'a> Proof<'a> {
             let (values, array_refs) = contract_environment_at_state(&values, &array_refs, before);
             let mut proposed = Vec::new();
             for (name, ty) in schema.fields() {
-                let expression = supplied
-                    .get(name.as_str())
-                    .ok_or_else(|| self.step_error(format!("missing fold field `{name}`")))?;
+                let expression = supplied.get(name.as_str()).ok_or_else(|| {
+                    self.step_error(format!("missing {operation} field `{name}`"))
+                })?;
                 let expression = self.substitute_fixed_state_locals_in_expression(expression)?;
                 let (value, obligations) = capture_resource_field_initializer(
                     &expression,
@@ -641,12 +647,12 @@ impl<'a> Proof<'a> {
                             execution.presentation.recorded_states.scope_names(),
                         )
                         .unwrap_or(message);
-                    self.step_error(format!("fold field `{name}`: {message}"))
+                    self.step_error(format!("{operation} field `{name}`: {message}"))
                 })?;
                 for obligation in obligations {
                     crate::surface::proof::execution_planning::refuse_or_record_open_obligation(
                         self.step_error(format!(
-                            "fold field `{name}` has an unproved evaluation obligation"
+                            "{operation} field `{name}` has an unproved evaluation obligation"
                         ))
                         .with_unresolved_requirement(&obligation),
                     )?;
@@ -664,7 +670,7 @@ impl<'a> Proof<'a> {
                 crate::kernel::ResourceFieldValues::from_stored(proposed),
                 crate::surface::lowering::lower_resource_reference_arguments(resource, before)?,
             )
-            .ok_or_else(|| self.step_error("invalid fold fields"))?;
+            .ok_or_else(|| self.step_error(format!("invalid {operation} fields")))?;
             &constructed
         } else {
             before
@@ -691,9 +697,11 @@ impl<'a> Proof<'a> {
                     }
                 })
                 .ok_or_else(|| {
-                    self.step_error(
-                        "resource instance is not owned here or has no retained fold template",
-                    )
+                    self.step_error(if unfold {
+                        "resource instance is not owned here"
+                    } else {
+                        "resource instance is not owned here or has no retained fold template"
+                    })
                 })?
         };
         let definition = context
@@ -865,7 +873,7 @@ impl<'a> Proof<'a> {
             // The kernel spells only an unmatched body's facts; an arm's fact
             // is named here as its declaration writes it, so the summary says
             // which fact failed rather than only its position.
-            let mut summary = refusal.describe();
+            let mut summary = refusal.describe_for(operation);
             if let (
                 crate::kernel::ResourceRewriteRefusal::BodyFactNotEstablished {
                     spelling: None,
@@ -996,7 +1004,9 @@ impl<'a> Proof<'a> {
                                 .arms
                                 .get(variant)
                                 .ok_or_else(|| {
-                                    self.step_error("fold constructor has no source arm")
+                                    self.step_error(format!(
+                                        "{operation} constructor has no source arm"
+                                    ))
                                 })?;
                             let arguments = arguments.clone();
                             // Constructor fields have their declared types,
@@ -1054,7 +1064,7 @@ impl<'a> Proof<'a> {
                     }));
                 for (child_name, child_identity) in children {
                     let actual = selected_by_name.get(child_name).ok_or_else(|| {
-                        self.step_error("fold body child has no selected instance")
+                        self.step_error(format!("{operation} body child has no selected instance"))
                     })?;
                     // The child is spelled as this step's source names it.
                     let name = binding
@@ -1063,7 +1073,9 @@ impl<'a> Proof<'a> {
                         .unwrap_or(&[])
                         .iter()
                         .find_map(|(slot, name, _)| (slot == child_name).then_some(name))
-                        .ok_or_else(|| self.step_error("fold body child has no source name"))?;
+                        .ok_or_else(|| {
+                            self.step_error(format!("{operation} body child has no source name"))
+                        })?;
                     child_renames.insert(
                         child_name.clone(),
                         crate::surface::lowering::InstanceRename {
@@ -1082,21 +1094,28 @@ impl<'a> Proof<'a> {
                         &declared
                             .arms
                             .get(arm)
-                            .ok_or_else(|| self.step_error("fold body clause lost its source arm"))?
+                            .ok_or_else(|| {
+                                self.step_error(format!(
+                                    "{operation} body clause lost its source arm"
+                                ))
+                            })?
                             .1
                     }
                 };
                 let ordinal = if clause.arm.is_none() {
                     definition
                         .fact_source_index(clause.ordinal)
-                        .ok_or_else(|| self.step_error("fold body clause lost its source index"))?
+                        .ok_or_else(|| {
+                            self.step_error(format!(
+                                "{operation} body clause lost its source index"
+                            ))
+                        })?
                 } else {
                     clause.ordinal
                 };
-                let declared_fact = body
-                    .facts()
-                    .get(ordinal)
-                    .ok_or_else(|| self.step_error("fold body clause lost its source ordinal"))?;
+                let declared_fact = body.facts().get(ordinal).ok_or_else(|| {
+                    self.step_error(format!("{operation} body clause lost its source ordinal"))
+                })?;
                 let summary = crate::kernel::ResourceRewriteRefusal::BodyFactNotEstablished {
                     arm: clause.arm.clone(),
                     index: ordinal,
@@ -1106,7 +1125,7 @@ impl<'a> Proof<'a> {
                     )),
                     proposition: Box::new(clause.proposition.clone()),
                 }
-                .describe();
+                .describe_for(operation);
                 let mut refusal =
                     ClickError::new(summary).with_unresolved_requirement(&clause.obligation());
                 if let Some(body) = source_body.as_ref() {
@@ -1114,13 +1133,15 @@ impl<'a> Proof<'a> {
                         definition
                             .fact_source_index(clause.ordinal)
                             .ok_or_else(|| {
-                                self.step_error("fold body clause lost its source index")
+                                self.step_error(format!(
+                                    "{operation} body clause lost its source index"
+                                ))
                             })?
                     } else {
                         clause.ordinal
                     };
                     let source = body.facts().get(source_ordinal).ok_or_else(|| {
-                        self.step_error("fold body clause lost its source ordinal")
+                        self.step_error(format!("{operation} body clause lost its source ordinal"))
                     })?;
                     let source = crate::surface::lowering::substitute_click_proposition_in(
                         source,

@@ -41,5 +41,5 @@ int32 run() { ensures result == 0 or result == 3; } by {
 ```
 
 ```expect
-fail: fold requires ownership of the complete instance body
+fail: create requires ownership of the complete instance body
 ```
