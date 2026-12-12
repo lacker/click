@@ -13,6 +13,7 @@ void user() {
 ```
 
 ```click
+import click::separation;
 verifying "shadowed_owns.c";
 
 resource account() {
@@ -48,6 +49,8 @@ void user() {
     have m.total == shadowed(1, m).total + 1 by close();
     have shadowed(1, m).total == shadowed(2, m).total + 1 by close();
     have shadowed(2, m).total == 0 by close();
+    apply(click::separation::contains_refl(shadowed(1, m)));
+    have contains(shadowed(1, m), shadowed(1, m)) by close();
     step();
     step();
     close();

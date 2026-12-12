@@ -39,7 +39,7 @@ void caller(struct Node* p, struct Node* q, struct Root* root) {
 } by {
     step();
     have (q->tag & 1) == 1;
-    mark call_entry;
+    let call_entry = region(1).entry;
     let {after: after} = step(helper, {before: before});
     step();
     have q->tag == at(call_entry, q->tag) by close();
@@ -48,5 +48,5 @@ void caller(struct Node* p, struct Node* q, struct Root* root) {
 ```
 
 ```expect
-fail: could not establish `q->tag == at(call_entry, q->tag)`
+fail: could not establish `q->tag == at(statement(1).entry, q->tag)`
 ```

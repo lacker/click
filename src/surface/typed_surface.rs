@@ -598,6 +598,11 @@ pub(crate) enum SurfaceContractFunction {
 /// A resource subject, as lowering reads it.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum SurfaceResource {
+    /// The earlier descriptor in the proof scope. This conveys no ownership.
+    Shadowed {
+        depth: u32,
+        name: String,
+    },
     /// `at(selector, resource)`: the resource read at the state `selector`
     /// names, elaborated in that point's scope.
     At {

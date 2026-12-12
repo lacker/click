@@ -4747,7 +4747,7 @@ mod cursor_sequence_tests {
                 crate::instrumentation::measure_deterministic_work(|| {
                     annotate_surface_at_program_point(
                         &surface,
-                        &ProgramPointSelector::Mark("chosen".into()),
+                        &ProgramPointSelector::test_entry("chosen".into()),
                         ProgramPointAnnotation::Reread,
                     )
                 })
@@ -4771,7 +4771,7 @@ mod cursor_sequence_tests {
             operator: ComparisonOperator::LessEqual,
             right: observed.clone(),
         };
-        let selector = ProgramPointSelector::Mark("chosen".into());
+        let selector = ProgramPointSelector::test_entry("chosen".into());
         let annotated =
             annotate_surface_at_program_point(&surface, &selector, ProgramPointAnnotation::Reread)
                 .unwrap();
@@ -4831,7 +4831,7 @@ mod cursor_sequence_tests {
             assert!(matches!(
                 left,
                 SyntaxTerm::At {
-                    selector: ProgramPointSelector::Mark(_),
+                    selector: ProgramPointSelector::ProgramPoint(_),
                     ..
                 }
             ));

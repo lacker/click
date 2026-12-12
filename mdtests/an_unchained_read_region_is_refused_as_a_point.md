@@ -2,7 +2,7 @@
 
 Unchained `read(0)` is an execution target for `step_until` only.
 As a point in `at(...)` it is refused with the forms that do name one:
-a `mark`, or the chained `statement(i).read(...)`.
+the chained `statement(i).read(...)`.
 
 ```c filename=read.c
 int f(int *p) { int x = 1; x = *p; return x; }
@@ -21,5 +21,5 @@ int32 f(int32* p) {
 ```
 
 ```expect
-fail: assignment and read regions are supported only by `step_until`; use `mark` to name the reached state
+fail: assignment and read regions are supported only by `step_until`; use a statement-relative point
 ```

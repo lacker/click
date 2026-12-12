@@ -4,7 +4,7 @@ The companion of `solve_opens_a_call_guarantee_under_its_path_condition.md`
 asks for the guarantee's consequent on the branch where `r != 0`. There the
 antecedent `r == 0` is not available, and the consequent is false: `probe`
 returned 1 without writing `cell[1]`, which need not equal
-`at(before_probe, cell[0])`. Modus ponens needs the antecedent exactly, so
+`at(region(1).entry, cell[0])`. Modus ponens needs the antecedent exactly, so
 `close()` refuses.
 
 ```c filename=probe.c
@@ -42,17 +42,17 @@ int32 use_probe(int32 *cell) {
     ensures result == 0 or result == old(cell[0]);
 } by {
     step();
-    mark before_probe;
+    let before_probe = region(1).entry;
     step();
     step();
     if program::r == 0 {
-        have cell[0] == 0 and cell[1] == at(before_probe, cell[0]);
+        have cell[0] == 0 and cell[1] == at(region(1).entry, cell[0]);
     } else {
-        have cell[0] == 0 and cell[1] == at(before_probe, cell[0]);
+        have cell[0] == 0 and cell[1] == at(region(1).entry, cell[0]);
     }
 }
 ```
 
 ```expect
-fail: could not establish `cell[0] == 0 and cell[1] == at(before_probe, cell[0])`
+fail: could not establish `cell[0] == 0 and cell[1] == at(statement(1).entry, cell[0])`
 ```

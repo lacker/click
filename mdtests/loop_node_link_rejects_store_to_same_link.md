@@ -78,7 +78,7 @@ void rotate(struct node* parent) {
                                     step(); step(); step(); // Read the three links.
                                     have sibling == sid;
                                     have tmp2 == iid;
-                                    mark inner_inputs;
+                                    let inner_inputs = region(7).entry;
                                     step(); step(); step(); // The three link stores.
                                     have sid->right == at(inner_inputs, sid->right) by close();
                                 },
@@ -93,5 +93,5 @@ void rotate(struct node* parent) {
 ```
 
 ```expect
-fail: could not establish `sid->right == at(inner_inputs, sid->right)`
+fail: could not establish `sid->right == at(statement(1).statement(3).entry, sid->right)`
 ```

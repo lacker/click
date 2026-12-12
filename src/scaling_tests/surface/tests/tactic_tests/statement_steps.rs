@@ -127,16 +127,16 @@ void write(struct job *job, int32 *dest) {
     requires separate(memory(job->output), memory(dest[0..1]));
     ensures job->output == old(job->output);
 } by {
-    mark entry;
+    let entry = region(0).entry;
 "#,
         );
         for index in 0..size {
             c.push_str(&format!("*dest = {index};\n"));
             click.push_str(&format!(
                 r#"
-    mark before_{index};
+    let before_{index} = statement({index}).entry;
     step() by {{ close(); }}
-    mark after_{index};
+    let after_{index} = statement({index}).exit;
     have job->output == at(before_{index}, job->output) by {{
         have separate(statement({index}).footprint, memory(job->output)) by {{
             close();

@@ -35,7 +35,7 @@ void copy_n(char* dst, const char* src, uint64 n) {
     have separate(memory(dst[n - 1u64]), memory(src[0u64..n])) by {
         apply(click::separation::separate_restrict(memory(dst[0u64..n + 1u64]), memory(src[0u64..n]), memory(dst[n - 1u64]), memory(src[0u64..n])));
     }
-    mark copied;
+    let copied = region(1).entry;
     step();
     have bytes::equal(dst, 0u64, src, 0u64, n) by {
         have forall (k: uint64) { k < n implies

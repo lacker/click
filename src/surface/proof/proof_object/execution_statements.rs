@@ -1053,7 +1053,7 @@ impl<'a> Proof<'a> {
                 // callee's entry state, while the same surface syntax in
                 // the caller names the caller's function entry. Do not cache
                 // that ambiguous spelling as caller-state origin. Explicit
-                // MemoryState-qualified forms (including proof marks) retain the exact
+                // MemoryState-qualified forms retain the exact
                 // call-frontier identity needed to name such a fact later.
                 if proposition_contains_old_expression(&surface) {
                     continue;
@@ -1491,51 +1491,6 @@ impl<'a> Proof<'a> {
         Ok(call)
     }
 
-    pub(super) fn apply_execution_mark(&self, name: &str) -> Result<KernelProofHandle, ClickError> {
-        let record = |recorded_states: &mut RecordedStates, state: &ExecutionState| {
-            let selector = ProgramPointSelector::Mark(name.to_string());
-            if recorded_states.contains_key(&selector) {
-                return Err(self.step_error(format!("duplicate proof mark `{name}`")));
-            }
-            recorded_states.insert(selector, state.clone());
-            Ok(())
-        };
-        let outcome = match self.focused_obligation() {
-            Some(Obligation::FunctionOutcome(goal)) => {
-                let mut goal = goal.clone();
-                let data = Arc::make_mut(&mut goal.data);
-                record(&mut data.presentation.recorded_states, &data.core.state)?;
-                Some(Obligation::FunctionOutcome(goal))
-            }
-            Some(Obligation::Proposition(goal)) if goal.outcome.is_some() => {
-                let mut goal = goal.clone();
-                let data = Arc::make_mut(goal.outcome.as_mut().expect("checked outcome"));
-                record(&mut data.presentation.recorded_states, &data.core.state)?;
-                Some(Obligation::Proposition(goal))
-            }
-            _ => None,
-        };
-        if let Some(outcome) = outcome {
-            return self
-                .state
-                .replace_focused_obligation(outcome)
-                .map_err(|_| self.step_error("outcome goal is no longer open"));
-        }
-        if !matches!(self.context.as_ref(), ProofContext::Execution(_)) {
-            return Err(self.step_error("`mark` requires an execution-frontier proof"));
-        }
-        self.require_execution_frontier("`mark`")?;
-        let execution = self
-            .execution()
-            .ok_or_else(|| self.step_error("execution-frontier proof lost its semantic state"))?;
-        let mut presentation = execution.presentation.clone();
-        record(&mut presentation.recorded_states, &execution.core.state)?;
-        self.state
-            .replace_frontier_presentation(presentation)
-            .map_err(|error| self.execution_update_error("`mark`", error))
-    }
-
-    /// Publish a prepared operation after its caller has proved
     /// every recorded obligation at this original frontier. The candidate must
     /// never be used as the context for those proofs. A refused operation has
     /// no retained successor and cannot be completed by re-executing it.

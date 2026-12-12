@@ -64,11 +64,11 @@ int32 f(struct holder* h, struct holder* g) {
             have h->ptr == saved by close();
             step();
             have t == saved by close();
-            mark before_first_store;
+            let before_first_store = region(8).entry;
             have separate(memory(h->ptr), memory(g->ptr)) by close();
             step();
             have h->ptr == at(before_first_store, g->ptr) by close();
-            mark before_second_store;
+            let before_second_store = region(9).entry;
             step();
             have separate(loop(0).statement(2).footprint, memory(h->ptr)) by {
                 deduce(separate(memory(h->ptr), memory(g->ptr)));

@@ -40,7 +40,10 @@ fn preserve_checks_byte_reads_without_search() {
     );
     without_implicit_solve(|| verify_c_sources(&reversed, &sources)).unwrap();
     let historical = source
-        .replace("    step() by", "    mark saved;\n    step() by")
+        .replace(
+            "    step() by",
+            "    let saved = statement(0).entry;\n    step() by",
+        )
         .replace(
             "have separate(statement(0).footprint, memory(*q))",
             "have at(saved, separate(statement(0).footprint, memory(*q)))",
@@ -143,15 +146,15 @@ fn preserve_checks_signed_and_unsigned_64_bit_reads() {
                 views kept[0..1];
                 requires separate(memory(dest[0..1]), memory(kept[0..1]));
             }} by {{
-                mark before;
+                let before = region(0).entry;
                 step() by {{ close(); }}
-                mark after;
+                let after = statement(0).exit;
                 have *kept == at(before, *kept) by {{
                     have separate(statement(0).footprint, memory(*kept)) by {{ deduce(at(before, separate(memory(dest[0..1]), memory(kept[0..1])))); }}
                     preserve(memory(*kept), statement(0));
                 }}
                 step() by {{ close(); }}
-                mark final;
+                let final = statement(1).exit;
                 have *kept == at(before, *kept) by {{
                     have *kept == at(after, *kept) by {{
                         have separate(statement(1).footprint, memory(*kept)) by {{ deduce(at(before, separate(memory(dest[0..1]), memory(kept[0..1])))); }}

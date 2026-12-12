@@ -9515,7 +9515,7 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
                     .expect("requirement atoms retain their enclosing source clause")
                     .clone()
             });
-        for source in Self::marked_entry_separation_sources(search_input, target)
+        for source in Self::recorded_entry_separation_sources(search_input, target)
             .into_iter()
             .chain(written_sources)
         {
@@ -9543,13 +9543,13 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
         Ok(None)
     }
 
-    fn marked_entry_separation_sources(
+    fn recorded_entry_separation_sources(
         proof: &Proof<'a>,
         target: &SyntaxProposition,
     ) -> Vec<SyntaxProposition> {
         #[cfg(test)]
-        crate::kernel::search::record_discovery("marked_entry_separation_sources");
-        use crate::surface::{ContractSegmentSurface, ProgramPointSelector, ResourceSubject};
+        crate::kernel::search::record_discovery("recorded_entry_separation_sources");
+        use crate::surface::{ContractSegmentSurface, ResourceSubject};
         let Some(view) = proof.premise_fixed_state_view() else {
             return Vec::new();
         };
@@ -9557,7 +9557,7 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
         let Some((entry, sources)) = &points.entry_separation_sources else {
             return Vec::new();
         };
-        let Some(selector @ ProgramPointSelector::Mark(_)) = points.point_name(*entry) else {
+        let Some(selector) = points.point_name(*entry) else {
             return Vec::new();
         };
         let Some(mut goal) = proof.goal() else {

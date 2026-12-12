@@ -8142,7 +8142,7 @@ int64 rounded_divide(int64 n, int32 d, bool round_down) {{
   rewrite((d as int64), {d}i64);
   deduce();
  }}
- mark before_return;
+ let before_return = statement(1).exit;
  step();
  have result == at(before_return, quot) + ({correction}i64);
  deduce(

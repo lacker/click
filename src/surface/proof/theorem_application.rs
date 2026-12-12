@@ -2108,7 +2108,7 @@ theorem nested_count(value: int32) {
         let result = int32(11u32);
         let mut retained_states = RecordedStates::default();
         retained_states.insert(
-            ProgramPointSelector::Mark("before".into()),
+            ProgramPointSelector::test_entry("before".into()),
             pre_state.clone(),
         );
         let context = TheoremApplicationContext {
@@ -2129,7 +2129,7 @@ theorem nested_count(value: int32) {
             (SyntaxTerm::Old(Box::new(x.clone())), 7),
             (
                 SyntaxTerm::At {
-                    selector: ProgramPointSelector::Mark("before".into()),
+                    selector: ProgramPointSelector::test_entry("before".into()),
                     expression: Box::new(x),
                 },
                 7,

@@ -92,7 +92,7 @@ int32 array_list_del_idx(struct array_list *arr, uint64 idx, uint64 count) {
             close();
         }
     }
-    mark before_length_store;
+    let before_length_store = statement(6).entry;
     step_until(function.exit);
     have observed < idx implies arr->array[observed] == old(arr->array[observed]) by {
         intro() {

@@ -1,8 +1,8 @@
-# A marked entry separation follows by-value fields through calls
+# An entry separation follows by-value fields through calls
 
-The entry mark names the destination range before the parameter copy.
+The entry state names the destination range before the parameter copy.
 The pointer and size returned by the observers equal those incoming fields,
-so `close()` can cite the marked separation after rewriting both results.
+so `close()` can cite the entry separation after rewriting both results.
 
 ```c filename=range.c
 struct Slice {

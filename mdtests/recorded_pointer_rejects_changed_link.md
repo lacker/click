@@ -43,7 +43,7 @@ void call(struct node* p, struct node* q, int32* anchor) {
     unfold(x); unfold(y);
     have separate(memory(p->left), memory(q->left)) by close();
     have separate(memory(p->right), memory(q->left)) by close();
-    step(); mark stored; step();
+    step(); let stored = region(1).entry; step();
     have p->left == 0;
     have separate(statement(1).footprint, at(stored, memory(p->right))) by close();
     have p->right == at(stored, p->right) by {
@@ -51,7 +51,7 @@ void call(struct node* p, struct node* q, int32* anchor) {
     }
     have at(stored, p->right) == 0 by { deduce(old(q->left) == 0); }
     have p->right == 0 by { close(); }
-    mark before;
+    let before = region(2).entry;
     have separate(memory(p->left), memory(p->tag)) by close();
     have separate(memory(p->left), memory(q->tag)) by close();
     have separate(memory(p->right), memory(p->tag)) by close();

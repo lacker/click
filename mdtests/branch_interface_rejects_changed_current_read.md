@@ -1,6 +1,6 @@
-# A marked comparison does not hide a changed current pointer
+# A comparison at a point does not hide a changed current pointer
 
-One arm overwrites the current read with null while its marked value is
+One arm overwrites the current read with null while its earlier value is
 nonnull. The interface must reject that arm.
 
 ```c filename=probe.c
@@ -22,7 +22,7 @@ void put(struct pair *p, struct pair *q, int32 x) {
     ensures q->tag == old(q->tag);
 } by {
     step(); step();
-    mark before;
+    let before = region(2).entry;
     branch ensuring {
         fact child->tag == at(before, child->tag);
     } {

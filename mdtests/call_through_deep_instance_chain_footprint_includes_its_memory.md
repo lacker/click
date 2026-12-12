@@ -146,7 +146,7 @@ void caller(struct node* p) {
     let c7 = fold(layer7(p), { tag: t7, child: c6 });
     let c8 = fold(layer8(p), { tag: t8, child: c7 });
     let w = fold(layer9(p), { tag: t9, child: c8 });
-    mark before;
+    let before = region(1).entry;
     step(overwrite, { w: w });
     let { tag: at9, child: ac8 } = unfold(w);
     let { tag: at8, child: ac7 } = unfold(ac8);

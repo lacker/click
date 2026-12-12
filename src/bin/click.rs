@@ -1673,9 +1673,9 @@ int32 check(struct link* node) {
                 "condition of its evaluation",
             ),
             (
-                "nested_loop_mark_invariant_diagnostic.md",
+                "nested_loop_head_invariant_diagnostic.md",
                 "contract error",
-                "cannot be used in a loop invariant",
+                "no symbolic state was recorded for `loop(0).head`",
             ),
             (
                 "loop_entry_memory_capture_short_rejected.md",
@@ -1879,7 +1879,7 @@ void recolor(struct rb_node* gparent) {
     owns gparent->rb_left->__rb_parent_color;
 } by {
     step(); step();
-    mark before_store;
+    let before_store = statement(2).entry;
     step();
     have parent->__rb_parent_color == at(before_store, parent->__rb_parent_color) by {
         close();
@@ -2062,7 +2062,7 @@ int32 parent(int32 *a, int32 *b, int32 n, int32 i) {
     requires separate(memory(a[0..n]), memory(b[0..1]));
     ensures result == result;
 } by {
-    mark before_call;
+    let before_call = statement(0).entry;
     let { result: r } = step(child);
     have defined(at(before_call, a[i])) by {
         instantiate(at(before_call, forall (k: int32) {

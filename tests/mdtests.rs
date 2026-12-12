@@ -415,7 +415,7 @@ const NIGHTLY: &[&str] = &[
     "a_loop_walking_a_member_array_stays_in_it.md",          // 2.5s
     "a_loop_writes_every_element_of_a_64_bit_block.md",      // 0.6s
     "a_loop_writing_through_the_struct_forgets_the_union_view.md", // 1.4s
-    "a_mark_names_a_loop_head_value_after_a_long_body.md",   // 0.7s
+    "the_loop_head_names_a_value_after_a_long_body.md",      // 0.7s
     "a_match_over_an_observed_pointer_binder_raises.md",     // 2.5s
     "a_measure_that_counts_passes_up_is_refused.md",         // 8.7s
     "a_member_pointer_kept_across_a_loop_keeps_its_subobject.md", // 1.9s
@@ -823,7 +823,7 @@ const NIGHTLY: &[&str] = &[
     "fprintf_ignores_arguments_its_format_does_not_convert.md", // 2.4s
     "fprintf_refuses_an_argument_its_conversion_does_not_read.md", // 1.0s
     "freeing_call_keeps_a_caller_owned_descriptor_beside_the_array.md", // 0.6s
-    "frontier_have_execute_until_and_mark.md",               // 2.2s
+    "frontier_have_execute_until_and_point_alias.md",        // 2.2s
     "full_width_pointer_association.md",                     // 0.5s
     "full_width_pointer_cursor_loop.md",                     // 3.9s
     "global_union_members_sharing_bytes_keep_the_offset.md", // 1.4s
@@ -1035,8 +1035,8 @@ const NIGHTLY: &[&str] = &[
     "natural_goto_multiple_backedges.md",                    // 1.1s
     "natural_goto_multiple_exit_labels.md",                  // 0.7s
     "nested_field_aliases_keep_post_call_scalar_reads.md",   // 0.7s
-    "nested_loop_enclosing_mark.md",                         // 2.4s
-    "nested_loop_inner_mark_stays_local.md",                 // 1.2s
+    "nested_loop_enclosing_alias.md",                        // 2.4s
+    "nested_loop_inner_alias_stays_local.md",                // 1.2s
     "nested_loop_measure_rejected.md",                       // 3.5s
     "nested_loop_preserve.md",                               // 1.6s
     "nested_loop_return_checks_postcondition.md",            // 3.4s

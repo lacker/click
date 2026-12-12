@@ -9476,21 +9476,24 @@ pub(super) fn synthesize_surface_resource_subject(
                 resource: Box::new(subject),
             });
         }
-        // An author's mark can name an earlier acquisition or initialization
-        // at this address. Its recorded resource must have the same identity.
-        let points = SYNTHESIS_RECORDED_POINTS.with(|slot| slot.borrow().clone());
-        if let Some(points) = points
-            && let Some(subject) = points.marked_states().find_map(|(selector, marked)| {
-                crate::instrumentation::record_deterministic_work(1);
-                if !names_resource(marked) {
-                    return None;
-                }
-                Some(ResourceSubject::At {
-                    selector: selector.clone(),
-                    resource: Box::new(raise(marked)?),
+        // A lock can be released and acquired again at the same address.
+        // For a historical descriptor, check the epoch as well as the address.
+        if let Some(subject) = SYNTHESIS_RECORDED_POINTS.with(|slot| {
+            let points = slot.borrow();
+            points
+                .as_ref()?
+                .iter_newest_first()
+                .find_map(|(selector, recorded)| {
+                    crate::instrumentation::record_deterministic_work(1);
+                    if !names_resource(recorded) {
+                        return None;
+                    }
+                    Some(ResourceSubject::At {
+                        selector: selector.clone(),
+                        resource: Box::new(raise(recorded)?),
+                    })
                 })
-            })
-        {
+        }) {
             return Some(subject);
         }
         crate::surface::proof::raise_lower_audit::note_reason(|| {
@@ -9498,10 +9501,7 @@ pub(super) fn synthesize_surface_resource_subject(
                 SpecMutexResourceKind::Guard => "acquisition",
                 SpecMutexResourceKind::Live => "initialization",
             };
-            format!(
-                "{}: the current state, entries and marks do not spell this {identity}",
-                kind.name()
-            )
+            format!("{}: no recorded state spells this {identity}", kind.name())
         });
         return None;
     }
@@ -9582,15 +9582,26 @@ pub(super) fn synthesize_surface_resource_subject(
         let recorded_proof_resource = || {
             SYNTHESIS_RECORDED_POINTS.with(|slot| {
                 let points = slot.borrow();
-                let (selector, name) = points.as_ref()?.proof_resource_point(instance)?;
-                Some(ResourceSubject::At {
-                    selector: selector.clone(),
-                    resource: Box::new(ResourceSubject::Instance {
+                let points = points.as_ref()?;
+                if let Some((selector, name)) = points.proof_resource_point(instance) {
+                    return Some(ResourceSubject::At {
+                        selector: selector.clone(),
+                        resource: Box::new(ResourceSubject::Instance {
+                            name: name.to_owned(),
+                            identity,
+                            at: None,
+                        }),
+                    });
+                }
+                // Consecutive tactic hand-backs can have no intervening program point.
+                let mint = instance.introduction()?.mint_id?;
+                let (depth, name, earlier) = points.scope_names().shadowed_by_mint(mint)?;
+                earlier
+                    .is_same_value(instance)
+                    .then(|| ResourceSubject::Shadowed {
+                        depth,
                         name: name.to_owned(),
-                        identity,
-                        at: None,
-                    }),
-                })
+                    })
             })
         };
         let entry_mint = instance.introduction().is_some_and(|introduced| {
@@ -9679,8 +9690,7 @@ pub(super) fn synthesize_surface_resource_subject(
         }
         // A proof tactic can produce an instance immediately before the
         // region whose footprint includes it. That region's entry already
-        // names the exact instance even when there is no proof mark for
-        // the tactic itself.
+        // names the exact instance.
         if instance
             .introduction()
             .is_some_and(|mint| mint.minted_by.proof_step_callee().is_some())

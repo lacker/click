@@ -23,7 +23,7 @@ int64 FeeFrac::EvaluateFee<@INSTANCE@>(int32 at_size) const {
     }
     have -2147483648 <= to_integer(at_size) by { deduce(0 <= to_integer(at_size)); }
     step_until(call(0).entry);
-    mark denominator;
+    let denominator = call(0).entry;
     let { result: product } = step(FeeFrac::Mul, { });
     have @PRODUCT_BOUND_1@ by {
         rewrite(to_integer(product), to_integer(this->fee) * to_integer(at_size));

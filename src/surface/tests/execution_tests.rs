@@ -1825,7 +1825,7 @@ fn explicit_store_step_with_unfolded_resource_facts_verifies() {
             have separate(memory(owner->data[index]), memory(owner->data[owner->len])) by {
                 apply(click::separation::separate_elements(owner->data, index, owner->len));
             }
-            mark before_write;
+            let before_write = region(0).entry;
             step();
             have separate(statement(0).footprint, memory(owner->data[owner->len])) by {
                 deduce(
@@ -2792,16 +2792,22 @@ fn recorded_points_are_named_by_the_point_each_path_reached() {
     right.complete_staged_memory_at_new_point();
     assert_eq!(left, right);
     let mut states = RecordedStates::default();
-    states.insert(ProgramPointSelector::Mark("left".into()), left.clone());
-    states.insert(ProgramPointSelector::Mark("right".into()), right.clone());
+    states.insert(
+        ProgramPointSelector::test_entry("left".into()),
+        left.clone(),
+    );
+    states.insert(
+        ProgramPointSelector::test_entry("right".into()),
+        right.clone(),
+    );
     let name = |state: &ExecutionState| states.point_name(state.program_point_id().unwrap());
     assert_eq!(
         name(&left),
-        Some(&ProgramPointSelector::Mark("left".into()))
+        Some(&ProgramPointSelector::test_entry("left".into()))
     );
     assert_eq!(
         name(&right),
-        Some(&ProgramPointSelector::Mark("right".into()))
+        Some(&ProgramPointSelector::test_entry("right".into()))
     );
 }
 
@@ -2817,8 +2823,8 @@ fn a_rerecorded_selector_no_longer_names_the_earlier_pass() {
     let mut second = start;
     second.complete_staged_memory_at_new_point();
     let mut states = RecordedStates::default();
-    let body = ProgramPointSelector::Mark("body".into());
-    let other = ProgramPointSelector::Mark("other".into());
+    let body = ProgramPointSelector::test_entry("body".into());
+    let other = ProgramPointSelector::test_entry("other".into());
     states.insert(body.clone(), first.clone());
     states.insert(body.clone(), second.clone());
     let name = |state: &ExecutionState| states.point_name(state.program_point_id().unwrap());

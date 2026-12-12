@@ -87,8 +87,7 @@ three parts:
 
 **State tactics** change the program state or the resource context: the
 execution tactics (`step`, `step_until`, `branch`, `loop`) and the resource
-tactics (`fold`, `unfold`, `observe`, `with`). `mark` only names the current
-point. Only stepping changes
+tactics (`fold`, `unfold`, `observe`, `with`). Only stepping changes
 the memory history; a resource tactic moves ownership, and at most names more
 cells of the state at the current point. **Logical tactics** change only the
 fact context (`have`, `apply`, `close()`, `intro`, `witness`, `obtain`, and the

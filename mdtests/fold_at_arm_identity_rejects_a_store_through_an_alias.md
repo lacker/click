@@ -46,7 +46,7 @@ void roundtrip(struct node* p, struct node* q) {
             have separate(memory(q->right), memory(p->left)) by {
                 close();
             }
-            mark before;
+            let before = region(0).entry;
             step();
             have separate(statement(0).footprint, memory(p->left)) by {
                 close();

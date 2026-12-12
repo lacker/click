@@ -194,7 +194,7 @@ void parent_detach(struct parent* p) {
                     }
                     have separate(memory(kid->refs), memory(p->kid)) by close();
                 }
-                mark before_clear;
+                let before_clear = region(3).entry;
                 step();
                 have separate(statement(2).footprint, memory(kid->refs)) by {
                     deduce(at(before_clear, separate(memory(kid->refs), memory(p->kid))));

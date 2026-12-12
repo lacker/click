@@ -2801,7 +2801,7 @@ fn recorded_state_history_drops_without_recursing() {
         let mut retained_states = RecordedStates::new();
         for index in 0..size {
             retained_states.insert(
-                ProgramPointSelector::Mark(format!("step-{index:06}")),
+                ProgramPointSelector::test_entry(format!("step-{index:06}")),
                 state.clone(),
             );
         }
@@ -2823,11 +2823,13 @@ fn recorded_state_history_drops_without_recursing() {
             let shared = build(100_000);
             let mut longer = shared.clone();
             longer.insert(
-                ProgramPointSelector::Mark("tip".to_string()),
+                ProgramPointSelector::test_entry("tip".to_string()),
                 ExecutionState::new(),
             );
             drop(longer);
-            assert!(shared.contains_key(&ProgramPointSelector::Mark("step-000000".to_string())));
+            assert!(
+                shared.contains_key(&ProgramPointSelector::test_entry("step-000000".to_string()))
+            );
             drop(shared);
         })
         .expect("thread")
@@ -2837,7 +2839,7 @@ fn recorded_state_history_drops_without_recursing() {
 
 #[test]
 fn recorded_state_branch_merge_visits_only_fork_local_changes() {
-    let mark_selector = |name: String| ProgramPointSelector::Mark(name);
+    let mark_selector = |name: String| ProgramPointSelector::test_entry(name);
     let common_selector = mark_selector("common".to_string());
     let left_only = mark_selector("left-only".to_string());
     let right_only = mark_selector("right-only".to_string());
@@ -2903,7 +2905,7 @@ fn recorded_state_branch_merge_visits_only_fork_local_changes() {
 /// with the points recorded or dropped before the fork.
 #[test]
 fn a_nested_join_dropped_point_carries_through_the_outer_join_logarithmically() {
-    let mark = |name: String| ProgramPointSelector::Mark(name);
+    let mark = |name: String| ProgramPointSelector::test_entry(name);
     let inner = mark("inner".to_string());
     let mut samples = Vec::new();
     for size in [16_usize, 64, 256, 1024, 4096] {
@@ -2965,7 +2967,7 @@ fn a_nested_join_dropped_point_carries_through_the_outer_join_logarithmically() 
 /// a point's names when both arms recorded the same map.
 #[test]
 fn recorded_point_scopes_share_the_path_map_and_look_up_logarithmically() {
-    let mark = |name: String| ProgramPointSelector::Mark(name);
+    let mark = |name: String| ProgramPointSelector::test_entry(name);
     let mut samples = Vec::new();
     for size in [16_usize, 64, 256, 1024, 4096] {
         let mut states = RecordedStates::new();
@@ -3493,7 +3495,7 @@ fn guarded_member_bundle(conjuncts: usize) -> (String, String) {
          \x20       invariant {members};\n\
          \x20       initialize by close();\n\
          \x20       maintain by {{\n\
-         \x20           mark iteration;\n\
+         \x20           let iteration = loop(0).head;\n\
          \x20           have 0 <= at(iteration, i) by {{ close(); }}\n\
          \x20           step();\n\
          \x20           have 0 <= i by {{ close(); }}\n\
@@ -4954,7 +4956,7 @@ resource holder_state(h: struct holder*) {
     }
     step_until(assignment(b, 0).entry);
     step();
-    mark box_loaded;
+    let box_loaded = statement(1).exit;
     have b == h->box by close();
     have b->len == l by {
         rewrite(b, h->box);
@@ -5019,7 +5021,7 @@ struct holder {
                     steps = (0..stores)
                         .map(|index| format!(
                             r#"
-    mark store_{index};
+    let store_{index} = statement({index}).entry;
     have separate(memory(b->len), memory(b->data[{index}])) by close();
     have separate(memory(b->data), memory(b->data[{index}])) by close();
     step();
@@ -6806,7 +6808,7 @@ fn step_preserving_first_ordered_cell(
     have separate(memory({array}[{first}]), memory({array}[{written}])) by {{
         apply(click::separation::separate_elements({array}, {first}, {written}));
     }}
-    mark before_{index};
+    let before_{index} = statement({statement}).entry;
     step();
     have separate(statement({statement}).footprint, memory({array}[{first}])) by
         deduce(separate(memory({array}[{first}]), memory({array}[{written}])));
@@ -9520,7 +9522,7 @@ resource callbacks0(cb: const struct callbacks*) {
 unfold(node0(p));
 with(callbacks0(cb)) {
     have separate(memory(cb->invoke), memory(p->value));
-    mark before;
+    let before = region(0).entry;
     step();
     have separate(statement(0).footprint, memory(cb->invoke)) by {
         deduce(separate(memory(cb->invoke), memory(p->value)));
@@ -10168,7 +10170,7 @@ int32 count_once(int32 flag) {{
         invariant i <= 1;
         initialize by {{ close(); }}
         maintain by {{
-            mark before_increment;
+            let before_increment = loop(0).head;
             step();
             have 0 <= to_integer(i) by {{
                 deduce(
@@ -10216,7 +10218,7 @@ fn failing_bare_transport_reuses_candidate_assumptions() {
             .collect::<String>();
         let source = format!(
             r#"verifying "fill.c"; void fill(uint8* dst, int32 extra) {{ owns dst[0..4]; {requirements} }} by {{
-step(); mark filled; step();
+step(); let filled = statement(0).exit; step();
 transport(at(filled, dst[0]) == 7, dst[0] == 7);
 }}"#
         );
@@ -12485,7 +12487,7 @@ fn exceptional_borrowed_memory_is_indexed_in_unrelated_context() {
 fn recorded_call_snapshots_read_one_point_and_one_call() {
     for count in [8, 128, 1024] {
         let mut points = RecordedStates::new();
-        let selected = ProgramPointSelector::Mark("saved".into());
+        let selected = ProgramPointSelector::test_entry("saved".into());
         for region in 0..count {
             points.record_call_result(region, Some(crate::kernel::int32(region as u32)));
         }
@@ -12494,7 +12496,7 @@ fn recorded_call_snapshots_read_one_point_and_one_call() {
         // selected call ran without changing its earlier snapshot.
         for run in 0..count {
             points.record_call_result(0, Some(crate::kernel::int32(1 + run as u32)));
-            let point = ProgramPointSelector::Mark(format!("run_{run}"));
+            let point = ProgramPointSelector::test_entry(format!("run_{run}"));
             points.set_call_result_snapshot(&point, Some(points.call_results.clone()));
         }
         assert_eq!(points.call_result_snapshots.len(), count + 1);
@@ -12527,9 +12529,9 @@ void touch() {{ owns g[255..256]; }}
 int32 probe() {{
     owns g[0..256];
 }} by {{
-{steps}    mark before;
+{steps}    let before = statement({calls}).entry;
     step();
-    mark after;
+    let after = statement({calls}).exit;
     have 0 != 255 by {{ close(); }}
     have separate(memory(g[255]), memory(g[0])) by {{
         apply(click::separation::separate_elements(g, 255, 0));
@@ -12677,22 +12679,20 @@ fn struct_field_bridge_follows_writes_back_linearly() {
     }
 }
 
-/// Recorded points that change no memory, such as proof marks after the
-/// copy, add no hop: the claim costs the same however many follow. The
-/// bridge used to take its regions from the eight newest recorded points,
-/// so a few marks hid the copies from it.
+/// Point aliases after the copy add no memory hop. The claim should cost
+/// the same however many aliases follow.
 #[test]
 #[cfg(not(feature = "fast-gate"))]
 #[ignore = "nightly: multi-size struct copies beside unrelated recorded points"]
-fn struct_field_bridge_ignores_unrelated_recorded_points() {
+fn struct_field_bridge_ignores_unrelated_aliases() {
     verify_c_sources("theorem warm() { ensures true by close(); }", &[]).unwrap();
     let program = "struct quad { int32 f0; int32 f1; int32 f2; int32 f3; }; void copy(struct quad* dst, const struct quad* src) { dst->f0 = src->f0; dst->f1 = src->f1; dst->f2 = src->f2; dst->f3 = src->f3; }";
-    let work = |marks: usize, claim: &str| {
-        let marks = (0..marks)
-            .map(|index| format!(" mark m{index};"))
+    let work = |aliases: usize, claim: &str| {
+        let aliases = (0..aliases)
+            .map(|index| format!(" let m{index} = region(0).entry;"))
             .collect::<String>();
         let source = format!(
-            "verifying \"probe.c\"; void copy(struct quad* dst, const struct quad* src) {{ owns *dst; views *src; requires separate(memory(*dst), memory(*src)); ensures {claim}; }} by {{ step(); step(); step(); step(); step();{marks} }}"
+            "verifying \"probe.c\"; void copy(struct quad* dst, const struct quad* src) {{ owns *dst; views *src; requires separate(memory(*dst), memory(*src)); ensures {claim}; }} by {{ step(); step(); step(); step(); step();{aliases} }}"
         );
         let (result, work) = crate::instrumentation::measure_deterministic_work(|| {
             verify_c_sources(&source, &[("probe.c", program)])
@@ -12700,10 +12700,10 @@ fn struct_field_bridge_ignores_unrelated_recorded_points() {
         result.unwrap_or_else(|error| panic!("`{claim}`: {}", error.message()));
         work
     };
-    let samples = [0, 8, 32, 128].map(|marks| {
+    let samples = [0, 8, 32, 128].map(|aliases| {
         (
-            marks,
-            work(marks, "*dst == *src").saturating_sub(work(marks, "true")),
+            aliases,
+            work(aliases, "*dst == *src").saturating_sub(work(aliases, "true")),
         )
     });
     eprintln!("struct field bridge work beside unrelated points: {samples:?}");
@@ -12712,7 +12712,7 @@ fn struct_field_bridge_ignores_unrelated_recorded_points() {
         samples
             .iter()
             .all(|(_, work)| work.abs_diff(base) <= base / 8 + 64),
-        "unrelated recorded points changed the claim's work: {samples:?}"
+        "unrelated aliases changed the claim's work: {samples:?}"
     );
 }
 
@@ -12933,13 +12933,13 @@ fn a_mint_is_named_and_found_in_constant_work_as_recorded_states_and_mints_grow(
     }
 }
 
-/// An author's mark names the proof-step mints its path made since the state
-/// recorded before it, where the mark's state still holds the instance of
-/// that very mint: one made again before the mark is not named. Recording
-/// the mark costs the mints made since that state and finding a mint's mark
+/// A recorded point names the proof-step mints its path made since the state
+/// recorded before it, where the point's state still holds the instance of
+/// that very mint: one made again before the point is not named. Recording
+/// the point visits new mints and changed resources. Finding a mint's point
 /// is one lookup, however many statements, mints and instances came before.
 #[test]
-fn a_mark_names_the_proof_step_mints_it_holds_in_work_of_the_mints_since() {
+fn a_point_names_the_proof_step_mints_it_holds_in_work_of_the_mints_since() {
     use crate::kernel::model_fields::{MintId, ModelFieldOrigin, ModelMint};
     use crate::kernel::{
         AlgebraicValue, InstanceId, InstanceIntroduction, IntegerTerm, Resource, ResourceContext,
@@ -12982,7 +12982,7 @@ fn a_mark_names_the_proof_step_mints_it_holds_in_work_of_the_mints_since() {
             },
         )
     };
-    let mark = ProgramPointSelector::Mark("before".into());
+    let point = ProgramPointSelector::test_entry("before".into());
     let mut samples = Vec::new();
     let mut lookups = Vec::new();
     for unrelated in [16u64, 64, 256] {
@@ -13033,8 +13033,10 @@ fn a_mark_names_the_proof_step_mints_it_holds_in_work_of_the_mints_since() {
                 &by_step,
             ))));
         let marked = state.with_resource_context(context);
+        recorded_states.bind_scope_name("kept", kept, "account");
+        recorded_states.bind_scope_name("remade", remade, "account");
         let (_, work) = crate::instrumentation::measure_deterministic_work(|| {
-            recorded_states.insert(mark.clone(), marked.clone());
+            recorded_states.insert(point.clone(), marked.clone());
         });
         let introduced = |mint| crate::kernel::IntroducedAt {
             point: ExecutionState::new()
@@ -13050,31 +13052,31 @@ fn a_mark_names_the_proof_step_mints_it_holds_in_work_of_the_mints_since() {
                 .mint_point(kept, &introduced(first))
                 .map(|(selector, _)| selector)
         });
-        assert_eq!(found, Some(mark.clone()), "{unrelated}");
+        assert_eq!(found, Some(point.clone()), "{unrelated}");
         lookups.push(lookup);
         assert_eq!(
             recorded_states
                 .mint_point(remade, &introduced(third))
                 .map(|(selector, _)| selector),
-            Some(mark.clone()),
-            "{unrelated}: the mint the mark holds"
+            Some(point.clone()),
+            "{unrelated}: the mint the point holds"
         );
         assert!(
             recorded_states
                 .mint_point(remade, &introduced(second))
                 .is_none(),
-            "{unrelated}: a mint made again before the mark"
+            "{unrelated}: a mint made again before the point"
         );
         samples.push(work);
     }
     assert_eq!(
         samples,
-        [3, 3, 3],
-        "recording the mark costs one per mint made since the state before it"
+        [5, 5, 5],
+        "recording the point visits three new mints and two changed instances"
     );
     assert!(
         lookups.windows(2).all(|pair| pair[0] == pair[1]),
-        "finding a mint's mark grew with unrelated statements: {lookups:?}"
+        "finding a mint's point grew with unrelated statements: {lookups:?}"
     );
 }
 

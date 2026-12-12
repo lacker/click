@@ -1,12 +1,8 @@
-# A mark names a loop-head value after a long body
+# The loop head names an earlier value after a long body
 
-A failure report spells a value no current local holds as a local's value at
-a recorded state. The loop below decrements `k` first and then runs forty
-more statements, so no recent statement state holds the value `k` had at
-the iteration's entry; the proof's `mark iteration` does. The report names
-that value `at(iteration, k)` rather than `<unnamed A>`.
+The forty statements after the decrement push the old value out of the recent statement history. The diagnostic can still name it at the loop head.
 
-```c filename=a_mark_names_a_loop_head_value_after_a_long_body.c
+```c filename=the_loop_head_names_a_value_after_a_long_body.c
 int count_down(int n) {
     int k = n;
     int t = 0;
@@ -58,7 +54,7 @@ int count_down(int n) {
 ```
 
 ```click
-verifying "a_mark_names_a_loop_head_value_after_a_long_body.c";
+verifying "the_loop_head_names_a_value_after_a_long_body.c";
 int32 count_down(int32 n) {
     requires n >= 0;
     ensures result == 0;
@@ -69,7 +65,6 @@ int32 count_down(int32 n) {
         invariant k >= 0;
         invariant k == n;
         maintain by {
-            mark iteration;
             step_until(loop.back_edge);
         }
     }
@@ -77,5 +72,5 @@ int32 count_down(int32 n) {
 ```
 
 ```expect
-fail: to_integer(at(iteration, k) - 1) == n
+fail: to_integer(at(loop(0).head, k) - 1) == n
 ```

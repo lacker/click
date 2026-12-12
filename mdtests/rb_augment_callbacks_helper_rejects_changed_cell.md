@@ -99,7 +99,7 @@ void erase_changed(struct node* node, struct node* parent,
         have separate(memory(parent->left), memory(*augment)) by {
             apply(separation::separate_restrict(memory(*parent), memory(*augment), memory(parent->left), memory(*augment)));
         }
-        mark before_propagate;
+        let before_propagate = region(0).entry;
         step();
         have contains(memory(parent->left), statement(0).footprint) by { close(); }
         apply(separation::separate_restrict(memory(parent->left), memory(*augment), statement(0).footprint, memory(augment->propagate)));

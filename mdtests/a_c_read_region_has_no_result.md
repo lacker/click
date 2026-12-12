@@ -2,7 +2,7 @@
 
 `statement(0).read(0)` is the load in `return *p;`. A C read region produces
 no call result, so `.result` on it is refused; the loaded value is read as
-`p[0]` or through a `mark`.
+`p[0]` at a recorded point.
 
 ```c filename=read.c
 int f(int *p) { return *p; }

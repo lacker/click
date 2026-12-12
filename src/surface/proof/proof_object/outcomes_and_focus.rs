@@ -1382,7 +1382,6 @@ pub(in crate::surface::proof) fn frontier_premise_anchor(
                 .keys_newest_first()
                 .find_map(|selector| match selector {
                     ProgramPointSelector::ProgramPoint(point) => Some(point.clone()),
-                    ProgramPointSelector::Mark(_) => None,
                 })
         })?;
     // A loop's exit state is the state the loop rule's paths are stated

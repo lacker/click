@@ -1,6 +1,6 @@
-# A consumed field-bearing instance bounds the call footprint at a mark
+# A consumed field-bearing instance bounds the call footprint at call entry
 
-A call that consumes a resource instance with fields bounds its footprint by that instance. After the call the state no longer holds it, so the proof names it as `at(before_call, b)`.
+A call that consumes a resource instance with fields bounds its footprint by that instance. After the call the state no longer holds it, so the proof names it as `at(statement(0).entry, b)`.
 
 ```c filename=consuming.c
 struct node { struct node *next; };

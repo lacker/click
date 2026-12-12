@@ -29,7 +29,7 @@ void relock(struct mutex_cell *cell) {
 } by {
     let { lifetime: mutex_lifetime } = step(pthread_mutex_init);
     step();
-    mark first_acquisition;
+    let first_acquisition = region(2).entry;
     step();
     step();
     have contains(at(first_acquisition, mutex_guard(&cell->mu)),
@@ -42,5 +42,5 @@ void relock(struct mutex_cell *cell) {
 ```
 
 ```expect
-fail: could not establish `contains(at(first_acquisition, mutex_guard
+fail: could not establish `contains(at(statement(2).entry, mutex_guard
 ```

@@ -86,7 +86,7 @@ int32 count_down(int32 n) {
         decreases n;
         maintain by {
             if n > 0 {
-                mark then_entry;
+                let then_entry = loop(0).head;
                 branch {
                     true => {
                         step();
@@ -96,7 +96,7 @@ int32 count_down(int32 n) {
                     }
                 }
             } else {
-                mark else_entry;
+                let else_entry = loop(0).head;
                 branch {
                     true => {
                         close();
@@ -116,17 +116,17 @@ int32 count_down(int32 n) {
         crate::surface::verify_c_sources(click, &[("count.c", C)])
     });
     result.unwrap_or_else(|error| panic!("terminal maintenance if failed: {}", error.report()));
-    let mark_count = events
+    let alias_count = events
         .iter()
         .filter(|event| {
             matches!(
                 event,
-                VerificationEvent::TacticFinished { tactic, .. } if tactic.tactic_name == "mark"
+                VerificationEvent::TacticFinished { tactic, .. } if tactic.tactic_name == "let"
             )
         })
         .count();
     assert_eq!(
-        mark_count, 2,
-        "expected each terminal `if` arm to execute its `mark` exactly once, got {mark_count}"
+        alias_count, 2,
+        "expected each terminal `if` arm to execute its point binding exactly once, got {alias_count}"
     );
 }

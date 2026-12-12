@@ -1,8 +1,8 @@
 # A by-value parameter names its input range in a separation proof
 
-The contract separates the destination bytes from the source view. A mark at
-the start of the proof records the incoming parameter's pointer and length,
-before the first step binds the body's private parameter. The marked fields
+The contract separates the destination bytes from the source view. Function
+entry records the incoming parameter's pointer and length,
+before the first step binds the body's private parameter. The entry fields
 name the range from the contract, so the proof can cite the separation with
 `close()`.
 

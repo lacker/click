@@ -63,8 +63,7 @@ function parameter names retain their ordinary contract meaning.
 The contract `result` exists only once the function returns, so `old(...)` and
 `at(...)` at any point but `function.exit` cannot name it; both are
 refused where they are written (`mdtests/old_of_result_is_refused.md`,
-`mdtests/an_entry_point_cannot_name_result.md`). A proof mark can name it,
-since a proof may place the mark after the return. A C binding named `result`
+`mdtests/an_entry_point_cannot_name_result.md`). A C binding named `result`
 is still written `program::result` inside `at(...)` or `old(...)`.
 
 `at(function.exit, ...)` reads values as the function returns. It is
@@ -108,8 +107,7 @@ before it and counted from zero there:
 
 Three more selectors are execution targets for `step_until`, not points.
 Unchained `assignment(local, N).entry` and `read(N).entry` are refused in
-`at(...)`, which names the chained `S.assignment(x, j)` or `S.read(j)`, or a
-`mark`, instead
+`at(...)`, which takes the chained `S.assignment(x, j)` or `S.read(j)` instead
 (`mdtests/an_unchained_assignment_region_is_refused_as_a_point.md`,
 `mdtests/an_unchained_read_region_is_refused_as_a_point.md`).
 `loop.back_edge` and `loop(i).back_edge` have no `.entry` or `.exit`, so
@@ -351,20 +349,18 @@ Use a point alias for a source location. A `branch ensuring` fact can read a
 point recorded before the split. A point recorded in just one arm is private
 to that arm.
 
-Use `mark` to save the current proof state, for example before a store.
+For example, name the entry to the store before stepping over it.
 
-<!-- verified-example: mdtests/proof_mark_before_write.md -->
+<!-- verified-example: mdtests/a_point_alias_before_a_write.md -->
 ```click
-mark before_write;
+let before_write = region(0).entry;
 step();
 have p[0] == at(before_write, p[0]) + 1;
 ```
 
-`mark` is a simple tactic and does not move execution. Its name is scoped to
-the proof, cannot be rebound, and is not a `step_until` target. Bare
-`at(before_write, ...)` therefore means a proof-local mark, while
-`at(loop_label.entry, ...)` continues to mean the entry of a named source
-region.
+A point alias always reads the recorded program state. To refer to an
+earlier resource value between two tactic calls at the same program point,
+use [`shadowed(k, name)`](language/index.md#shadowed).
 
 `at(function.entry, ...)` can name an incoming by-value aggregate used in a
 resource clause. For example, `at(function.entry, dst.data)` and
@@ -392,7 +388,7 @@ has since consumed, which the proof no longer holds. Each case is one lookup:
 
 A read never grants ownership: `at(point, name)` used as a resource names the
 instance's value, not a resource the proof holds
-(`mdtests/a_consumed_resource_instance_is_named_at_a_mark.md`,
+(`mdtests/a_consumed_resource_instance_is_named_at_call_entry.md`,
 `mdtests/at_a_point_reads_the_last_value_of_an_instance_retired_before_it.md`,
 `mdtests/at_a_point_before_an_instance_exists_names_where_it_is_introduced.md`).
 
@@ -430,10 +426,10 @@ refused naming the join: "… was recorded inside one arm of a branch, so it is
 not available after the arms join", or, where both arms recorded it at
 different states, "both arms of a branch recorded …, each on its own path"
 (`mdtests/a_point_inside_one_arm_is_refused_after_the_join.md`,
-`mdtests/a_mark_in_one_arm_is_refused_after_the_join.md`,
-`mdtests/a_mark_both_arms_record_differently_is_refused_after_the_join.md`).
+`mdtests/a_private_statement_entry_is_refused_after_the_join.md`,
+`mdtests/arm_local_point_aliases_end_at_the_join.md`).
 A point a nested branch dropped stays dropped through every enclosing join
-(`mdtests/a_mark_in_a_nested_arm_is_refused_after_the_outer_join.md`).
+(`mdtests/a_nested_arm_point_is_refused_after_the_outer_join.md`).
 
 A field read such as `at(saved, c.model)` keeps the model held at the
 selected point, including any constructor and its payloads. The proof can

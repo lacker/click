@@ -900,7 +900,7 @@ fn explicit_straight_line_swap_preserves_an_entry_bound() {
             } by {
                 step(); step(); step();
                 have p[$index] == old(p[$index + 1]) by { close(); }
-                mark first_written;
+                let first_written = statement(2).exit;
                 step();
                 have to_integer($index) != to_integer($index + 1) by {
                     deduce(j == 0);
@@ -1058,7 +1058,7 @@ fn explicit_swap_loop_fixture() -> (&'static str, String) {
                     have j == 0 by {{
                         deduce(j < 1, j >= 0);
                     }}
-                    mark before_swap;
+                    let before_swap = loop(0).head;
                     if p[j + 1] < p[j] {{
                         step(); step();
                         {cell_alias}
@@ -3149,7 +3149,7 @@ fn a_join_keeps_the_surviving_name_of_a_recorded_point() {
 
 #[test]
 fn dropping_a_point_name_uses_indexed_work() {
-    let name = |n| ProgramPointSelector::Mark(format!("alias_{n}"));
+    let name = |n| ProgramPointSelector::test_entry(format!("alias_{n}"));
     for size in [8, 64, 512] {
         let mut points = RecordedStates::new();
         let shared = ExecutionState::new();
@@ -3157,7 +3157,7 @@ fn dropping_a_point_name_uses_indexed_work() {
         for n in 0..size {
             points.insert(name(n), shared.clone());
             points.insert(
-                ProgramPointSelector::Mark(format!("other_{n}")),
+                ProgramPointSelector::test_entry(format!("other_{n}")),
                 ExecutionState::new(),
             );
         }
@@ -3178,7 +3178,7 @@ fn dropping_a_point_name_uses_indexed_work() {
 #[test]
 #[cfg_attr(feature = "fast-gate", ignore = "covered by loop_batch_10")]
 fn recorded_states_find_the_point_reading_a_memory() {
-    let mark = |name: &str| ProgramPointSelector::Mark(name.to_string());
+    let mark = |name: &str| ProgramPointSelector::test_entry(name.to_string());
     let memory = |index: u32| {
         let pointer = Address::symbolic(Variable(97_400 + u64::from(index)));
         crate::kernel::intern_memory(SymbolicMemory::new().store(

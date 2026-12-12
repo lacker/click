@@ -23,7 +23,7 @@ fn path_certificate_merge_work_is_bounded_by_its_input_steps() {
         let certificate = result.expect("a complete balanced case tree must merge");
         let tactics = certificate.to_proof_tactics();
         assert!(
-            matches!(tactics.first(), Some(ProofTactic::Mark(name)) if name == &format!("prefix-0-{leaves}"))
+            matches!(tactics.first(), Some(ProofTactic::PointLet {name,..}) if name == &format!("prefix-0-{leaves}"))
         );
         assert!(matches!(tactics.get(1), Some(ProofTactic::If(_))));
         for path in &expected {

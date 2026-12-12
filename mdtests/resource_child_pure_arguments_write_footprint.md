@@ -37,7 +37,7 @@ void caller(int32* p) {
     have model_pointer(old(root.model)) == p by { rewrite(old(root.model), Address::At(p)); reveal(model_pointer(Address::At(p))); close(); }
     unfold(c);
     step();
-    mark before_call;
+    let before_call = region(1).entry;
     have p[0] == 0 by close();
     let c = fold(cell(p), { tag: old(root.tag) });
     let root = fold(holder(p), { model: old(root.model), tag: old(root.tag), child: c });
@@ -50,5 +50,5 @@ void caller(int32* p) {
 }
 ```
 ```expect
-fail: `have` failed for `p[0] == at(before_call, p[0])`
+fail: `have` failed for `p[0] == at(statement(1).entry, p[0])`
 ```

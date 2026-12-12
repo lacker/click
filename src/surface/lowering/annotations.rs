@@ -2779,7 +2779,7 @@ fn fixed_state_elaboration<'a>(
             .map(|(name, value)| (name, SpecExpression::value(value)))
             .collect(),
         // A bound array name reads in the memory its binding names. Without
-        // this an argument that names another state (`old(a)`, `at(mark, a)`)
+        // this an argument that names another state (`old(a)`, `at(point, a)`)
         // would index the application's current memory instead.
         array_points: bound_array_memories.into_iter().collect(),
         ..SpecElaborationContext::default()
@@ -6834,16 +6834,11 @@ impl AnnotationLowerer<'_> {
         Ok(self.retired_bare_resource_field(identity, access, environment))
     }
 
-    /// `shadowed(k, X).f`: the field of the instance value `X` named before
-    /// its `k`-th latest binding on this path. Two keyed lookups in the
-    /// path's proof scope; the term depends only on that scope, never on
-    /// facts.
-    fn shadowed_resource_field(
+    pub(super) fn shadowed_resource(
         &self,
         depth: u32,
-        access: &ResourceFieldAccess,
-    ) -> Result<AlgebraicValue, String> {
-        let owner = &access.owner;
+        owner: &str,
+    ) -> Result<&crate::kernel::ResourceInstance, String> {
         let Some(states) = self.retained_states else {
             return Err(format!(
                 "`shadowed({depth}, {owner})` reads a proof's scope, so it is written only in a proof"
@@ -6860,6 +6855,20 @@ impl AnnotationLowerer<'_> {
                     format!("`shadowed(0, {owner})` is `{owner}` itself")
                 }
             })?;
+        Ok(instance)
+    }
+
+    /// `shadowed(k, X).f`: the field of the instance value `X` named before
+    /// its `k`-th latest binding on this path. Two keyed lookups in the
+    /// path's proof scope; the term depends only on that scope, never on
+    /// facts.
+    fn shadowed_resource_field(
+        &self,
+        depth: u32,
+        access: &ResourceFieldAccess,
+    ) -> Result<AlgebraicValue, String> {
+        let owner = &access.owner;
+        let instance = self.shadowed_resource(depth, owner)?;
         if instance.name() != access.resource_name {
             return Err(format!(
                 "`shadowed({depth}, {owner})` is a `{}` instance, not a `{}` instance",
@@ -7944,14 +7953,6 @@ impl AnnotationLowerer<'_> {
         if let Some(retained_state) = self.point_environment(selector, environment)? {
             return Ok(PointScope::At(std::borrow::Cow::Owned(retained_state)));
         }
-        if self.retained_states.is_none()
-            && let ProgramPointSelector::Mark(name) = selector
-            && let Some(loop_index) = environment.current_loop_entry
-        {
-            return Err(format!(
-                "proof-local mark `{name}` cannot be used in a loop invariant; use `at(loop({loop_index}).entry, ...)` for that loop's entry state"
-            ));
-        }
         match self.resolve_visit_selector(selector, environment)? {
             ResolvedProgramPoint::Current => {
                 Ok(PointScope::At(std::borrow::Cow::Borrowed(environment)))
@@ -8051,17 +8052,6 @@ impl AnnotationLowerer<'_> {
             ProgramPointSelector::ProgramPoint(program_point) => {
                 self.resolve_program_point_ref(program_point, environment)
             }
-            ProgramPointSelector::Mark(name) if self.retained_states.is_some() => Err(self
-                .retained_states
-                .and_then(|retained_states| retained_states.unavailable_point_refusal(selector))
-                .unwrap_or_else(|| {
-                    format!(
-                        "unknown proof mark `{name}`; add `mark {name};` after the proof reaches that frontier"
-                    )
-                })),
-            ProgramPointSelector::Mark(name) => Err(format!(
-                "proof-local mark `{name}` is available only in an execution proof"
-            )),
         }
     }
 
@@ -8143,7 +8133,7 @@ impl AnnotationLowerer<'_> {
             .resolve(self.structural_clauses)
             .map_err(|error| match error {
                 CodeRegionResolutionError::ExecutionTargetOnly(_) => {
-                    format!("{error}; use `mark` to name the reached state")
+                    format!("{error}; use a statement-relative point")
                 }
                 CodeRegionResolutionError::UnknownLabel(_)
                 | CodeRegionResolutionError::StatementRegionTarget => error.to_string(),

@@ -663,7 +663,7 @@ fn missing_known_side_uses_recorded_names_in_fixed_state_errors() {
     let surface = SyntaxProposition::And(Box::new(written.clone()), Box::new(written));
     let mut retained_states = RecordedStates::new();
     retained_states.insert(
-        ProgramPointSelector::Mark("iteration".into()),
+        ProgramPointSelector::test_entry("iteration".into()),
         entry.clone(),
     );
     let surfaces = SurfacePropositionMap::default();
@@ -699,11 +699,11 @@ fn missing_known_side_uses_recorded_names_in_fixed_state_errors() {
             render()
         };
         assert!(
-            error.contains("missing exact fact: at(iteration, remaining) < remaining"),
+            error.contains("missing exact fact: at(iteration.entry, remaining) < remaining"),
             "{error}"
         );
         assert!(
-            error.contains("goal: at(iteration, remaining) < remaining"),
+            error.contains("goal: at(iteration.entry, remaining) < remaining"),
             "{error}"
         );
         assert!(!error.contains("<unnamed"), "{error}");
@@ -11427,24 +11427,6 @@ fn checked_statement_step_ignores_unrelated_proof_facts() {
         assert!(matches!(stepped.certificate().steps(), [ProofStep::Step]));
         assert!(root.state.shares_state_with(&retained_root.state));
         assert!(root.certificate().steps().is_empty());
-        let marked = root
-            .driver()
-            .apply_step(ProofStep::Mark("candidate".to_string()))
-            .expect("a fresh proof mark should produce a checked descendant");
-        assert!(matches!(
-            marked.certificate().steps(),
-            [ProofStep::Mark(name)] if name == "candidate"
-        ));
-        let duplicate = marked
-            .driver()
-            .apply_step(ProofStep::Mark("candidate".to_string()))
-            .err()
-            .expect("a duplicate mark must reject the candidate");
-        assert!(duplicate.message().contains("duplicate proof mark"));
-        assert!(matches!(
-            marked.certificate().steps(),
-            [ProofStep::Mark(name)] if name == "candidate"
-        ));
         let before = fact_node_allocations();
         let completed = root
             .driver()

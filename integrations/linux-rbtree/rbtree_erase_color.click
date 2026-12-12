@@ -1493,7 +1493,7 @@ void (*augment_rotate)(struct rb_node* old, struct rb_node* new)) {
                                     }
                                     let { right: sl, left: sr } = unfold(s);
                                     step(); // Read the right child, which is the focus.
-                                    mark focus_split;
+                                    let focus_split = region(6).exit;
                                     match t.model ensuring {
                                         owns nt: rb_at(node);
                                         fact nt.model == at(focus_split, t.model);
@@ -1911,7 +1911,7 @@ void (*augment_rotate)(struct rb_node* old, struct rb_node* new)) {
                                                         rewrite(iid, tmp2); close();
                                                     }
                                                     have iid->rb_left == tmp2->rb_left by { rewrite(iid, tmp2); close(); }
-                                                    mark inner_inputs;
+                                                    let inner_inputs = region(128).entry;
                                                     let kept_parent_tag = fold(rb_context_tag(parent, above), { color: pc });
                                                     let kept_parent_right = fold(rb_saved_link(&parent->rb_right), { model: RbSavedLink::Link(node) });
                                                     let kept_sibling_left = fold(rb_saved_link(&sid->rb_left), { model: RbSavedLink::Link(at(inner_inputs, sid->rb_left)) });
@@ -1952,7 +1952,7 @@ void (*augment_rotate)(struct rb_node* old, struct rb_node* new)) {
                                                     have sid->rb_right == tmp1;
                                                     have sid->rb_left == at(inner_inputs, sid->rb_left);
                                                     have iid->rb_right == at(inner_inputs, iid->rb_right);
-                                                    mark first_update;
+                                                    let first_update = region(233).exit;
                                                     match il.model ensuring {
                                                         owns first_near: rb_at(tmp1);
                                                         owns parent->rb_left;
@@ -2422,7 +2422,7 @@ void (*augment_rotate)(struct rb_node* old, struct rb_node* new)) {
                                     }
                                     let { right: sl, left: sr } = unfold(s);
                                     step(); // Read the right child, which is the focus.
-                                    mark focus_split;
+                                    let focus_split = region(6).exit;
                                     match t.model ensuring {
                                         owns nt: rb_at(node);
                                         fact nt.model == at(focus_split, t.model);
@@ -2886,7 +2886,7 @@ void (*augment_rotate)(struct rb_node* old, struct rb_node* new)) {
                                                                 rewrite(iid, tmp2); close();
                                                             }
                                                             have iid->rb_left == tmp2->rb_left by { rewrite(iid, tmp2); close(); }
-                                                            mark inner_inputs;
+                                                            let inner_inputs = region(128).entry;
                                                             let kept_parent_tag = fold(rb_context_tag(parent, sid), { color: Color::Red });
                                                             let kept_parent_right = fold(rb_saved_link(&parent->rb_right), { model: RbSavedLink::Link(node) });
                                                             let kept_sibling_left = fold(rb_saved_link(&zid->rb_left), { model: RbSavedLink::Link(at(inner_inputs, zid->rb_left)) });
@@ -2924,7 +2924,7 @@ void (*augment_rotate)(struct rb_node* old, struct rb_node* new)) {
                                                             have zid->rb_right == tmp1;
                                                             have zid->rb_left == at(inner_inputs, zid->rb_left);
                                                             have iid->rb_right == at(inner_inputs, iid->rb_right);
-                                                            mark first_update;
+                                                            let first_update = region(233).exit;
                                                             match il.model ensuring {
                                                                 owns first_near: rb_at(tmp1);
                                                                 owns parent->rb_left;
@@ -3412,7 +3412,7 @@ void (*augment_rotate)(struct rb_node* old, struct rb_node* new)) {
                                     }
                                     let { left: sl, right: sr } = unfold(s);
                                     step(); // Read the right sibling.
-                                    mark focus_split;
+                                    let focus_split = region(6).exit;
                                     match t.model ensuring {
                                         owns nt: rb_at(node);
                                         fact nt.model == at(focus_split, t.model);
@@ -3813,7 +3813,7 @@ void (*augment_rotate)(struct rb_node* old, struct rb_node* new)) {
                                                         rewrite(iid, tmp2); close();
                                                     }
                                                     have iid->rb_right == tmp2->rb_right by { rewrite(iid, tmp2); close(); }
-                                                    mark inner_inputs;
+                                                    let inner_inputs = region(34).entry;
                                                     let kept_parent_tag = fold(rb_context_tag(parent, above), { color: pc });
                                                     let kept_parent_left = fold(rb_saved_link(&parent->rb_left), { model: RbSavedLink::Link(node) });
                                                     let kept_sibling_right = fold(rb_saved_link(&sid->rb_right), { model: RbSavedLink::Link(at(inner_inputs, sid->rb_right)) });
@@ -3854,7 +3854,7 @@ void (*augment_rotate)(struct rb_node* old, struct rb_node* new)) {
                                                     have sid->rb_left == tmp1;
                                                     have sid->rb_right == at(inner_inputs, sid->rb_right);
                                                     have iid->rb_left == at(inner_inputs, iid->rb_left);
-                                                    mark first_update;
+                                                    let first_update = region(212).exit;
                                                     match ir.model ensuring {
                                                         owns first_near: rb_at(tmp1);
                                                         owns parent->rb_left;
@@ -4324,7 +4324,7 @@ void (*augment_rotate)(struct rb_node* old, struct rb_node* new)) {
                                     }
                                     let { left: sl, right: sr } = unfold(s);
                                     step(); // Read the right sibling.
-                                    mark focus_split;
+                                    let focus_split = region(6).exit;
                                     match t.model ensuring {
                                         owns nt: rb_at(node);
                                         fact nt.model == at(focus_split, t.model);
@@ -4785,7 +4785,7 @@ void (*augment_rotate)(struct rb_node* old, struct rb_node* new)) {
                                                                 rewrite(iid, tmp2); close();
                                                             }
                                                             have iid->rb_right == tmp2->rb_right by { rewrite(iid, tmp2); close(); }
-                                                            mark inner_inputs;
+                                                            let inner_inputs = region(34).entry;
                                                             let kept_parent_tag = fold(rb_context_tag(parent, sid), { color: Color::Red });
                                                             let kept_parent_left = fold(rb_saved_link(&parent->rb_left), { model: RbSavedLink::Link(node) });
                                                             let kept_sibling_right = fold(rb_saved_link(&zid->rb_right), { model: RbSavedLink::Link(at(inner_inputs, zid->rb_right)) });
@@ -4823,7 +4823,7 @@ void (*augment_rotate)(struct rb_node* old, struct rb_node* new)) {
                                                             have zid->rb_left == tmp1;
                                                             have zid->rb_right == at(inner_inputs, zid->rb_right);
                                                             have iid->rb_left == at(inner_inputs, iid->rb_left);
-                                                            mark first_update;
+                                                            let first_update = region(212).exit;
                                                             match ir.model ensuring {
                                                                 owns first_near: rb_at(tmp1);
                                                                 owns parent->rb_left;
@@ -5270,7 +5270,7 @@ void (*augment_rotate)(struct rb_node* old, struct rb_node* new)) {
             }
         }
     }
-    mark after_loop;
+    let after_loop = region(195).entry;
     let { whole: whole } = refold_to_root(node, root, { c: c, t: t });
     have whole.model == erase_flips_red_all_result(old(c.model), RbTree::Empty) by { rewrite(whole.model, at(after_loop, plug(c.model, t.model))); close(); }
     have is_rb_root(whole.model) == 1 by { rewrite(whole.model, at(after_loop, plug(c.model, t.model))); close(); }

@@ -29,7 +29,7 @@ void keep(struct pair* p, int32 x) {
     step();
     have p->tag == 42 by { close(); }
     have p->count == 17 by { close(); }
-    mark before_join;
+    let before_join = region(1).entry;
     branch ensuring { fact 1 == 1; } { true => { step(); } false => { step(); } }
     have p->tag == 42 by { close(); }
     have p->count == 17 by { close(); }

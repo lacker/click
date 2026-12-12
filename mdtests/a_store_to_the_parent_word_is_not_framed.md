@@ -48,7 +48,7 @@ void rotate_child_link(struct rb_node* gparent, struct rb_node* tmp) {
         maintain by {
             let { child: c } = unfold(s);
             unfold(c);
-            mark before_store;
+            let before_store = region(3).entry;
             step();
             have parent->__rb_parent_color == at(before_store, parent->__rb_parent_color) by {
                 close();

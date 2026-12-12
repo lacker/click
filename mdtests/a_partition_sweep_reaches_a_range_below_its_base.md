@@ -102,7 +102,7 @@ int32 write_then_read(int32* a, int32* b, int32 s, int32 e, int32 i) {
     have separate(memory(a[0]), memory(b[i])) by {
         apply(separation::separate_restrict(memory(a[0]), memory(b[i..i+1]), memory(a[0]), memory(b[i])));
     }
-    mark before;
+    let before = region(2).entry;
     step();
     have separate(statement(2).footprint, memory(a[0])) by {
         close();

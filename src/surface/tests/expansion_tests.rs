@@ -1765,13 +1765,13 @@ fn preserved_fold_does_not_grant_c_read_authority() {
     let expanded = expand_c_claim_source_by_label(
         &expanded,
         &sources,
-        &crate::surface::claim_labels::claim(&expanded, &sources, "mark entry;"),
+        &crate::surface::claim_labels::claim(&expanded, &sources, "have forall (k: int32) { 0 <= k and k < i implies v[k] == at(function.entry, v[k]) } by {"),
     )
     .unwrap_or_else(|error| panic!("{}", error.report()));
     assert!(!expanded.contains("transport("), "{expanded}");
     for label in [
         "ensures zeros(p, lo, hi) == zeros(q, lo, hi) by {",
-        "mark entry;",
+        "have forall (k: int32) { 0 <= k and k < i implies v[k] == at(function.entry, v[k]) } by {",
     ] {
         without_implicit_solve_for_claim(
             &crate::surface::claim_labels::claim(&expanded, &sources, label),
@@ -4087,7 +4087,7 @@ fn execution_theorem_expansion_preserves_pointer_parameter_field_names() {
         theorem skip_keeps_tag() executes skip(struct node* p, struct node* alias) {
             ensures Kept(&skip) as { link: link, out: out } by {
                 let { child: child } = unfold(link);
-                mark named;
+                let named = region(0).exit;
                 step();
                 let {  } = unfold(child);
                 let out = fold(tagged(alias), { model: at(named, child.model) });
@@ -10908,7 +10908,7 @@ fn bare_apply_preserves_statement_states_in_arguments() {
 
 #[test]
 #[cfg_attr(feature = "fast-gate", ignore = "covered by expansion_batch_29")]
-fn source_expansion_preserves_proof_marks() {
+fn source_expansion_preserves_point_aliases() {
     let c_source = r#"
         int32 increment(int32 x) {
             x = x + 1;
@@ -10920,8 +10920,8 @@ fn source_expansion_preserves_proof_marks() {
 
         int32 increment(int32 x) {
             requires x < 2147483647;
-            ensures to_integer(result) == to_integer(at(before_increment, x) + 1) by {
-                mark before_increment;
+            ensures to_integer(result) == to_integer(at(function.entry, x) + 1) by {
+                let before_increment = function.entry;
                 step_until(function.exit);
                 close();
             }
@@ -10938,8 +10938,8 @@ fn source_expansion_preserves_proof_marks() {
         position.line,
         position.column,
     )
-    .expect("the smart tactic after a mark should expand");
-    assert!(expanded.contains("mark before_increment;"));
+    .expect("the smart tactic after a point binding should expand");
+    assert!(expanded.contains("let before_increment = function.entry;"));
     assert!(!expanded.contains("solve();"));
     verify_c_sources(&expanded, &[("increment.c", c_source)])
         .expect("the expansion should check through the named state");
@@ -10979,7 +10979,7 @@ fn marked_constant_store_expands_to_known_fact_lookup() {
             ensures result == 11;
         } by {
             step();
-            mark after_write;
+            let after_write = statement(0).exit;
             step_until(function.exit);
             have owner->value == 11 by close();
             close();
@@ -10990,7 +10990,7 @@ fn marked_constant_store_expands_to_known_fact_lookup() {
     let ((verified, events), flat_units) = proof::count_flat_proof_units(|| {
         crate::instrumentation::collect(|| verify_c_sources(click_source, &sources))
     });
-    verified.expect("the marked fact lookup should verify before expansion");
+    verified.expect("the recorded fact lookup should verify before expansion");
     assert_eq!(flat_units, 2, "both function proofs should retain Proof");
 
     let claim_pipeline_contract =
@@ -11026,14 +11026,14 @@ fn marked_constant_store_expands_to_known_fact_lookup() {
     let position = expansion::position_at_offset(click_source, selected);
     let expanded =
         expand_c_tactic_source_at(click_source, &sources, position.line, position.column)
-            .expect("the marked fact lookup should expand and check");
+            .expect("the recorded fact lookup should expand and check");
     assert!(!expanded.contains("transport("), "{expanded}");
     assert!(
         expanded.contains("have owner->value == 11 by {"),
         "{expanded}"
     );
     assert!(expanded.contains("close();"), "{expanded}");
-    verify_c_sources(&expanded, &sources).expect("the expanded marked fact lookup should check");
+    verify_c_sources(&expanded, &sources).expect("the expanded recorded fact lookup should check");
 
     let corrupted = expanded.replacen(
         "have owner->value == 11 by {",
@@ -22275,7 +22275,7 @@ fn loop_entry_logical_read_expands_without_hidden_introductions() {
                 invariant forall (k: int32) { 0 <= k and k < i implies p[k] == k };
                 initialize by close();
                 maintain by {
-                    mark iteration;
+                    let iteration = loop(0).head;
                     step();
                     step();
                     have to_integer(at(iteration, i) + 1) == to_integer(at(iteration, i)) + 1;
@@ -24386,7 +24386,7 @@ void caller(struct parent* p, struct child* kid) {
     have p->kid == kid by close();
     // A cell kept across a call is carried by an explicit `preserve`.
     have separate(memory(kid->payload), memory(p->kid)) by close();
-    mark before_clear;
+    let before_clear = statement(1).entry;
     step();
     have contains(memory(kid->payload), statement(1).footprint) by close();
     apply(separation::contains_refl(memory(p->kid)));
@@ -30012,7 +30012,7 @@ test_batches! {
         selected_post_execution_smart_apply_uses_exact_path_premises,
         smart_apply_surfaces_a_framed_comparison_after_an_immutable_call,
         bare_apply_preserves_statement_states_in_arguments,
-        source_expansion_preserves_proof_marks,
+        source_expansion_preserves_point_aliases,
     ],
     expansion_batch_30: [
         post_execution_have_expands_from_the_recorded_store_equation,
@@ -32769,8 +32769,7 @@ fn whole_iterated_clause_expands_and_rechecks() {
         } by {
             step();
             fold(arena_cells(data, occupied, capacity)[..]);
-            mark clause_args;
-            unfold(at(clause_args, arena_cells(data, occupied, capacity))[..]);
+            unfold(at(region(0).entry, arena_cells(data, occupied, capacity))[..]);
             fold(arena_cells(data, occupied, capacity)[..]);
             fold(arena_cells(data, occupied, capacity));
         }
@@ -32780,7 +32779,7 @@ fn whole_iterated_clause_expands_and_rechecks() {
         source,
         &[("cells.c", c_source)],
         "} ‸by",
-        "unfold(at(clause_args, arena_cells(data, occupied, capacity))[..]);",
+        "unfold(at(region(0).entry, arena_cells(data, occupied, capacity))[..]);",
     );
 }
 
@@ -33281,7 +33280,7 @@ fn an_ended_instance_name_at_its_point_replays_after_expansion() {
         .map(|(name, source)| (name.as_str(), source.as_str()))
         .collect::<Vec<_>>();
     verify_c_sources(source, &c_sources).expect("the written proof verifies");
-    for point in ["first", "second"] {
+    for point in ["statement(0).exit", "statement(1).exit"] {
         let have = source
             .find(&format!("have at({point}, kk.v)"))
             .expect("the proof reads the point");

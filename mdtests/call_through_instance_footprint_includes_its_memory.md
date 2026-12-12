@@ -57,7 +57,7 @@ void caller(int32* occupied, int32 capacity, int32 start) {
     step();
     have occupied[start] == 0 by close();
     let w = fold(window(occupied, capacity, start), { tag: t });
-    mark pre;
+    let pre = region(1).entry;
     step(set_one, { w: w });
     let { tag: t2 } = unfold(w);
     have occupied[start] == at(pre, occupied[start]) by {

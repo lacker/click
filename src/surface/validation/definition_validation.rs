@@ -2543,6 +2543,7 @@ fn collect_resource_fact_reads_from_resource_subject(
         ResourceSubject::Footprint(_)
         | ResourceSubject::ParameterObject { .. }
         | ResourceSubject::Parameter { .. }
+        | ResourceSubject::Shadowed { .. }
         | ResourceSubject::Instance { .. }
         | ResourceSubject::Captured { .. } => Ok(()),
         ResourceSubject::Memory(segment) => collect_resource_fact_reads_from_contract_segment(

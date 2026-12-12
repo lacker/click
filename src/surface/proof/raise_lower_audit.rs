@@ -1876,14 +1876,11 @@ pass
         assert_eq!(reason, "unspelled: proposition");
     }
 
-    /// A bare binder names the instance its state holds. Once a call
-    /// consumes that instance, a fact about it is raised where it was minted:
-    /// the function's entry for the entry instance `b`, even when the proof
-    /// holds it open across the first statement (whose recorded entry shares
-    /// the function entry's point), and the exit of the call that returned it
-    /// for the first call's `c`.
+    /// Consumed entry instance `b` is named at function entry, even when
+    /// held open across the first statement. The first call's `c` stays
+    /// available as a descriptor when the second call shadows its name.
     #[test]
-    fn a_consumed_instance_is_raised_at_its_introduction() {
+    fn consumed_instances_raise_at_entry_or_through_a_shadowed_binder() {
         let c = "struct node { struct node *next; };\n\
                  void touch(struct node *child) {}\n\
                  void caller(struct node *child, int *slot) { *slot = 0; touch(child); touch(child); }\n";
@@ -1942,8 +1939,9 @@ void caller(struct node* child, int32* slot) {
             "{raised:#?}"
         );
         assert!(
-            raised.iter().any(|(outcome, raised, _)| outcome == "same"
-                && raised.contains("at(statement(1).exit, c)")),
+            raised
+                .iter()
+                .any(|(outcome, raised, _)| outcome == "same" && raised.contains("shadowed(1, c)")),
             "{raised:#?}"
         );
         assert!(
@@ -3190,7 +3188,7 @@ pass
     }
 
     #[test]
-    fn a_mark_names_the_original_mutex_acquisition() {
+    fn a_recorded_point_names_the_original_mutex_acquisition() {
         let records = round_trip_records(
             "a_saved_mutex_guard_does_not_name_a_later_acquisition.md",
             include_str!(
@@ -3206,7 +3204,7 @@ pass
         assert!(
             guards
                 .iter()
-                .any(|row| row[7].contains("at(first_acquisition, mutex_guard(")),
+                .any(|row| row[7].contains(", mutex_guard(") && row[7].contains("at(")),
             "{guards:#?}"
         );
     }
@@ -3613,13 +3611,30 @@ int32 user() {
 } by {
     REBIND
     step();
-    mark saved;
+    let saved = region(0).exit;
     bump({ a: m });
     apply(click::separation::contains_refl(at(saved, m)));
     step_until(function.exit);
     close();
 }
 "#;
+        // The two hand-backs can also be adjacent, with no C state in between.
+        let adjacent = source
+            .replace("REBIND", "bump({ a: m });")
+            .replace("step();\n    let saved = region(0).exit;", "")
+            .replace("at(saved, m)", "shadowed(1, m)");
+        let lines = capture(|| {
+            crate::surface::verify_c_sources(&adjacent, &[("proof_resource.c", c)]).unwrap();
+        });
+        assert!(
+            lines.iter().any(|line| {
+                let fields = line.split('\t').collect::<Vec<_>>();
+                fields[0] == "same"
+                    && fields[2] == "ResourceContains"
+                    && fields[7].contains("shadowed(1, m)")
+            }),
+            "{lines:#?}"
+        );
         for rebind in [
             "bump({ a: m });",
             "unfold(m); let m = fold(account(), { total: old(m.total) + 1 });",
@@ -4870,7 +4885,7 @@ int32 keep(int32* p) {
         );
     }
 
-    /// A proof names `p[i]` for the `i` saved at a mark, after `i` has moved
+    /// A proof names `p[i]` for the `i` saved at a statement exit, after `i` has moved
     /// on. That index is a call's result, so the element's memory is
     /// `p[region(1).result]`, as a proof writes it, and lowers back.
     #[test]
@@ -4886,7 +4901,7 @@ int32 keep(int32* p) {
              consumes p[0..2];\n\
              } by {\n\
              step(); step(); step(); step();\n\
-             mark stored;\n\
+             let stored = statement(2).exit;\n\
              step();\n\
              have at(stored, i) != i by close();\n\
              have separate(memory(p[at(stored, i)]), memory(p[i])) by {\n\

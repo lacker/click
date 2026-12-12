@@ -2400,6 +2400,7 @@ pub(super) fn describe_resource_subject(resource: &ResourceSubject) -> String {
         ResourceSubject::Parameter { name, .. } | ResourceSubject::Instance { name, .. } => {
             name.clone()
         }
+        ResourceSubject::Shadowed { depth, name } => format!("shadowed({depth}, {name})"),
         ResourceSubject::Captured { source, .. } => describe_resource_subject(source),
         ResourceSubject::Memory(segment) => {
             format!("memory({})", describe_contract_segment(segment))
@@ -4142,9 +4143,7 @@ pub(super) fn describe_pointer_provenance_mismatch(
 /// The function a recorded call-exit point (`statement(0).call(f, 0).exit`)
 /// leaves, as the path spelling names it.
 fn call_exit_function(selector: &ProgramPointSelector) -> Option<String> {
-    let ProgramPointSelector::ProgramPoint(point) = selector else {
-        return None;
-    };
+    let ProgramPointSelector::ProgramPoint(point) = selector;
     if point.kind != ProgramPointKind::Exit {
         return None;
     }
@@ -4354,7 +4353,7 @@ pub(crate) fn proposition_version_explanation(
 ///
 /// `since` names, in the reader's own terms, the earlier of the two points
 /// the question was about: "function entry", "the start of this iteration", a
-/// `mark` label, or the place a fact was stated. The text picks the case that
+/// program point, or the place a fact was stated. The text picks the case that
 /// applies, spells the resource and the blocking step with the caller's names,
 /// and prints the concrete clause that would settle *that* case — an index
 /// inequality for two indexes into one array, a filled-in `separate(..)` for
@@ -9226,7 +9225,6 @@ pub(super) fn describe_click_proposition(proposition: &SyntaxProposition) -> Str
 pub(super) fn describe_program_point_selector(selector: &ProgramPointSelector) -> String {
     match selector {
         ProgramPointSelector::ProgramPoint(point) => describe_program_point_ref(point),
-        ProgramPointSelector::Mark(name) => name.clone(),
     }
 }
 

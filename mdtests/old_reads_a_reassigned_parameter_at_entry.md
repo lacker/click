@@ -1,14 +1,7 @@
 # `old(n)` and every state read a reassigned parameter's entry value
 
-The body reassigns its parameter. In a contract, `old(n)` has always meant
-the value `n` was passed. In a proof script it did not: `old` moved the memory
-to the entry state but kept the proof's current binding for `n`, and so did a
-proof mark taken before the parameter's first statement, since the entry
-state does not yet bind the parameter as a local and the mark fell back to the
-same current binding. After `n = n - 1`, `old(n) == 0` verified and
-`old(n) == 1` was refused, the reverse of the reference. Both now read the
-entry value, as the contract does and as `at(region(0).entry, n)` already
-did.
+After the body reassigns `n`, `old(n)` and explicit entry reads must still
+return the value the caller passed.
 
 ```c filename=old_reads_a_reassigned_parameter_at_entry.c
 int32 dec(int32 n) {

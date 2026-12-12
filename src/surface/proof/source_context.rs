@@ -37,9 +37,6 @@ impl SourceContext {
         ) {
             return true;
         }
-        if matches!(tactic, ProofTactic::Mark(_)) {
-            return true;
-        }
         match self {
             Self::PureGoal => matches!(
                 tactic,

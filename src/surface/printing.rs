@@ -352,7 +352,7 @@ fn machine_arithmetic(
     }
     // Surface addition/subtraction may be pointer arithmetic. A typed
     // literal nested inside it does not determine the result type, even
-    // under a state selector: `at(mark, p + 1u64)` can be a pointer.
+    // under a state selector: `at(point, p + 1u64)` can be a pointer.
     // Generated C arithmetic still receives the machine barrier below.
     if comparison.is_none() && matches!(inner, SyntaxTerm::Add(..) | SyntaxTerm::Subtract(..)) {
         return None;
@@ -993,7 +993,6 @@ fn write_tactic(output: &mut String, tactic: &ProofTactic, indent: usize, follow
     match tactic {
         // A synthetic tactic was never written; it prints as what it wraps.
         ProofTactic::Synthetic(inner) => write_tactic(output, inner, indent, followed),
-        ProofTactic::Mark(name) => line(output, &prefix, &format!("mark {name};")),
         ProofTactic::PointLet { name, point } => line(
             output,
             &prefix,
@@ -2139,14 +2138,14 @@ mod tests {
                     requires viewable(p[0u64..2u64]);
                     ensures result == 0;
                 }} by {{
-                    mark first;
-                    mark second;
+                    let first = region(0).entry;
+                    let second = function.entry;
                     have {left} == {right} by close();
                     step();
                     close();
                 }}"#
             );
-            let label = "mark first;";
+            let label = "let first = region(0).entry;";
             let selected_claim = crate::surface::claim_labels::claim(&source, &c, label);
             let expanded = super::super::expansion::expand_c_claim_source_by_label(
                 &source,
@@ -2287,7 +2286,7 @@ mod tests {
             )),
         };
         let proposition = SyntaxProposition::At {
-            selector: ProgramPointSelector::Mark("checkpoint".to_string()),
+            selector: ProgramPointSelector::test_entry("checkpoint".to_string()),
             proposition: Box::new(SyntaxProposition::And(
                 Box::new(equality("left")),
                 Box::new(equality("right")),
@@ -2296,7 +2295,7 @@ mod tests {
 
         assert_eq!(
             source_click_proposition(&proposition),
-            "at(checkpoint, left == left and right == right)"
+            "at(checkpoint.entry, left == left and right == right)"
         );
     }
 }

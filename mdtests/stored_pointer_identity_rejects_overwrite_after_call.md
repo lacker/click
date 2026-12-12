@@ -62,7 +62,7 @@ void caller(struct Node* p, struct Node* q, struct Node* t, struct Root* root) {
         rewrite(at(statement(3).exit, r->next), at(statement(3).entry, r->next));
         close();
     }
-    mark call_entry;
+    let call_entry = region(8).entry;
     let {after: after} = step(helper, {before: before});
     step();
     have r->next == at(call_entry, r->next) by close();
@@ -71,5 +71,5 @@ void caller(struct Node* p, struct Node* q, struct Node* t, struct Root* root) {
 ```
 
 ```expect
-fail: could not establish `r->next == at(call_entry, r->next)`
+fail: could not establish `r->next == at(statement(4).entry, r->next)`
 ```

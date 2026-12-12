@@ -846,7 +846,7 @@ void __rb_insert(struct rb_node* node, struct rb_root* root,
                                                 have separate(load_tag, memory(node->rb_left)) by close();
                                                 have separate(memory(((&tmp) as (uint8 *))[0..8]), memory(node->rb_left)) by close();
                                                 let t = fold(rb_at(node), { model: RbTree::Node(nid, nparent, ncolor, nleft, nright), left: call_left, right: call_right });
-                                                mark before_gparent_call;
+                                                let before_gparent_call = region(13).entry;
 
                                                 let { after: load_tag } = step(rb_red_parent, { before: load_tag });
                                                 unfold(load_tag);
@@ -877,7 +877,7 @@ void __rb_insert(struct rb_node* node, struct rb_root* root,
                                                         close();
                                                     }
                                                     let { sibling: us, up: uu } = unfold(cu);
-                                                    mark before_grandparent_links;
+                                                    let before_grandparent_links = region(15).entry;
                                                     have separate(memory(gparent->rb_right), memory(gparent->rb_left)) by { close(); }
                                                     have separate(memory(gparent->rb_right), memory(parent->rb_right)) by { close(); }
                                                     have separate(memory(gparent->rb_right), memory(gparent->__rb_parent_color)) by { close(); }
@@ -908,7 +908,7 @@ void __rb_insert(struct rb_node* node, struct rb_root* root,
                                                             preserve(memory(parent->rb_left), statement(1).statement(3));
                                                         }
                                                         unfold(read_focus_link);
-                                                    mark before_uncle_pointer_changes;
+                                                    let before_uncle_pointer_changes = region(15).exit;
                                                     have at(before_uncle_pointer_changes, gparent->rb_right == at(before_uncle_pointer_changes, tmp)) by { close(); }
                                                     have at(before_uncle_pointer_changes, parent->rb_left == node) by { close(); }
                                                     have separate(memory(parent->rb_left), memory(gparent->rb_left)) by { close(); }
@@ -1074,7 +1074,7 @@ void __rb_insert(struct rb_node* node, struct rb_root* root,
                                                             RbTree::Empty => {
                                                                 unfold(cs);
                                                                     have parent->rb_right == cid->rb_right by { rewrite(parent, cid); close(); }
-                                                                    mark before_sibling_read;
+                                                                    let before_sibling_read = region(24).entry;
                                                                 step();
                                                                 step();
                                                                     have tmp == at(before_sibling_read, cid->rb_right) by close();
@@ -1113,7 +1113,7 @@ void __rb_insert(struct rb_node* node, struct rb_root* root,
                                                                     let saved_child_left = fold(insert_left_link(sx), { link: InsertLink::To(sx->rb_left) });
                                                                     let saved_child_right = fold(insert_right_link(sx), { link: InsertLink::To(sx->rb_right) });
                                                                     have parent->rb_right == cid->rb_right by { rewrite(parent, cid); close(); }
-                                                                    mark before_sibling_read;
+                                                                    let before_sibling_read = region(24).entry;
                                                                 step();
                                                                 step();
                                                                     have tmp == at(before_sibling_read, cid->rb_right) by close();
@@ -1143,7 +1143,7 @@ void __rb_insert(struct rb_node* node, struct rb_root* root,
                                                                 step(); step(); step(); step(); step(); step(); step(); step(); step(); step();
                                                                     let written_grandparent_link = fold(insert_right_link(parent), { link: InsertLink::To(gparent) });
                                                                 step();
-                                                                    mark before_sibling_recolor;
+                                                                    let before_sibling_recolor = region(146).exit;
                                                                     have separate(memory(sx->rb_left), memory(sx->__rb_parent_color)) by close();
                                                                     have separate(memory(sx->rb_left), memory(tmp->__rb_parent_color)) by { rewrite(tmp, sx); close(); }
                                                                     have separate(memory(sx->rb_right), memory(sx->__rb_parent_color)) by close();
@@ -1431,7 +1431,7 @@ void __rb_insert(struct rb_node* node, struct rb_root* root,
                                                         close();
                                                     }
                                                     let { sibling: us, up: uu } = unfold(cu);
-                                                        mark triangle_before_uncle_load;
+                                                        let triangle_before_uncle_load = region(15).entry;
                                                         have gparent->rb_left == uid->rb_left by { rewrite(gparent, uid); close(); }
                                                         have gparent->rb_right == parent by { rewrite(gparent, uid); rewrite(parent, cid); close(); }
                                                         let triangle_uncle_link = fold(insert_left_link(gparent), { link: InsertLink::To(uid->rb_left) });
@@ -1461,7 +1461,7 @@ void __rb_insert(struct rb_node* node, struct rb_root* root,
 
                                                                     let triangle_uncle_tag = fold(insert_parent_tag(uid->rb_left, unp), { color: uncolor });
                                                                 step();
-                                                                    mark triangle_before_middle_load;
+                                                                    let triangle_before_middle_load = region(74).entry;
                                                                 step();
                                                                     unfold(triangle_uncle_tag);
                                                                 have rb_root_black(RbTree::Node(unid, unp, uncolor, unl, unr)) == 1 by {
@@ -1556,7 +1556,7 @@ void __rb_insert(struct rb_node* node, struct rb_root* root,
                                                         }
                                                             unfold(triangle_focus_link);
                                                             unfold(triangle_tag);
-                                                        mark triangle_uncle_pointer;
+                                                        let triangle_uncle_pointer = region(82).entry;
                                                         have at(triangle_uncle_pointer, gparent->rb_left == tmp) by { close(); }
                                                         have cup == Context::Right(gparent, ugp, Color::Black, usib, uup) by {
                                                             rewrite(cup, Context::Right(uid, ugp, ucolor, usib, uup));
@@ -1658,11 +1658,11 @@ void __rb_insert(struct rb_node* node, struct rb_root* root,
                                                                     have at(statement(1).statement(4).statement(11).exit, node->rb_left) == at(statement(1).statement(4).statement(11).entry, node->rb_left) by { preserve(memory(node->rb_left), statement(1).statement(4).statement(11)); }
                                                                     have at(statement(1).statement(4).statement(11).entry, node->rb_left) == at(triangle_uncle_pointer, node->rb_left) by close();
                                                                     have separate(memory(parent->rb_left), memory(node->rb_right)) by { close(); }
-                                                                    mark before_inner_parent_right;
+                                                                    let before_inner_parent_right = region(83).exit;
                                                                     have at(before_inner_parent_right, parent->rb_right == parent->rb_right) by { close(); }
                                                                     have separate(memory(parent->rb_right), memory(parent->rb_left)) by { close(); }
                                                                     have separate(memory(parent->rb_right), memory(node->rb_right)) by { close(); }
-                                                                    mark before_inner_node_left;
+                                                                    let before_inner_node_left = region(83).exit;
                                                                     have at(before_inner_node_left, node->rb_left == node->rb_left) by { close(); }
                                                                     have separate(memory(node->rb_left), memory(parent->rb_left)) by { close(); }
                                                                     have separate(memory(node->rb_left), memory(node->rb_right)) by { close(); }
@@ -1713,7 +1713,7 @@ void __rb_insert(struct rb_node* node, struct rb_root* root,
                                                                         RbTree::Node(bx, bp, bcol, bl, br) => {
                                                                             let { left: bl_at, right: br_at } = unfold(nr_at);
                                                                             step();
-                                                                            mark before_inner_child_links;
+                                                                            let before_inner_child_links = region(86).entry;
                                                                             have separate(memory(node->rb_right), memory(tmp->__rb_parent_color)) by { close(); }
 
                                                                             have separate(memory(parent->rb_left), memory(tmp->__rb_parent_color)) by { close(); }
@@ -1766,7 +1766,7 @@ void __rb_insert(struct rb_node* node, struct rb_root* root,
                                                                             }
                                                                         },
                                                                     }
-                                                                    mark before_inner_parent_color;
+                                                                    let before_inner_parent_color = region(105).entry;
                                                                     have at(before_inner_parent_color, node->rb_right == parent) by { close(); }
                                                                     have separate(memory(node->rb_right), memory(parent->__rb_parent_color)) by { close(); }
                                                                     have at(before_inner_parent_color, gparent->rb_left == at(triangle_uncle_pointer, tmp)) by { close(); }
@@ -1828,10 +1828,10 @@ void __rb_insert(struct rb_node* node, struct rb_root* root,
                                                                     have ((parent->__rb_parent_color & ~3) as (struct rb_node *)) == nid by { rewrite(nid, node); close(); }
                                                                     reveal(color_bit(Color::Red));
                                                                     let pn = fold(rb_at(parent), { model: RbTree::Node(cid, nid, Color::Red, rb_reparent(nright, cid), csib), left: bn, right: cs });
-                                                                    mark triangle_old_parent;
+                                                                    let triangle_old_parent = region(106).entry;
                                                                     have at(triangle_old_parent, node->rb_right == parent) by { close(); }
                                                                     step();
-                                                                    mark before_triangle_parent_assignment;
+                                                                    let before_triangle_parent_assignment = region(107).entry;
                                                                     let triangle_outer_uncle = fold(insert_left_link(gparent), { link: InsertLink::To(at(triangle_uncle_pointer, tmp)) });
                                                                     let triangle_outer_other = fold(insert_right_link(node), { link: InsertLink::To(at(triangle_old_parent, parent)) });
                                                                     step();
@@ -1909,7 +1909,7 @@ void __rb_insert(struct rb_node* node, struct rb_root* root,
                                                                             step(); step(); step(); step(); step(); step(); step(); step(); step(); step();
                                                                             let triangle_new_parent = fold(insert_left_link(parent), { link: InsertLink::To(gparent) });
                                                                             step();
-                                                                            mark before_outer_child_color;
+                                                                            let before_outer_child_color = region(158).exit;
                                                                             have separate(memory(original_left->rb_left), memory(tmp->__rb_parent_color)) by { rewrite(tmp, original_left); close(); }
                                                                             have separate(memory(original_left->rb_right), memory(tmp->__rb_parent_color)) by { rewrite(tmp, original_left); close(); }
                                                                             step();
@@ -2306,7 +2306,7 @@ void __rb_insert(struct rb_node* node, struct rb_root* root,
                                                 have separate(load_tag, memory(node->rb_left)) by close();
                                                 have separate(memory(((&tmp) as (uint8 *))[0..8]), memory(node->rb_left)) by close();
                                                 let t = fold(rb_at(node), { model: RbTree::Node(nid, nparent, ncolor, nleft, nright), left: call_left, right: call_right });
-                                                mark before_gparent_call;
+                                                let before_gparent_call = region(13).entry;
 
                                                 let { after: load_tag } = step(rb_red_parent, { before: load_tag });
                                                 unfold(load_tag);
@@ -2337,8 +2337,8 @@ void __rb_insert(struct rb_node* node, struct rb_root* root,
                                                         close();
                                                     }
                                                     let { sibling: us, up: uu } = unfold(cu);
-                                                        mark before_grandparent_links;
-                                                        mark triangle_before_uncle_load;
+                                                        let before_grandparent_links = region(15).entry;
+                                                        let triangle_before_uncle_load = region(15).entry;
                                                         have separate(memory(gparent->rb_right), memory(gparent->rb_left)) by { close(); }
                                                         have separate(memory(gparent->rb_right), memory(parent->rb_left)) by { close(); }
                                                         have separate(memory(gparent->rb_right), memory(gparent->__rb_parent_color)) by { close(); }
@@ -2369,7 +2369,7 @@ void __rb_insert(struct rb_node* node, struct rb_root* root,
                                                             preserve(memory(parent->rb_right), statement(1).statement(3));
                                                         }
                                                         unfold(read_focus_link);
-                                                        mark before_uncle_pointer_changes;
+                                                        let before_uncle_pointer_changes = region(15).exit;
                                                         have at(before_uncle_pointer_changes, gparent->rb_right == at(before_uncle_pointer_changes, tmp)) by { close(); }
                                                         have at(before_uncle_pointer_changes, parent->rb_right == node) by { close(); }
                                                         have separate(memory(parent->rb_right), memory(gparent->rb_left)) by { close(); }
@@ -2458,7 +2458,7 @@ void __rb_insert(struct rb_node* node, struct rb_root* root,
                                                             },
                                                         }
                                                             unfold(read_tag);
-                                                        mark triangle_uncle_pointer;
+                                                        let triangle_uncle_pointer = region(24).entry;
                                                         have at(triangle_uncle_pointer, gparent->rb_right == tmp) by { close(); }
                                                         have cup == Context::Left(gparent, ugp, Color::Black, usib, uup) by {
                                                             rewrite(cup, Context::Left(uid, ugp, ucolor, usib, uup));
@@ -2562,11 +2562,11 @@ void __rb_insert(struct rb_node* node, struct rb_root* root,
                                                                     have separate(statement(1).statement(4).statement(1).footprint, memory(node->rb_left)) by { close(); }
                                                                     have at(statement(1).statement(4).statement(1).exit, node->rb_left) == at(statement(1).statement(4).statement(1).entry, node->rb_left) by { preserve(memory(node->rb_left), statement(1).statement(4).statement(1)); }
                                                                     have separate(memory(parent->rb_right), memory(node->rb_left)) by { close(); }
-                                                                    mark before_inner_parent_right;
+                                                                    let before_inner_parent_right = region(25).exit;
                                                                     have at(before_inner_parent_right, parent->rb_left == parent->rb_left) by { close(); }
                                                                     have separate(memory(parent->rb_left), memory(parent->rb_right)) by { close(); }
                                                                     have separate(memory(parent->rb_left), memory(node->rb_left)) by { close(); }
-                                                                    mark before_inner_node_left;
+                                                                    let before_inner_node_left = region(25).exit;
                                                                     have at(before_inner_node_left, node->rb_right == node->rb_right) by { close(); }
                                                                     have separate(memory(node->rb_right), memory(parent->rb_right)) by { close(); }
                                                                     have separate(memory(node->rb_right), memory(node->rb_left)) by { close(); }
@@ -2627,7 +2627,7 @@ void __rb_insert(struct rb_node* node, struct rb_root* root,
                                                                             have at(statement(1).statement(4).statement(2).statement(0).exit, bx->rb_left) == at(statement(1).statement(4).statement(2).statement(0).entry, bx->rb_left) by { preserve(memory(bx->rb_left), statement(1).statement(4).statement(2).statement(0)); }
                                                                             have separate(statement(1).statement(4).statement(2).statement(0).footprint, memory(bx->rb_right)) by { close(); }
                                                                             have at(statement(1).statement(4).statement(2).statement(0).exit, bx->rb_right) == at(statement(1).statement(4).statement(2).statement(0).entry, bx->rb_right) by { preserve(memory(bx->rb_right), statement(1).statement(4).statement(2).statement(0)); }
-                                                                            mark before_inner_child_links;
+                                                                            let before_inner_child_links = region(28).entry;
                                                                             have separate(memory(node->rb_left), memory(tmp->__rb_parent_color)) by { close(); }
 
                                                                             have separate(memory(parent->rb_right), memory(tmp->__rb_parent_color)) by { close(); }
@@ -2688,7 +2688,7 @@ void __rb_insert(struct rb_node* node, struct rb_root* root,
                                                                             }
                                                                         },
                                                                     }
-                                                                    mark before_inner_parent_color;
+                                                                    let before_inner_parent_color = region(47).entry;
                                                                     have at(before_inner_parent_color, node->rb_left == parent) by { close(); }
                                                                     have separate(memory(node->rb_left), memory(parent->__rb_parent_color)) by { close(); }
                                                                     have at(before_inner_parent_color, gparent->rb_right == at(triangle_uncle_pointer, tmp)) by { close(); }
@@ -2750,10 +2750,10 @@ void __rb_insert(struct rb_node* node, struct rb_root* root,
                                                                     have ((parent->__rb_parent_color & ~3) as (struct rb_node *)) == nid by { rewrite(nid, node); close(); }
                                                                     reveal(color_bit(Color::Red));
                                                                     let pn = fold(rb_at(parent), { model: RbTree::Node(cid, nid, Color::Red, csib, rb_reparent(nleft, cid)), right: bn, left: cs });
-                                                                    mark triangle_old_parent;
+                                                                    let triangle_old_parent = region(48).entry;
                                                                     have at(triangle_old_parent, node->rb_left == parent) by { close(); }
                                                                     step();
-                                                                    mark before_triangle_parent_assignment;
+                                                                    let before_triangle_parent_assignment = region(49).entry;
                                                                     let triangle_outer_uncle = fold(insert_right_link(gparent), { link: InsertLink::To(at(triangle_uncle_pointer, tmp)) });
                                                                     let triangle_outer_other = fold(insert_left_link(node), { link: InsertLink::To(at(triangle_old_parent, parent)) });
                                                                     step();
@@ -2831,7 +2831,7 @@ void __rb_insert(struct rb_node* node, struct rb_root* root,
                                                                             step(); step(); step(); step(); step(); step(); step(); step(); step(); step();
                                                                             let triangle_new_parent = fold(insert_right_link(parent), { link: InsertLink::To(gparent) });
                                                                             step();
-                                                                            mark before_outer_child_color;
+                                                                            let before_outer_child_color = region(146).exit;
                                                                             have separate(memory(original_outer_child->rb_right), memory(tmp->__rb_parent_color)) by { rewrite(tmp, original_outer_child); close(); }
                                                                             have separate(memory(original_outer_child->rb_left), memory(tmp->__rb_parent_color)) by { rewrite(tmp, original_outer_child); close(); }
                                                                             step();
@@ -3132,7 +3132,7 @@ void __rb_insert(struct rb_node* node, struct rb_root* root,
                                                         close();
                                                     }
                                                     let { sibling: us, up: uu } = unfold(cu);
-                                                        mark triangle_before_uncle_load;
+                                                        let triangle_before_uncle_load = region(15).entry;
                                                         have gparent->rb_left == uid->rb_left by { rewrite(gparent, uid); close(); }
                                                         have gparent->rb_right == parent by { rewrite(gparent, uid); rewrite(parent, cid); close(); }
                                                         let triangle_uncle_link = fold(insert_left_link(gparent), { link: InsertLink::To(uid->rb_left) });
@@ -3162,7 +3162,7 @@ void __rb_insert(struct rb_node* node, struct rb_root* root,
 
                                                                     let triangle_uncle_tag = fold(insert_parent_tag(uid->rb_left, unp), { color: uncolor });
                                                                     step();
-                                                                    mark triangle_before_middle_load;
+                                                                    let triangle_before_middle_load = region(74).entry;
                                                                     step();
                                                                     unfold(triangle_uncle_tag);
                                                                 have rb_root_black(RbTree::Node(unid, unp, uncolor, unl, unr)) == 1 by {
@@ -3257,8 +3257,7 @@ void __rb_insert(struct rb_node* node, struct rb_root* root,
                                                         }
                                                             unfold(triangle_focus_link);
                                                             unfold(triangle_tag);
-                                                            mark before_uncle_pointer_changes;
-                                                            have at(before_uncle_pointer_changes, gparent->rb_left == tmp) by { close(); }
+                                                            have gparent->rb_left == at(triangle_before_uncle_load, uid->rb_left) by { close(); }
                                                         have cup == Context::Right(gparent, ugp, Color::Black, usib, uup) by {
                                                             rewrite(cup, Context::Right(uid, ugp, ucolor, usib, uup));
                                                             rewrite(ucolor, Color::Black);
@@ -3327,7 +3326,7 @@ void __rb_insert(struct rb_node* node, struct rb_root* root,
                                                                 rewrite(node, at(before_gparent_call, node)); close();
                                                             }
                                                             let t = fold(rb_at(node), { model: RbTree::Node(nid, cid, Color::Red, nleft, nright), left: nl_at, right: nr_at });
-                                                            let held_uncle_link = fold(insert_left_link(gparent), { link: InsertLink::To(at(before_uncle_pointer_changes, tmp)) });
+                                                            let held_uncle_link = fold(insert_left_link(gparent), { link: InsertLink::To(at(triangle_before_uncle_load, uid->rb_left)) });
                                                             let held_focus_link = fold(insert_right_link(parent), { link: InsertLink::To(node) });
                                                             let rotation_tag = fold(insert_parent_tag(gparent, ugp), { color: ucolor });
                                                         match cs.model ensuring {
@@ -3337,13 +3336,13 @@ void __rb_insert(struct rb_node* node, struct rb_root* root,
                                                                 fact gparent->rb_right == tmp;
                                                                 fact parent->rb_left == gparent;
                                                             fact sn.model == rb_reparent(csib, gparent);
-                                                            fact gparent->rb_left == at(before_uncle_pointer_changes, tmp);
+                                                            fact gparent->rb_left == at(triangle_before_uncle_load, uid->rb_left);
                                                             fact parent->rb_right == node;
                                                         } {
                                                             RbTree::Empty => {
                                                                 unfold(cs);
                                                                     have parent->rb_left == cid->rb_left by { rewrite(parent, cid); close(); }
-                                                                    mark before_sibling_read;
+                                                                    let before_sibling_read = region(82).entry;
                                                                 step();
                                                                 step();
                                                                     have tmp == at(before_sibling_read, cid->rb_left) by close();
@@ -3368,7 +3367,7 @@ void __rb_insert(struct rb_node* node, struct rb_root* root,
                                                                     close();
                                                                 }
                                                                     unfold(held_uncle_link);
-                                                                    have gparent->rb_left == at(before_uncle_pointer_changes, tmp) by close();
+                                                                    have gparent->rb_left == at(triangle_before_uncle_load, uid->rb_left) by close();
                                                                     unfold(held_focus_link);
                                                                     have parent->rb_right == node by close();
                                                                     have gparent->rb_right == tmp by close();
@@ -3382,7 +3381,7 @@ void __rb_insert(struct rb_node* node, struct rb_root* root,
                                                                     let saved_child_left = fold(insert_left_link(sx), { link: InsertLink::To(sx->rb_left) });
                                                                     let saved_child_right = fold(insert_right_link(sx), { link: InsertLink::To(sx->rb_right) });
                                                                     have parent->rb_left == cid->rb_left by { rewrite(parent, cid); close(); }
-                                                                    mark before_sibling_read;
+                                                                    let before_sibling_read = region(82).entry;
                                                                 step();
                                                                 step();
                                                                     have tmp == at(before_sibling_read, cid->rb_left) by close();
@@ -3412,7 +3411,7 @@ void __rb_insert(struct rb_node* node, struct rb_root* root,
                                                                 step(); step(); step(); step(); step(); step(); step(); step(); step(); step();
                                                                     let written_grandparent_link = fold(insert_left_link(parent), { link: InsertLink::To(gparent) });
                                                                 step();
-                                                                    mark before_sibling_recolor;
+                                                                    let before_sibling_recolor = region(158).exit;
                                                                     have separate(memory(sx->rb_left), memory(sx->__rb_parent_color)) by close();
                                                                     have separate(memory(sx->rb_left), memory(tmp->__rb_parent_color)) by { rewrite(tmp, sx); close(); }
                                                                     have separate(memory(sx->rb_right), memory(sx->__rb_parent_color)) by close();
@@ -3436,7 +3435,7 @@ void __rb_insert(struct rb_node* node, struct rb_root* root,
                                                                     close();
                                                                 }
                                                                     unfold(held_uncle_link);
-                                                                    have gparent->rb_left == at(before_uncle_pointer_changes, tmp) by close();
+                                                                    have gparent->rb_left == at(triangle_before_uncle_load, uid->rb_left) by close();
                                                                     unfold(held_focus_link);
                                                                     have parent->rb_right == node by close();
                                                                     have gparent->rb_right == tmp by close();
@@ -3460,7 +3459,7 @@ void __rb_insert(struct rb_node* node, struct rb_root* root,
                                                                 rewrite(gparent->__rb_parent_color, address(ugp) + 1);
                                                                 close();
                                                             }
-                                                            let outer_uncle_link = fold(insert_left_link(gparent), { link: InsertLink::To(at(before_uncle_pointer_changes, tmp)) });
+                                                            let outer_uncle_link = fold(insert_left_link(gparent), { link: InsertLink::To(at(triangle_before_uncle_load, uid->rb_left)) });
                                                             let outer_focus_link = fold(insert_right_link(parent), { link: InsertLink::To(node) });
                                                             let moved_sibling_link = fold(insert_right_link(gparent), { link: InsertLink::To(tmp) });
                                                             let moved_grandparent_link = fold(insert_left_link(parent), { link: InsertLink::To(gparent) });
@@ -3704,7 +3703,7 @@ void __rb_insert(struct rb_node* node, struct rb_root* root,
                 rewrite(old(t.model), RbTree::Node(identity, node_parent, color, left_model, right_model));
                 close();
             }
-            mark refold;
+            let refold = region(132).entry;
             let { whole: tree } = refold_to_root(node, root, { c: c, t: t });
             have rb_inorder(tree.model) == rb_inorder(plug(old(c.model), old(t.model))) by {
                 rewrite(tree.model, at(refold, plug(c.model, t.model)));

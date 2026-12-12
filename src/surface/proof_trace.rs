@@ -1072,14 +1072,6 @@ fn append_path(
             append_added_facts(&mut detail, facts, labels, &format!("{indent}  "));
             depth += 1;
         } else if let Some(step) = capture.steps.get(&path_node.node) {
-            if step
-                .header
-                .trim()
-                .rsplit_once(": ")
-                .is_some_and(|(_, kind)| kind == "mark")
-            {
-                continue;
-            }
             let site = step.source_tactic_path.as_deref().and_then(tactic_location);
             if target.is_some_and(|target| {
                 site.as_ref()
@@ -2128,21 +2120,14 @@ mod tests {
                     ..step("source tactic 0: abandoned candidate".into())
                 },
             );
-            record(3, step("source tactic 0: mark".into()));
             record_accepted_path(
                 crate::surface::ClaimId::test("f"),
                 0,
                 false,
-                vec![
-                    TracePathNode {
-                        node: 3,
-                        selected_arm: None,
-                    },
-                    TracePathNode {
-                        node: 1,
-                        selected_arm: None,
-                    },
-                ],
+                vec![TracePathNode {
+                    node: 1,
+                    selected_arm: None,
+                }],
                 Box::new(()),
                 None,
             );
@@ -2159,7 +2144,6 @@ mod tests {
             assert!(report.contains("state#1 ="), "{report}");
             assert!(report.contains("initial empty memory"), "{report}");
             assert!(!report.contains("abandoned candidate"), "{report}");
-            assert!(!report.contains(": mark"), "{report}");
             let targeted = render(
                 crate::surface::ClaimId::test("f"),
                 &[TracePathNode {

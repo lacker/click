@@ -322,7 +322,7 @@ pub(in crate::surface) struct FixedStateLoweringOptions<'a> {
         Option<&'a PersistentBinderMap<crate::kernel::SpecExpression>>,
     /// Array-valued names bound to array references of their own, as a theorem
     /// application binds its parameters. An argument that names another state
-    /// (`old(a)`, `at(mark, a)`) binds the parameter to that state's memory;
+    /// (`old(a)`, `at(point, a)`) binds the parameter to that state's memory;
     /// one read at the lowering state is absent and reads through it.
     pub(in crate::surface) bound_array_memories: Option<&'a BTreeMap<String, SpecPoint>>,
     /// Click functions that stay applications: the proof unfolds them itself.

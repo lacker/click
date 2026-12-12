@@ -93,10 +93,8 @@ Generated premise lists put each premise on its own line. Wrap long premises
 and certificate entries near 100 columns with a further four-space indentation;
 keep quoted literals and individual tokens intact.
 
-Use semantic proof marks for states a handwritten proof has already reached.
-Use numeric statement selectors when the example needs to target a source
-coordinate or explain generated output. A mark names a recorded state;
-it is not an execution target. See
+Use a descriptive point alias such as `let before_write = statement(0).entry;`
+for a repeated reference in a handwritten proof. See
 [Proof workflow](concepts/proof-workflow.md#frontier-facts-and-loop-proofs) for the checked example.
 
 ## Canonical terms
@@ -149,7 +147,7 @@ it is not an execution target. See
   ordinary verifier. Don't present it as a separate phase of ordinary
   verification.
 - A **point** is a node in the code's region tree (`function.entry`,
-  `region(N).exit`, a statement's entry or exit, a label, a `mark` name). It
+  `region(N).exit`, a statement's entry or exit, or a label). It
   is only an identity and holds no data. A **location** is a position in the C
   source text; use it only when talking about the source itself, as in
   diagnostics. An **execution frontier** combines the current point with its

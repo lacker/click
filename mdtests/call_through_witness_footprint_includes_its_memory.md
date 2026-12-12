@@ -63,7 +63,7 @@ void overwrite(struct node* p, struct node* q) {
 } by {
     let { tag: t, side: s } = unfold(h);
     let { next: saved_next } = unfold(hop(p));
-    mark before_word_0;
+    let before_word_0 = region(0).entry;
     step();
     have separate(statement(0).region(0).footprint, memory(p->word)) by {
         deduce();
@@ -74,7 +74,7 @@ void overwrite(struct node* p, struct node* q) {
     have *((&p->word) as (int32 **)) == at(before_word_0, *((&p->word) as (int32 **))) by {
         preserve(memory(p->word), statement(0).region(0));
     }
-    mark before_word_1;
+    let before_word_1 = region(1).entry;
     step();
     have separate(statement(0).region(1).footprint, memory(p->word)) by {
         deduce();
@@ -85,7 +85,7 @@ void overwrite(struct node* p, struct node* q) {
     have *((&p->word) as (int32 **)) == at(before_word_1, *((&p->word) as (int32 **))) by {
         preserve(memory(p->word), statement(0).region(1));
     }
-    mark before_word_2;
+    let before_word_2 = region(2).entry;
     have separate(memory((&next->value)[0..1]), memory(p->word));
     step();
     have separate(statement(1).footprint, memory(p->word)) by {
@@ -122,7 +122,7 @@ int32 caller(struct node* p, struct node* q) {
 } by {
     let { tag: t, side: s } = unfold(h);
     let { next: saved_next } = unfold(hop(p));
-    mark before_word_0;
+    let before_word_0 = region(0).entry;
     step();
     have separate(statement(0).region(0).footprint, memory(p->word)) by {
         deduce();
@@ -133,7 +133,7 @@ int32 caller(struct node* p, struct node* q) {
     have *((&p->word) as (int32 **)) == at(before_word_0, *((&p->word) as (int32 **))) by {
         preserve(memory(p->word), statement(0).region(0));
     }
-    mark before_word_1;
+    let before_word_1 = region(1).entry;
     step();
     have separate(statement(0).region(1).footprint, memory(p->word)) by {
         deduce();
@@ -144,7 +144,7 @@ int32 caller(struct node* p, struct node* q) {
     have *((&p->word) as (int32 **)) == at(before_word_1, *((&p->word) as (int32 **))) by {
         preserve(memory(p->word), statement(0).region(1));
     }
-    mark before_word_2;
+    let before_word_2 = region(2).entry;
     have separate(memory((&next->value)[0..1]), memory(p->word));
     step();
     have separate(statement(1).footprint, memory(p->word)) by {
@@ -173,7 +173,7 @@ int32 caller(struct node* p, struct node* q) {
     }
     fold(hop(p));
     let h = fold(holder(p, q), { tag: t, side: s });
-    mark before;
+    let before = region(3).entry;
     step(overwrite, { h: h });
     let { tag: t2, side: s2 } = unfold(h);
     have next->value == at(before, next->value) by {

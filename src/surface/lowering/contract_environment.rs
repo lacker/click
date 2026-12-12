@@ -137,13 +137,6 @@ pub(in crate::surface) fn selected_program_state<'a>(
             region: CodeRegionRef::Function,
             kind: ProgramPointKind::Entry,
         }) => Ok(function_entry_state),
-        ProgramPointSelector::Mark(name) => recorded_states.get(selector).ok_or_else(|| {
-            recorded_states
-                .unavailable_point_refusal(selector)
-                .unwrap_or_else(|| format!(
-                    "unknown proof mark `{name}`; add `mark {name};` after the proof reaches that frontier"
-                ))
-        }),
         ProgramPointSelector::ProgramPoint(point @ ProgramPointRef {
             region:
                 CodeRegionRef::Region(_)

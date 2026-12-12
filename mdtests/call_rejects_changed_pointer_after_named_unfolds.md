@@ -38,7 +38,7 @@ void call(struct node* p, struct node* q, int32* anchor) {
     unfold(x); unfold(y);
     have separate(memory(p->left), memory(q->left)) by close();
     step(); step();
-    mark before;
+    let before = region(2).entry;
     let { b: c } = step(retarget, { a: c });
     have p->left == 0;
     unfold(c);

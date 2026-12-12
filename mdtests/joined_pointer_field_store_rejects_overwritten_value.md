@@ -86,7 +86,7 @@ void inspect(struct node* parent) {
                 Pair::At(model, lm) => {
                     let { l: l } = unfold(c);
                     step();
-                    mark split;
+                    let split = region(5).exit;
                     match f.model ensuring {
                         owns nf: focus_at(pid->right);
                         fact nf.model == at(split, f.model);

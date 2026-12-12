@@ -47,7 +47,7 @@ uint64 f(uint64 b) {
             }
             cases ensuring {} {
                 i == 0 and b <= 18446744073709u64 => {
-                    mark head;
+                    let head = region(3).entry;
                     step_until(loop.back_edge);
                     have 4294967296u64 <= at(head, b);
                     have at(head, b) <= 18446744073709u64 by { close(); }
@@ -57,7 +57,7 @@ uint64 f(uint64 b) {
                     have at(head, i) + 1 == 1 and at(head, b) / 1000u64 <= 18446744073u64 by { close(); }
                 }
                 i == 1 and b <= 18446744073u64 => {
-                    mark head;
+                    let head = region(3).entry;
                     step_until(loop.back_edge);
                     have 4294967296u64 <= at(head, b);
                     have at(head, b) <= 18446744073u64 by { close(); }

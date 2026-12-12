@@ -38,7 +38,7 @@ fn inventory() -> Vec<Entry> {
 /// respells equality arguments as two expression arguments and updates only
 /// the frozen digests. Retired `transport` calls use selected-premise
 /// `deduce` with the same premise and goal. Pure definition facts use
-/// `reveal` after the resource-only `unfold` migration. Original digests and
+/// `reveal` after the resource-only `unfold` migration. The iteration alias names the loop head. Original digests and
 /// expected outcomes stay fixed.
 #[test]
 #[cfg(not(feature = "fast-gate"))]

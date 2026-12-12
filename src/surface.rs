@@ -292,7 +292,6 @@ pub const SURFACE_CLICK_WORDS: &[&str] = &[
     "load",
     "loop",
     "maintain",
-    "mark",
     "match",
     "memory",
     "mode",
@@ -2546,6 +2545,11 @@ impl ResourceFieldAccess {
 
 #[derive(Clone, Debug, Eq, PartialEq, Hash)]
 pub enum ResourceSubject {
+    /// The earlier descriptor in the proof scope. This conveys no ownership.
+    Shadowed {
+        depth: u32,
+        name: String,
+    },
     /// A resource descriptor evaluated in a recorded state.
     At {
         selector: ProgramPointSelector,
@@ -3332,7 +3336,7 @@ fn collect_current_resource_subject_variables(
         ResourceSubject::Parameter { name, .. } | ResourceSubject::Instance { name, .. } => {
             names.insert(name.clone());
         }
-        ResourceSubject::Captured { .. } => {}
+        ResourceSubject::Shadowed { .. } | ResourceSubject::Captured { .. } => {}
         ResourceSubject::Memory(segment) => collect_current_segment_variables(segment, names),
         ResourceSubject::SavedMemory { base, start, end } => {
             for expression in [base, start].into_iter().chain(end.iter()) {
@@ -4093,7 +4097,7 @@ impl RecordedPointNames {
 #[derive(Clone)]
 struct RecordedStates {
     /// Source ranges from the contract's checked incoming resource section.
-    /// A proof mark at this point can cite their exact pre-copy terms.
+    /// An alias for this point can cite their exact pre-copy terms.
     entry_separation_sources: Option<(
         crate::kernel::program_point::ProgramPointId,
         std::sync::Arc<EntrySeparationSources>,
@@ -5398,7 +5402,6 @@ impl RecordedStates {
     fn unavailable_point_refusal(&self, selector: &ProgramPointSelector) -> Option<String> {
         if let Some(dropped) = self.join_dropped_points.get(selector) {
             let named = match selector {
-                ProgramPointSelector::Mark(name) => format!("proof mark `{name}`"),
                 ProgramPointSelector::ProgramPoint(point) => format!(
                     "`{}`",
                     crate::surface::diagnostics::describe_program_point_ref(point)
@@ -5414,9 +5417,7 @@ impl RecordedStates {
             });
         }
         let (loop_index, paths) = self.ambiguous_exit_points.get(selector)?;
-        let ProgramPointSelector::ProgramPoint(point) = selector else {
-            return None;
-        };
+        let ProgramPointSelector::ProgramPoint(point) = selector;
         Some(format!(
             "`loop({loop_index})` left on {paths} paths, and each recorded `{}` at its own state, so after the loop it names no one state; a fact every leaving path states about that point is kept after the loop, so state what you need on each path before it leaves",
             crate::surface::diagnostics::describe_program_point_ref(point)
@@ -5873,9 +5874,7 @@ impl RecordedStates {
         let Some(labels) = &self.loop_labels else {
             return selector;
         };
-        let ProgramPointSelector::ProgramPoint(ProgramPointRef { region, kind }) = &selector else {
-            return selector;
-        };
+        let ProgramPointSelector::ProgramPoint(ProgramPointRef { region, kind }) = &selector;
         let index = match region {
             CodeRegionRef::Loop(index) => *index,
             CodeRegionRef::Label(label) => match labels.loops.get(label) {
@@ -6156,9 +6155,7 @@ impl RecordedStates {
     /// its statement, a body inside its loop) name a mint innermost in any
     /// recording order. Costs the mints the transition made.
     fn name_mints(&mut self, selector: &ProgramPointSelector, state: &ExecutionState) {
-        let ProgramPointSelector::ProgramPoint(ProgramPointRef { region, kind }) = selector else {
-            return;
-        };
+        let ProgramPointSelector::ProgramPoint(ProgramPointRef { region, kind }) = selector;
         let (loop_point, region_index) = match (region, kind) {
             (CodeRegionRef::Region(index), ProgramPointKind::Exit) => (false, *index),
             (CodeRegionRef::Loop(_), ProgramPointKind::Head | ProgramPointKind::Exit) => (true, 0),
@@ -6321,7 +6318,7 @@ impl RecordedStates {
     }
 
     /// Names proof-step mints made since the preceding recorded state on
-    /// this path. A program point and an author's mark can each capture the
+    /// this path. A program point can capture the
     /// checked instance while its binder holds that value.
     fn name_recorded_proof_mints(
         &mut self,
@@ -6347,8 +6344,7 @@ impl RecordedStates {
             let Some(identity) = log.instance(mint) else {
                 continue;
             };
-            if (matches!(selector, ProgramPointSelector::Mark(_))
-                || self.scope_names.name_of(identity).is_some())
+            if self.scope_names.name_of(identity).is_some()
                 && state
                     .resource_instance_at_path(identity, &[])
                     .and_then(crate::kernel::ResourceInstance::introduction)
@@ -7043,7 +7039,7 @@ impl RecordedStates {
     ///
     /// The walk follows the change history from its newest entry and stops
     /// at the first statement, so it costs the few non-statement changes
-    /// (marks, loop and label points) recorded after that statement. It
+    /// (loop and label points) recorded after that statement. It
     /// gives up after `LATEST_STATEMENT_WALK` changes rather than scan a
     /// long history for a location note.
     fn latest_statement(&self) -> Option<usize> {
@@ -7296,25 +7292,6 @@ impl RecordedStates {
             change = current.parent.as_ref();
         }
         result
-    }
-
-    /// The proof's marks, at most `limit` of them. `Mark` selectors sort
-    /// after every program point, so they lead the newest-first walk and
-    /// the walk stops at the first program point.
-    fn marks(&self, limit: usize) -> Vec<(&ProgramPointSelector, &ExecutionState)> {
-        self.marked_states().take(limit).collect()
-    }
-
-    fn marked_states(&self) -> impl Iterator<Item = (&ProgramPointSelector, &ExecutionState)> {
-        let root = match &self.interface_history {
-            Some(marks) => &marks.root,
-            None => &self.version.root,
-        };
-        let mut entries = RecordedStatesNewestFirst {
-            pending: Vec::new(),
-        };
-        entries.push_right_spine(root.as_deref());
-        entries.take_while(|(selector, _)| matches!(selector, ProgramPointSelector::Mark(_)))
     }
 }
 
@@ -7571,7 +7548,7 @@ struct SpecElaborationContext {
     resource_values: PersistentBinderMap<crate::kernel::Resource>,
     /// The point a bound array name reads at, when its binding names a state
     /// of its own. A theorem argument that names another state (`old(a)`,
-    /// `at(mark, a)`) binds the parameter to that state's array reference, and
+    /// `at(point, a)`) binds the parameter to that state's array reference, and
     /// an array reference is a point as well as a pointer; without this the
     /// clause's indexing would read at the application's current point. Only a
     /// binding that names another state appears here, so an ordinary array
@@ -8102,7 +8079,6 @@ pub struct CertifiedFactTransport {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum ProofTactic {
     CloseInvariantsBy(Vec<ProofTactic>),
-    Mark(String),
     /// `let name = <point>;`: names a program point for later `at(name,
     /// ...)`. The parser reads each such use as the point itself, so this
     /// step changes no state; it keeps the written item.
@@ -8275,7 +8251,6 @@ fn source_proof_sorry_outside_have(proof: &SourceProof, in_have: bool) -> bool {
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SimpleTactic {
-    Mark,
     /// `let name = <point>;`, which names a program point.
     PointLet,
     StatementTransition,
@@ -8373,11 +8348,6 @@ pub struct PublicTacticForm {
 
 /// Canonical public tactic forms used by the reference coverage test.
 pub const PUBLIC_TACTIC_FORMS: &[PublicTacticForm] = &[
-    PublicTacticForm {
-        id: "mark",
-        syntax: "mark name;",
-        class: "simple",
-    },
     PublicTacticForm {
         id: "point-let",
         syntax: "let name = <point>;",
@@ -8761,7 +8731,6 @@ impl ProofTactic {
     pub fn class(&self) -> TacticClass {
         match self {
             Self::Synthetic(inner) => inner.class(),
-            Self::Mark(_) => TacticClass::Simple(SimpleTactic::Mark),
             Self::PointLet { .. } => TacticClass::Simple(SimpleTactic::PointLet),
             Self::Step | Self::StepBind(_) | Self::StepContract(_) | Self::StepCall(_) => {
                 TacticClass::Simple(SimpleTactic::StatementTransition)
@@ -9613,14 +9582,19 @@ impl std::fmt::Display for CodeRegionResolutionError {
 }
 
 /// The surface program point selected by `at(point, expression)`.
-///
-/// A code location is a `ProgramPointRef`; a proof mark names the current
-/// point on its proof path. Both select a recorded symbolic state. Neither
-/// is a memory state or a cell's version point.
 #[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
 pub enum ProgramPointSelector {
     ProgramPoint(ProgramPointRef),
-    Mark(String),
+}
+
+#[cfg(test)]
+impl ProgramPointSelector {
+    pub(crate) fn test_entry(label: String) -> Self {
+        Self::ProgramPoint(ProgramPointRef {
+            region: CodeRegionRef::Label(label),
+            kind: ProgramPointKind::Entry,
+        })
+    }
 }
 
 impl From<ProgramPointRef> for ProgramPointSelector {
@@ -9631,12 +9605,10 @@ impl From<ProgramPointRef> for ProgramPointSelector {
 
 /// Whether a state can name the contract `result`. `result` is the return
 /// value, which exists only once the function returns, so `old(...)` (`None`)
-/// and every program point but `function.exit` precede it. A proof mark is
-/// placed by the proof itself and may follow the return.
+/// and every program point but `function.exit` precede it.
 pub(crate) fn program_point_can_name_result(selector: Option<&ProgramPointSelector>) -> bool {
     match selector {
         None => false,
-        Some(ProgramPointSelector::Mark(_)) => true,
         Some(ProgramPointSelector::ProgramPoint(point)) => {
             point.region == CodeRegionRef::Function && point.kind == ProgramPointKind::Exit
         }

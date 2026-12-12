@@ -1826,7 +1826,7 @@ uint32 count_live(struct cell* node) {
     } else {
         let { next: child } = unfold(tagged(node));
         step_until(statement(1).entry);
-        mark before_local;
+        let before_local = statement(1).entry;
         step();
         have separate(statement(1).region(0).footprint, memory(node->word)) by {
             deduce();
@@ -1836,7 +1836,7 @@ uint32 count_live(struct cell* node) {
         }
         have ((node->word & ~1) as (struct cell *)) == child by { close(); }
         have separate(tagged(child), memory(node->word)) by { close(); }
-        mark before_call;
+        let before_call = statement(1).region(1).entry;
         step();
         have contains(tagged(child), statement(1).region(1).footprint) by { close(); }
         apply(separation::contains_refl(memory(node->word)));
@@ -1845,7 +1845,7 @@ uint32 count_live(struct cell* node) {
             preserve(memory(node->word), statement(1).region(1));
         }
         have ((node->word & ~1) as (struct cell *)) == child by { close(); }
-        mark before_assignment;
+        let before_assignment = statement(1).region(1).exit;
         step();
         have separate(statement(1).assignment(rest, 0).footprint, memory(node->word)) by {
             deduce();

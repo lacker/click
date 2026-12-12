@@ -791,10 +791,6 @@ fn parses_and_classifies_simple_and_smart_tactics() {
         TacticClass::Smart(SmartSite::CloseInvariants)
     ));
     assert!(matches!(
-        ProofTactic::Mark("before_write".to_string()).class(),
-        TacticClass::Simple(SimpleTactic::Mark)
-    ));
-    assert!(matches!(
         ProofTactic::PointLet {
             name: "before".to_string(),
             point: ProgramPointRef {
@@ -836,7 +832,6 @@ fn canonical_tactic_printer_round_trips_nested_surface_certificate() {
         right: SyntaxTerm::IntegerLiteral("0".into()),
     };
     let tactics = vec![
-        ProofTactic::Mark("before_step".to_string()),
         ProofTactic::PointLet {
             name: "before".to_string(),
             point: ProgramPointRef {
@@ -939,7 +934,6 @@ fn proof_certificate_round_trips_nested_surface_steps() {
         right: current_var("x"),
     };
     let tactics = vec![
-        ProofTactic::Mark("entry".to_string()),
         ProofTactic::PointLet {
             name: "before".to_string(),
             point: ProgramPointRef {
@@ -965,7 +959,6 @@ fn proof_certificate_round_trips_nested_surface_steps() {
     assert!(matches!(
         proof.steps(),
         [
-            ProofStep::Mark(_),
             ProofStep::PointLet { .. },
             ProofStep::Have { .. },
             ProofStep::Branch { .. }

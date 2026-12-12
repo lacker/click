@@ -1,6 +1,6 @@
 # Saved memory bases keep current indices
 
-The pointer is captured at entry or at a mark; the bounds belong to the state
+The pointer is captured at entry or another recorded point. The bounds belong to the state
 where the descriptor is written. Reassigning the pointer and advancing the index
 must not move either state's base or freeze the index at zero.
 

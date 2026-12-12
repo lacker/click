@@ -80,24 +80,16 @@ impl Proof<'_> {
             }
             let definition = pointer_definition(pointer)?;
             let (read_point, address, _) = definition.borrowed_read_descriptor()?;
-            let states = recent
-                .iter()
-                .filter(|(selector, _)| matches!(selector, ProgramPointSelector::Mark(_)))
-                .chain(
-                    recent
-                        .iter()
-                        .filter(|(selector, _)| !matches!(selector, ProgramPointSelector::Mark(_))),
-                )
-                .filter(|(_, state)| {
-                    // A version can identify the bytes without identifying the
-                    // lexical view that gave the pointer base its name. Use an
-                    // unqualified field spelling only in the defining view.
-                    state
-                        .memory()
-                        .same_storage_roots(read_point.seen_memory().memory())
-                        && (read_point.read_version_id().is_none()
-                            || state.program_point().names_exact_read(read_point))
-                });
+            let states = recent.iter().filter(|(_, state)| {
+                // A version can identify the bytes without identifying the
+                // lexical view that gave the pointer base its name. Use an
+                // unqualified field spelling only in the defining view.
+                state
+                    .memory()
+                    .same_storage_roots(read_point.seen_memory().memory())
+                    && (read_point.read_version_id().is_none()
+                        || state.program_point().names_exact_read(read_point))
+            });
             let matching: Vec<_> = states.collect();
             let point = matching.first().map(|(selector, _)| {
                 crate::surface::diagnostics::describe_program_point_selector(selector)
@@ -137,15 +129,7 @@ impl Proof<'_> {
             // A local can still name this address in another recorded state.
             // Qualify that base separately; do not pretend that the local's
             // state is the state from which the field value was read.
-            for (selector, state) in recent
-                .iter()
-                .filter(|(selector, _)| matches!(selector, ProgramPointSelector::Mark(_)))
-                .chain(
-                    recent
-                        .iter()
-                        .filter(|(selector, _)| !matches!(selector, ProgramPointSelector::Mark(_))),
-                )
-            {
+            for (selector, state) in recent.iter() {
                 let (parameters, arguments) =
                     crate::surface::diagnostics::local_naming_tables_with_source(state, function);
                 let base_point =

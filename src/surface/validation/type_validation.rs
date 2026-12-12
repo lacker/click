@@ -3318,6 +3318,7 @@ fn validate_resource_subject_expression_types(
         ResourceSubject::Footprint(_)
         | ResourceSubject::ParameterObject { .. }
         | ResourceSubject::Parameter { .. }
+        | ResourceSubject::Shadowed { .. }
         | ResourceSubject::Instance { .. }
         | ResourceSubject::Captured { .. } => Ok(()),
         ResourceSubject::Memory(segment) => {
@@ -3467,7 +3468,6 @@ fn validate_pure_theorem_tactics(
             | ProofTactic::CallOutcomes(_)
             | ProofTactic::Loop(_)
             | ProofTactic::Open(_)
-            | ProofTactic::Mark(_)
             | ProofTactic::PointLet { .. } => {
                 return Err(ClickError::new(format!(
                     "execution tactic `{}` is not available in the pure proof for theorem `{theorem_name}`",
@@ -3506,7 +3506,6 @@ pub(in crate::surface) fn tactic_name(tactic: &ProofTactic) -> &'static str {
     match tactic {
         ProofTactic::ApplyFact(_) | ProofTactic::ApplyFactUsing { .. } => "apply",
         ProofTactic::Synthetic(inner) => tactic_name(inner),
-        ProofTactic::Mark(_) => "mark",
         ProofTactic::PointLet { .. } => "let",
         ProofTactic::Step
         | ProofTactic::StepBind(_)
@@ -5895,6 +5894,7 @@ fn validate_resource_subject_calls(
         ResourceSubject::Footprint(_)
         | ResourceSubject::ParameterObject { .. }
         | ResourceSubject::Parameter { .. }
+        | ResourceSubject::Shadowed { .. }
         | ResourceSubject::Instance { .. }
         | ResourceSubject::Captured { .. } => Ok(()),
         ResourceSubject::Memory(segment) => {

@@ -2184,7 +2184,7 @@ impl Printer<'_> {
         if let Some(name) = self.variable_name(*variable) {
             return Some(atom(name));
         }
-        // A value no binder, current local, mark or recent state names is
+        // A value no binder, current local or recent state names is
         // spelled at the recorded point that introduced it, instead of
         // `<unnamed A>`. This only fills gaps in the older name tables above;
         // which source should win belongs to routing this renderer through
@@ -4784,7 +4784,10 @@ mod tests {
         );
 
         let mut recorded = RecordedStates::new();
-        recorded.insert(ProgramPointSelector::Mark("before".into()), before.clone());
+        recorded.insert(
+            ProgramPointSelector::test_entry("before".into()),
+            before.clone(),
+        );
         let mut labels = MemoryStateLabels::with_state(ParameterBinding::default(), &current);
         labels.recorded_states(&recorded);
         let defined_at = |state: &ExecutionState| Proposition::MemoryReadDefined {
@@ -4796,7 +4799,7 @@ mod tests {
         };
         let historical = source(&defined_at(&before), &mut labels);
         assert!(
-            historical.starts_with("at(before, defined("),
+            historical.starts_with("at(before.entry, defined("),
             "{historical}"
         );
         assert!(historical.contains("before_ptr"), "{historical}");
@@ -4824,7 +4827,10 @@ mod tests {
             current.observation_point_id()
         );
         let mut recorded = RecordedStates::new();
-        recorded.insert(ProgramPointSelector::Mark("before".into()), before.clone());
+        recorded.insert(
+            ProgramPointSelector::test_entry("before".into()),
+            before.clone(),
+        );
         let mut labels = MemoryStateLabels::with_state(ParameterBinding::default(), &current);
         labels.recorded_states(&recorded);
         let fact = |state: &ExecutionState| {
@@ -4836,12 +4842,12 @@ mod tests {
         };
         let historical = source(&fact(&before), &mut labels);
         assert!(
-            historical.contains("at(before,") && historical.contains("before_slot"),
+            historical.contains("at(before.entry,") && historical.contains("before_slot"),
             "{historical}"
         );
         let now = source(&fact(&current), &mut labels);
         assert!(
-            now.contains("current_slot") && !now.contains("at(before,"),
+            now.contains("current_slot") && !now.contains("at(before.entry,"),
             "{now}"
         );
     }

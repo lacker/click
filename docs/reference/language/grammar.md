@@ -160,7 +160,7 @@ documentation inventory keep the following accepted words synchronized.
 | `by` | Introduces a proof. |
 | `deduce` | Closes the goal from its listed proposition arguments. |
 | `using` | Retired premise-list keyword. |
-| `mark`, `step`, `step_until` | Execution tactics. `step` and `step_until` are [state tactics](../../concepts/smart-and-simple-tactics.md#state-tactics-and-logical-tactics) that change the program state; `mark` names the current point. |
+| `step`, `step_until` | Execution tactics. These [state tactics](../../concepts/smart-and-simple-tactics.md#state-tactics-and-logical-tactics) advance the program. |
 | `reveal` | Add the defining equality or equivalence for a pure application. |
 | `unfold`, `fold`, `observe`, `with` | Resource tactics that change the resource context. |
 | `unfold` and `fold` with `[i]` or `[..]` | Expose or restore an iterated ownership slot, or form or dissolve the whole iterated fact. `forall` inside a resource body starts the iterated clause itself. |

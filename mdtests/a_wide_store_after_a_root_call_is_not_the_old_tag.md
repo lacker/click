@@ -75,9 +75,9 @@ void probe(struct node *p, struct root *root) {
   have nid->right == rid;
   step(); step(); step(); step();
   have separate(memory(p->right), memory(nid->right));
-  mark before_store;
+  let before_store = region(4).entry;
   step();
-  mark after_store;
+  let after_store = region(5).entry;
   have nid->right == at(before_store, nid->right) by {
    have separate(statement(2).footprint, memory(nid->right)) by {
        close();
@@ -87,7 +87,7 @@ void probe(struct node *p, struct root *root) {
   have separate(c, memory(near->right));
   have nid == near;
   have separate(c, memory(nid->right)) by { rewrite(nid, near); close(); }
-  mark before_call;
+  let before_call = region(5).entry;
   let { after: c } = step(helper, { before: c });
   have contains(at(before_call, c), statement(3).footprint) by { close(); }
   apply(separation::contains_refl(memory(nid->right)));
@@ -100,7 +100,7 @@ void probe(struct node *p, struct root *root) {
   have cursor->right == rid;
   step();
   have near == rid;
-  mark before_write;
+  let before_write = region(8).entry;
   step();
   have near->tag == at(before_write, rid->tag) by { deduce(near == rid); }
  } }
