@@ -93,7 +93,7 @@ impl<'a> PredicateWord<'a> {
                 .or_else(|| ExactWrittenKey::from_slot(root.node().written_word_slot()?)),
             // An owned read in either form keys by its selected read.
             Self::Root(root) if matches!(root.node(), KernelTermNode::MemoryLoad { .. }) => {
-                owned_atom_from_root(root)
+                owned_atom_from_root(root).or_else(|| Self::exported_read_key(root))
             }
             // The single identity of a promotion in both forms: a typed cast
             // root and its written cast word project to one exact cast key,
@@ -106,6 +106,29 @@ impl<'a> PredicateWord<'a> {
             Self::Root(root) if Self::is_exact_leaf_chain(root) => owned_atom_from_root(root),
             _ => None,
         }
+    }
+
+    /// The read a typed read root's written word names: the registered read
+    /// of its descriptor at its load kind, whatever integer type the root
+    /// reads it at. A `uint32` read of an `int32` cell writes the `int32`
+    /// read, so it keys as that read without exporting. A descriptor whose
+    /// load was never registered as a read site has no key here.
+    fn exported_read_key(root: &KernelTerm) -> Option<ExactWrittenKey<'a>> {
+        let KernelTermNode::MemoryLoad {
+            point,
+            address,
+            kind,
+            ..
+        } = root.node()
+        else {
+            return None;
+        };
+        let read = crate::kernel::WrittenMachineRead::from_descriptor(point, address, *kind)?;
+        if !read.is_read_site() {
+            return None;
+        }
+        let (load, kind) = read.borrowed_identity();
+        Some(ExactWrittenKey::Read(load.clone(), kind))
     }
 
     /// A root whose written word is its exact key's word, so it orders and
@@ -151,13 +174,10 @@ impl<'a> PredicateWord<'a> {
         })
     }
 
-    /// A keyed leaf chain ([`Self::is_exact_leaf_chain`]) orders before or
-    /// after a word of another variant by rank alone, as the derived order of
-    /// its written word does.
+    /// A root with an exact written key orders before or after a word of
+    /// another variant by rank alone, as the derived order of its written
+    /// word does: an exact key's rank is its written word's variant rank.
     fn promotion_rank_order(root: &'a KernelTerm, other: Self) -> Option<Ordering> {
-        if !Self::is_exact_leaf_chain(root) {
-            return None;
-        }
         let rank = Self::Root(root).variant_rank()?;
         let other = other.variant_rank()?;
         (rank != other).then(|| rank.cmp(&other))
@@ -536,6 +556,162 @@ mod tests {
                 &crate::kernel::KernelTermExport::machine(root).unwrap(),
                 sample
             );
+        }
+    }
+}
+
+#[cfg(test)]
+mod keyed_rank_tests {
+    use super::*;
+    use std::hash::DefaultHasher;
+
+    /// A call root, keyed exactly, orders against an operator word of
+    /// another variant by rank without exporting either, and every pair
+    /// orders and hashes as the written words do.
+    #[test]
+    fn a_keyed_call_orders_against_operator_words_by_rank_without_export() {
+        use MachineBinaryOp::Add;
+        use MachineIntegerType::{Int32, Int64};
+        use OldMachineTerm as Word;
+
+        let _session = crate::kernel::VerificationSession::enter();
+        let x = || Word::var(Variable(99_381));
+        let wide = || Word::var(Variable(99_382));
+        let narrow = || Word::Cast {
+            spelling: crate::kernel::MachineCastSpelling::Generic,
+            from: Int64,
+            to: Int32,
+            value: Box::new(wide()),
+        };
+        let call = |name: &str, arguments| Word::PureFunctionApplication {
+            name: name.into(),
+            arguments,
+        };
+        let binary = |left, right| Word::written_binary(Int32, Add, left, right);
+        let samples = [
+            call("keyed_rank_f", vec![x()]),
+            call("keyed_rank_g", vec![x(), Word::constant(1)]),
+            binary(narrow(), x()),
+            binary(binary(x(), x()), narrow()),
+            Word::written_unary(Int32, MachineUnaryOp::BitwiseNot, binary(narrow(), x())),
+        ];
+        let roots = samples
+            .each_ref()
+            .map(|word| KernelTerm::written_machine_operand(Int32, word));
+        let words = roots.each_ref().map(|root| {
+            PredicateWord::from_predicate_view(MachineOperandView::Shared(root)).expect("word")
+        });
+        assert!(matches!(words[0], PredicateWord::Root(_)));
+        assert!(matches!(words[1], PredicateWord::Root(_)));
+        let before = crate::omt_census::conversion_count();
+        for call in &words[..2] {
+            for operator in &words[2..] {
+                let _ = call.cmp(operator);
+                let _ = operator.cmp(call);
+            }
+        }
+        assert_eq!(crate::omt_census::conversion_count(), before);
+        let hash = |word: PredicateWord<'_>| {
+            let mut state = DefaultHasher::new();
+            word.hash(&mut state);
+            state.finish()
+        };
+        for (i, sample) in samples.iter().enumerate() {
+            assert_eq!(hash(words[i]), hash(PredicateWord::Native(sample)), "{i}");
+            for (j, other) in samples.iter().enumerate() {
+                assert_eq!(
+                    words[i].cmp(&words[j]),
+                    sample.cmp(other),
+                    "{i} against {j}"
+                );
+                assert_eq!(
+                    words[i].cmp(&PredicateWord::Native(other)),
+                    sample.cmp(other),
+                    "{i} against written {j}"
+                );
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod reinterpreted_read_tests {
+    use super::*;
+    use crate::kernel::{Address, LoadKind, VerificationSession};
+    use std::hash::DefaultHasher;
+
+    /// A `uint32` read of an `int32` cell keys as the `int32` read its
+    /// written word names: it orders and hashes as that word against reads,
+    /// variables and literals, with no conversion.
+    #[test]
+    fn a_reinterpreted_read_keys_as_the_read_it_writes() {
+        use MachineIntegerType::UInt32;
+        let _session = VerificationSession::enter();
+        let state = crate::kernel::ExecutionState::new().begin_function_entry_memory();
+        let point = state.program_point();
+        let cells = [99_481, 99_482].map(|cell| Address::symbolic(Variable(cell)));
+        let written = cells.each_ref().map(|cell| {
+            OldMachineTerm::read_named(
+                point.clone().for_exact_read(),
+                cell.clone(),
+                LoadKind::Int32,
+            )
+        });
+        let views = cells.each_ref().map(|cell| {
+            KernelTerm::scalar_read_descriptor(
+                UInt32,
+                &point.clone().for_exact_read(),
+                cell,
+                LoadKind::Int32,
+            )
+            .expect("uint32 read of an int32 cell")
+        });
+        assert!(
+            views
+                .iter()
+                .all(|view| matches!(view.node(), KernelTermNode::MemoryLoad { .. }))
+        );
+        assert!(views.iter().all(|view| view.owned_integer_read().is_none()));
+        let others = [
+            written[0].clone(),
+            written[1].clone(),
+            OldMachineTerm::var(Variable(99_483)),
+            OldMachineTerm::constant(5),
+        ];
+        let words = views
+            .each_ref()
+            .map(|view| PredicateWord::from_operand(MachineOperandView::Shared(view)));
+        assert!(
+            words
+                .iter()
+                .all(|word| matches!(word, PredicateWord::Root(_)))
+        );
+        let hash = |word: PredicateWord<'_>| {
+            let mut state = DefaultHasher::new();
+            word.hash(&mut state);
+            state.finish()
+        };
+        let before = crate::omt_census::conversion_count();
+        let orders = words.map(|word| {
+            (
+                hash(word),
+                words.map(|other| word.cmp(&other)),
+                others
+                    .each_ref()
+                    .map(|other| word.cmp(&PredicateWord::Native(other))),
+            )
+        });
+        assert_eq!(crate::omt_census::conversion_count(), before);
+        for (i, (hashed, against_views, against_words)) in orders.iter().enumerate() {
+            let export = MachineOperandView::Shared(&views[i]).written_predicate_operand();
+            assert_eq!(export.as_ref(), &written[i]);
+            assert_eq!(*hashed, hash(PredicateWord::Native(&written[i])));
+            for (j, order) in against_views.iter().enumerate() {
+                assert_eq!(*order, written[i].cmp(&written[j]), "{i} against view {j}");
+            }
+            for (j, order) in against_words.iter().enumerate() {
+                assert_eq!(*order, written[i].cmp(&others[j]), "{i} against word {j}");
+            }
         }
     }
 }
