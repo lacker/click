@@ -1106,13 +1106,13 @@ pub(super) fn project_initial_composite_resource_cores(
         })?;
         let Some(body_active) = try_select_composite_resource_body(
             definition,
-            &substitutions,
-            parameter_binding,
+            head.resource(),
+            crate::surface::verification::compiled_composite_resource_definitions(
+                resource_environment,
+                spec_definitions,
+            )?,
             &state,
-            &state,
-            FixedStateResult::Native(&crate::kernel::int32(OldMachineTerm::constant(0))),
             &assumptions,
-            spec_definitions,
         )
         .map_err(|message| {
             ClickError::new(format!(
@@ -1338,15 +1338,12 @@ pub(super) fn project_initial_resource_facts(
     spec_definitions: SpecDefinitions<'_>,
     claim_label: &str,
 ) -> Result<PureFactList, ClickError> {
-    let result = crate::kernel::int32(OldMachineTerm::constant(0));
     let mut facts = ProofResourcePureFacts::new(available_pure_facts.fact_store());
     append_state_resource_context_observable_facts_with_store(state, &mut facts);
     project_folded_resource_observable_facts_with_store(
         resource_environment,
         parameter_binding,
         state,
-        state,
-        FixedStateResult::Native(&result),
         &mut facts,
         spec_definitions,
     )
@@ -1360,14 +1357,13 @@ pub(super) fn project_initial_resource_facts(
 pub(super) fn project_outcome_resource_facts(
     resource_environment: &ResourceEnvironment,
     parameter_binding: ParameterBinding<'_>,
-    pre_state: &ExecutionState,
     outcome: &FunctionOutcome,
     available_pure_facts: PureFactStore,
     spec_definitions: SpecDefinitions<'_>,
     claim_label: &str,
     path_index: usize,
 ) -> Result<PureFactStore, ClickError> {
-    let FunctionOutcome::Return { value, state } = outcome else {
+    let FunctionOutcome::Return { state, .. } = outcome else {
         return Ok(available_pure_facts);
     };
     let mut facts = ProofResourcePureFacts::new(available_pure_facts);
@@ -1375,9 +1371,7 @@ pub(super) fn project_outcome_resource_facts(
     project_folded_resource_observable_facts_with_store(
         resource_environment,
         parameter_binding,
-        pre_state,
         state,
-        FixedStateResult::Retained(value),
         &mut facts,
         spec_definitions,
     )
@@ -1406,9 +1400,7 @@ fn append_state_resource_context_observable_facts_with_store<F: ResourcePureFact
 fn project_folded_resource_observable_facts_with_store(
     resource_environment: &ResourceEnvironment,
     parameter_binding: ParameterBinding<'_>,
-    pre_state: &ExecutionState,
     state: &ExecutionState,
-    result: FixedStateResult<'_>,
     propositions: &mut ProofResourcePureFacts,
     spec_definitions: SpecDefinitions<'_>,
 ) -> Result<(), String> {
@@ -1417,9 +1409,7 @@ fn project_folded_resource_observable_facts_with_store(
             resource_environment,
             resource,
             parameter_binding,
-            pre_state,
             state,
-            result,
             propositions,
             spec_definitions,
         )?;
@@ -1786,8 +1776,6 @@ fn observe_composite_resource_with_facts<F: ResourcePureFacts>(
         resource_arguments,
         parameter_binding,
         &state,
-        &state,
-        native_result,
         available_pure_facts,
         spec_definitions,
         CompositeObservation::Explicit(&surface_substitutions, &prepared),
@@ -1826,14 +1814,13 @@ fn observe_composite_resource_with_facts<F: ResourcePureFacts>(
             definition,
             resource,
             &surface_substitutions,
+            function.composite_resource_definitions(),
             parameter_binding,
-            &observation_pre_state,
             &fact_state,
             result,
             instantiated,
             available_pure_facts,
             surface_propositions,
-            spec_definitions,
         )
         .map_err(|message| {
             ClickError::new(format!(
@@ -1897,36 +1884,17 @@ fn record_observed_composite_surface_facts<F: ResourcePureFacts>(
     definition: &ResourceDefinition,
     resource: &ResourceClause,
     substitutions: &BTreeMap<String, SyntaxTerm>,
+    compiled: &[CompositeResourceDefinition],
     parameter_binding: ParameterBinding<'_>,
-    pre_state: &ExecutionState,
     fact_state: &ExecutionState,
     result: Option<FixedStateResult<'_>>,
     instantiated: &crate::kernel::InstantiatedCompositeResourceFacts,
     available_pure_facts: &F,
     surface_propositions: &mut SurfacePropositionMap,
-    spec_definitions: SpecDefinitions<'_>,
 ) -> Result<(), String> {
-    let zero = crate::kernel::int32(OldMachineTerm::constant(0));
-    let native_result = result.unwrap_or(FixedStateResult::Native(&zero));
     let composite_body = definition
         .composite_body()
         .expect("observing a composite resource requires a composite body");
-    let Some(active) = try_select_composite_resource_body(
-        definition,
-        substitutions,
-        parameter_binding,
-        pre_state,
-        fact_state,
-        native_result,
-        available_pure_facts.assumptions(),
-        spec_definitions,
-    )?
-    else {
-        return Ok(());
-    };
-    if !active {
-        return Ok(());
-    }
     let parent = lower_resource_clause_at_state_with_assumptions(
         resource,
         parameter_binding,
@@ -1935,6 +1903,19 @@ fn record_observed_composite_surface_facts<F: ResourcePureFacts>(
         available_pure_facts.assumptions(),
     )
     .map_err(|error| error.raw_summary().to_string())?;
+    let Some(active) = try_select_composite_resource_body(
+        definition,
+        parent.resource(),
+        compiled,
+        fact_state,
+        available_pure_facts.assumptions(),
+    )?
+    else {
+        return Ok(());
+    };
+    if !active {
+        return Ok(());
+    }
     let parent_subject = resource_clause_subject(resource);
     let mut owned_children = Vec::new();
     for contained in composite_body.contains() {
@@ -2114,19 +2095,32 @@ pub(super) fn record_initial_composite_surface_facts(
             None,
         )
         .map_err(|error| error.raw_summary().to_string())?;
-        let Some(true) = try_select_composite_resource_body(
-            definition,
-            &substitutions,
-            parameter_binding,
-            state,
-            state,
-            FixedStateResult::Native(&crate::kernel::int32(OldMachineTerm::constant(0))),
-            &assumptions,
-            spec_definitions,
-        )?
-        else {
-            return Ok(());
-        };
+        // Only a guarded body needs the instance's arguments to select it.
+        if body.condition().is_some() {
+            let composite = lower_resource_clause_at_state_with_assumptions(
+                resource,
+                parameter_binding,
+                state,
+                None,
+                &assumptions,
+            )
+            .map_err(|error| error.raw_summary().to_string())?;
+            let compiled = crate::surface::verification::compiled_composite_resource_definitions(
+                resource_environment,
+                spec_definitions,
+            )
+            .map_err(|error| error.raw_summary().to_string())?;
+            let Some(true) = try_select_composite_resource_body(
+                definition,
+                composite.resource(),
+                compiled,
+                state,
+                &assumptions,
+            )?
+            else {
+                return Ok(());
+            };
+        }
         for fact in body.facts() {
             let surface = substitute_click_proposition(fact, &substitutions)?;
             if !matches!(surface, SyntaxProposition::Separate { .. }) {
@@ -2157,9 +2151,7 @@ fn project_held_resource_observable_facts(
     resource_environment: &ResourceEnvironment,
     resource: &ResourceFact,
     parameter_binding: ParameterBinding<'_>,
-    pre_state: &ExecutionState,
     state: &ExecutionState,
-    result: FixedStateResult<'_>,
     available_pure_facts: &mut ProofResourcePureFacts,
     spec_definitions: SpecDefinitions<'_>,
 ) -> Result<SymbolicMemory, String> {
@@ -2197,9 +2189,7 @@ fn project_held_resource_observable_facts(
         definition,
         resource_arguments,
         parameter_binding,
-        pre_state,
         state,
-        result,
         available_pure_facts,
         spec_definitions,
         CompositeObservation::Implicit,
@@ -2228,42 +2218,31 @@ fn owned_quantity_is_positive(quantity: &OldMachineTerm, assumptions: &PureFactC
 #[allow(clippy::too_many_arguments)]
 fn try_select_composite_resource_body(
     definition: &ResourceDefinition,
-    substitutions: &BTreeMap<String, SyntaxTerm>,
-    parameter_binding: ParameterBinding<'_>,
-    pre_state: &ExecutionState,
+    composite: &Resource,
+    compiled: &[CompositeResourceDefinition],
     state: &ExecutionState,
-    result: FixedStateResult<'_>,
     assumptions: &PureFactContext,
-    spec_definitions: SpecDefinitions<'_>,
 ) -> Result<Option<bool>, String> {
-    let Some(condition) = definition
+    if definition
         .composite_body()
         .and_then(CompositeResourceBody::condition)
+        .is_none()
+    {
+        return Ok(Some(true));
+    }
+    // The condition is the definition's, compiled once and lowered here at
+    // the instance's arguments.
+    let Some(lowered) =
+        crate::kernel::lower_composite_resource_condition(composite, compiled, state, assumptions)
+            .map_err(|message| {
+                format!(
+                    "could not lower resource `{}` condition: {message}",
+                    definition.name()
+                )
+            })?
     else {
         return Ok(Some(true));
     };
-    let condition = substitute_click_proposition(condition, substitutions).map_err(|message| {
-        format!(
-            "could not instantiate resource `{}` condition: {message}",
-            definition.name()
-        )
-    })?;
-    let lowered = lower_outcome_proposition_with_assumptions(
-        parameter_binding,
-        pre_state,
-        state,
-        result,
-        assumptions,
-        &condition,
-        spec_definitions,
-    )
-    .map_err(|message| {
-        format!(
-            "could not lower resource `{}` condition `{}`: {message}",
-            definition.name(),
-            describe_click_proposition(&condition)
-        )
-    })?;
     let proves_condition = |proposition: &Proposition| match proposition {
         Proposition::ConditionIs(condition, value) => {
             assumptions.proves_condition_exact(condition, *value)
@@ -2313,24 +2292,12 @@ fn try_select_composite_resource_body(
 #[allow(clippy::too_many_arguments)]
 fn composite_resource_body_is_active_with_assumptions(
     definition: &ResourceDefinition,
-    substitutions: &BTreeMap<String, SyntaxTerm>,
-    parameter_binding: ParameterBinding<'_>,
-    pre_state: &ExecutionState,
+    composite: &Resource,
+    compiled: &[CompositeResourceDefinition],
     state: &ExecutionState,
-    result: FixedStateResult<'_>,
     assumptions: &PureFactContext,
-    spec_definitions: SpecDefinitions<'_>,
 ) -> Result<bool, String> {
-    try_select_composite_resource_body(
-        definition,
-        substitutions,
-        parameter_binding,
-        pre_state,
-        state,
-        result,
-        assumptions,
-        spec_definitions,
-    )?
+    try_select_composite_resource_body(definition, composite, compiled, state, assumptions)?
     .ok_or_else(|| {
         format!(
             "resource `{}` condition is undecided: prove it or its negation before using its body",
@@ -2357,9 +2324,7 @@ fn apply_composite_observation_law_with_facts<F: ResourcePureFacts>(
     definition: &ResourceDefinition,
     resource_arguments: &ResourceFieldValues,
     parameter_binding: ParameterBinding<'_>,
-    pre_state: &ExecutionState,
     state: &ExecutionState,
-    result: FixedStateResult<'_>,
     available_pure_facts: &mut F,
     spec_definitions: SpecDefinitions<'_>,
     observation: CompositeObservation<'_>,
@@ -2384,15 +2349,23 @@ fn apply_composite_observation_law_with_facts<F: ResourcePureFacts>(
             definition.name()
         )
     })?;
+    let compiled = match compiled_definitions {
+        Some(compiled) => compiled,
+        None => crate::surface::verification::compiled_composite_resource_definitions(
+            resource_environment,
+            spec_definitions,
+        )
+        .map_err(|error| error.raw_summary().to_string())?,
+    };
     let Some(body_active) = try_select_composite_resource_body(
         definition,
-        &substitutions,
-        parameter_binding,
-        pre_state,
+        &Resource::Composite {
+            name: definition.name().to_owned(),
+            arguments: resource_arguments.clone(),
+        },
+        compiled,
         state,
-        result,
         available_pure_facts.assumptions(),
-        spec_definitions,
     )?
     else {
         if let CompositeObservation::Explicit(substitutions, _) = observation {
@@ -3089,8 +3062,6 @@ fn unfold_composite_resource_with_facts<F: ResourcePureFacts>(
     witness_names: &[(String, String)],
     materialize_memory: bool,
 ) -> Result<UnfoldedCompositeResource, ClickError> {
-    let zero = crate::kernel::int32(OldMachineTerm::constant(0));
-    let native_result = result.unwrap_or(FixedStateResult::Native(&zero));
     let definition = composite_resource_law_definition(
         resource_environment,
         resource,
@@ -3122,15 +3093,22 @@ fn unfold_composite_resource_with_facts<F: ResourcePureFacts>(
         claim_label,
         tactic_index,
     )?);
-    let body_active = composite_resource_body_is_active_with_assumptions(
-        definition,
-        &substitutions,
+    let mut abstract_resource = lower_resource_clause_at_state_with_assumptions(
+        resource,
         parameter_binding,
         &state,
-        &state,
-        native_result,
+        result,
         available_pure_facts.assumptions(),
-        spec_definitions,
+    )?;
+    let body_active = composite_resource_body_is_active_with_assumptions(
+        definition,
+        abstract_resource.resource(),
+        crate::surface::verification::compiled_composite_resource_definitions(
+            resource_environment,
+            spec_definitions,
+        )?,
+        &state,
+        available_pure_facts.assumptions(),
     )
     .map_err(|message| {
         ClickError::new(format!(
@@ -3170,13 +3148,6 @@ fn unfold_composite_resource_with_facts<F: ResourcePureFacts>(
     } else {
         &[]
     };
-    let mut abstract_resource = lower_resource_clause_at_state_with_assumptions(
-        resource,
-        parameter_binding,
-        &state,
-        result,
-        available_pure_facts.assumptions(),
-    )?;
     let requested_quantity = abstract_resource
         .owned_quantity_term()
         .cloned()
@@ -3968,15 +3939,22 @@ fn fold_composite_resources_on_outcome_with_facts(
             spec_definitions,
             None,
         )?;
+        let guard_target = lower_resource_clause_at_state_with_assumptions(
+            resource,
+            parameter_binding,
+            &guard_state,
+            Some(FixedStateResult::Retained(&guard_result)),
+            pure_facts.assumptions(),
+        )?;
         let mut body_active = composite_resource_body_is_active_with_assumptions(
             definition,
-            &substitutions,
-            parameter_binding,
-            pre_state,
+            guard_target.resource(),
+            crate::surface::verification::compiled_composite_resource_definitions(
+                resource_environment,
+                spec_definitions,
+            )?,
             &guard_state,
-            FixedStateResult::Retained(&guard_result),
             pure_facts.assumptions(),
-            spec_definitions,
         )
         .map_err(|message| {
             ClickError::new(format!(
@@ -4977,7 +4955,7 @@ pub(super) fn fold_composite_resource_on_outcome_for_proof(
     // Unrelated resources and their observation laws are unchanged; do not
     // scan/reproject the whole outcome for each closed scope.
     if matches!(closure, ResourceBodyClosure::CloseOpen { .. })
-        && let FunctionOutcome::Return { value, state } = &outcome
+        && let FunctionOutcome::Return { state, .. } = &outcome
     {
         let requested = &selected;
         let viewed = ResourceFact::View(requested.resource().clone());
@@ -4995,9 +4973,7 @@ pub(super) fn fold_composite_resource_on_outcome_for_proof(
                 resource_environment,
                 &support,
                 parameter_binding,
-                pre_state,
                 state,
-                FixedStateResult::Retained(value),
                 &mut facts,
                 spec_definitions,
             )
@@ -6102,7 +6078,6 @@ mod outcome_projection_tests {
         let facts = project_outcome_resource_facts(
             &ResourceEnvironment::new(&[]),
             ParameterBinding::default(),
-            &state,
             &outcome,
             PureFactStore::default(),
             SpecDefinitions::new(
