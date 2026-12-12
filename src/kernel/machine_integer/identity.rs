@@ -88,6 +88,7 @@ fn mathematical_operation(
 /// (rule W): the same operation over operands with one value reading each,
 /// `to_integer(tag) + to_integer(p0 as uint32)` for the observation of
 /// `tag + p0` at `uint32`. O(1): one root match and two readings per side.
+// TODO(M5): remove once its callers use `same_exact_value_shared`.
 pub(crate) fn same_exact_value(value: &IntegerTerm, stated: &IntegerTerm) -> bool {
     if value == stated {
         return true;
@@ -97,6 +98,30 @@ pub(crate) fn same_exact_value(value: &IntegerTerm, stated: &IntegerTerm) -> boo
             operation == stated_operation
                 && left.value_read() == stated_left.value_read()
                 && right.value_read() == stated_right.value_read()
+        }
+        _ => false,
+    }
+}
+
+/// [`same_exact_value`] over shared terms: the same node, or the same
+/// operation over operands with one value reading each. O(1): one root
+/// match and two readings per side.
+pub(crate) fn same_exact_value_shared(
+    value: &crate::kernel::SharedIntegerTerm,
+    stated: &crate::kernel::SharedIntegerTerm,
+) -> bool {
+    if value.same_node(stated) {
+        return true;
+    }
+    match (Operation::of_shared(value), Operation::of_shared(stated)) {
+        (Some((operation, left, right)), Some((stated_operation, stated_left, stated_right))) => {
+            operation == stated_operation
+                && left
+                    .value_reading_or_self()
+                    .same_node(&stated_left.value_reading_or_self())
+                && right
+                    .value_reading_or_self()
+                    .same_node(&stated_right.value_reading_or_self())
         }
         _ => false,
     }
