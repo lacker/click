@@ -34,7 +34,7 @@ theorem vector_nonnegative_as_uint32_bound(value: int32, limit: uint32) {
             rewrite(to_integer(value as uint32), to_integer(value));
             close();
         }
-        apply(click::integer::uint32_to_integer_less_equal_implies_less_equal(value as uint32, limit));
+        apply(click::integer::uint32_le_of_to_integer_le(value as uint32, limit));
     }
 }
 
@@ -526,7 +526,7 @@ int32 vector_push(struct vector* owner, int32 value) {
                 }
                 // Restrict the struct/array separation to the length field and element.
                 have k < old(owner->cap) by {
-                    apply(click::integer::int32_less_than_less_equal_transitive(k, old(owner->len), old(owner->cap)));
+                    apply(click::integer::int32_lt_of_lt_of_le(k, old(owner->len), old(owner->cap)));
                 }
                 have contains(memory(*owner), memory(owner->len)) by { close(); }
                 have contains(memory(old(owner->data)[0..old(owner->cap)]), memory(old(owner->data)[k])) by {

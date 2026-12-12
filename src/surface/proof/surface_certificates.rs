@@ -3153,7 +3153,7 @@ pub(super) fn uint64_increment_upper_bound_application(
     let (value, upper) = surface_strict_parts(guard)?;
     Some(ProofStep::ApplyPlannedTheorem {
         application: TheoremApplication {
-            name: "click::integer::uint64_increment_upper_bound".into(),
+            name: "click::integer::uint64_add_one_le_of_lt".into(),
             arguments: vec![value, upper],
         },
         premises: vec![guard.clone()],
@@ -3762,7 +3762,7 @@ fn int32_increment_definedness_application(
 ) -> ProofTactic {
     ProofStep::ApplyPlannedTheorem {
         application: TheoremApplication {
-            name: "click::integer::int32_increment_below_max_is_defined".to_string(),
+            name: "click::integer::int32_add_one_defined_of_lt_max".to_string(),
             arguments: vec![value],
         },
         premises: vec![premise.clone()],
@@ -3839,7 +3839,7 @@ pub(super) fn plan_explicit_nonnegative_add_within_max_is_defined(
     Some(vec![
         ProofStep::ApplyPlannedTheorem {
             application: TheoremApplication {
-                name: "click::integer::int32_nonnegative_add_within_max_is_defined".to_string(),
+                name: "click::integer::int32_add_defined_of_nonneg_of_le_max_sub".to_string(),
                 arguments: vec![surface_value, surface_amount],
             },
             premises: vec![nonnegative_surface.clone(), headroom_surface.clone()],
@@ -3992,7 +3992,7 @@ pub(super) fn plan_explicit_predecessor_upper_bound(
     Some(vec![
         ProofStep::ApplyPlannedTheorem {
             application: TheoremApplication {
-                name: "click::integer::int32_nonnegative_predecessor_upper_bound".into(),
+                name: "click::integer::int32_sub_one_le_of_nonneg_of_le".into(),
                 arguments: vec![value, upper],
             },
             premises: vec![nonnegative.clone(), surface.clone()],
@@ -4127,7 +4127,7 @@ pub(super) fn plan_explicit_le_and_not_lt_implies_eq(
     Some(vec![
         ProofStep::ApplyPlannedTheorem {
             application: TheoremApplication {
-                name: "click::integer::int32_less_equal_and_not_less_than_implies_equal".into(),
+                name: "click::integer::int32_eq_of_le_of_not_lt".into(),
                 arguments: vec![left, right],
             },
             premises,

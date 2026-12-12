@@ -103,7 +103,7 @@ fn weaken<'a>(proof: Proof<'a>, link: &Link) -> Result<Proof<'a>, ClickError> {
         proof,
         goal.surface(),
         application(
-            "int32_less_than_implies_less_equal",
+            "int32_le_of_lt",
             vec![link.left.clone(), link.right.clone()],
             vec![link.surface()],
         ),
@@ -180,9 +180,9 @@ fn retain_bounds<'a>(
                 left.strict = false;
             }
             let theorem = match (left.strict, right.strict) {
-                (true, _) => "int32_less_than_less_equal_transitive",
-                (_, true) => "int32_less_equal_less_than_transitive",
-                _ => "int32_less_equal_transitive",
+                (true, _) => "int32_lt_of_lt_of_le",
+                (_, true) => "int32_lt_of_le_of_lt",
+                _ => "int32_le_trans",
             };
             proof = retain(
                 proof,

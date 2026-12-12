@@ -11676,7 +11676,7 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
                         Self::try_unsigned_strict_fact(search_input, &zero, &right, surface_fact)
                     {
                         return proof.driver().close_with_unsigned_lemma(
-                            "click::integer::uint32_positive_predecessor_strictly_decreases",
+                            "click::integer::uint32_sub_one_lt_of_pos",
                             vec![value],
                             premise,
                         );
@@ -11706,17 +11706,18 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
                             operator: ComparisonOperator::LessThan,
                             right: difference.clone(),
                         };
-                        let proof = proof.driver().apply_step(ProofStep::ApplyPlannedTheorem {
+                        let proof = proof
+                            .driver()
+                            .apply_step(ProofStep::ApplyPlannedTheorem {
                                 application: TheoremApplication {
-                                    name: "click::integer::uint32_less_than_implies_positive_difference"
-                                        .to_string(),
+                                    name: "click::integer::uint32_sub_pos_of_lt".to_string(),
                                     arguments: vec![lower, upper],
                                 },
                                 premises: vec![premise],
                             })
                             .ok()?;
                         return proof.driver().close_with_unsigned_lemma(
-                            "click::integer::uint32_positive_predecessor_strictly_decreases",
+                            "click::integer::uint32_sub_one_lt_of_pos",
                             vec![difference],
                             positive,
                         );
@@ -11763,7 +11764,7 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
                         Self::try_unsigned_strict_fact(search_input, value, &right, surface_fact)
                 {
                     return proof.driver().close_with_unsigned_lemma(
-                        "click::integer::uint32_increment_upper_bound",
+                        "click::integer::uint32_add_one_le_of_lt",
                         vec![value, upper],
                         premise,
                     );

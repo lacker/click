@@ -31,10 +31,10 @@ int32 planned(int32 u) {
     }
     have old(g[0]) < 2147483647 by {
         have 100 <= 2147483647 by close();
-        apply(click::integer::int32_less_than_less_equal_transitive(old(g[0]), 100, 2147483647));
+        apply(click::integer::int32_lt_of_lt_of_le(old(g[0]), 100, 2147483647));
     }
     have defined(old(g[0]) + 1) by {
-        apply(click::integer::int32_increment_below_max_is_defined(old(g[0])));
+        apply(click::integer::int32_add_one_defined_of_lt_max(old(g[0])));
         close();
     }
     step();

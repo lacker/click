@@ -438,7 +438,7 @@ fn verification_does_not_reprove_the_standard_library() {
             theorem uses_library(value: uint32, divisor: uint32) {
                 requires divisor != 0u32;
                 ensures value % divisor < divisor by {
-                    apply(integer::uint32_remainder_less_than_divisor(value, divisor));
+                    apply(integer::uint32_rem_lt_of_ne_zero(value, divisor));
                 }
             }
             "#,
@@ -547,8 +547,8 @@ fn authorization_not_field_presence_selects_countability() {
 /// suggests the import.
 #[test]
 fn a_later_sibling_of_a_library_proof_is_not_an_import_hint() {
-    let sibling = "click::integer::int32_increment_lower_bound";
-    crate::surface::enter_ambient_declaration("click::integer::int32_increment_upper_bound");
+    let sibling = "click::integer::int32_le_add_one_of_le_of_lt";
+    crate::surface::enter_ambient_declaration("click::integer::int32_add_one_le_of_lt");
     let inside = library_import_hint(sibling);
     crate::surface::enter_ambient_declaration("user_theorem");
     let outside = library_import_hint(sibling);

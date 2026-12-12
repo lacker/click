@@ -45,7 +45,7 @@ theorem increment_is_guarded_progress() {
             all {
                 old(cell[0]) < 1000 => {
                     have 100 <= 1000 by close();
-                    apply(click::integer::int32_less_than_less_equal_transitive(old(cell[0]), 100, 1000));
+                    apply(click::integer::int32_lt_of_lt_of_le(old(cell[0]), 100, 1000));
                 }
                 (
                     to_integer(old(cell[0])) + 1 <= 2147483647 and

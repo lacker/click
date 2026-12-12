@@ -127,12 +127,12 @@ int32 sum(int32 a[], int32 n) {
             }
             have (-1000 * to_integer(i)) <= (0..i).fold(0, |acc, k| { (acc + to_integer(a[k])) }) by {
                 have -1000 * to_integer(i) <= 0 by { close(); }
-                apply(click::integer::le_transitive(-1000 * to_integer(i), 0,
+                apply(click::integer::le_trans(-1000 * to_integer(i), 0,
                     (0..i).fold(0, |acc, k| { acc + to_integer(a[k]) })));
             }
             have (0..i).fold(0, |acc, k| { (acc + to_integer(a[k])) }) <= (1000 * to_integer(i)) by {
                 have 0 <= 1000 * to_integer(i) by { close(); }
-                apply(click::integer::le_transitive(
+                apply(click::integer::le_trans(
                     (0..i).fold(0, |acc, k| { acc + to_integer(a[k]) }), 0,
                     1000 * to_integer(i)));
             }

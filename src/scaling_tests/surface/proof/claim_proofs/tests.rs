@@ -142,8 +142,8 @@ theorem equal_from_native_bounds(value: int32, bound: int32) {
     requires value >= bound;
     requires value <= bound;
     ensures value == bound by {
-        apply(integer::int32_less_equal_to_integer(bound, value));
-        apply(integer::int32_less_equal_to_integer(value, bound));
+        apply(integer::int32_to_integer_le(bound, value));
+        apply(integer::int32_to_integer_le(value, bound));
         apply(integer::le_antisymmetric(to_integer(value), to_integer(bound)));
         close();
     }

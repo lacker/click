@@ -316,22 +316,22 @@ import click::rust::vec;
 import click::rust::slice;
 import click::rust::str;
 
-theorem use_uint32_less_equal_to_integer(left: uint32, right: uint32) {
+theorem use_uint32_to_integer_le(left: uint32, right: uint32) {
     requires left <= right;
     ensures to_integer(left) <= to_integer(right) by {
-        apply(integer::uint32_less_equal_to_integer(left, right));
+        apply(integer::uint32_to_integer_le(left, right));
     }
 }
 theorem use_uint32_less_equal_of_to_integer(left: uint32, right: uint32) {
     requires to_integer(left) <= to_integer(right);
     ensures left <= right by {
-        apply(integer::uint32_to_integer_less_equal_implies_less_equal(left, right));
+        apply(integer::uint32_le_of_to_integer_le(left, right));
     }
 }
 theorem use_uint32_equal_of_to_integer(left: uint32, right: uint32) {
     requires to_integer(left) == to_integer(right);
     ensures left == right by {
-        apply(integer::uint32_to_integer_equal_implies_equal(left, right));
+        apply(integer::uint32_eq_of_to_integer_eq(left, right));
     }
 }
 theorem use_uint32_to_integer_bounds(value: uint32) {
@@ -340,15 +340,15 @@ theorem use_uint32_to_integer_bounds(value: uint32) {
 }
 theorem use_unsigned_reduction(value: uint32, divisor: uint32) {
     requires divisor != 0u32;
-    ensures value % divisor < divisor by apply(integer::uint32_remainder_less_than_divisor(value, divisor));
+    ensures value % divisor < divisor by apply(integer::uint32_rem_lt_of_ne_zero(value, divisor));
     ensures 0 <= to_integer(value % divisor) by apply(integer::uint32_to_integer_bounds(value % divisor));
     ensures to_integer(value % divisor) < to_integer(divisor) by {
-        apply(integer::uint32_remainder_less_than_divisor(value, divisor));
+        apply(integer::uint32_rem_lt_of_ne_zero(value, divisor));
     }
 }
 theorem use_uint32_remainder_of_lt(value: uint32, divisor: uint32) {
     requires value < divisor;
-    ensures value % divisor == value by apply(integer::uint32_less_than_divisor_implies_remainder_is_value(value, divisor));
+    ensures value % divisor == value by apply(integer::uint32_rem_eq_self_of_lt(value, divisor));
 }
 theorem use_uint32_add_to_integer(left: uint32, right: uint32) {
     requires to_integer(left) + to_integer(right) <= 4294967295;
@@ -383,7 +383,7 @@ theorem use_uint32_mul_to_integer(left: uint32, right: uint32) {
 theorem use_uint32_mul_guard_by_integer_bound(left: uint32, right: uint32) {
     requires to_integer(left) * to_integer(right) <= 4294967295;
     ensures right == 0u32 or left <= 4294967295u32 / right by {
-        apply(integer::uint32_multiply_guard_by_integer_bound(left, right));
+        apply(integer::uint32_mul_guard_of_integer_bound(left, right));
     }
 }
 
@@ -392,10 +392,10 @@ theorem use_uint64_add_to_integer(left: uint64, right: uint64) {
     ensures to_integer(left + right) == to_integer(left) + to_integer(right) by apply(integer::uint64_add_to_integer(left, right));
 }
 
-theorem use_uint64_increment_upper_bound(value: uint64, upper: uint64) {
+theorem use_uint64_add_one_le_of_lt(value: uint64, upper: uint64) {
     requires value < upper;
     ensures to_integer(value + 1u64) <= to_integer(upper) by {
-        apply(integer::uint64_increment_upper_bound(value, upper));
+        apply(integer::uint64_add_one_le_of_lt(value, upper));
     }
 }
 
@@ -429,7 +429,7 @@ theorem use_uint64_remainder_to_integer(left: uint64, right: uint64) {
 
 theorem use_uint64_less_equal_of_to_integer(left: uint64, right: uint64) {
     requires to_integer(left) <= to_integer(right);
-    ensures left <= right by apply(integer::uint64_to_integer_less_equal_implies_less_equal(left, right));
+    ensures left <= right by apply(integer::uint64_le_of_to_integer_le(left, right));
 }
 
 theorem use_uint32_pack_u16_to_integer(low: uint32, high: uint32) {
@@ -476,7 +476,7 @@ theorem use_uint64_unpack_u16_high(low: uint64, high: uint64) {
 
 theorem use_uint64_not_greater_equal_of_less_than(left: uint64, right: uint64) {
     requires left < right;
-    ensures not (left >= right) by apply(integer::uint64_less_than_implies_not_greater_equal(left, right));
+    ensures not (left >= right) by apply(integer::uint64_not_ge_of_lt(left, right));
 }
 
 theorem use_floor_from_remainder(n: Integer, d: Integer, q: Integer, r: Integer, value: Integer) {
@@ -551,7 +551,7 @@ theorem integer_bounds_establish_c_add_safety(left: int32, right: int32) {
     requires to_integer(left) + to_integer(right) >= -2147483648;
     requires to_integer(left) + to_integer(right) <= 2147483647;
     ensures defined(left + right) by {
-        apply(integer::int32_add_defined_by_integer_bounds(left, right));
+        apply(integer::int32_add_defined_of_integer_bounds(left, right));
     }
 }
 
@@ -564,17 +564,17 @@ theorem integer_add_bridge(left: int32, right: int32) {
 
 theorem reflect32(left: int32, right: int32) {
     requires to_integer(left) <= to_integer(right);
-    ensures left <= right by apply(integer::int32_to_integer_less_equal_implies_less_equal(left, right));
+    ensures left <= right by apply(integer::int32_le_of_to_integer_le(left, right));
 }
 theorem reflect64(left: int64, right: int64) {
     requires to_integer(left) <= to_integer(right);
-    ensures left <= right by apply(integer::int64_to_integer_less_equal_implies_less_equal(left, right));
+    ensures left <= right by apply(integer::int64_le_of_to_integer_le(left, right));
 }
 
 theorem integer_order_bridge(left: int32, right: int32) {
     requires left <= right;
     ensures to_integer(left) <= to_integer(right) by {
-        apply(integer::int32_less_equal_to_integer(left, right));
+        apply(integer::int32_to_integer_le(left, right));
     }
 }
 
@@ -702,102 +702,102 @@ resource docs_allocation_wrapper(base: int32*, bytes: int32) {
     owns allocation(base, bytes);
 }
 
-theorem docs_use_int32_increment_upper_bound(value: int32, upper: int32) {
+theorem docs_use_int32_add_one_le_of_lt(value: int32, upper: int32) {
     requires value < upper;
 
     ensures to_integer(value + 1) <= to_integer(upper) by {
-        apply(integer::int32_increment_upper_bound(value, upper));
+        apply(integer::int32_add_one_le_of_lt(value, upper));
     }
 }
 
-theorem docs_use_int32_increment_strictly_increases(value: int32, upper: int32) {
+theorem docs_use_int32_lt_add_one_of_lt(value: int32, upper: int32) {
     requires value < upper;
 
     ensures to_integer(value) < to_integer(value + 1) by {
-        apply(integer::int32_increment_strictly_increases(value, upper));
+        apply(integer::int32_lt_add_one_of_lt(value, upper));
     }
 }
 
-theorem docs_use_int32_increment_lower_bound(value: int32, lower: int32, upper: int32) {
+theorem docs_use_int32_le_add_one_of_le_of_lt(value: int32, lower: int32, upper: int32) {
     requires lower <= value;
     requires value < upper;
 
     ensures to_integer(lower) <= to_integer(value + 1) by {
-        apply(integer::int32_increment_lower_bound(value, lower, upper));
+        apply(integer::int32_le_add_one_of_le_of_lt(value, lower, upper));
     }
 }
 
-theorem docs_use_int32_positive_is_nonnegative(value: int32) {
+theorem docs_use_int32_nonneg_of_pos(value: int32) {
     requires 0 < value;
 
     ensures 0 <= value by {
-        apply(integer::int32_positive_is_nonnegative(value));
+        apply(integer::int32_nonneg_of_pos(value));
     }
 }
 
-theorem docs_use_int32_increment_below_max_is_defined(value: int32) {
+theorem docs_use_int32_add_one_defined_of_lt_max(value: int32) {
     requires value < 2147483647;
 
     ensures defined(value + 1) by {
-        apply(integer::int32_increment_below_max_is_defined(value));
+        apply(integer::int32_add_one_defined_of_lt_max(value));
     }
 }
 
-theorem docs_use_int32_nonnegative_add_within_max_is_defined(value: int32, amount: int32) {
+theorem docs_use_int32_add_defined_of_nonneg_of_le_max_sub(value: int32, amount: int32) {
     requires 0 <= amount;
     requires to_integer(value) <= to_integer(2147483647 - amount);
 
     ensures defined(value + amount) by {
-        apply(integer::int32_nonnegative_add_within_max_is_defined(value, amount));
+        apply(integer::int32_add_defined_of_nonneg_of_le_max_sub(value, amount));
     }
 }
 
-theorem docs_use_int32_nonnegative_subtract_within_value_is_defined(value: int32, amount: int32) {
+theorem docs_use_int32_sub_defined_of_nonneg_of_le(value: int32, amount: int32) {
     requires 0 <= amount;
     requires amount <= value;
 
     ensures defined(value - amount) by {
-        apply(integer::int32_nonnegative_subtract_within_value_is_defined(value, amount));
+        apply(integer::int32_sub_defined_of_nonneg_of_le(value, amount));
     }
 }
 
-theorem docs_use_int32_positive_predecessor_is_nonnegative(value: int32) {
+theorem docs_use_int32_sub_one_nonneg_of_pos(value: int32) {
     requires 0 < value;
 
     ensures 0 <= to_integer(value - 1) by {
-        apply(integer::int32_positive_predecessor_is_nonnegative(value));
+        apply(integer::int32_sub_one_nonneg_of_pos(value));
     }
 }
 
-theorem docs_use_int32_positive_predecessor_strictly_decreases(value: int32) {
+theorem docs_use_int32_sub_one_lt_of_pos(value: int32) {
     requires 0 < value;
 
     ensures to_integer(value - 1) < to_integer(value) by {
-        apply(integer::int32_positive_predecessor_strictly_decreases(value));
+        apply(integer::int32_sub_one_lt_of_pos(value));
     }
 }
 
-theorem docs_use_uint32_positive_predecessor_strictly_decreases(value: uint32) {
+theorem docs_use_uint32_sub_one_lt_of_pos(value: uint32) {
     requires 0u32 < value;
 
     ensures to_integer(value - 1u32) < to_integer(value) by {
-        apply(integer::uint32_positive_predecessor_strictly_decreases(value));
+        apply(integer::uint32_sub_one_lt_of_pos(value));
     }
 }
 
-theorem docs_use_uint32_increment_upper_bound(value: uint32, upper: uint32) {
+theorem docs_use_uint32_add_one_le_of_lt(value: uint32, upper: uint32) {
     requires value < upper;
 
     ensures to_integer(value + 1u32) <= to_integer(upper) by {
-        apply(integer::uint32_increment_upper_bound(value, upper));
+        apply(integer::uint32_add_one_le_of_lt(value, upper));
     }
 }
 
-theorem docs_use_uint32_less_than_implies_positive_difference(value: uint32, upper: uint32) {
+theorem docs_use_uint32_sub_pos_of_lt(value: uint32, upper: uint32) {
     requires value < upper;
 
     ensures 0 < to_integer(upper - value) by {
-        apply(integer::uint32_less_than_implies_positive_difference(value, upper));
+        apply(integer::uint32_sub_pos_of_lt(value, upper));
     }
 }
 
@@ -810,81 +810,81 @@ theorem docs_use_uint32_difference_decreases_after_increment(value: uint32, boun
     }
 }
 
-theorem docs_use_uint64_less_than_less_equal_transitive(first: uint64, middle: uint64, last: uint64) {
+theorem docs_use_uint64_lt_of_lt_of_le(first: uint64, middle: uint64, last: uint64) {
     requires first < middle;
     requires middle <= last;
 
     ensures first < last by {
-        apply(integer::uint64_less_than_less_equal_transitive(first, middle, last));
+        apply(integer::uint64_lt_of_lt_of_le(first, middle, last));
     }
 }
 
-theorem docs_use_uint64_less_equal_transitive(first: uint64, middle: uint64, last: uint64) {
+theorem docs_use_uint64_le_trans(first: uint64, middle: uint64, last: uint64) {
     requires first <= middle;
     requires middle <= last;
 
     ensures first <= last by {
-        apply(integer::uint64_less_equal_transitive(first, middle, last));
+        apply(integer::uint64_le_trans(first, middle, last));
     }
 }
 
-theorem docs_use_int32_nonnegative_predecessor_upper_bound(value: int32, bound: int32) {
+theorem docs_use_int32_sub_one_le_of_nonneg_of_le(value: int32, bound: int32) {
     requires 0 <= value;
     requires value <= bound;
 
     ensures to_integer(value - 1) <= to_integer(bound) by {
-        apply(integer::int32_nonnegative_predecessor_upper_bound(value, bound));
+        apply(integer::int32_sub_one_le_of_nonneg_of_le(value, bound));
     }
 }
 
-theorem docs_use_int32_less_than_implies_less_equal(first: int32, last: int32) {
+theorem docs_use_int32_le_of_lt(first: int32, last: int32) {
     requires first < last;
     ensures first <= last by {
-        apply(integer::int32_less_than_implies_less_equal(first, last));
+        apply(integer::int32_le_of_lt(first, last));
     }
 }
 
-theorem docs_use_int32_less_than_less_equal_transitive(first: int32, middle: int32, last: int32) {
+theorem docs_use_int32_lt_of_lt_of_le(first: int32, middle: int32, last: int32) {
     requires first < middle;
     requires middle <= last;
     ensures first < last by {
-        apply(integer::int32_less_than_less_equal_transitive(first, middle, last));
+        apply(integer::int32_lt_of_lt_of_le(first, middle, last));
     }
 }
 
-theorem docs_use_int32_less_equal_less_than_transitive(first: int32, middle: int32, last: int32) {
+theorem docs_use_int32_lt_of_le_of_lt(first: int32, middle: int32, last: int32) {
     requires first <= middle;
     requires middle < last;
 
     ensures first < last by {
-        apply(integer::int32_less_equal_less_than_transitive(first, middle, last));
+        apply(integer::int32_lt_of_le_of_lt(first, middle, last));
     }
 }
 
-theorem docs_use_int32_less_equal_transitive(first: int32, middle: int32, last: int32) {
+theorem docs_use_int32_le_trans(first: int32, middle: int32, last: int32) {
     requires first <= middle;
     requires middle <= last;
 
     ensures first <= last by {
-        apply(integer::int32_less_equal_transitive(first, middle, last));
+        apply(integer::int32_le_trans(first, middle, last));
     }
 }
 
-theorem docs_use_int32_less_equal_and_not_less_than_implies_equal(left: int32, right: int32) {
+theorem docs_use_int32_eq_of_le_of_not_lt(left: int32, right: int32) {
     requires left <= right;
     requires not (left < right);
 
     ensures left == right by {
-        apply(integer::int32_less_equal_and_not_less_than_implies_equal(left, right));
+        apply(integer::int32_eq_of_le_of_not_lt(left, right));
     }
 }
 
-theorem docs_use_int32_less_equal_and_not_equal_implies_less_than(left: int32, right: int32) {
+theorem docs_use_int32_lt_of_le_of_ne(left: int32, right: int32) {
     requires left <= right;
     requires left != right;
 
     ensures left < right by {
-        apply(integer::int32_less_equal_and_not_equal_implies_less_than(left, right));
+        apply(integer::int32_lt_of_le_of_ne(left, right));
     }
 }
 
@@ -1172,63 +1172,63 @@ theorem use_format_pow10_9() {
     ensures stdio::pow10(9u64) == 1000000000u64 by apply(stdio::pow10_9());
 }
 
-theorem use_format_decimal_length_1(v: uint64) {
+theorem use_format_decimal_length_eq_1(v: uint64) {
     requires v < 10u64;
-    ensures stdio::decimal_length(v) == 1u64 by apply(stdio::decimal_length_1(v));
+    ensures stdio::decimal_length(v) == 1u64 by apply(stdio::decimal_length_eq_1(v));
 }
 
-theorem use_format_decimal_length_2(v: uint64) {
+theorem use_format_decimal_length_eq_2(v: uint64) {
     requires 10u64 <= v;
     requires v < 100u64;
-    ensures stdio::decimal_length(v) == 2u64 by apply(stdio::decimal_length_2(v));
+    ensures stdio::decimal_length(v) == 2u64 by apply(stdio::decimal_length_eq_2(v));
 }
 
-theorem use_format_decimal_length_3(v: uint64) {
+theorem use_format_decimal_length_eq_3(v: uint64) {
     requires 100u64 <= v;
     requires v < 1000u64;
-    ensures stdio::decimal_length(v) == 3u64 by apply(stdio::decimal_length_3(v));
+    ensures stdio::decimal_length(v) == 3u64 by apply(stdio::decimal_length_eq_3(v));
 }
 
-theorem use_format_decimal_length_4(v: uint64) {
+theorem use_format_decimal_length_eq_4(v: uint64) {
     requires 1000u64 <= v;
     requires v < 10000u64;
-    ensures stdio::decimal_length(v) == 4u64 by apply(stdio::decimal_length_4(v));
+    ensures stdio::decimal_length(v) == 4u64 by apply(stdio::decimal_length_eq_4(v));
 }
 
-theorem use_format_decimal_length_5(v: uint64) {
+theorem use_format_decimal_length_eq_5(v: uint64) {
     requires 10000u64 <= v;
     requires v < 100000u64;
-    ensures stdio::decimal_length(v) == 5u64 by apply(stdio::decimal_length_5(v));
+    ensures stdio::decimal_length(v) == 5u64 by apply(stdio::decimal_length_eq_5(v));
 }
 
-theorem use_format_decimal_length_6(v: uint64) {
+theorem use_format_decimal_length_eq_6(v: uint64) {
     requires 100000u64 <= v;
     requires v < 1000000u64;
-    ensures stdio::decimal_length(v) == 6u64 by apply(stdio::decimal_length_6(v));
+    ensures stdio::decimal_length(v) == 6u64 by apply(stdio::decimal_length_eq_6(v));
 }
 
-theorem use_format_decimal_length_7(v: uint64) {
+theorem use_format_decimal_length_eq_7(v: uint64) {
     requires 1000000u64 <= v;
     requires v < 10000000u64;
-    ensures stdio::decimal_length(v) == 7u64 by apply(stdio::decimal_length_7(v));
+    ensures stdio::decimal_length(v) == 7u64 by apply(stdio::decimal_length_eq_7(v));
 }
 
-theorem use_format_decimal_length_8(v: uint64) {
+theorem use_format_decimal_length_eq_8(v: uint64) {
     requires 10000000u64 <= v;
     requires v < 100000000u64;
-    ensures stdio::decimal_length(v) == 8u64 by apply(stdio::decimal_length_8(v));
+    ensures stdio::decimal_length(v) == 8u64 by apply(stdio::decimal_length_eq_8(v));
 }
 
-theorem use_format_decimal_length_9(v: uint64) {
+theorem use_format_decimal_length_eq_9(v: uint64) {
     requires 100000000u64 <= v;
     requires v < 1000000000u64;
-    ensures stdio::decimal_length(v) == 9u64 by apply(stdio::decimal_length_9(v));
+    ensures stdio::decimal_length(v) == 9u64 by apply(stdio::decimal_length_eq_9(v));
 }
 
-theorem use_format_decimal_length_10(v: uint64) {
+theorem use_format_decimal_length_eq_10(v: uint64) {
     requires 1000000000u64 <= v;
     requires v < 10000000000u64;
-    ensures stdio::decimal_length(v) == 10u64 by apply(stdio::decimal_length_10(v));
+    ensures stdio::decimal_length(v) == 10u64 by apply(stdio::decimal_length_eq_10(v));
 }
 
 theorem use_format_pow10_nonzero(e: uint64) {
@@ -2217,30 +2217,30 @@ theorem check_integer_congruence(a: Integer, b: Integer, c: Integer, d: Integer,
         apply(integer::equal_difference(a, b));
     }
     ensures a <= b by {
-        apply(integer::equal_le(a, b));
+        apply(integer::le_of_eq(a, b));
     }
     ensures b <= a by {
-        apply(integer::equal_ge(a, b));
+        apply(integer::ge_of_eq(a, b));
     }
 }
 
 theorem check_integer_strict_step(a: Integer, b: Integer) {
     requires a < b;
     ensures a + 1 <= b by {
-        apply(integer::lt_step_le(a,b));
+        apply(integer::add_one_le_of_lt(a,b));
     }
 }
 theorem check_integer_step_strict(a: Integer, b: Integer) {
     requires a + 1 <= b;
     ensures a < b by {
-        apply(integer::step_le_lt(a,b));
+        apply(integer::lt_of_add_one_le(a,b));
     }
 }
 theorem check_integer_disequal_strict(a: Integer, b: Integer) {
     requires a <= b;
     requires a != b;
     ensures a < b by {
-        apply(integer::le_ne_lt(a,b));
+        apply(integer::lt_of_le_of_ne(a,b));
     }
 }
 
@@ -2269,7 +2269,7 @@ theorem check_integer_order_composition(a: Integer, b: Integer, c: Integer) {
     requires a <= b;
     requires b <= c;
     ensures a <= c by {
-        apply(integer::le_transitive(a, b, c));
+        apply(integer::le_trans(a, b, c));
     }
     ensures -b <= -a by {
         apply(integer::negate_order(a, b));
@@ -2278,7 +2278,7 @@ theorem check_integer_order_composition(a: Integer, b: Integer, c: Integer) {
 
 theorem check_integer_strict_weakening(a: Integer, b: Integer) {
     requires a < b;
-    ensures a <= b by { apply(integer::lt_le(a, b)); }
+    ensures a <= b by { apply(integer::le_of_lt(a, b)); }
 }
 
 theorem check_integer_product_interval(x: Integer, y: Integer) {
@@ -2313,7 +2313,7 @@ theorem check_subtract_le(a: Integer, b: Integer, c: Integer, d: Integer) {
 theorem check_lt_le_predecessor(a: Integer, b: Integer) {
     requires a < b;
     ensures a <= b - 1 by {
-        apply(integer::lt_le_predecessor(a, b));
+        apply(integer::le_sub_one_of_lt(a, b));
     }
 }
 
@@ -2506,7 +2506,7 @@ theorem check_nonzero_from_one(d: Integer) {
     requires 1 <= d;
     let one: Integer = 1;
         ensures d != 0 by {
-        apply(integer::nonzero_from_one(d));
+        apply(integer::ne_zero_of_one_le(d));
     }
 }
 
@@ -2514,7 +2514,7 @@ theorem check_nonzero_from_negative_one(d: Integer) {
     requires d <= -1;
     let zero: Integer = 0;
         ensures d != 0 by {
-        apply(integer::nonzero_from_negative_one(d));
+        apply(integer::ne_zero_of_le_neg_one(d));
     }
 }
 

@@ -821,7 +821,7 @@ theorem strict(a: {ty}, b: {ty}) {{
                 crate::surface::expand_c_tactic_source_at(&source, &[], line + 1, column + 1)
                     .unwrap();
             assert!(
-                expanded.contains("click::integer::le_ne_lt"),
+                expanded.contains("click::integer::lt_of_le_of_ne"),
                 "{ty}: {expanded}"
             );
             without_implicit_solve(|| crate::surface::verify_click_theorems(&expanded)).unwrap();

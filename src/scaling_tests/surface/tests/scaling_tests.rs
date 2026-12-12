@@ -10144,7 +10144,7 @@ fn proof_if_split_ignores_earlier_unrelated_facts() {
             .map(|k| {
                 format!(
                     "            have i >= 0 - {k} by {{\n\
-                     \x20               apply(click::integer::le_transitive(0 - {k}, 0, to_integer(i)));\n            }}\n"
+                     \x20               apply(click::integer::le_trans(0 - {k}, 0, to_integer(i)));\n            }}\n"
                 )
             })
             .collect::<String>();

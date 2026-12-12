@@ -504,7 +504,7 @@ fn prepare_relation(
         body.push(have(
             shifted.clone(),
             vec![application(
-                "lt_step_le",
+                "add_one_le_of_lt",
                 vec![left.clone(), right.clone()],
                 vec![ordered],
             )],
@@ -547,7 +547,7 @@ fn prepare_relation(
 }
 
 /// [`prepare_relation`] for a native plan: the premise keeps its written
-/// order `left <= right` (or `left == right`), after `lt_step_le` for a
+/// order `left <= right` (or `left == right`), after `add_one_le_of_lt` for a
 /// strict one, instead of moving to `left - right <= 0`. Returns the claim's
 /// two sides; the form is still `left - right`.
 fn prepare_native_relation(
@@ -578,7 +578,7 @@ fn prepare_native_relation(
         }
         form.constant += 1;
         body.push(application(
-            "lt_step_le",
+            "add_one_le_of_lt",
             vec![left.clone(), right.clone()],
             vec![ordered],
         ));
@@ -688,12 +688,12 @@ fn native_node(
             let (left, right) = sides(source);
             let (law, sides, form) = if *reverse {
                 (
-                    "equal_ge",
+                    "ge_of_eq",
                     (right, left.clone()),
                     source.form.scaled(&BigInt::from(-1)),
                 )
             } else {
-                ("equal_le", (left.clone(), right), source.form.clone())
+                ("le_of_eq", (left.clone(), right), source.form.clone())
             };
             let arguments = if *reverse {
                 vec![sides.1.clone(), sides.0.clone()]
@@ -918,7 +918,7 @@ fn strict_node(
         have(
             strict.clone(),
             vec![application(
-                "le_ne_lt",
+                "lt_of_le_of_ne",
                 vec![left, right],
                 vec![ordered, neq],
             )],
@@ -1786,7 +1786,7 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
                         ));
                         body.push(have(equal.clone(), transfer(&equal, &fact)));
                     }
-                    body.push(application("equal_le", vec![value, zero()], vec![equal]));
+                    body.push(application("le_of_eq", vec![value, zero()], vec![equal]));
                     (form, false, body)
                 }
                 IntegerArithmeticNode::EqualityFromBounds { lower, upper, .. } => {
@@ -1939,7 +1939,7 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
                 let (left, _, right) =
                     integer_surface_ordered_parts(&canonical).expect("strict goal");
                 steps.push(application(
-                    "step_le_lt",
+                    "lt_of_add_one_le",
                     vec![left, right],
                     vec![non_strict],
                 ));

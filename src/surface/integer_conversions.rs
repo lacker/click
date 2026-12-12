@@ -178,7 +178,7 @@ theorem refuted(a: Integer, b: Integer, c: Integer, d: Integer) {
         for name in [
             "positive_divisor_quotient_lower",
             "positive_divisor_quotient_upper",
-            "step_le_lt",
+            "lt_of_add_one_le",
             "le_substitute",
             "equal_substitute",
             "equal_add",
@@ -336,8 +336,8 @@ theorem refuted(a: Integer, b: Integer, c: Integer, d: Integer) {
                 library,
                 &[
                     "negate_order",
-                    "le_transitive",
-                    "lt_le",
+                    "le_trans",
+                    "le_of_lt",
                     "multiply_order_nonpositive",
                     "product_lower_bound",
                     "product_upper_bound"
@@ -543,7 +543,7 @@ theorem refuted(a: Integer, b: Integer, c: Integer, d: Integer) {
             "multiply_associative",
             "round_down_le",
             "le_antisymmetric",
-            "lt_step_le",
+            "add_one_le_of_lt",
         ] {
             let law = library
                 .iter()
@@ -612,7 +612,7 @@ theorem refuted(a: Integer, b: Integer, c: Integer, d: Integer) {
     #[cfg(not(feature = "fast-gate"))]
     #[ignore = "nightly: 1.0s in the parallel gate"]
     fn uint32_product_bound_guard_expands_and_rejects_wrapped_or_signed_bounds() {
-        let source = "import click::integer; theorem bounded(a: uint32, b: uint32) { requires to_integer(a) * to_integer(b) <= 4294967295; ensures b == 0u32 or a <= 4294967295u32 / b by { apply(integer::uint32_multiply_guard_by_integer_bound(a, b)); } }";
+        let source = "import click::integer; theorem bounded(a: uint32, b: uint32) { requires to_integer(a) * to_integer(b) <= 4294967295; ensures b == 0u32 or a <= 4294967295u32 / b by { apply(integer::uint32_mul_guard_of_integer_bound(a, b)); } }";
         verify_c_sources(source, &[]).unwrap();
         let expanded = expand_c_claim_source_by_label(
             source,
@@ -632,7 +632,7 @@ theorem refuted(a: Integer, b: Integer, c: Integer, d: Integer) {
         }
         let missing = source.replace("requires to_integer(a) * to_integer(b) <= 4294967295;", "");
         assert!(verify_c_sources(&missing, &[]).is_err());
-        let forged = "theorem uint32_multiply_guard_by_integer_bound(a: uint32, b: uint32) { requires to_integer(a) * to_integer(b) <= 4294967296; ensures b == 0u32 or a <= 4294967295u32 / b; }";
+        let forged = "theorem uint32_mul_guard_of_integer_bound(a: uint32, b: uint32) { requires to_integer(a) * to_integer(b) <= 4294967296; ensures b == 0u32 or a <= 4294967295u32 / b; }";
         assert!(verify_c_sources(forged, &[]).is_err());
     }
 
@@ -881,7 +881,7 @@ theorem refuted(a: Integer, b: Integer, c: Integer, d: Integer) {
     #[cfg(not(feature = "fast-gate"))]
     #[ignore = "nightly: 0.7s in the parallel gate"]
     fn integer_bounds_establish_c_add_definedness_without_circular_assumptions() {
-        let source = "import click::integer; theorem safety(a: int32, b: int32) { requires to_integer(a) + to_integer(b) >= -2147483648; requires to_integer(a) + to_integer(b) <= 2147483647; ensures defined(a + b) by { apply(integer::int32_add_defined_by_integer_bounds(a, b)); } }";
+        let source = "import click::integer; theorem safety(a: int32, b: int32) { requires to_integer(a) + to_integer(b) >= -2147483648; requires to_integer(a) + to_integer(b) <= 2147483647; ensures defined(a + b) by { apply(integer::int32_add_defined_of_integer_bounds(a, b)); } }";
         verify_c_sources(source, &[]).unwrap();
         let expanded = expand_c_claim_source_by_label(
             source,
@@ -927,7 +927,7 @@ theorem refuted(a: Integer, b: Integer, c: Integer, d: Integer) {
     #[cfg(not(feature = "fast-gate"))]
     #[ignore = "nightly: 1.1s in the parallel gate"]
     fn uint32_small_remainder_expands_and_requires_strict_unsigned_evidence() {
-        let source = "import click::integer; theorem lane(value: uint32, divisor: uint32) { requires value < divisor; ensures value % divisor == value by { apply(integer::uint32_less_than_divisor_implies_remainder_is_value(value, divisor)); } }";
+        let source = "import click::integer; theorem lane(value: uint32, divisor: uint32) { requires value < divisor; ensures value % divisor == value by { apply(integer::uint32_rem_eq_self_of_lt(value, divisor)); } }";
         verify_c_sources(source, &[]).unwrap();
         let expanded = expand_c_claim_source_by_label(
             source,
@@ -957,7 +957,7 @@ theorem refuted(a: Integer, b: Integer, c: Integer, d: Integer) {
     #[cfg(not(feature = "fast-gate"))]
     #[ignore = "nightly: 0.8s in the parallel gate"]
     fn uint32_remainder_bound_expands_and_requires_a_nonzero_divisor() {
-        let source = "import click::integer; theorem bridge(value: uint32, divisor: uint32) { requires divisor != 0u32; ensures to_integer(value % divisor) < to_integer(divisor) by { apply(integer::uint32_remainder_less_than_divisor(value, divisor)); } }";
+        let source = "import click::integer; theorem bridge(value: uint32, divisor: uint32) { requires divisor != 0u32; ensures to_integer(value % divisor) < to_integer(divisor) by { apply(integer::uint32_rem_lt_of_ne_zero(value, divisor)); } }";
         verify_c_sources(source, &[]).unwrap();
         let expanded = expand_c_claim_source_by_label(
             source,
@@ -1002,17 +1002,17 @@ theorem refuted(a: Integer, b: Integer, c: Integer, d: Integer) {
     fn uint32_integer_order_bridges_recheck_expansion_and_require_evidence() {
         for (name, premise, conclusion) in [
             (
-                "click::integer::uint32_less_equal_to_integer",
+                "click::integer::uint32_to_integer_le",
                 "left <= right",
                 "to_integer(left) <= to_integer(right)",
             ),
             (
-                "click::integer::uint32_to_integer_less_equal_implies_less_equal",
+                "click::integer::uint32_le_of_to_integer_le",
                 "to_integer(left) <= to_integer(right)",
                 "left <= right",
             ),
             (
-                "click::integer::uint32_to_integer_equal_implies_equal",
+                "click::integer::uint32_eq_of_to_integer_eq",
                 "to_integer(left) == to_integer(right)",
                 "left == right",
             ),
@@ -1050,7 +1050,7 @@ theorem refuted(a: Integer, b: Integer, c: Integer, d: Integer) {
     #[cfg(not(feature = "fast-gate"))]
     #[ignore = "nightly: 0.7s in the parallel gate"]
     fn integer_order_observation_requires_the_c_guard_and_rechecks_expansion() {
-        let source = "import click::integer; theorem bridge(left: int32, right: int32) { requires left <= right; ensures to_integer(left) <= to_integer(right) by { apply(integer::int32_less_equal_to_integer(left, right)); } }";
+        let source = "import click::integer; theorem bridge(left: int32, right: int32) { requires left <= right; ensures to_integer(left) <= to_integer(right) by { apply(integer::int32_to_integer_le(left, right)); } }";
         verify_c_sources(source, &[]).unwrap();
         let expanded = expand_c_claim_source_by_label(
             source,
@@ -1514,7 +1514,7 @@ theorem refuted(a: Integer, b: Integer, c: Integer, d: Integer) {
                 "to_integer(left % right) == truncating_remainder(to_integer(left), to_integer(right))",
             ),
             (
-                "click::integer::uint64_to_integer_less_equal_implies_less_equal",
+                "click::integer::uint64_le_of_to_integer_le",
                 "to_integer(left) <= to_integer(right)",
                 "left <= right",
             ),
@@ -1731,13 +1731,13 @@ theorem refuted(a: Integer, b: Integer, c: Integer, d: Integer) {
     fn signed_integer_order_bridges_recheck_source_guards_and_expansion() {
         for (name, ty, guard, goal) in [
             (
-                "click::integer::int32_to_integer_less_equal_implies_less_equal",
+                "click::integer::int32_le_of_to_integer_le",
                 "int32",
                 "to_integer(left) <= to_integer(right)",
                 "left <= right",
             ),
             (
-                "click::integer::int64_to_integer_less_equal_implies_less_equal",
+                "click::integer::int64_le_of_to_integer_le",
                 "int64",
                 "to_integer(left) <= to_integer(right)",
                 "left <= right",
@@ -2422,7 +2422,7 @@ theorem refuted(a: Integer, b: Integer, c: Integer, d: Integer) {
             "le_difference",
             "difference_le",
             "equal_difference",
-            "equal_le",
+            "le_of_eq",
             "uint32_add_to_integer",
             "uint32_subtract_to_integer",
             "uint64_add_to_integer",

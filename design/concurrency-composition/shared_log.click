@@ -25,7 +25,7 @@ theorem vector_nonnegative_as_uint32_bound(value: int32, limit: uint32) {
             rewrite(to_integer(value as uint32), to_integer(value));
             close();
         }
-        apply(click::integer::uint32_to_integer_less_equal_implies_less_equal(value as uint32, limit));
+        apply(click::integer::uint32_le_of_to_integer_le(value as uint32, limit));
     }
 }
 
@@ -364,12 +364,12 @@ int32 vector_grow(struct vector* owner) {
 } by {
     unfold(before);
     have owner->cap < 2147483647 by {
-        apply(integer::int32_less_equal_less_than_transitive(owner->cap, 536870910, 2147483647));
+        apply(integer::int32_lt_of_le_of_lt(owner->cap, 536870910, 2147483647));
         close();
     }
     have (owner->cap + 1) <= 536870911 by {
-        apply(integer::int32_less_equal_less_than_transitive(owner->cap, 536870910, 536870911));
-        apply(integer::int32_increment_upper_bound(owner->cap, 536870911));
+        apply(integer::int32_lt_of_le_of_lt(owner->cap, 536870910, 536870911));
+        apply(integer::int32_add_one_le_of_lt(owner->cap, 536870911));
         close();
     }
     step();
@@ -389,7 +389,7 @@ int32 vector_grow(struct vector* owner) {
     }
     have 1 <= new_capacity by {
         have 1 <= (owner->cap + 1) by {
-            apply(integer::int32_increment_lower_bound(owner->cap, 1, 2147483647));
+            apply(integer::int32_le_add_one_of_le_of_lt(owner->cap, 1, 2147483647));
             close();
         }
         have 1 <= new_capacity by { close(); }
@@ -400,7 +400,7 @@ int32 vector_grow(struct vector* owner) {
     }
     have owner->len <= new_capacity by {
         have owner->len <= (owner->cap + 1) by {
-            apply(integer::int32_increment_lower_bound(owner->cap, owner->len, 2147483647));
+            apply(integer::int32_le_add_one_of_le_of_lt(owner->cap, owner->len, 2147483647));
             close();
         }
         have owner->len <= new_capacity by { close(); }
@@ -410,7 +410,7 @@ int32 vector_grow(struct vector* owner) {
         close();
     }
     have 0 <= new_capacity by {
-        apply(integer::int32_less_equal_transitive(0, 1, new_capacity));
+        apply(integer::int32_le_trans(0, 1, new_capacity));
         close();
     }
     have 0 <= old_capacity by {
@@ -418,7 +418,7 @@ int32 vector_grow(struct vector* owner) {
             close();
         }
         rewrite(old_capacity, owner->cap);
-        apply(integer::int32_less_equal_transitive(0, 1, owner->cap));
+        apply(integer::int32_le_trans(0, 1, owner->cap));
         close();
     }
     have (new_capacity as uint32) <= 1073741823u32 by {
@@ -434,24 +434,24 @@ int32 vector_grow(struct vector* owner) {
         rewrite(old_capacity, owner->cap);
         have 0 <= to_integer(owner->cap) by close();
         have 536870910 <= 1073741823;
-        apply(integer::int32_less_equal_transitive(owner->cap, 536870910, 1073741823));
+        apply(integer::int32_le_trans(owner->cap, 536870910, 1073741823));
         have to_integer(owner->cap) <= to_integer(1073741823u32) by {
             rewrite(to_integer(1073741823u32), to_integer(1073741823));
-            apply(integer::int32_less_equal_to_integer(owner->cap, 1073741823));
+            apply(integer::int32_to_integer_le(owner->cap, 1073741823));
         }
         apply(vector_nonnegative_as_uint32_bound(owner->cap, 1073741823u32));
     }
     have owner->len <= 536870910 by {
-        apply(integer::int32_less_equal_transitive(owner->len, owner->cap, 536870910));
+        apply(integer::int32_le_trans(owner->len, owner->cap, 536870910));
         close();
     }
     have (owner->len as uint32) <= 1073741823u32 by {
         have 0 <= to_integer(owner->len) by close();
         have 536870910 <= 1073741823;
-        apply(integer::int32_less_equal_transitive(owner->len, 536870910, 1073741823));
+        apply(integer::int32_le_trans(owner->len, 536870910, 1073741823));
         have to_integer(owner->len) <= to_integer(1073741823u32) by {
             rewrite(to_integer(1073741823u32), to_integer(1073741823));
-            apply(integer::int32_less_equal_to_integer(owner->len, 1073741823));
+            apply(integer::int32_to_integer_le(owner->len, 1073741823));
         }
         apply(vector_nonnegative_as_uint32_bound(owner->len, 1073741823u32));
     }
@@ -654,7 +654,7 @@ int32 vector_push(struct vector* owner, int32 value) {
                     preserve(memory(old(owner->data)[k]), statement(4));
                 }
                 have k < old(owner->cap) by {
-                    apply(click::integer::int32_less_than_less_equal_transitive(k, old(owner->len), old(owner->cap)));
+                    apply(click::integer::int32_lt_of_lt_of_le(k, old(owner->len), old(owner->cap)));
                 }
                 have contains(memory(*owner), memory(owner->len)) by { close(); }
                 have contains(memory(old(owner->data)[0..old(owner->cap)]), memory(old(owner->data)[k])) by {
@@ -786,8 +786,8 @@ int32 allocated_vector_push(struct vector* owner, int32 value) {
             }
             have old(owner->cap) <= 536870910;
             have 536870910 < 2147483647 by close();
-            have old(owner->cap) < 2147483647 by apply(integer::int32_less_equal_less_than_transitive(old(owner->cap), 536870910, 2147483647));
-            have owner->cap <= old(owner->cap) + 1 by apply(integer::int32_increment_lower_bound(old(owner->cap), owner->cap, 2147483647));
+            have old(owner->cap) < 2147483647 by apply(integer::int32_lt_of_le_of_lt(old(owner->cap), 536870910, 2147483647));
+            have owner->cap <= old(owner->cap) + 1 by apply(integer::int32_le_add_one_of_le_of_lt(old(owner->cap), owner->cap, 2147483647));
             close();
             close();
             close();
@@ -827,8 +827,8 @@ int32 allocated_vector_push(struct vector* owner, int32 value) {
             have 536870911 < 2147483647 by {
                 close();
             }
-            apply(integer::int32_less_equal_less_than_transitive(at(function.entry, owner->cap), 536870911, 2147483647));
-            apply(integer::int32_increment_strictly_increases(at(function.entry, owner->cap), 2147483647));
+            apply(integer::int32_lt_of_le_of_lt(at(function.entry, owner->cap), 536870911, 2147483647));
+            apply(integer::int32_lt_add_one_of_lt(at(function.entry, owner->cap), 2147483647));
             have owner->len < owner->cap by {
                 rewrite(owner->len, old(owner->len));
                 rewrite(owner->cap, (old(owner->cap) + 1));
@@ -991,7 +991,7 @@ int32 allocated_vector_push(struct vector* owner, int32 value) {
             close();
         }
         have owner->len < owner->cap by {
-            apply(integer::int32_less_equal_and_not_equal_implies_less_than(owner->len, owner->cap));
+            apply(integer::int32_lt_of_le_of_ne(owner->len, owner->cap));
             close();
         }
         have old(owner->len) < old(owner->cap) by {
@@ -1029,7 +1029,7 @@ int32 allocated_vector_push(struct vector* owner, int32 value) {
         }
         have at(region(0).entry, (owner->len + 1)) <= at(region(0).entry, owner->cap) by {
             have at(region(0).entry, owner->len) < at(region(0).entry, owner->cap) by close();
-            apply(integer::int32_increment_upper_bound(at(region(0).entry, owner->len), at(region(0).entry, owner->cap)));
+            apply(integer::int32_add_one_le_of_lt(at(region(0).entry, owner->len), at(region(0).entry, owner->cap)));
             close();
         }
         have result == 1 by {
@@ -1090,8 +1090,8 @@ int32 allocated_vector_push(struct vector* owner, int32 value) {
         }
         have old(owner->cap) <= 536870910;
         have 536870910 < 2147483647 by close();
-        have old(owner->cap) < 2147483647 by apply(integer::int32_less_equal_less_than_transitive(old(owner->cap), 536870910, 2147483647));
-        have owner->cap <= old(owner->cap) + 1 by apply(integer::int32_increment_lower_bound(old(owner->cap), owner->cap, 2147483647));
+        have old(owner->cap) < 2147483647 by apply(integer::int32_lt_of_le_of_lt(old(owner->cap), 536870910, 2147483647));
+        have owner->cap <= old(owner->cap) + 1 by apply(integer::int32_le_add_one_of_le_of_lt(old(owner->cap), owner->cap, 2147483647));
         close();
         close();
         close();
@@ -1141,14 +1141,14 @@ void* producer(void* argument) {
     have slack == count(credit(log));
     have 1 <= slack;
     unfold(credit(log));
-    have to_integer(1) <= to_integer(slack) by apply(integer::int32_less_equal_to_integer(1, slack));
+    have to_integer(1) <= to_integer(slack) by apply(integer::int32_to_integer_le(1, slack));
     have to_integer(cap) <= to_integer(536870909) by deduce(
         to_integer(cap) + to_integer(slack) <= 536870910,
         to_integer(1) <= to_integer(slack),
         to_integer(1) == 1,
         to_integer(536870909) == 536870909
     );
-    have cap <= 536870909 by apply(integer::int32_to_integer_less_equal_implies_less_equal(cap, 536870909));
+    have cap <= 536870909 by apply(integer::int32_le_of_to_integer_le(cap, 536870909));
     have items.cap == cap;
     let { cap: items_cap } = unfold(items);
     have log->items->cap == items_cap;
@@ -1171,7 +1171,7 @@ void* producer(void* argument) {
     have defined(slack - 1);
     have to_integer(cap + 1) == to_integer(cap) + to_integer(1) by apply(integer::int32_add_to_integer(cap, 1));
     have to_integer(slack - 1) == to_integer(slack) - to_integer(1) by apply(integer::int32_subtract_to_integer(slack, 1));
-    have to_integer(pushed_cap) <= to_integer(cap + 1) by apply(integer::int32_less_equal_to_integer(pushed_cap, cap + 1));
+    have to_integer(pushed_cap) <= to_integer(cap + 1) by apply(integer::int32_to_integer_le(pushed_cap, cap + 1));
     have to_integer(pushed_cap) + to_integer(slack - 1) <= 536870910 by deduce(
         to_integer(pushed_cap) <= to_integer(cap + 1),
         to_integer(cap + 1) == to_integer(cap) + to_integer(1),
@@ -1202,7 +1202,7 @@ int32 run_two_producers(struct shared_log* log) {
     step();
     fold(credit(log));
     fold(credit(log));
-    have to_integer(before.cap) <= to_integer(536870908) by apply(integer::int32_less_equal_to_integer(before.cap, 536870908));
+    have to_integer(before.cap) <= to_integer(536870908) by apply(integer::int32_to_integer_le(before.cap, 536870908));
     have to_integer(before.cap) + to_integer(2) <= 536870910 by deduce(
         to_integer(before.cap) <= to_integer(536870908),
         to_integer(536870908) == 536870908,

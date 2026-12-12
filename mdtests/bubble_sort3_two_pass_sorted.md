@@ -346,7 +346,7 @@ int32 bubble_sort3_two_pass(int32 p[3]) {
                 }
                 have p[0] < p[1] by { close(); }
                 have p[0] <= p[1] by {
-                    apply(click::integer::int32_less_than_implies_less_equal(p[0], p[1]));
+                    apply(click::integer::int32_le_of_lt(p[0], p[1]));
                 }
                 have forall (k: int32) { 0 <= k and 0 <= k and k < j implies p[k] <= p[j] } by {
                     intro() {

@@ -25,12 +25,12 @@ uint64 adler32_z(uint64 adler, const uint8* buf, uint64 len) {
  have adler == 1u64 + buf[0] as uint32 as uint64 by { close(); }
  have adler <= 256u64 by { deduce(buf[0] as uint32 as uint64 <= 255u64, adler == 1u64 + buf[0] as uint32 as uint64); }
  have adler < 65521u64 by { deduce(adler <= 256u64); }
- apply(integer::uint64_less_than_implies_not_greater_equal(adler, 65521u64));
+ apply(integer::uint64_not_ge_of_lt(adler, 65521u64));
  step_until(assignment(sum2, 1).entry); step();
  have sum2 == adler by { close(); }
  have sum2 <= 256u64 by { rewrite(sum2, adler); close(); }
  have sum2 < 65521u64 by { deduce(sum2 <= 256u64); }
- apply(integer::uint64_less_than_implies_not_greater_equal(sum2, 65521u64));
+ apply(integer::uint64_not_ge_of_lt(sum2, 65521u64));
  have adler <= 65535u64 by { deduce(adler <= 256u64); }
  have sum2 <= 65535u64 by { deduce(sum2 <= 256u64); }
  apply(integer::uint64_pack_uint16_to_integer(adler, sum2));

@@ -20,13 +20,13 @@ theorem nonzero_binary_index(value: int32) {
     requires value < 2;
     requires value != 0;
     ensures value == 1 by {
-        apply(click::integer::int32_less_equal_and_not_equal_implies_less_than(0, value));
+        apply(click::integer::int32_lt_of_le_of_ne(0, value));
         have 1 <= to_integer(value) by {
-            apply(click::integer::lt_step_le(0, to_integer(value)));
+            apply(click::integer::add_one_le_of_lt(0, to_integer(value)));
             close();
         }
         have to_integer(value) <= 1 by {
-            apply(click::integer::lt_le_predecessor(to_integer(value), 2));
+            apply(click::integer::le_sub_one_of_lt(to_integer(value), 2));
             close();
         }
         apply(click::integer::le_antisymmetric(to_integer(value), 1));

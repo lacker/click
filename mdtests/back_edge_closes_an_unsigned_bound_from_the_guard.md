@@ -2,7 +2,7 @@
 
 After `i = i + 1` under the guard `i < n`, the invariant `i <= n` holds at
 the back edge. The guard proves that the increment fits in `uint64`. The
-expanded proof applies `integer::uint64_increment_upper_bound` to the guard
+expanded proof applies `integer::uint64_add_one_le_of_lt` to the guard
 at the recorded program point. The `maintain` script needs only the `step()`
 that executes the increment.
 

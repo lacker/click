@@ -106,7 +106,7 @@ fn discovery_respects_library_imports_and_prefixes() {
     let Ensure::Proposition(goal) = file.theorem_definitions()[0].ensures()[0].ensure() else {
         panic!()
     };
-    let law = "click::integer::le_ne_lt";
+    let law = "click::integer::lt_of_le_of_ne";
     let visible = TheoremEnvironment::with_standard_library(&[])
         .unwrap()
         .with_discovery_library(&file)

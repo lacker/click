@@ -21,7 +21,7 @@ int32 probe(int32 a[], int32 n, int32 k) {
     ensures result == 0;
 } by {
     step();
-    apply(click::integer::int32_less_equal_transitive(0, k, n));
+    apply(click::integer::int32_le_trans(0, k, n));
     have separate(statement(0).footprint, memory(a[0..n])) by { close(); }
     have viewable(a[0..n]) by {
         preserve(memory(a[0..n]), statement(0));

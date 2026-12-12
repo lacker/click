@@ -3,7 +3,7 @@
 `close()` proves an order goal from a chain of `uint64` or `int64` order
 facts, as it does for `int32`: the kernel records the facts its 64-bit order
 walk used, and `close()` writes them out as the standard library's
-transitivity lemmas (`integer::uint64_less_than_less_equal_transitive` and its siblings), each link
+transitivity lemmas (`integer::uint64_lt_of_lt_of_le` and its siblings), each link
 stated with `have`. A fact spelled from the other side, `c >= b`, takes part
 as `b <= c` does.
 

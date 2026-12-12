@@ -43,7 +43,7 @@ void cut(uint8* s, uint64 n) {
                     have 0 <= to_integer(k) by close();
                     have to_integer(k) < 1 by close();
                     have to_integer(k) <= 1 - 1 by {
-                        apply(click::integer::lt_le_predecessor(to_integer(k), 1));
+                        apply(click::integer::le_sub_one_of_lt(to_integer(k), 1));
                     }
                     have to_integer(k) <= 0 by {
                         rewrite(0, 1 - 1);

@@ -23,7 +23,7 @@ theorem pack64(low: uint64, high: uint64) {
 theorem order_complement(left: uint64, right: uint64) {
     requires left < right;
     ensures not(left >= right) by {
-        apply(integer::uint64_less_than_implies_not_greater_equal(left, right)); close();
+        apply(integer::uint64_not_ge_of_lt(left, right)); close();
     }
 }
 ```

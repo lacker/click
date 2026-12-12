@@ -318,7 +318,7 @@ uint64 adler32_z(uint64 adler, const uint8* buf, uint64 len) {
  have adler <= 3826u64;
  have sum2 <= 57390u64;
  have adler < 65521u64 by deduce(adler <= 3826u64);
- apply(integer::uint64_less_than_implies_not_greater_equal(adler, 65521u64));
+ apply(integer::uint64_not_ge_of_lt(adler, 65521u64));
  step_until(assignment(sum2, 4).entry);
  apply(zlib_short_result(old(buf), old(len as uint32 as int32), adler, sum2));
  apply(integer::uint64_remainder_to_integer(sum2, 65521u64));

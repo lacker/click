@@ -395,7 +395,7 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
                         .apply_step(have(bound.clone(), vec![ProofStep::CloseByFact]))?;
                     let proof = proof.driver().apply_step(have_applied(
                         strict_bound,
-                        "step_le_lt",
+                        "lt_of_add_one_le",
                         vec![lower, upper],
                         vec![bound],
                     ))?;
@@ -419,7 +419,7 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
                     && same_reading(&hi, &goal_hi)
                     && let SyntaxTerm::Add(observed, _) = lower
                 {
-                    ("lt_step_le", *observed, upper, None)
+                    ("add_one_le_of_lt", *observed, upper, None)
                 } else if let (Some(bound), Some(target)) =
                     (lo.as_constant(), goal_lo.as_constant())
                     && hi == goal_hi
@@ -427,7 +427,12 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
                 {
                     let original = surface_signed_integer_literal(bound);
                     let shifted = SyntaxTerm::Add(Box::new(original.clone()), one());
-                    ("lt_step_le", original, upper, Some(eq(lower, shifted)))
+                    (
+                        "add_one_le_of_lt",
+                        original,
+                        upper,
+                        Some(eq(lower, shifted)),
+                    )
                 } else if let (Some(bound), Some(target)) =
                     (hi.as_constant(), goal_hi.as_constant())
                     && lo == goal_lo
@@ -436,7 +441,7 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
                     let original = surface_signed_integer_literal(bound);
                     let shifted = SyntaxTerm::Subtract(Box::new(original.clone()), one());
                     (
-                        "lt_le_predecessor",
+                        "le_sub_one_of_lt",
                         lower,
                         original,
                         Some(eq(upper, shifted)),
@@ -848,7 +853,7 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
             .driver()
             .apply_step(have(weakened, vec![ProofStep::CloseByFact]))?;
         let proof = proof.driver().apply_step(apply(
-            "le_transitive",
+            "le_trans",
             vec![first, middle, last],
             vec![before, after],
         ))?;
@@ -1100,7 +1105,7 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
                 .apply_step(have(positive.clone(), vec![ProofStep::CloseByFact]))?;
             let proof = proof.driver().apply_step(have_applied(
                 step,
-                "lt_step_le",
+                "add_one_le_of_lt",
                 vec![zero.clone(), previous.clone()],
                 vec![positive],
             ))?;

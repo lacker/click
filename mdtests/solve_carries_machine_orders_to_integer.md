@@ -1,7 +1,7 @@
 # The implicit closer carries machine order facts to `Integer`
 
 On a stated `Integer` fact, the implicit closer reads the machine order facts connected
-to it through their bridge theorems (`integer::int32_less_equal_to_integer`,
+to it through their bridge theorems (`integer::int32_to_integer_le`,
 ...), then refutes the fact's negation. The
 expansion keeps only the bridges the certificate cites.
 

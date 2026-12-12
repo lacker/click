@@ -2304,10 +2304,10 @@ Arithmetic automation expands to ordinary proofs. Arithmetic operations correspo
 | Add two non-strict Integer bounds | `integer::add_le(a, b, c, d)` |
 | Subtract two Integer bounds with the right order reversed | `integer::subtract_le(a, b, c, d)` |
 | Scale an inequality by a nonnegative factor | `integer::multiply_order_nonnegative(a, b, factor)` |
-| Turn strict order into a successor bound | `integer::lt_step_le(a, b)` |
-| Restore strict order from a successor bound | `integer::step_le_lt(a, b)` |
-| Combine non-strict order with disequality | `integer::le_ne_lt(a, b)` |
-| Read an equality as an order, either direction | `integer::equal_le(a, b)`, `integer::equal_ge(a, b)` |
+| Turn strict order into a successor bound | `integer::add_one_le_of_lt(a, b)` |
+| Restore strict order from a successor bound | `integer::lt_of_add_one_le(a, b)` |
+| Combine non-strict order with disequality | `integer::lt_of_le_of_ne(a, b)` |
+| Read an equality as an order, either direction | `integer::le_of_eq(a, b)`, `integer::ge_of_eq(a, b)` |
 | Restate an order with the same difference | `integer::le_rearrange(a, b, c, d)` |
 | Move an order to or from a difference | `integer::le_difference(a, b, value)`, `integer::difference_le(a, b, value)` |
 | Round an Integer upper bound | `integer::round_down_le(value, bound, divisor, remainder)` |

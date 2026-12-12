@@ -34,7 +34,7 @@ theorem positive_seven(left: uint8[], right: uint8[]) {
                         close();
                     } else {
                         have 0u64 <= k by {
-                            apply(integer::uint64_to_integer_less_equal_implies_less_equal(0u64, k));
+                            apply(integer::uint64_le_of_to_integer_le(0u64, k));
                         }
                         have 0u64 < k by {
                             if 0u64 < k {

@@ -289,7 +289,7 @@ void give_back(struct pool* pool, struct payload* p) {
                 apply(integer::add_le(0, to_integer(pool->checked_out), 0, to_integer(count(slot(pool)))));
                 close();
             }
-            apply(integer::le_transitive(-2147483648, 0, to_integer(pool->checked_out) + to_integer(count(slot(pool)))));
+            apply(integer::le_trans(-2147483648, 0, to_integer(pool->checked_out) + to_integer(count(slot(pool)))));
         }
         have (to_integer(pool->checked_out) + to_integer(count(slot(pool)))) <= 2147483647 by {
             deduce( at(function.entry, to_integer(pool->capacity)) == at(function.entry,

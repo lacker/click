@@ -161,143 +161,143 @@ theorem pow10_nonzero(e: uint64) {
             reveal(stdio::pow10(19u64));
             close();
         } else {
-            have to_integer(e) <= 20 - 1 by { apply(integer::lt_le_predecessor(to_integer(e), 20)); }
-            have e < 19u64 by { apply(integer::le_ne_lt(to_integer(e), 19)); }
+            have to_integer(e) <= 20 - 1 by { apply(integer::le_sub_one_of_lt(to_integer(e), 20)); }
+            have e < 19u64 by { apply(integer::lt_of_le_of_ne(to_integer(e), 19)); }
             if e == 18u64 {
                 rewrite(e, 18u64);
                 reveal(stdio::pow10(18u64));
                 close();
             } else {
-                have to_integer(e) <= 19 - 1 by { apply(integer::lt_le_predecessor(to_integer(e), 19)); }
-                have e < 18u64 by { apply(integer::le_ne_lt(to_integer(e), 18)); }
+                have to_integer(e) <= 19 - 1 by { apply(integer::le_sub_one_of_lt(to_integer(e), 19)); }
+                have e < 18u64 by { apply(integer::lt_of_le_of_ne(to_integer(e), 18)); }
                 if e == 17u64 {
                     rewrite(e, 17u64);
                     reveal(stdio::pow10(17u64));
                     close();
                 } else {
-                    have to_integer(e) <= 18 - 1 by { apply(integer::lt_le_predecessor(to_integer(e), 18)); }
-                    have e < 17u64 by { apply(integer::le_ne_lt(to_integer(e), 17)); }
+                    have to_integer(e) <= 18 - 1 by { apply(integer::le_sub_one_of_lt(to_integer(e), 18)); }
+                    have e < 17u64 by { apply(integer::lt_of_le_of_ne(to_integer(e), 17)); }
                     if e == 16u64 {
                         rewrite(e, 16u64);
                         reveal(stdio::pow10(16u64));
                         close();
                     } else {
-                        have to_integer(e) <= 17 - 1 by { apply(integer::lt_le_predecessor(to_integer(e), 17)); }
-                        have e < 16u64 by { apply(integer::le_ne_lt(to_integer(e), 16)); }
+                        have to_integer(e) <= 17 - 1 by { apply(integer::le_sub_one_of_lt(to_integer(e), 17)); }
+                        have e < 16u64 by { apply(integer::lt_of_le_of_ne(to_integer(e), 16)); }
                         if e == 15u64 {
                             rewrite(e, 15u64);
                             reveal(stdio::pow10(15u64));
                             close();
                         } else {
-                            have to_integer(e) <= 16 - 1 by { apply(integer::lt_le_predecessor(to_integer(e), 16)); }
-                            have e < 15u64 by { apply(integer::le_ne_lt(to_integer(e), 15)); }
+                            have to_integer(e) <= 16 - 1 by { apply(integer::le_sub_one_of_lt(to_integer(e), 16)); }
+                            have e < 15u64 by { apply(integer::lt_of_le_of_ne(to_integer(e), 15)); }
                             if e == 14u64 {
                                 rewrite(e, 14u64);
                                 reveal(stdio::pow10(14u64));
                                 close();
                             } else {
-                                have to_integer(e) <= 15 - 1 by { apply(integer::lt_le_predecessor(to_integer(e), 15)); }
-                                have e < 14u64 by { apply(integer::le_ne_lt(to_integer(e), 14)); }
+                                have to_integer(e) <= 15 - 1 by { apply(integer::le_sub_one_of_lt(to_integer(e), 15)); }
+                                have e < 14u64 by { apply(integer::lt_of_le_of_ne(to_integer(e), 14)); }
                                 if e == 13u64 {
                                     rewrite(e, 13u64);
                                     reveal(stdio::pow10(13u64));
                                     close();
                                 } else {
-                                    have to_integer(e) <= 14 - 1 by { apply(integer::lt_le_predecessor(to_integer(e), 14)); }
-                                    have e < 13u64 by { apply(integer::le_ne_lt(to_integer(e), 13)); }
+                                    have to_integer(e) <= 14 - 1 by { apply(integer::le_sub_one_of_lt(to_integer(e), 14)); }
+                                    have e < 13u64 by { apply(integer::lt_of_le_of_ne(to_integer(e), 13)); }
                                     if e == 12u64 {
                                         rewrite(e, 12u64);
                                         reveal(stdio::pow10(12u64));
                                         close();
                                     } else {
-                                        have to_integer(e) <= 13 - 1 by { apply(integer::lt_le_predecessor(to_integer(e), 13)); }
-                                        have e < 12u64 by { apply(integer::le_ne_lt(to_integer(e), 12)); }
+                                        have to_integer(e) <= 13 - 1 by { apply(integer::le_sub_one_of_lt(to_integer(e), 13)); }
+                                        have e < 12u64 by { apply(integer::lt_of_le_of_ne(to_integer(e), 12)); }
                                         if e == 11u64 {
                                             rewrite(e, 11u64);
                                             reveal(stdio::pow10(11u64));
                                             close();
                                         } else {
-                                            have to_integer(e) <= 12 - 1 by { apply(integer::lt_le_predecessor(to_integer(e), 12)); }
-                                            have e < 11u64 by { apply(integer::le_ne_lt(to_integer(e), 11)); }
+                                            have to_integer(e) <= 12 - 1 by { apply(integer::le_sub_one_of_lt(to_integer(e), 12)); }
+                                            have e < 11u64 by { apply(integer::lt_of_le_of_ne(to_integer(e), 11)); }
                                             if e == 10u64 {
                                                 rewrite(e, 10u64);
                                                 reveal(stdio::pow10(10u64));
                                                 close();
                                             } else {
-                                                have to_integer(e) <= 11 - 1 by { apply(integer::lt_le_predecessor(to_integer(e), 11)); }
-                                                have e < 10u64 by { apply(integer::le_ne_lt(to_integer(e), 10)); }
+                                                have to_integer(e) <= 11 - 1 by { apply(integer::le_sub_one_of_lt(to_integer(e), 11)); }
+                                                have e < 10u64 by { apply(integer::lt_of_le_of_ne(to_integer(e), 10)); }
                                                 if e == 9u64 {
                                                     rewrite(e, 9u64);
                                                     apply(stdio::pow10_9());
                                                     rewrite(stdio::pow10(9u64), 1000000000u64);
                                                     close();
                                                 } else {
-                                                    have to_integer(e) <= 10 - 1 by { apply(integer::lt_le_predecessor(to_integer(e), 10)); }
-                                                    have e < 9u64 by { apply(integer::le_ne_lt(to_integer(e), 9)); }
+                                                    have to_integer(e) <= 10 - 1 by { apply(integer::le_sub_one_of_lt(to_integer(e), 10)); }
+                                                    have e < 9u64 by { apply(integer::lt_of_le_of_ne(to_integer(e), 9)); }
                                                     if e == 8u64 {
                                                         rewrite(e, 8u64);
                                                         apply(stdio::pow10_8());
                                                         rewrite(stdio::pow10(8u64), 100000000u64);
                                                         close();
                                                     } else {
-                                                        have to_integer(e) <= 9 - 1 by { apply(integer::lt_le_predecessor(to_integer(e), 9)); }
-                                                        have e < 8u64 by { apply(integer::le_ne_lt(to_integer(e), 8)); }
+                                                        have to_integer(e) <= 9 - 1 by { apply(integer::le_sub_one_of_lt(to_integer(e), 9)); }
+                                                        have e < 8u64 by { apply(integer::lt_of_le_of_ne(to_integer(e), 8)); }
                                                         if e == 7u64 {
                                                             rewrite(e, 7u64);
                                                             apply(stdio::pow10_7());
                                                             rewrite(stdio::pow10(7u64), 10000000u64);
                                                             close();
                                                         } else {
-                                                            have to_integer(e) <= 8 - 1 by { apply(integer::lt_le_predecessor(to_integer(e), 8)); }
-                                                            have e < 7u64 by { apply(integer::le_ne_lt(to_integer(e), 7)); }
+                                                            have to_integer(e) <= 8 - 1 by { apply(integer::le_sub_one_of_lt(to_integer(e), 8)); }
+                                                            have e < 7u64 by { apply(integer::lt_of_le_of_ne(to_integer(e), 7)); }
                                                             if e == 6u64 {
                                                                 rewrite(e, 6u64);
                                                                 apply(stdio::pow10_6());
                                                                 rewrite(stdio::pow10(6u64), 1000000u64);
                                                                 close();
                                                             } else {
-                                                                have to_integer(e) <= 7 - 1 by { apply(integer::lt_le_predecessor(to_integer(e), 7)); }
-                                                                have e < 6u64 by { apply(integer::le_ne_lt(to_integer(e), 6)); }
+                                                                have to_integer(e) <= 7 - 1 by { apply(integer::le_sub_one_of_lt(to_integer(e), 7)); }
+                                                                have e < 6u64 by { apply(integer::lt_of_le_of_ne(to_integer(e), 6)); }
                                                                 if e == 5u64 {
                                                                     rewrite(e, 5u64);
                                                                     apply(stdio::pow10_5());
                                                                     rewrite(stdio::pow10(5u64), 100000u64);
                                                                     close();
                                                                 } else {
-                                                                    have to_integer(e) <= 6 - 1 by { apply(integer::lt_le_predecessor(to_integer(e), 6)); }
-                                                                    have e < 5u64 by { apply(integer::le_ne_lt(to_integer(e), 5)); }
+                                                                    have to_integer(e) <= 6 - 1 by { apply(integer::le_sub_one_of_lt(to_integer(e), 6)); }
+                                                                    have e < 5u64 by { apply(integer::lt_of_le_of_ne(to_integer(e), 5)); }
                                                                     if e == 4u64 {
                                                                         rewrite(e, 4u64);
                                                                         apply(stdio::pow10_4());
                                                                         rewrite(stdio::pow10(4u64), 10000u64);
                                                                         close();
                                                                     } else {
-                                                                        have to_integer(e) <= 5 - 1 by { apply(integer::lt_le_predecessor(to_integer(e), 5)); }
-                                                                        have e < 4u64 by { apply(integer::le_ne_lt(to_integer(e), 4)); }
+                                                                        have to_integer(e) <= 5 - 1 by { apply(integer::le_sub_one_of_lt(to_integer(e), 5)); }
+                                                                        have e < 4u64 by { apply(integer::lt_of_le_of_ne(to_integer(e), 4)); }
                                                                         if e == 3u64 {
                                                                             rewrite(e, 3u64);
                                                                             apply(stdio::pow10_3());
                                                                             rewrite(stdio::pow10(3u64), 1000u64);
                                                                             close();
                                                                         } else {
-                                                                            have to_integer(e) <= 4 - 1 by { apply(integer::lt_le_predecessor(to_integer(e), 4)); }
-                                                                            have e < 3u64 by { apply(integer::le_ne_lt(to_integer(e), 3)); }
+                                                                            have to_integer(e) <= 4 - 1 by { apply(integer::le_sub_one_of_lt(to_integer(e), 4)); }
+                                                                            have e < 3u64 by { apply(integer::lt_of_le_of_ne(to_integer(e), 3)); }
                                                                             if e == 2u64 {
                                                                                 rewrite(e, 2u64);
                                                                                 apply(stdio::pow10_2());
                                                                                 rewrite(stdio::pow10(2u64), 100u64);
                                                                                 close();
                                                                             } else {
-                                                                                have to_integer(e) <= 3 - 1 by { apply(integer::lt_le_predecessor(to_integer(e), 3)); }
-                                                                                have e < 2u64 by { apply(integer::le_ne_lt(to_integer(e), 2)); }
+                                                                                have to_integer(e) <= 3 - 1 by { apply(integer::le_sub_one_of_lt(to_integer(e), 3)); }
+                                                                                have e < 2u64 by { apply(integer::lt_of_le_of_ne(to_integer(e), 2)); }
                                                                                 if e == 1u64 {
                                                                                     rewrite(e, 1u64);
                                                                                     apply(stdio::pow10_1());
                                                                                     rewrite(stdio::pow10(1u64), 10u64);
                                                                                     close();
                                                                                 } else {
-                                                                                    have to_integer(e) <= 2 - 1 by { apply(integer::lt_le_predecessor(to_integer(e), 2)); }
-                                                                                    have e < 1u64 by { apply(integer::le_ne_lt(to_integer(e), 1)); }
+                                                                                    have to_integer(e) <= 2 - 1 by { apply(integer::le_sub_one_of_lt(to_integer(e), 2)); }
+                                                                                    have e < 1u64 by { apply(integer::lt_of_le_of_ne(to_integer(e), 1)); }
                                                                                     have e <= 0u64 by { deduce(e < 1u64); }
                                                                                     have 0u64 <= e by { close(); }
                                                                                     have e == 0u64 by { deduce(0u64 <= e, e <= 0u64); }
@@ -327,28 +327,28 @@ theorem pow10_nonzero(e: uint64) {
     }
 }
 
-theorem decimal_length_1(v: uint64) {
+theorem decimal_length_eq_1(v: uint64) {
     requires v < 10u64;
     ensures stdio::decimal_length(v) == 1u64 by {
         have v < 10u64 by { close(); }
-        have v < 100u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 10u64, 100u64)); }
-        have v < 1000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 10u64, 1000u64)); }
-        have v < 10000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 10u64, 10000u64)); }
-        have v < 100000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 10u64, 100000u64)); }
-        have v < 1000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 10u64, 1000000u64)); }
-        have v < 10000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 10u64, 10000000u64)); }
-        have v < 100000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 10u64, 100000000u64)); }
-        have v < 1000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 10u64, 1000000000u64)); }
-        have v < 10000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 10u64, 10000000000u64)); }
-        have v < 100000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 10u64, 100000000000u64)); }
-        have v < 1000000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 10u64, 1000000000000u64)); }
-        have v < 10000000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 10u64, 10000000000000u64)); }
-        have v < 100000000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 10u64, 100000000000000u64)); }
-        have v < 1000000000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 10u64, 1000000000000000u64)); }
-        have v < 10000000000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 10u64, 10000000000000000u64)); }
-        have v < 100000000000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 10u64, 100000000000000000u64)); }
-        have v < 1000000000000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 10u64, 1000000000000000000u64)); }
-        have v < 10000000000000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 10u64, 10000000000000000000u64)); }
+        have v < 100u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 10u64, 100u64)); }
+        have v < 1000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 10u64, 1000u64)); }
+        have v < 10000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 10u64, 10000u64)); }
+        have v < 100000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 10u64, 100000u64)); }
+        have v < 1000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 10u64, 1000000u64)); }
+        have v < 10000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 10u64, 10000000u64)); }
+        have v < 100000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 10u64, 100000000u64)); }
+        have v < 1000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 10u64, 1000000000u64)); }
+        have v < 10000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 10u64, 10000000000u64)); }
+        have v < 100000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 10u64, 100000000000u64)); }
+        have v < 1000000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 10u64, 1000000000000u64)); }
+        have v < 10000000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 10u64, 10000000000000u64)); }
+        have v < 100000000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 10u64, 100000000000000u64)); }
+        have v < 1000000000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 10u64, 1000000000000000u64)); }
+        have v < 10000000000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 10u64, 10000000000000000u64)); }
+        have v < 100000000000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 10u64, 100000000000000000u64)); }
+        have v < 1000000000000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 10u64, 1000000000000000000u64)); }
+        have v < 10000000000000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 10u64, 10000000000000000000u64)); }
         reveal(stdio::decimal_length(v));
         rewrite(stdio::decimal_length(v), (
             1u64
@@ -414,29 +414,29 @@ theorem decimal_length_1(v: uint64) {
     }
 }
 
-theorem decimal_length_2(v: uint64) {
+theorem decimal_length_eq_2(v: uint64) {
     requires 10u64 <= v;
     requires v < 100u64;
     ensures stdio::decimal_length(v) == 2u64 by {
         have not (v < 10u64) by { close(); }
         have v < 100u64 by { close(); }
-        have v < 1000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 100u64, 1000u64)); }
-        have v < 10000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 100u64, 10000u64)); }
-        have v < 100000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 100u64, 100000u64)); }
-        have v < 1000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 100u64, 1000000u64)); }
-        have v < 10000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 100u64, 10000000u64)); }
-        have v < 100000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 100u64, 100000000u64)); }
-        have v < 1000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 100u64, 1000000000u64)); }
-        have v < 10000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 100u64, 10000000000u64)); }
-        have v < 100000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 100u64, 100000000000u64)); }
-        have v < 1000000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 100u64, 1000000000000u64)); }
-        have v < 10000000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 100u64, 10000000000000u64)); }
-        have v < 100000000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 100u64, 100000000000000u64)); }
-        have v < 1000000000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 100u64, 1000000000000000u64)); }
-        have v < 10000000000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 100u64, 10000000000000000u64)); }
-        have v < 100000000000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 100u64, 100000000000000000u64)); }
-        have v < 1000000000000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 100u64, 1000000000000000000u64)); }
-        have v < 10000000000000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 100u64, 10000000000000000000u64)); }
+        have v < 1000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 100u64, 1000u64)); }
+        have v < 10000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 100u64, 10000u64)); }
+        have v < 100000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 100u64, 100000u64)); }
+        have v < 1000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 100u64, 1000000u64)); }
+        have v < 10000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 100u64, 10000000u64)); }
+        have v < 100000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 100u64, 100000000u64)); }
+        have v < 1000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 100u64, 1000000000u64)); }
+        have v < 10000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 100u64, 10000000000u64)); }
+        have v < 100000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 100u64, 100000000000u64)); }
+        have v < 1000000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 100u64, 1000000000000u64)); }
+        have v < 10000000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 100u64, 10000000000000u64)); }
+        have v < 100000000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 100u64, 100000000000000u64)); }
+        have v < 1000000000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 100u64, 1000000000000000u64)); }
+        have v < 10000000000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 100u64, 10000000000000000u64)); }
+        have v < 100000000000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 100u64, 100000000000000000u64)); }
+        have v < 1000000000000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 100u64, 1000000000000000000u64)); }
+        have v < 10000000000000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 100u64, 10000000000000000000u64)); }
         reveal(stdio::decimal_length(v));
         rewrite(stdio::decimal_length(v), (
             1u64
@@ -502,29 +502,29 @@ theorem decimal_length_2(v: uint64) {
     }
 }
 
-theorem decimal_length_3(v: uint64) {
+theorem decimal_length_eq_3(v: uint64) {
     requires 100u64 <= v;
     requires v < 1000u64;
     ensures stdio::decimal_length(v) == 3u64 by {
-        have not (v < 10u64) by { apply(integer::uint64_less_equal_transitive(10u64, 100u64, v)); }
+        have not (v < 10u64) by { apply(integer::uint64_le_trans(10u64, 100u64, v)); }
         have not (v < 100u64) by { close(); }
         have v < 1000u64 by { close(); }
-        have v < 10000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 1000u64, 10000u64)); }
-        have v < 100000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 1000u64, 100000u64)); }
-        have v < 1000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 1000u64, 1000000u64)); }
-        have v < 10000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 1000u64, 10000000u64)); }
-        have v < 100000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 1000u64, 100000000u64)); }
-        have v < 1000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 1000u64, 1000000000u64)); }
-        have v < 10000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 1000u64, 10000000000u64)); }
-        have v < 100000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 1000u64, 100000000000u64)); }
-        have v < 1000000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 1000u64, 1000000000000u64)); }
-        have v < 10000000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 1000u64, 10000000000000u64)); }
-        have v < 100000000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 1000u64, 100000000000000u64)); }
-        have v < 1000000000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 1000u64, 1000000000000000u64)); }
-        have v < 10000000000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 1000u64, 10000000000000000u64)); }
-        have v < 100000000000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 1000u64, 100000000000000000u64)); }
-        have v < 1000000000000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 1000u64, 1000000000000000000u64)); }
-        have v < 10000000000000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 1000u64, 10000000000000000000u64)); }
+        have v < 10000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 1000u64, 10000u64)); }
+        have v < 100000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 1000u64, 100000u64)); }
+        have v < 1000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 1000u64, 1000000u64)); }
+        have v < 10000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 1000u64, 10000000u64)); }
+        have v < 100000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 1000u64, 100000000u64)); }
+        have v < 1000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 1000u64, 1000000000u64)); }
+        have v < 10000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 1000u64, 10000000000u64)); }
+        have v < 100000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 1000u64, 100000000000u64)); }
+        have v < 1000000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 1000u64, 1000000000000u64)); }
+        have v < 10000000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 1000u64, 10000000000000u64)); }
+        have v < 100000000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 1000u64, 100000000000000u64)); }
+        have v < 1000000000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 1000u64, 1000000000000000u64)); }
+        have v < 10000000000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 1000u64, 10000000000000000u64)); }
+        have v < 100000000000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 1000u64, 100000000000000000u64)); }
+        have v < 1000000000000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 1000u64, 1000000000000000000u64)); }
+        have v < 10000000000000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 1000u64, 10000000000000000000u64)); }
         reveal(stdio::decimal_length(v));
         rewrite(stdio::decimal_length(v), (
             1u64
@@ -590,29 +590,29 @@ theorem decimal_length_3(v: uint64) {
     }
 }
 
-theorem decimal_length_4(v: uint64) {
+theorem decimal_length_eq_4(v: uint64) {
     requires 1000u64 <= v;
     requires v < 10000u64;
     ensures stdio::decimal_length(v) == 4u64 by {
-        have not (v < 10u64) by { apply(integer::uint64_less_equal_transitive(10u64, 1000u64, v)); }
-        have not (v < 100u64) by { apply(integer::uint64_less_equal_transitive(100u64, 1000u64, v)); }
+        have not (v < 10u64) by { apply(integer::uint64_le_trans(10u64, 1000u64, v)); }
+        have not (v < 100u64) by { apply(integer::uint64_le_trans(100u64, 1000u64, v)); }
         have not (v < 1000u64) by { close(); }
         have v < 10000u64 by { close(); }
-        have v < 100000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 10000u64, 100000u64)); }
-        have v < 1000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 10000u64, 1000000u64)); }
-        have v < 10000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 10000u64, 10000000u64)); }
-        have v < 100000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 10000u64, 100000000u64)); }
-        have v < 1000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 10000u64, 1000000000u64)); }
-        have v < 10000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 10000u64, 10000000000u64)); }
-        have v < 100000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 10000u64, 100000000000u64)); }
-        have v < 1000000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 10000u64, 1000000000000u64)); }
-        have v < 10000000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 10000u64, 10000000000000u64)); }
-        have v < 100000000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 10000u64, 100000000000000u64)); }
-        have v < 1000000000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 10000u64, 1000000000000000u64)); }
-        have v < 10000000000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 10000u64, 10000000000000000u64)); }
-        have v < 100000000000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 10000u64, 100000000000000000u64)); }
-        have v < 1000000000000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 10000u64, 1000000000000000000u64)); }
-        have v < 10000000000000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 10000u64, 10000000000000000000u64)); }
+        have v < 100000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 10000u64, 100000u64)); }
+        have v < 1000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 10000u64, 1000000u64)); }
+        have v < 10000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 10000u64, 10000000u64)); }
+        have v < 100000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 10000u64, 100000000u64)); }
+        have v < 1000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 10000u64, 1000000000u64)); }
+        have v < 10000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 10000u64, 10000000000u64)); }
+        have v < 100000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 10000u64, 100000000000u64)); }
+        have v < 1000000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 10000u64, 1000000000000u64)); }
+        have v < 10000000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 10000u64, 10000000000000u64)); }
+        have v < 100000000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 10000u64, 100000000000000u64)); }
+        have v < 1000000000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 10000u64, 1000000000000000u64)); }
+        have v < 10000000000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 10000u64, 10000000000000000u64)); }
+        have v < 100000000000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 10000u64, 100000000000000000u64)); }
+        have v < 1000000000000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 10000u64, 1000000000000000000u64)); }
+        have v < 10000000000000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 10000u64, 10000000000000000000u64)); }
         reveal(stdio::decimal_length(v));
         rewrite(stdio::decimal_length(v), (
             1u64
@@ -678,29 +678,29 @@ theorem decimal_length_4(v: uint64) {
     }
 }
 
-theorem decimal_length_5(v: uint64) {
+theorem decimal_length_eq_5(v: uint64) {
     requires 10000u64 <= v;
     requires v < 100000u64;
     ensures stdio::decimal_length(v) == 5u64 by {
-        have not (v < 10u64) by { apply(integer::uint64_less_equal_transitive(10u64, 10000u64, v)); }
-        have not (v < 100u64) by { apply(integer::uint64_less_equal_transitive(100u64, 10000u64, v)); }
-        have not (v < 1000u64) by { apply(integer::uint64_less_equal_transitive(1000u64, 10000u64, v)); }
+        have not (v < 10u64) by { apply(integer::uint64_le_trans(10u64, 10000u64, v)); }
+        have not (v < 100u64) by { apply(integer::uint64_le_trans(100u64, 10000u64, v)); }
+        have not (v < 1000u64) by { apply(integer::uint64_le_trans(1000u64, 10000u64, v)); }
         have not (v < 10000u64) by { close(); }
         have v < 100000u64 by { close(); }
-        have v < 1000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 100000u64, 1000000u64)); }
-        have v < 10000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 100000u64, 10000000u64)); }
-        have v < 100000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 100000u64, 100000000u64)); }
-        have v < 1000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 100000u64, 1000000000u64)); }
-        have v < 10000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 100000u64, 10000000000u64)); }
-        have v < 100000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 100000u64, 100000000000u64)); }
-        have v < 1000000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 100000u64, 1000000000000u64)); }
-        have v < 10000000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 100000u64, 10000000000000u64)); }
-        have v < 100000000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 100000u64, 100000000000000u64)); }
-        have v < 1000000000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 100000u64, 1000000000000000u64)); }
-        have v < 10000000000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 100000u64, 10000000000000000u64)); }
-        have v < 100000000000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 100000u64, 100000000000000000u64)); }
-        have v < 1000000000000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 100000u64, 1000000000000000000u64)); }
-        have v < 10000000000000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 100000u64, 10000000000000000000u64)); }
+        have v < 1000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 100000u64, 1000000u64)); }
+        have v < 10000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 100000u64, 10000000u64)); }
+        have v < 100000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 100000u64, 100000000u64)); }
+        have v < 1000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 100000u64, 1000000000u64)); }
+        have v < 10000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 100000u64, 10000000000u64)); }
+        have v < 100000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 100000u64, 100000000000u64)); }
+        have v < 1000000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 100000u64, 1000000000000u64)); }
+        have v < 10000000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 100000u64, 10000000000000u64)); }
+        have v < 100000000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 100000u64, 100000000000000u64)); }
+        have v < 1000000000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 100000u64, 1000000000000000u64)); }
+        have v < 10000000000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 100000u64, 10000000000000000u64)); }
+        have v < 100000000000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 100000u64, 100000000000000000u64)); }
+        have v < 1000000000000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 100000u64, 1000000000000000000u64)); }
+        have v < 10000000000000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 100000u64, 10000000000000000000u64)); }
         reveal(stdio::decimal_length(v));
         rewrite(stdio::decimal_length(v), (
             1u64
@@ -766,29 +766,29 @@ theorem decimal_length_5(v: uint64) {
     }
 }
 
-theorem decimal_length_6(v: uint64) {
+theorem decimal_length_eq_6(v: uint64) {
     requires 100000u64 <= v;
     requires v < 1000000u64;
     ensures stdio::decimal_length(v) == 6u64 by {
-        have not (v < 10u64) by { apply(integer::uint64_less_equal_transitive(10u64, 100000u64, v)); }
-        have not (v < 100u64) by { apply(integer::uint64_less_equal_transitive(100u64, 100000u64, v)); }
-        have not (v < 1000u64) by { apply(integer::uint64_less_equal_transitive(1000u64, 100000u64, v)); }
-        have not (v < 10000u64) by { apply(integer::uint64_less_equal_transitive(10000u64, 100000u64, v)); }
+        have not (v < 10u64) by { apply(integer::uint64_le_trans(10u64, 100000u64, v)); }
+        have not (v < 100u64) by { apply(integer::uint64_le_trans(100u64, 100000u64, v)); }
+        have not (v < 1000u64) by { apply(integer::uint64_le_trans(1000u64, 100000u64, v)); }
+        have not (v < 10000u64) by { apply(integer::uint64_le_trans(10000u64, 100000u64, v)); }
         have not (v < 100000u64) by { close(); }
         have v < 1000000u64 by { close(); }
-        have v < 10000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 1000000u64, 10000000u64)); }
-        have v < 100000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 1000000u64, 100000000u64)); }
-        have v < 1000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 1000000u64, 1000000000u64)); }
-        have v < 10000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 1000000u64, 10000000000u64)); }
-        have v < 100000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 1000000u64, 100000000000u64)); }
-        have v < 1000000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 1000000u64, 1000000000000u64)); }
-        have v < 10000000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 1000000u64, 10000000000000u64)); }
-        have v < 100000000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 1000000u64, 100000000000000u64)); }
-        have v < 1000000000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 1000000u64, 1000000000000000u64)); }
-        have v < 10000000000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 1000000u64, 10000000000000000u64)); }
-        have v < 100000000000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 1000000u64, 100000000000000000u64)); }
-        have v < 1000000000000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 1000000u64, 1000000000000000000u64)); }
-        have v < 10000000000000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 1000000u64, 10000000000000000000u64)); }
+        have v < 10000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 1000000u64, 10000000u64)); }
+        have v < 100000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 1000000u64, 100000000u64)); }
+        have v < 1000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 1000000u64, 1000000000u64)); }
+        have v < 10000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 1000000u64, 10000000000u64)); }
+        have v < 100000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 1000000u64, 100000000000u64)); }
+        have v < 1000000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 1000000u64, 1000000000000u64)); }
+        have v < 10000000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 1000000u64, 10000000000000u64)); }
+        have v < 100000000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 1000000u64, 100000000000000u64)); }
+        have v < 1000000000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 1000000u64, 1000000000000000u64)); }
+        have v < 10000000000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 1000000u64, 10000000000000000u64)); }
+        have v < 100000000000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 1000000u64, 100000000000000000u64)); }
+        have v < 1000000000000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 1000000u64, 1000000000000000000u64)); }
+        have v < 10000000000000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 1000000u64, 10000000000000000000u64)); }
         reveal(stdio::decimal_length(v));
         rewrite(stdio::decimal_length(v), (
             1u64
@@ -854,29 +854,29 @@ theorem decimal_length_6(v: uint64) {
     }
 }
 
-theorem decimal_length_7(v: uint64) {
+theorem decimal_length_eq_7(v: uint64) {
     requires 1000000u64 <= v;
     requires v < 10000000u64;
     ensures stdio::decimal_length(v) == 7u64 by {
-        have not (v < 10u64) by { apply(integer::uint64_less_equal_transitive(10u64, 1000000u64, v)); }
-        have not (v < 100u64) by { apply(integer::uint64_less_equal_transitive(100u64, 1000000u64, v)); }
-        have not (v < 1000u64) by { apply(integer::uint64_less_equal_transitive(1000u64, 1000000u64, v)); }
-        have not (v < 10000u64) by { apply(integer::uint64_less_equal_transitive(10000u64, 1000000u64, v)); }
-        have not (v < 100000u64) by { apply(integer::uint64_less_equal_transitive(100000u64, 1000000u64, v)); }
+        have not (v < 10u64) by { apply(integer::uint64_le_trans(10u64, 1000000u64, v)); }
+        have not (v < 100u64) by { apply(integer::uint64_le_trans(100u64, 1000000u64, v)); }
+        have not (v < 1000u64) by { apply(integer::uint64_le_trans(1000u64, 1000000u64, v)); }
+        have not (v < 10000u64) by { apply(integer::uint64_le_trans(10000u64, 1000000u64, v)); }
+        have not (v < 100000u64) by { apply(integer::uint64_le_trans(100000u64, 1000000u64, v)); }
         have not (v < 1000000u64) by { close(); }
         have v < 10000000u64 by { close(); }
-        have v < 100000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 10000000u64, 100000000u64)); }
-        have v < 1000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 10000000u64, 1000000000u64)); }
-        have v < 10000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 10000000u64, 10000000000u64)); }
-        have v < 100000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 10000000u64, 100000000000u64)); }
-        have v < 1000000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 10000000u64, 1000000000000u64)); }
-        have v < 10000000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 10000000u64, 10000000000000u64)); }
-        have v < 100000000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 10000000u64, 100000000000000u64)); }
-        have v < 1000000000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 10000000u64, 1000000000000000u64)); }
-        have v < 10000000000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 10000000u64, 10000000000000000u64)); }
-        have v < 100000000000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 10000000u64, 100000000000000000u64)); }
-        have v < 1000000000000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 10000000u64, 1000000000000000000u64)); }
-        have v < 10000000000000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 10000000u64, 10000000000000000000u64)); }
+        have v < 100000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 10000000u64, 100000000u64)); }
+        have v < 1000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 10000000u64, 1000000000u64)); }
+        have v < 10000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 10000000u64, 10000000000u64)); }
+        have v < 100000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 10000000u64, 100000000000u64)); }
+        have v < 1000000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 10000000u64, 1000000000000u64)); }
+        have v < 10000000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 10000000u64, 10000000000000u64)); }
+        have v < 100000000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 10000000u64, 100000000000000u64)); }
+        have v < 1000000000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 10000000u64, 1000000000000000u64)); }
+        have v < 10000000000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 10000000u64, 10000000000000000u64)); }
+        have v < 100000000000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 10000000u64, 100000000000000000u64)); }
+        have v < 1000000000000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 10000000u64, 1000000000000000000u64)); }
+        have v < 10000000000000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 10000000u64, 10000000000000000000u64)); }
         reveal(stdio::decimal_length(v));
         rewrite(stdio::decimal_length(v), (
             1u64
@@ -942,29 +942,29 @@ theorem decimal_length_7(v: uint64) {
     }
 }
 
-theorem decimal_length_8(v: uint64) {
+theorem decimal_length_eq_8(v: uint64) {
     requires 10000000u64 <= v;
     requires v < 100000000u64;
     ensures stdio::decimal_length(v) == 8u64 by {
-        have not (v < 10u64) by { apply(integer::uint64_less_equal_transitive(10u64, 10000000u64, v)); }
-        have not (v < 100u64) by { apply(integer::uint64_less_equal_transitive(100u64, 10000000u64, v)); }
-        have not (v < 1000u64) by { apply(integer::uint64_less_equal_transitive(1000u64, 10000000u64, v)); }
-        have not (v < 10000u64) by { apply(integer::uint64_less_equal_transitive(10000u64, 10000000u64, v)); }
-        have not (v < 100000u64) by { apply(integer::uint64_less_equal_transitive(100000u64, 10000000u64, v)); }
-        have not (v < 1000000u64) by { apply(integer::uint64_less_equal_transitive(1000000u64, 10000000u64, v)); }
+        have not (v < 10u64) by { apply(integer::uint64_le_trans(10u64, 10000000u64, v)); }
+        have not (v < 100u64) by { apply(integer::uint64_le_trans(100u64, 10000000u64, v)); }
+        have not (v < 1000u64) by { apply(integer::uint64_le_trans(1000u64, 10000000u64, v)); }
+        have not (v < 10000u64) by { apply(integer::uint64_le_trans(10000u64, 10000000u64, v)); }
+        have not (v < 100000u64) by { apply(integer::uint64_le_trans(100000u64, 10000000u64, v)); }
+        have not (v < 1000000u64) by { apply(integer::uint64_le_trans(1000000u64, 10000000u64, v)); }
         have not (v < 10000000u64) by { close(); }
         have v < 100000000u64 by { close(); }
-        have v < 1000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 100000000u64, 1000000000u64)); }
-        have v < 10000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 100000000u64, 10000000000u64)); }
-        have v < 100000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 100000000u64, 100000000000u64)); }
-        have v < 1000000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 100000000u64, 1000000000000u64)); }
-        have v < 10000000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 100000000u64, 10000000000000u64)); }
-        have v < 100000000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 100000000u64, 100000000000000u64)); }
-        have v < 1000000000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 100000000u64, 1000000000000000u64)); }
-        have v < 10000000000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 100000000u64, 10000000000000000u64)); }
-        have v < 100000000000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 100000000u64, 100000000000000000u64)); }
-        have v < 1000000000000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 100000000u64, 1000000000000000000u64)); }
-        have v < 10000000000000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 100000000u64, 10000000000000000000u64)); }
+        have v < 1000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 100000000u64, 1000000000u64)); }
+        have v < 10000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 100000000u64, 10000000000u64)); }
+        have v < 100000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 100000000u64, 100000000000u64)); }
+        have v < 1000000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 100000000u64, 1000000000000u64)); }
+        have v < 10000000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 100000000u64, 10000000000000u64)); }
+        have v < 100000000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 100000000u64, 100000000000000u64)); }
+        have v < 1000000000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 100000000u64, 1000000000000000u64)); }
+        have v < 10000000000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 100000000u64, 10000000000000000u64)); }
+        have v < 100000000000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 100000000u64, 100000000000000000u64)); }
+        have v < 1000000000000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 100000000u64, 1000000000000000000u64)); }
+        have v < 10000000000000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 100000000u64, 10000000000000000000u64)); }
         reveal(stdio::decimal_length(v));
         rewrite(stdio::decimal_length(v), (
             1u64
@@ -1030,29 +1030,29 @@ theorem decimal_length_8(v: uint64) {
     }
 }
 
-theorem decimal_length_9(v: uint64) {
+theorem decimal_length_eq_9(v: uint64) {
     requires 100000000u64 <= v;
     requires v < 1000000000u64;
     ensures stdio::decimal_length(v) == 9u64 by {
-        have not (v < 10u64) by { apply(integer::uint64_less_equal_transitive(10u64, 100000000u64, v)); }
-        have not (v < 100u64) by { apply(integer::uint64_less_equal_transitive(100u64, 100000000u64, v)); }
-        have not (v < 1000u64) by { apply(integer::uint64_less_equal_transitive(1000u64, 100000000u64, v)); }
-        have not (v < 10000u64) by { apply(integer::uint64_less_equal_transitive(10000u64, 100000000u64, v)); }
-        have not (v < 100000u64) by { apply(integer::uint64_less_equal_transitive(100000u64, 100000000u64, v)); }
-        have not (v < 1000000u64) by { apply(integer::uint64_less_equal_transitive(1000000u64, 100000000u64, v)); }
-        have not (v < 10000000u64) by { apply(integer::uint64_less_equal_transitive(10000000u64, 100000000u64, v)); }
+        have not (v < 10u64) by { apply(integer::uint64_le_trans(10u64, 100000000u64, v)); }
+        have not (v < 100u64) by { apply(integer::uint64_le_trans(100u64, 100000000u64, v)); }
+        have not (v < 1000u64) by { apply(integer::uint64_le_trans(1000u64, 100000000u64, v)); }
+        have not (v < 10000u64) by { apply(integer::uint64_le_trans(10000u64, 100000000u64, v)); }
+        have not (v < 100000u64) by { apply(integer::uint64_le_trans(100000u64, 100000000u64, v)); }
+        have not (v < 1000000u64) by { apply(integer::uint64_le_trans(1000000u64, 100000000u64, v)); }
+        have not (v < 10000000u64) by { apply(integer::uint64_le_trans(10000000u64, 100000000u64, v)); }
         have not (v < 100000000u64) by { close(); }
         have v < 1000000000u64 by { close(); }
-        have v < 10000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 1000000000u64, 10000000000u64)); }
-        have v < 100000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 1000000000u64, 100000000000u64)); }
-        have v < 1000000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 1000000000u64, 1000000000000u64)); }
-        have v < 10000000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 1000000000u64, 10000000000000u64)); }
-        have v < 100000000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 1000000000u64, 100000000000000u64)); }
-        have v < 1000000000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 1000000000u64, 1000000000000000u64)); }
-        have v < 10000000000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 1000000000u64, 10000000000000000u64)); }
-        have v < 100000000000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 1000000000u64, 100000000000000000u64)); }
-        have v < 1000000000000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 1000000000u64, 1000000000000000000u64)); }
-        have v < 10000000000000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 1000000000u64, 10000000000000000000u64)); }
+        have v < 10000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 1000000000u64, 10000000000u64)); }
+        have v < 100000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 1000000000u64, 100000000000u64)); }
+        have v < 1000000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 1000000000u64, 1000000000000u64)); }
+        have v < 10000000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 1000000000u64, 10000000000000u64)); }
+        have v < 100000000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 1000000000u64, 100000000000000u64)); }
+        have v < 1000000000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 1000000000u64, 1000000000000000u64)); }
+        have v < 10000000000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 1000000000u64, 10000000000000000u64)); }
+        have v < 100000000000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 1000000000u64, 100000000000000000u64)); }
+        have v < 1000000000000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 1000000000u64, 1000000000000000000u64)); }
+        have v < 10000000000000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 1000000000u64, 10000000000000000000u64)); }
         reveal(stdio::decimal_length(v));
         rewrite(stdio::decimal_length(v), (
             1u64
@@ -1118,29 +1118,29 @@ theorem decimal_length_9(v: uint64) {
     }
 }
 
-theorem decimal_length_10(v: uint64) {
+theorem decimal_length_eq_10(v: uint64) {
     requires 1000000000u64 <= v;
     requires v < 10000000000u64;
     ensures stdio::decimal_length(v) == 10u64 by {
-        have not (v < 10u64) by { apply(integer::uint64_less_equal_transitive(10u64, 1000000000u64, v)); }
-        have not (v < 100u64) by { apply(integer::uint64_less_equal_transitive(100u64, 1000000000u64, v)); }
-        have not (v < 1000u64) by { apply(integer::uint64_less_equal_transitive(1000u64, 1000000000u64, v)); }
-        have not (v < 10000u64) by { apply(integer::uint64_less_equal_transitive(10000u64, 1000000000u64, v)); }
-        have not (v < 100000u64) by { apply(integer::uint64_less_equal_transitive(100000u64, 1000000000u64, v)); }
-        have not (v < 1000000u64) by { apply(integer::uint64_less_equal_transitive(1000000u64, 1000000000u64, v)); }
-        have not (v < 10000000u64) by { apply(integer::uint64_less_equal_transitive(10000000u64, 1000000000u64, v)); }
-        have not (v < 100000000u64) by { apply(integer::uint64_less_equal_transitive(100000000u64, 1000000000u64, v)); }
+        have not (v < 10u64) by { apply(integer::uint64_le_trans(10u64, 1000000000u64, v)); }
+        have not (v < 100u64) by { apply(integer::uint64_le_trans(100u64, 1000000000u64, v)); }
+        have not (v < 1000u64) by { apply(integer::uint64_le_trans(1000u64, 1000000000u64, v)); }
+        have not (v < 10000u64) by { apply(integer::uint64_le_trans(10000u64, 1000000000u64, v)); }
+        have not (v < 100000u64) by { apply(integer::uint64_le_trans(100000u64, 1000000000u64, v)); }
+        have not (v < 1000000u64) by { apply(integer::uint64_le_trans(1000000u64, 1000000000u64, v)); }
+        have not (v < 10000000u64) by { apply(integer::uint64_le_trans(10000000u64, 1000000000u64, v)); }
+        have not (v < 100000000u64) by { apply(integer::uint64_le_trans(100000000u64, 1000000000u64, v)); }
         have not (v < 1000000000u64) by { close(); }
         have v < 10000000000u64 by { close(); }
-        have v < 100000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 10000000000u64, 100000000000u64)); }
-        have v < 1000000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 10000000000u64, 1000000000000u64)); }
-        have v < 10000000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 10000000000u64, 10000000000000u64)); }
-        have v < 100000000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 10000000000u64, 100000000000000u64)); }
-        have v < 1000000000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 10000000000u64, 1000000000000000u64)); }
-        have v < 10000000000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 10000000000u64, 10000000000000000u64)); }
-        have v < 100000000000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 10000000000u64, 100000000000000000u64)); }
-        have v < 1000000000000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 10000000000u64, 1000000000000000000u64)); }
-        have v < 10000000000000000000u64 by { apply(integer::uint64_less_than_less_equal_transitive(v, 10000000000u64, 10000000000000000000u64)); }
+        have v < 100000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 10000000000u64, 100000000000u64)); }
+        have v < 1000000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 10000000000u64, 1000000000000u64)); }
+        have v < 10000000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 10000000000u64, 10000000000000u64)); }
+        have v < 100000000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 10000000000u64, 100000000000000u64)); }
+        have v < 1000000000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 10000000000u64, 1000000000000000u64)); }
+        have v < 10000000000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 10000000000u64, 10000000000000000u64)); }
+        have v < 100000000000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 10000000000u64, 100000000000000000u64)); }
+        have v < 1000000000000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 10000000000u64, 1000000000000000000u64)); }
+        have v < 10000000000000000000u64 by { apply(integer::uint64_lt_of_lt_of_le(v, 10000000000u64, 10000000000000000000u64)); }
         reveal(stdio::decimal_length(v));
         rewrite(stdio::decimal_length(v), (
             1u64

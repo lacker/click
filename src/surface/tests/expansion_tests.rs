@@ -1484,7 +1484,7 @@ fn uint64_loop_successor_bound_expands_without_normalize() {
     let expanded = expand_c_claim_source_by_label(&source, &sources, &selected_claim)
         .unwrap_or_else(|error| panic!("{}", error.report()));
     assert!(
-        expanded.contains("apply(click::integer::uint64_increment_upper_bound(at("),
+        expanded.contains("apply(click::integer::uint64_add_one_le_of_lt(at("),
         "{expanded}"
     );
     assert!(!expanded.contains("normalize()"), "{expanded}");
@@ -11934,7 +11934,9 @@ fn pure_structural_solve_builds_recursive_conjunction_on_proof() {
         let expanded = expand_c_tactic_source_at(click_source, &[], position.line, position.column)
             .expect("the retained pure conjunction should expand");
         assert_eq!(
-            expanded.matches("click::integer::lt_step_le(").count(),
+            expanded
+                .matches("click::integer::add_one_le_of_lt(")
+                .count(),
             expected_applications,
             "{expanded}"
         );
@@ -13188,7 +13190,10 @@ fn restricted_field_increment_definedness_expands_with_discrete_order() {
     let selected_claim = crate::surface::claim_labels::claim(&source, &sources, claim);
     let expanded = expand_c_claim_source_by_label(&source, &sources, &selected_claim)
         .unwrap_or_else(|error| panic!("{}", error.report()));
-    assert!(expanded.contains("integer::lt_step_le("), "{expanded}");
+    assert!(
+        expanded.contains("integer::add_one_le_of_lt("),
+        "{expanded}"
+    );
     assert!(!expanded.contains("normalize("), "{expanded}");
     without_implicit_solve_for_claim(
         &crate::surface::claim_labels::claim_after_expansion(
@@ -13378,9 +13383,8 @@ fn deduce_expands_a_mirrored_predecessor_upper_bound_to_the_same_theorem() {
             expand_c_tactic_source_at(&click_source, &[], position.line, position.column)
                 .unwrap_or_else(|error| panic!("{goal}: {error:?}"));
         assert!(
-            expanded.contains(
-                "apply(click::integer::int32_nonnegative_predecessor_upper_bound(value, bound));"
-            ),
+            expanded
+                .contains("apply(click::integer::int32_sub_one_le_of_nonneg_of_le(value, bound));"),
             "{goal}: {expanded}"
         );
         verify_click_theorems(&expanded).expect("expanded predecessor theorem should check");
@@ -14246,10 +14250,7 @@ fn signed_order_theorems_check_ordered_stores_without_search() {
     let selected_claim = crate::surface::claim_labels::claim(&source, &program, label);
     let expanded = expand_c_claim_source_by_label(&source, &program, &selected_claim)
         .unwrap_or_else(|error| panic!("{}", error.report()));
-    assert!(
-        expanded.contains("int32_less_equal_less_than_transitive"),
-        "{expanded}"
-    );
+    assert!(expanded.contains("int32_lt_of_le_of_lt"), "{expanded}");
     assert!(expanded.contains("have a[i] == 1 by"), "{expanded}");
     assert!(!expanded.contains("transport("), "{expanded}");
     without_implicit_solve_for_claim(
@@ -14307,10 +14308,7 @@ fn signed_store_order_expansion_stays_in_its_branch() {
         .unwrap_or_else(|error| panic!("{}", error.report()));
     let (prefix, arm) = expanded.split_once("true => {").unwrap();
     assert!(!prefix.contains("int32_less_"), "{expanded}");
-    assert!(
-        arm.contains("int32_less_than_less_equal_transitive"),
-        "{expanded}"
-    );
+    assert!(arm.contains("int32_lt_of_lt_of_le"), "{expanded}");
     without_implicit_solve_for_claim(
         &crate::surface::claim_labels::claim_after_expansion(
             source,
@@ -14567,10 +14565,7 @@ fn outcome_solve_closes_its_recorded_order_path_by_arithmetic() {
         position.column,
     )
     .expect("the retained outcome theorem path should expand");
-    assert!(
-        expanded.contains("int32_less_equal_less_than_transitive"),
-        "{expanded}"
-    );
+    assert!(expanded.contains("int32_lt_of_le_of_lt"), "{expanded}");
     assert!(!expanded.contains("normalize()"), "{expanded}");
     assert!(!expanded.contains("solve();"), "{expanded}");
     verify_c_sources(&expanded, &[("validate_chain.c", c_source)])
@@ -14694,7 +14689,7 @@ fn deduce_retains_symbolic_add_definedness_theorem() {
         .expect("symbolic-add definedness solve should expand");
     assert!(
         expanded.contains(
-            "apply(click::integer::int32_nonnegative_add_within_max_is_defined(value, amount));"
+            "apply(click::integer::int32_add_defined_of_nonneg_of_le_max_sub(value, amount));"
         ),
         "{expanded}"
     );
@@ -14746,7 +14741,7 @@ fn deduce_retains_one_plus_operand_specific_certificates() {
                     }
                 }
             "#,
-            Some("apply(click::integer::int32_increment_below_max_is_defined("),
+            Some("apply(click::integer::int32_add_one_defined_of_lt_max("),
         ),
         (
             r#"
@@ -15348,7 +15343,7 @@ fn execution_bare_apply_selects_and_retains_its_step_through_proof() {
                 requires value < divisor;
                 ensures value % divisor == value;
             } by {
-                apply(integer::uint32_less_than_divisor_implies_remainder_is_value(value, divisor));
+                apply(integer::uint32_rem_eq_self_of_lt(value, divisor));
                 step();
                 close();
             }
@@ -15363,7 +15358,7 @@ fn execution_bare_apply_selects_and_retains_its_step_through_proof() {
         matches!(
             expanded.as_slice(),
             [ProofTactic::ApplyTheorem(application), ..]
-                if application.name.ends_with("integer::uint32_less_than_divisor_implies_remainder_is_value")
+                if application.name.ends_with("integer::uint32_rem_eq_self_of_lt")
         ),
         "{expanded:#?}"
     );
@@ -15371,9 +15366,7 @@ fn execution_bare_apply_selects_and_retains_its_step_through_proof() {
         .expanded_proof_source()
         .expect("the checked execution apply should have canonical source");
     assert!(
-        retained_source.contains(
-            "integer::uint32_less_than_divisor_implies_remainder_is_value(value, divisor));"
-        ),
+        retained_source.contains("integer::uint32_rem_eq_self_of_lt(value, divisor));"),
         "the canonical source cites the library theorem without a list: {retained_source}"
     );
     let expanded = expand_c_claim_source(
@@ -23331,13 +23324,13 @@ fn named_loop_comparisons_expand_and_cold_replay() {
         (
             "mdtests/the_back_edge_ranks_a_reassigned_parameter.md",
             "decreases n;",
-            "int32_nonnegative_predecessor_upper_bound",
+            "int32_sub_one_le_of_nonneg_of_le",
             ", n <= at(drain.entry, n)",
         ),
         (
             "mdtests/loop_exit_program_point.md",
             "decreases n - i;",
-            "int32_less_equal_and_not_less_than_implies_equal",
+            "int32_eq_of_le_of_not_lt",
             ",\n            not (at(count.exit, i) < n)",
         ),
     ] {
@@ -23478,7 +23471,7 @@ fn retained_int32_addition_expands_with_ordinary_bounds() {
         );
     }
     assert!(
-        expanded.contains("apply(click::integer::lt_step_le("),
+        expanded.contains("apply(click::integer::add_one_le_of_lt("),
         "the native strict upper bound should use Integer discreteness: {expanded}"
     );
     assert!(
@@ -27063,7 +27056,7 @@ uint32 dec(uint32 x) {
     )];
     let expanded = expand_function_proof_source(source, &sources, "dec").unwrap();
     assert!(
-        expanded.contains("apply(click::integer::uint32_positive_predecessor_strictly_decreases(")
+        expanded.contains("apply(click::integer::uint32_sub_one_lt_of_pos(")
             && !expanded.contains("import click::"),
         "{expanded}"
     );
@@ -27864,7 +27857,7 @@ fn sign_changes_in_integer_certificates_expand_without_normalize() {
     .expect("a memory predicate proof should expand");
     assert!(
         // A reversed equality is read as an order in its written direction.
-        expanded.contains("apply(click::integer::equal_ge("),
+        expanded.contains("apply(click::integer::ge_of_eq("),
         "{expanded}"
     );
     assert!(!expanded.contains("normalize();"), "{expanded}");
@@ -30917,7 +30910,7 @@ fn float_cast_bounds_expand_and_cold_replay() {
             assert!(!expanded.contains("normalize()"), "{expanded}");
             if *function == "via_float" {
                 let (cast_proof, _) = expanded.split_once("theorem rounded_upper(").unwrap();
-                assert!(cast_proof.contains("click::integer::lt_le_predecessor"));
+                assert!(cast_proof.contains("click::integer::le_sub_one_of_lt"));
                 assert!(cast_proof.contains("click::float_order::int32_to_float32_le"));
             }
             if *function == "cast_narrowed" {

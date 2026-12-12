@@ -26,7 +26,7 @@ theorem byte_increment_is_exact(value: uint8) {
     requires to_integer(value) < 255;
     ensures to_integer((value + 1) as uint8) == to_integer(value) + 1 by {
         have 0 <= to_integer(value) + 1;
-        apply(click::integer::lt_step_le(to_integer(value), 255));
+        apply(click::integer::add_one_le_of_lt(to_integer(value), 255));
         close();
     }
 }

@@ -227,7 +227,7 @@ theorem zlib_batch_byte_lane(bytes: uint8[], n: uint32, lane: int32) {
 theorem zlib_batch_positive(n: uint32) {
  requires n != 0u32;
  ensures 1u32 <= n by {
-  apply(integer::uint32_remainder_less_than_divisor(0u32, n));
+  apply(integer::uint32_rem_lt_of_ne_zero(0u32, n));
   have 0 <= to_integer(0u32 % n); have to_integer(0u32 % n) <= 4294967295;
   have 1 <= to_integer(n) by deduce(0 <= to_integer(0u32 % n), to_integer(0u32 % n) < to_integer(n));
   close();

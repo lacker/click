@@ -107,8 +107,8 @@ int32 walk(const uint8* p, int32 n) {
    have at(before_pointer, viewable(p[0..1])) by { close(); }
    apply(byte_as_int32(at(before_pointer, p[0])));
    apply(integer::int32_subtract_to_integer(old(n), n));
-   apply(integer::int32_less_equal_to_integer(1, n));
-   apply(integer::int32_less_equal_to_integer(old(n), 15));
+   apply(integer::int32_to_integer_le(1, n));
+   apply(integer::int32_to_integer_le(old(n), 15));
    have to_integer(old(n) - n) <= 14 by {
     rewrite(to_integer(old(n) - n), to_integer(old(n)) - to_integer(n));
     apply(integer::subtract_le(to_integer(old(n)), 15, to_integer(n), 1));
@@ -117,16 +117,16 @@ int32 walk(const uint8* p, int32 n) {
    have 255 * (old(n) - n) <= 3570 by deduce(1 <= n, n <= old(n), 0 <= old(n), old(n) <= 15);
    have total <= 3570 by deduce(total <= 255 * (old(n) - n), 255 * (old(n) - n) <= 3570);
    have at(before_pointer, p[0] as int32) <= 255 by close();
-   apply(integer::int32_less_equal_to_integer(total, 3570));
-   apply(integer::int32_less_equal_to_integer(at(before_pointer, p[0] as int32), 255));
-   apply(integer::int32_nonnegative_subtract_within_value_is_defined(2147483647, at(before_pointer, p[0] as int32)));
+   apply(integer::int32_to_integer_le(total, 3570));
+   apply(integer::int32_to_integer_le(at(before_pointer, p[0] as int32), 255));
+   apply(integer::int32_sub_defined_of_nonneg_of_le(2147483647, at(before_pointer, p[0] as int32)));
    apply(integer::int32_subtract_to_integer(2147483647, at(before_pointer, p[0] as int32)));
    have to_integer(total) <= to_integer(2147483647 - at(before_pointer, p[0] as int32)) by {
     rewrite(to_integer(2147483647 - at(before_pointer, p[0] as int32)), 2147483647 - to_integer(at(before_pointer, p[0] as int32)));
     apply(integer::subtract_left_order(to_integer(at(before_pointer, p[0] as int32)), 255, 2147483647));
     have 3570 <= 2147483647 - 255 by deduce();
-    apply(integer::le_transitive(to_integer(total), 3570, 2147483647 - 255));
-    apply(integer::le_transitive(to_integer(total), 2147483647 - 255, 2147483647 - to_integer(at(before_pointer, p[0] as int32))));
+    apply(integer::le_trans(to_integer(total), 3570, 2147483647 - 255));
+    apply(integer::le_trans(to_integer(total), 2147483647 - 255, 2147483647 - to_integer(at(before_pointer, p[0] as int32))));
    }
    have defined(total + (at(before_pointer, p[0] as int32)));
    have defined(total + at(before_pointer, p[0] as int32)) by close();
@@ -169,7 +169,7 @@ int32 walk(const uint8* p, int32 n) {
     intro() {
         intro() {
             have k < 2147483647 by { deduce(k < n, n <= old(n), old(n) <= 15); }
-            apply(integer::int32_increment_below_max_is_defined(k));
+            apply(integer::int32_add_one_defined_of_lt_max(k));
             apply(integer::int32_add_to_integer(k, 1));
             have 0 <= to_integer(k) + 1 by { deduce(0 <= k); }
             have to_integer(k) + 1 < to_integer(at(before_pointer, n)) by {
@@ -204,8 +204,8 @@ int32 walk(const uint8* p, int32 n) {
  }
  have n == 0 by deduce(0 <= n, n <= 0);
  apply(integer::int32_subtract_to_integer(old(n), n));
- apply(integer::int32_less_equal_to_integer(0, old(n)));
- apply(integer::int32_less_equal_to_integer(old(n), 15));
+ apply(integer::int32_to_integer_le(0, old(n)));
+ apply(integer::int32_to_integer_le(old(n), 15));
  have to_integer(n) == 0 by { rewrite(n, 0); close(); }
  have to_integer(old(n)) - 0 == to_integer(old(n)) by deduce();
  have 0 <= to_integer(old(n) - n) by {

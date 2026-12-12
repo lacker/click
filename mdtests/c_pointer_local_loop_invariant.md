@@ -56,7 +56,7 @@ int32 last_element(int32 arr[], int32 n, int32 cap) {
             have p == arr + i by {
                 have p == at(region(5).entry, p) + 1 by close();
                 have defined(at(region(5).entry, i) + 1) by {
-                    apply(integer::int32_increment_below_max_is_defined(at(region(5).entry, i)));
+                    apply(integer::int32_add_one_defined_of_lt_max(at(region(5).entry, i)));
                     close();
                 }
                 apply(integer::int32_add_to_integer(at(region(5).entry, i), 1));

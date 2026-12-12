@@ -42,7 +42,7 @@ fn adler_incremental::incremental(bytes: &[u8], split: usize) -> u32 {
      have forall (k: uint64) { k < split implies prefix[k] == old(bytes[k]) } by {
       intro() {
        intro() {
-        apply(integer::uint64_less_than_less_equal_transitive(k, split, bytes.len()));
+        apply(integer::uint64_lt_of_lt_of_le(k, split, bytes.len()));
         have prefix.as_ptr() + k == bytes.as_ptr() + k by { rewrite(prefix.as_ptr(), bytes.as_ptr()); close(); }
         have k < old(bytes.len()) by close();
         have bytes.as_ptr() + k == old(bytes.as_ptr()) + k by { rewrite(bytes.as_ptr(), old(bytes.as_ptr())); close(); }

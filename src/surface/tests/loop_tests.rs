@@ -2012,9 +2012,7 @@ fn loop_exit_solve_expands_invariant_conjuncts_explicitly() {
     // after the loop returns: `result` is the loop's exit value of `i`.
     assert!(expanded.contains("have result <= n by"), "{expanded}");
     assert!(
-        expanded.contains(
-            "apply(click::integer::int32_less_equal_and_not_less_than_implies_equal(result, n));"
-        ),
+        expanded.contains("apply(click::integer::int32_eq_of_le_of_not_lt(result, n));"),
         "{expanded}"
     );
     assert!(!expanded.contains("normalize()"), "{expanded}");

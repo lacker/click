@@ -24,10 +24,10 @@ void check(int32* data) {
     step();
     have 10 <= 2147483647 by { close(); }
     have p < 2147483647 by {
-        apply(integer::int32_less_than_less_equal_transitive(p, 10, 2147483647));
+        apply(integer::int32_lt_of_lt_of_le(p, 10, 2147483647));
     }
     have defined(p + 1) by {
-        apply(integer::int32_increment_below_max_is_defined(p));
+        apply(integer::int32_add_one_defined_of_lt_max(p));
     }
     have forall (k: int32) {
         0 <= k and to_integer(k) < to_integer(p + 1) implies data[k] == data[k]

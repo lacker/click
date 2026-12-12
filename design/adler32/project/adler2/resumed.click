@@ -43,7 +43,7 @@ fn adler_resumed::resumed(bytes: &[u8], split: usize) -> u32 {
      have forall (k: uint64) { k < split implies prefix[k] == old(bytes[k]) } by {
       intro() {
        intro() {
-        apply(integer::uint64_less_than_less_equal_transitive(k, split, bytes.len()));
+        apply(integer::uint64_lt_of_lt_of_le(k, split, bytes.len()));
         have prefix.as_ptr() + k == bytes.as_ptr() + k by { rewrite(prefix.as_ptr(), bytes.as_ptr()); close(); }
         have k < old(bytes.len()) by close();
         have bytes.as_ptr() + k == old(bytes.as_ptr()) + k by { rewrite(bytes.as_ptr(), old(bytes.as_ptr())); close(); }
@@ -124,9 +124,9 @@ fn adler_resumed::resumed(bytes: &[u8], split: usize) -> u32 {
  have to_integer((load<uint16>(state) as u32)) == old(adler_spec_a_u64(bytes.as_ptr(), split, 1)) by deduce(to_integer((load<uint16>(state) as u32)) == to_integer(load<uint16>(state)), to_integer(load<uint16>(state)) == old(adler_spec_a_u64(bytes.as_ptr(), split, 1)));
  have to_integer((load<uint16>(state + 2u64) as u32)) == old(adler_spec_b_u64(bytes.as_ptr(), split, 1, 0)) by deduce(to_integer((load<uint16>(state + 2u64) as u32)) == to_integer(load<uint16>(state + 2u64)), to_integer(load<uint16>(state + 2u64)) == old(adler_spec_b_u64(bytes.as_ptr(), split, 1, 0)));
  have to_integer((load<uint16>(state) as u32)) <= to_integer(65535u32) by deduce(to_integer((load<uint16>(state) as u32)) <= to_integer(65520u32));
- apply(integer::uint32_to_integer_less_equal_implies_less_equal((load<uint16>(state) as u32), 65535u32));
+ apply(integer::uint32_le_of_to_integer_le((load<uint16>(state) as u32), 65535u32));
  have to_integer((load<uint16>(state + 2u64) as u32)) <= to_integer(65535u32) by deduce(to_integer((load<uint16>(state + 2u64) as u32)) <= to_integer(65520u32));
- apply(integer::uint32_to_integer_less_equal_implies_less_equal((load<uint16>(state + 2u64) as u32), 65535u32));
+ apply(integer::uint32_le_of_to_integer_le((load<uint16>(state + 2u64) as u32), 65535u32));
  let saved_state = statement(3).entry;
  apply(integer::uint32_unpack_uint16_low((load<uint16>(state) as u32), (load<uint16>(state + 2u64) as u32)));
  apply(integer::uint32_unpack_uint16_high((load<uint16>(state) as u32), (load<uint16>(state + 2u64) as u32)));

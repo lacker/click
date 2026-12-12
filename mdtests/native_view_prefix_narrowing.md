@@ -33,7 +33,7 @@ void word_prefix(const uint32* p, uint64 held, uint64 requested) {
     ensures viewable(p[0u64..requested]);
 } by {
     have requested <= 2305843009213693951u64 by {
-        apply(click::integer::uint64_less_equal_transitive(requested, held, 2305843009213693951u64));
+        apply(click::integer::uint64_le_trans(requested, held, 2305843009213693951u64));
     }
     step_until(function.exit);
     have viewable(p[0u64..held]) by { close(); }

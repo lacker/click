@@ -257,7 +257,7 @@ have viewable(buf[0u64..len]) by close();
      have to_integer(at(loop(0).entry, len) - len) <= to_integer(2147483647u64) by {
       apply(integer::uint64_subtract_to_integer(at(loop(0).entry, len), len));
       have to_integer(at(loop(0).entry, len)) <= 2147483647 by {
-       apply(integer::le_transitive(to_integer(at(loop(0).entry, len)), 15, 2147483647));
+       apply(integer::le_trans(to_integer(at(loop(0).entry, len)), 15, 2147483647));
       }
       have 0 <= to_integer(len) by close();
       rewrite(to_integer(at(loop(0).entry, len) - len), to_integer(at(loop(0).entry, len)) - to_integer(len));
@@ -305,7 +305,7 @@ have viewable(buf[0u64..len]) by close();
      have len <= 15u64 by deduce(len <= at(loop(0).entry, len), at(loop(0).entry, len) <= 15u64);
      have to_integer(len - 1u64) == to_integer(len) - to_integer(1u64);
      have at(loop(0).entry, len) <= 2147483647u64 by {
-      apply(integer::uint64_less_equal_transitive(at(loop(0).entry, len), 15u64, 2147483647u64));
+      apply(integer::uint64_le_trans(at(loop(0).entry, len), 15u64, 2147483647u64));
      }
      apply(zlib_full_stream_remaining_step(at(loop(0).entry, len), len, 1u64));
      apply(zlib_full_stream_prefix_step(at(loop(0).entry, len), len, 1u64));
@@ -313,7 +313,7 @@ have viewable(buf[0u64..len]) by close();
      have to_integer(at(loop(0).entry, len) - len) <= to_integer(2147483647u64) by {
       apply(integer::uint64_subtract_to_integer(at(loop(0).entry, len), len));
       have to_integer(at(loop(0).entry, len)) <= 2147483647 by {
-       apply(integer::le_transitive(to_integer(at(loop(0).entry, len)), 15, 2147483647));
+       apply(integer::le_trans(to_integer(at(loop(0).entry, len)), 15, 2147483647));
       }
       have 0 <= to_integer(len) by close();
       rewrite(to_integer(at(loop(0).entry, len) - len), to_integer(at(loop(0).entry, len)) - to_integer(len));
@@ -348,7 +348,7 @@ have viewable(buf[0u64..len]) by close();
      have to_integer(at(loop(0).entry, len) - at(before_decrement, len)) <= to_integer(2147483647u64) by {
       apply(integer::uint64_subtract_to_integer(at(loop(0).entry, len), at(before_decrement, len)));
       have to_integer(at(loop(0).entry, len)) <= 2147483647 by {
-       apply(integer::le_transitive(to_integer(at(loop(0).entry, len)), 15, 2147483647));
+       apply(integer::le_trans(to_integer(at(loop(0).entry, len)), 15, 2147483647));
       }
       have 0 <= to_integer(at(before_decrement, len)) by close();
       rewrite(to_integer(at(loop(0).entry, len) - at(before_decrement, len)), to_integer(at(loop(0).entry, len)) - to_integer(at(before_decrement, len)));
@@ -416,7 +416,7 @@ have viewable(buf[0u64..len]) by close();
       have to_integer(len) <= to_integer(at(before_decrement, len)) by deduce(
        to_integer(len) == at(before_decrement, to_integer(len)) - 1
       );
-      apply(integer::uint64_to_integer_less_equal_implies_less_equal(len, at(before_decrement, len)));
+      apply(integer::uint64_le_of_to_integer_le(len, at(before_decrement, len)));
      }
      have len <= at(loop(0).entry, len) by deduce(len <= at(before_decrement, len), at(before_decrement, len) <= at(loop(0).entry, len), at(loop(0).entry, len) <= 2147483647u64);
      have to_integer(at(loop(0).entry, len) - at(before_decrement, len)) <= to_integer(2147483647u64) by {
@@ -491,8 +491,8 @@ have viewable(buf[0u64..len]) by close();
     have to_integer(len) <= to_integer(at(before_decrement, len)) by deduce(
      to_integer(len) == at(before_decrement, to_integer(len)) - 1
     );
-    apply(integer::uint64_to_integer_less_equal_implies_less_equal(len, at(before_decrement, len)));
-    apply(integer::uint64_less_equal_transitive(len, at(before_decrement, len), 15u64));
+    apply(integer::uint64_le_of_to_integer_le(len, at(before_decrement, len)));
+    apply(integer::uint64_le_trans(len, at(before_decrement, len), 15u64));
    }
    have len <= 9223372036854775807u64;
    have contains(
@@ -742,7 +742,7 @@ apply(zlib_seed_bounds(adler));
      have to_integer(5552u64 - zlib_batch_remaining(n)) <= to_integer(5552u64);
      have to_integer(old(len) - len - 5552u64) + to_integer(5552u64 - zlib_batch_remaining(n)) <= 18446744073709551615 by {
       apply(integer::add_le(to_integer(old(len) - len - 5552u64), 9223372036854775807, to_integer(5552u64 - zlib_batch_remaining(n)), 5552));
-      apply(integer::le_transitive(to_integer(old(len) - len - 5552u64) + to_integer(5552u64 - zlib_batch_remaining(n)), 9223372036854775807 + 5552, 18446744073709551615));
+      apply(integer::le_trans(to_integer(old(len) - len - 5552u64) + to_integer(5552u64 - zlib_batch_remaining(n)), 9223372036854775807 + 5552, 18446744073709551615));
      }
      apply(zlib_full_native_cursor_join_u64(old(buf), old(len) - len - 5552u64, 5552u64 - zlib_batch_remaining(n)));
      have buf == old(buf) + ((old(len) - len - 5552u64) + (5552u64 - zlib_batch_remaining(n))) by deduce(
@@ -1744,7 +1744,7 @@ apply(zlib_seed_bounds(adler));
    have 1u64 <= len by deduce(16u64 <= len);
    have viewable(buf[0u64..16u64]) by close();
    apply(zlib_remaining_step(at(loop(3).entry, len), len, 16u64));
-   have to_integer(at(loop(3).entry, len) - len) <= to_integer(2147483647u64) by { apply(integer::le_transitive(to_integer(at(loop(3).entry, len) - len), 5551, 2147483647)); }
+   have to_integer(at(loop(3).entry, len) - len) <= to_integer(2147483647u64) by { apply(integer::le_trans(to_integer(at(loop(3).entry, len) - len), 5551, 2147483647)); }
    apply(zlib_full_prefix_observation(at(loop(3).entry, len), len));
    apply(zlib_prefix_observation(at(loop(3).entry, len), len));
    have to_integer(at(loop(3).entry, len) - len) < to_integer(at(loop(3).entry, len)) by deduce(16u64 <= len, len <= at(loop(3).entry, len), at(loop(3).entry, len) <= 5551u64);
@@ -2624,9 +2624,9 @@ apply(zlib_seed_bounds(adler));
    have -2147483648 <= to_integer(zlib_prefix_count(at(loop(3).entry, len), at(before_block, len))); have to_integer(zlib_prefix_count(at(loop(3).entry, len), at(before_block, len))) <= 2147483647;
    have to_integer(zlib_prefix_count(at(loop(3).entry, len), at(before_block, len))) + to_integer(16) >= -2147483648 by deduce(-2147483648 <= to_integer(zlib_prefix_count(at(loop(3).entry, len), at(before_block, len))));
    have to_integer(zlib_prefix_count(at(loop(3).entry, len), at(before_block, len))) + to_integer(16) <= 2147483647 by {
-    apply(integer::int32_less_equal_to_integer(zlib_prefix_count(at(loop(3).entry, len), at(before_block, len)), 22208));
+    apply(integer::int32_to_integer_le(zlib_prefix_count(at(loop(3).entry, len), at(before_block, len)), 22208));
     apply(integer::add_le(to_integer(zlib_prefix_count(at(loop(3).entry, len), at(before_block, len))), 22208, 16, 16));
-    apply(integer::le_transitive(to_integer(zlib_prefix_count(at(loop(3).entry, len), at(before_block, len))) + 16, 22208 + 16, 2147483647));
+    apply(integer::le_trans(to_integer(zlib_prefix_count(at(loop(3).entry, len), at(before_block, len))) + 16, 22208 + 16, 2147483647));
    }
    have defined(zlib_prefix_count(at(loop(3).entry, len), at(before_block, len)) + 16);
    have defined(zlib_prefix_count(at(loop(3).entry, len), at(before_block, len)) + 16) by close();
@@ -2644,7 +2644,7 @@ apply(zlib_seed_bounds(adler));
    );
    have to_integer(at(loop(3).entry, len) - at(before_block, len)) + 16 <= 18446744073709551615 by {
     apply(integer::add_le(to_integer(at(loop(3).entry, len) - at(before_block, len)), 5535, 16, 16));
-    apply(integer::le_transitive(to_integer(at(loop(3).entry, len) - at(before_block, len)) + 16, 5535 + 16, 18446744073709551615));
+    apply(integer::le_trans(to_integer(at(loop(3).entry, len) - at(before_block, len)) + 16, 5535 + 16, 18446744073709551615));
    }
    apply(integer::uint8_pointer_add_associate_uint64(at(loop(3).entry, buf), at(loop(3).entry, len) - at(before_block, len), 16u64));
    have (at(loop(3).entry, len) - len) as uint64 == ((at(loop(3).entry, len) - at(before_block, len)) + 16u64) as uint64 by deduce(
@@ -2673,8 +2673,8 @@ apply(zlib_seed_bounds(adler));
     have to_integer(len) <= to_integer(at(before_block, len)) by deduce(
      to_integer(len) == at(before_block, to_integer(len)) - 16
     );
-    apply(integer::uint64_to_integer_less_equal_implies_less_equal(len, at(before_block, len)));
-    apply(integer::uint64_less_equal_transitive(len, at(before_block, len), old(len)));
+    apply(integer::uint64_le_of_to_integer_le(len, at(before_block, len)));
+    apply(integer::uint64_le_trans(len, at(before_block, len), old(len)));
    }
    apply(zlib_full_prefix_advance_u64(old(buf), old(len), at(before_block, len), 16u64));
    have to_integer(len) == to_integer(at(before_block, len) - 16u64) by close();
@@ -2693,7 +2693,7 @@ apply(zlib_seed_bounds(adler));
   have to_integer(at(loop(3).entry, len) - len) <= to_integer(2147483647u64) by {
    apply(integer::uint64_subtract_to_integer(at(loop(3).entry, len), len));
    have to_integer(at(loop(3).entry, len)) <= 2147483647 by {
-    apply(integer::le_transitive(to_integer(at(loop(3).entry, len)), 5551, 2147483647));
+    apply(integer::le_trans(to_integer(at(loop(3).entry, len)), 5551, 2147483647));
    }
    have 0 <= to_integer(len) by close();
    rewrite(to_integer(at(loop(3).entry, len) - len), to_integer(at(loop(3).entry, len)) - to_integer(len));
@@ -2804,7 +2804,7 @@ apply(zlib_seed_bounds(adler));
      have to_integer(at(loop(4).entry, len) - len) <= to_integer(2147483647u64) by {
       apply(integer::uint64_subtract_to_integer(at(loop(4).entry, len), len));
       have to_integer(at(loop(4).entry, len)) <= 2147483647 by {
-       apply(integer::le_transitive(to_integer(at(loop(4).entry, len)), 15, 2147483647));
+       apply(integer::le_trans(to_integer(at(loop(4).entry, len)), 15, 2147483647));
       }
       have 0 <= to_integer(len) by close();
       rewrite(to_integer(at(loop(4).entry, len) - len), to_integer(at(loop(4).entry, len)) - to_integer(len));
@@ -2871,14 +2871,14 @@ apply(zlib_seed_bounds(adler));
      have len <= 15u64 by deduce(len <= at(loop(4).entry, len), at(loop(4).entry, len) <= 15u64);
      have to_integer(len - 1u64) == to_integer(len) - to_integer(1u64);
      have at(loop(4).entry, len) <= 2147483647u64 by {
-      apply(integer::uint64_less_equal_transitive(at(loop(4).entry, len), 15u64, 2147483647u64));
+      apply(integer::uint64_le_trans(at(loop(4).entry, len), 15u64, 2147483647u64));
      }
      apply(zlib_full_stream_remaining_step(at(loop(4).entry, len), len, 1u64));
      apply(zlib_full_stream_prefix_step(at(loop(4).entry, len), len, 1u64));
      have to_integer(at(loop(4).entry, len) - len) <= to_integer(2147483647u64) by {
       apply(integer::uint64_subtract_to_integer(at(loop(4).entry, len), len));
       have to_integer(at(loop(4).entry, len)) <= 2147483647 by {
-       apply(integer::le_transitive(to_integer(at(loop(4).entry, len)), 15, 2147483647));
+       apply(integer::le_trans(to_integer(at(loop(4).entry, len)), 15, 2147483647));
       }
       have 0 <= to_integer(len) by close();
       rewrite(to_integer(at(loop(4).entry, len) - len), to_integer(at(loop(4).entry, len)) - to_integer(len));
@@ -2921,7 +2921,7 @@ apply(zlib_seed_bounds(adler));
      have to_integer(at(loop(4).entry, len) - at(before_decrement, len)) <= to_integer(2147483647u64) by {
       apply(integer::uint64_subtract_to_integer(at(loop(4).entry, len), at(before_decrement, len)));
       have to_integer(at(loop(4).entry, len)) <= 2147483647 by {
-       apply(integer::le_transitive(to_integer(at(loop(4).entry, len)), 15, 2147483647));
+       apply(integer::le_trans(to_integer(at(loop(4).entry, len)), 15, 2147483647));
       }
       have 0 <= to_integer(at(before_decrement, len)) by close();
       rewrite(to_integer(at(loop(4).entry, len) - at(before_decrement, len)), to_integer(at(loop(4).entry, len)) - to_integer(at(before_decrement, len)));
@@ -3003,7 +3003,7 @@ apply(zlib_seed_bounds(adler));
       have to_integer(len) <= to_integer(at(before_decrement, len)) by deduce(
        to_integer(len) == at(before_decrement, to_integer(len)) - 1
       );
-      apply(integer::uint64_to_integer_less_equal_implies_less_equal(len, at(before_decrement, len)));
+      apply(integer::uint64_le_of_to_integer_le(len, at(before_decrement, len)));
      }
      have len <= at(loop(4).entry, len) by deduce(len <= at(before_decrement, len), at(before_decrement, len) <= at(loop(4).entry, len), at(loop(4).entry, len) <= 2147483647u64);
      have to_integer(at(loop(4).entry, len) - at(before_decrement, len)) <= to_integer(2147483647u64) by {

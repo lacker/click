@@ -6,8 +6,8 @@ theorem quad_byte_observation(value: uint8) {
  ensures to_integer(value as uint32) == to_integer(value as int32) by {
   have 0 <= value as int32;
   have value as int32 <= 255;
-  apply(integer::int32_less_equal_to_integer(0, value as int32));
-  apply(integer::int32_less_equal_to_integer(value as int32, 255));
+  apply(integer::int32_to_integer_le(0, value as int32));
+  apply(integer::int32_to_integer_le(value as int32, 255));
   deduce(0 <= to_integer(value as int32), to_integer(value as int32) <= 255);
  }
 }

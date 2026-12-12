@@ -164,9 +164,9 @@ int32 probe_contract(struct job *j) {
                 close();
             }
             have at(region(4).entry, i) < 2147483647 by {
-                apply(integer::int32_less_than_less_equal_transitive(at(region(4).entry, i), j->hi, 2147483647));
+                apply(integer::int32_lt_of_lt_of_le(at(region(4).entry, i), j->hi, 2147483647));
             }
-            apply(integer::int32_increment_below_max_is_defined(at(region(4).entry, i)));
+            apply(integer::int32_add_one_defined_of_lt_max(at(region(4).entry, i)));
             have to_integer(i) == to_integer(at(before_write, i)) + 1 by {
                 have to_integer(i) == to_integer(at(region(4).entry, i) + 1) by { close(); }
                 apply(integer::int32_add_to_integer(at(region(4).entry, i), 1));
@@ -177,7 +177,7 @@ int32 probe_contract(struct job *j) {
                     intro() {
                         have k <= at(region(4).entry, i) by {
                             have to_integer(k) < to_integer(i) by { close(); }
-                            apply(integer::lt_le_predecessor(to_integer(k), to_integer(i)));
+                            apply(integer::le_sub_one_of_lt(to_integer(k), to_integer(i)));
                             have to_integer(at(region(4).entry, i)) == to_integer(i) - 1 by {
                                 rewrite(to_integer(i), to_integer(at(before_write, i)) + 1);
                                 close();
@@ -186,7 +186,7 @@ int32 probe_contract(struct job *j) {
                                 rewrite(to_integer(at(region(4).entry, i)), to_integer(i) - 1);
                                 close();
                             }
-                            apply(integer::int32_to_integer_less_equal_implies_less_equal(k, at(region(4).entry, i)));
+                            apply(integer::int32_le_of_to_integer_le(k, at(region(4).entry, i)));
                         }
                         instantiate(at(region(4).entry, forall (k: int32) {
                             j->lo <= k and k <= i implies j->p[k] == j->v
@@ -200,14 +200,14 @@ int32 probe_contract(struct job *j) {
             }
             have j->lo <= i by {
                 have at(region(4).entry, j->lo) <= at(region(4).entry, i) by { close(); }
-                apply(integer::int32_increment_lower_bound(at(region(4).entry, i), at(region(4).entry, j->lo), j->hi));
+                apply(integer::int32_le_add_one_of_le_of_lt(at(region(4).entry, i), at(region(4).entry, j->lo), j->hi));
                 have to_integer(j->lo) <= to_integer(i) by { close(); }
-                apply(integer::int32_to_integer_less_equal_implies_less_equal(j->lo, i));
+                apply(integer::int32_le_of_to_integer_le(j->lo, i));
             }
             have i <= j->hi by {
-                apply(integer::int32_increment_upper_bound(at(region(4).entry, i), j->hi));
+                apply(integer::int32_add_one_le_of_lt(at(region(4).entry, i), j->hi));
                 have to_integer(i) <= to_integer(j->hi) by { close(); }
-                apply(integer::int32_to_integer_less_equal_implies_less_equal(i, j->hi));
+                apply(integer::int32_le_of_to_integer_le(i, j->hi));
             }
             have 0 <= to_integer(j->hi) - to_integer(i) by {
                 deduce(i <= j->hi);
@@ -223,7 +223,7 @@ int32 probe_contract(struct job *j) {
     have i == j->hi by {
         have i <= j->hi by { close(); }
         have not (i < j->hi) by { close(); }
-        apply(integer::int32_less_equal_and_not_less_than_implies_equal(i, j->hi));
+        apply(integer::int32_eq_of_le_of_not_lt(i, j->hi));
     }
     have forall (k: int32) { j->lo <= k and k < j->hi implies j->p[k] == j->v } by {
         intro() {

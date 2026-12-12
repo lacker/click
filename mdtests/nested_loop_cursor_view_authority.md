@@ -26,8 +26,8 @@ theorem nonzero_cursor_below_two(value: int32) {
                 close();
             }
         }
-        apply(click::integer::lt_step_le(0, to_integer(value)));
-        apply(click::integer::lt_step_le(to_integer(value), 2));
+        apply(click::integer::add_one_le_of_lt(0, to_integer(value)));
+        apply(click::integer::add_one_le_of_lt(to_integer(value), 2));
         deduce(1 <= to_integer(value), to_integer(value) + 1 <= 2);
     }
 }

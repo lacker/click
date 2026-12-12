@@ -494,14 +494,14 @@ at a symbolic length. `<` on the nonnegative Integers is well founded for the
 same reason `<` on the nonnegative int32s is, so nothing about the argument
 changes — only the carrier the two obligations are stated in. The
 `click::integer` library module's
-`integer::int32_less_equal_to_integer` and `integer::int32_subtract_to_integer` carry the int32
+`integer::int32_to_integer_le` and `integer::int32_subtract_to_integer` carry the int32
 the C counts into the Integer the measure names. See
 `mdtests/c_decreases_integer_measure_recursion.md`.
 
 A bare parameter of another numeric type uses the same call obligations:
 `decreases b` on a `uint32` parameter is ranked by the descent obligations
 above. Euclid's `gcd(b, a % b)` discharges `a % b < b` with
-`click::integer`'s `integer::uint32_remainder_less_than_divisor`
+`click::integer`'s `integer::uint32_rem_lt_of_ne_zero`
 (`mdtests/c_decreases_unsigned_parameter_recursion.md`, and the negative
 `mdtests/c_decreases_unsigned_parameter_recursion_must_descend.md`).
 
@@ -1184,7 +1184,7 @@ C-arithmetic twin
 `mdtests/machine_specification_addition_needs_its_overflow_bound.md`. The
 standard library's own modules, under `library/`, read specification
 arithmetic the same way; a library statement that means the C operation
-observes its result exactly, as `integer::int32_increment_upper_bound`'s
+observes its result exactly, as `integer::int32_add_one_le_of_lt`'s
 `ensures to_integer(value + 1) <= to_integer(upper);` does, which is the
 native comparison its kernel axiom states. The former migration directive
 `arithmetic "integer";` is refused. A

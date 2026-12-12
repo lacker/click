@@ -6,7 +6,7 @@ theorem step_link(x: int32, y: int32) {
     requires x < y;
     ensures to_integer(x + 1) <= to_integer(y) by {
         have to_integer(x) + 1 <= to_integer(y) by {
-            apply(integer::lt_step_le(to_integer(x), to_integer(y)));
+            apply(integer::add_one_le_of_lt(to_integer(x), to_integer(y)));
         }
         have -2147483648 <= to_integer(x) + 1 by {
             have -2147483648 <= to_integer(x) by close();

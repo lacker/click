@@ -243,7 +243,7 @@ executes sized_rotate(struct rb_node* rb_old, struct rb_node* rb_new) {
                                         have l.value <= 2147483646 by { close(); }
                                         have 1 + to_integer(l.value) >= -2147483648 by { deduce(0 <= l.value); }
                                         have 1 + to_integer(l.value) <= 2147483647 by { deduce(l.value <= 2147483646); }
-                                        apply(click::integer::int32_add_defined_by_integer_bounds(1, l.value));
+                                        apply(click::integer::int32_add_defined_of_integer_bounds(1, l.value));
                                         apply(size_sum_as_integer(l.value, r.value));
                                         have ((rb_old->__rb_parent_color & ~3) as (struct rb_node *)) == parent by { rewrite(rb_old, rb_new->rb_left); close(); }
                                         let before_rotate = call(0).entry;
@@ -426,7 +426,7 @@ executes sized_rotate(struct rb_node* rb_old, struct rb_node* rb_new) {
                                         have l.value <= 2147483646 by { close(); }
                                         have 1 + to_integer(l.value) >= -2147483648 by { deduce(0 <= l.value); }
                                         have 1 + to_integer(l.value) <= 2147483647 by { deduce(l.value <= 2147483646); }
-                                        apply(click::integer::int32_add_defined_by_integer_bounds(1, l.value));
+                                        apply(click::integer::int32_add_defined_of_integer_bounds(1, l.value));
                                         apply(size_sum_as_integer(l.value, r.value));
                                         child_size_separation(rb_old as (uint8 *) as (struct sized_node *), (rb_old as (uint8 *) as (struct sized_node *))->rb.rb_right, { metadata: r });
                                         child_size_separation(rb_new as (uint8 *) as (struct sized_node *), (rb_old as (uint8 *) as (struct sized_node *))->rb.rb_right, { metadata: r });
@@ -642,7 +642,7 @@ executes sized_rotate(struct rb_node* rb_old, struct rb_node* rb_new) {
                                         have l.value <= 2147483646 by { close(); }
                                         have 1 + to_integer(l.value) >= -2147483648 by { deduce(0 <= l.value); }
                                         have 1 + to_integer(l.value) <= 2147483647 by { deduce(l.value <= 2147483646); }
-                                        apply(click::integer::int32_add_defined_by_integer_bounds(1, l.value));
+                                        apply(click::integer::int32_add_defined_of_integer_bounds(1, l.value));
                                         apply(size_sum_as_integer(l.value, r.value));
                                         child_size_separation(rb_old as (uint8 *) as (struct sized_node *), (rb_old as (uint8 *) as (struct sized_node *))->rb.rb_left, { metadata: l });
                                         child_size_separation(rb_new as (uint8 *) as (struct sized_node *), (rb_old as (uint8 *) as (struct sized_node *))->rb.rb_left, { metadata: l });
@@ -850,7 +850,7 @@ executes sized_rotate(struct rb_node* rb_old, struct rb_node* rb_new) {
                                         have l.value <= 2147483646 by { close(); }
                                         have 1 + to_integer(l.value) >= -2147483648 by { deduce(0 <= l.value); }
                                         have 1 + to_integer(l.value) <= 2147483647 by { deduce(l.value <= 2147483646); }
-                                        apply(click::integer::int32_add_defined_by_integer_bounds(1, l.value));
+                                        apply(click::integer::int32_add_defined_of_integer_bounds(1, l.value));
                                         apply(size_sum_as_integer(l.value, r.value));
                                         child_size_separation(rb_old as (uint8 *) as (struct sized_node *), (rb_old as (uint8 *) as (struct sized_node *))->rb.rb_left, { metadata: l });
                                         child_size_separation(rb_new as (uint8 *) as (struct sized_node *), (rb_old as (uint8 *) as (struct sized_node *))->rb.rb_left, { metadata: l });

@@ -361,7 +361,7 @@ void bound(int32 value) {
         let local = expand_c_tactic_source_at(source, &c, 8, 9)
             .expect("the selected mirrored bound has an ordinary proof");
         assert!(
-            local.contains("apply(click::integer::step_le_lt("),
+            local.contains("apply(click::integer::lt_of_add_one_le("),
             "{local}"
         );
         assert!(!local.contains("normalize("), "{local}");

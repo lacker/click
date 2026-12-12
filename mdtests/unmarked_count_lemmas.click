@@ -174,7 +174,7 @@ theorem unmarked_point_update(
                 close();
             } else {
                 have to_integer(j) < to_integer(hi - 1) by {
-                    apply(integer::int32_less_equal_and_not_equal_implies_less_than(j, hi - 1));
+                    apply(integer::int32_lt_of_le_of_ne(j, hi - 1));
                     close();
                 }
                 apply(ih(hi - 1));

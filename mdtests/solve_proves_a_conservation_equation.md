@@ -18,7 +18,7 @@ theorem shrink_conservation(capacity: int32, used: int32, available: int32, amou
     requires defined(capacity - amount);
     ensures defined(available - amount) and defined(used + (available - amount)) and
         capacity - amount == used + (available - amount) by {
-        apply(integer::int32_nonnegative_subtract_within_value_is_defined(available, amount));
+        apply(integer::int32_sub_defined_of_nonneg_of_le(available, amount));
         apply(integer::int32_subtract_to_integer(available, amount));
         apply(integer::int32_subtract_to_integer(capacity, amount));
         apply(integer::int32_add_to_integer(used, available));

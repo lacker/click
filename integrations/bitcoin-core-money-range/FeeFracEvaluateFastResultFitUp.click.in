@@ -19,7 +19,7 @@ int64 FeeFrac::EvaluateFee<false>(int32 at_size) const {
     ensures to_integer(result) == truncating_quotient(to_integer(this->fee) * to_integer(at_size) + to_integer(this->size) - 1, to_integer(this->size));
 } by {
     have 1 <= this->size by {
-        apply(integer::lt_step_le(0, to_integer(this->size)));
+        apply(integer::add_one_le_of_lt(0, to_integer(this->size)));
         close();
     }
     have to_integer(this->fee as uint64) == to_integer(this->fee) by {

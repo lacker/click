@@ -197,7 +197,7 @@ uint64 adler32_z(uint64 adler, const uint8* buf, uint64 len) {
       );
      }
      have to_integer((old(len) - len - 5552u64) + (5552u64 - zlib_batch_remaining(n))) <= to_integer(22208u64) by {
-      apply(integer::le_transitive(to_integer((old(len) - len - 5552u64) + (5552u64 - zlib_batch_remaining(n))), to_integer(old(len) - 16u64), 22208));
+      apply(integer::le_trans(to_integer((old(len) - len - 5552u64) + (5552u64 - zlib_batch_remaining(n))), to_integer(old(len) - 16u64), 22208));
      }
      apply(zlib_native_cursor_join(old(buf), old(len) - len - 5552u64, 5552u64 - zlib_batch_remaining(n)));
      have buf == old(buf) + ((old(len) - len - 5552u64) + (5552u64 - zlib_batch_remaining(n))) by deduce(
@@ -206,7 +206,7 @@ uint64 adler32_z(uint64 adler, const uint8* buf, uint64 len) {
       old(buf) + (old(len) - len - 5552u64) + (5552u64 - zlib_batch_remaining(n)) == old(buf) + ((old(len) - len - 5552u64) + (5552u64 - zlib_batch_remaining(n)))
      );
      have old(len) <= 9223372036854775807u64 by {
-      apply(integer::uint64_less_equal_transitive(old(len), 22208u64, 9223372036854775807u64));
+      apply(integer::uint64_le_trans(old(len), 22208u64, 9223372036854775807u64));
      }
      have 16u64 <= 16u64 * n as uint64 + len by deduce(
       1u32 <= n, n <= 347u32, len <= 16656u64
@@ -1067,7 +1067,7 @@ uint64 adler32_z(uint64 adler, const uint8* buf, uint64 len) {
    }
    have to_integer(zlib_prefix_count(old(len), at(batch_entry, len))) <= to_integer(22208);
    have to_integer(zlib_prefix_count(old(len), at(batch_entry, len))) <= to_integer(2147483647 - 5552) by {
-    apply(integer::le_transitive(to_integer(zlib_prefix_count(old(len), at(batch_entry, len))), 22208, to_integer(2147483647 - 5552)));
+    apply(integer::le_trans(to_integer(zlib_prefix_count(old(len), at(batch_entry, len))), 22208, to_integer(2147483647 - 5552)));
    }
    have zlib_prefix_count(old(len), at(batch_entry, len)) <= (2147483647 - 5552);
    have defined(zlib_prefix_count(old(len), at(batch_entry, len)) + 5552) by close();
@@ -1114,7 +1114,7 @@ uint64 adler32_z(uint64 adler, const uint8* buf, uint64 len) {
      rewrite(to_integer(len), to_integer(at(batch_entry, len) - 5552u64));
      deduce(to_integer(at(batch_entry, len) - 5552u64) <= to_integer(old(len)));
     }
-    apply(integer::uint64_to_integer_less_equal_implies_less_equal(len, old(len)));
+    apply(integer::uint64_le_of_to_integer_le(len, old(len)));
    }
    have old(len) - len <= 22208u64 by {
     apply(zlib_uint64_difference_bound(old(len), len, 22208u64));
@@ -1128,7 +1128,7 @@ uint64 adler32_z(uint64 adler, const uint8* buf, uint64 len) {
    }
    have to_integer(old(len) - at(batch_entry, len)) + 5552 <= 18446744073709551615 by {
     apply(integer::add_le(to_integer(old(len) - at(batch_entry, len)), 22208, 5552, 5552));
-    apply(integer::le_transitive(to_integer(old(len) - at(batch_entry, len)) + 5552, 22208 + 5552, 18446744073709551615));
+    apply(integer::le_trans(to_integer(old(len) - at(batch_entry, len)) + 5552, 22208 + 5552, 18446744073709551615));
    }
    apply(integer::uint8_pointer_add_associate_uint64(old(buf), old(len) - at(batch_entry, len), 5552u64));
    have to_integer(old(len) - len) == to_integer((old(len) - at(batch_entry, len)) + 5552u64) by deduce(
@@ -2114,9 +2114,9 @@ uint64 adler32_z(uint64 adler, const uint8* buf, uint64 len) {
    have -2147483648 <= to_integer(zlib_prefix_count(at(loop(3).entry, len), at(before_block, len))); have to_integer(zlib_prefix_count(at(loop(3).entry, len), at(before_block, len))) <= 2147483647;
    have to_integer(zlib_prefix_count(at(loop(3).entry, len), at(before_block, len))) + to_integer(16) >= -2147483648 by deduce(-2147483648 <= to_integer(zlib_prefix_count(at(loop(3).entry, len), at(before_block, len))));
    have to_integer(zlib_prefix_count(at(loop(3).entry, len), at(before_block, len))) + to_integer(16) <= 2147483647 by {
-    apply(integer::int32_less_equal_to_integer(zlib_prefix_count(at(loop(3).entry, len), at(before_block, len)), 22208));
+    apply(integer::int32_to_integer_le(zlib_prefix_count(at(loop(3).entry, len), at(before_block, len)), 22208));
     apply(integer::add_le(to_integer(zlib_prefix_count(at(loop(3).entry, len), at(before_block, len))), 22208, 16, 16));
-    apply(integer::le_transitive(to_integer(zlib_prefix_count(at(loop(3).entry, len), at(before_block, len))) + 16, 22208 + 16, 2147483647));
+    apply(integer::le_trans(to_integer(zlib_prefix_count(at(loop(3).entry, len), at(before_block, len))) + 16, 22208 + 16, 2147483647));
    }
    have defined(zlib_prefix_count(at(loop(3).entry, len), at(before_block, len)) + 16);
    have defined(zlib_prefix_count(at(loop(3).entry, len), at(before_block, len)) + 16) by close();
@@ -2134,7 +2134,7 @@ uint64 adler32_z(uint64 adler, const uint8* buf, uint64 len) {
    );
    have to_integer(at(loop(3).entry, len) - at(before_block, len)) + 16 <= 18446744073709551615 by {
     apply(integer::add_le(to_integer(at(loop(3).entry, len) - at(before_block, len)), 5535, 16, 16));
-    apply(integer::le_transitive(to_integer(at(loop(3).entry, len) - at(before_block, len)) + 16, 5535 + 16, 18446744073709551615));
+    apply(integer::le_trans(to_integer(at(loop(3).entry, len) - at(before_block, len)) + 16, 5535 + 16, 18446744073709551615));
    }
    apply(integer::uint8_pointer_add_associate_uint64(at(loop(3).entry, buf), at(loop(3).entry, len) - at(before_block, len), 16u64));
    have (at(loop(3).entry, len) - len) as uint64 == ((at(loop(3).entry, len) - at(before_block, len)) + 16u64) as uint64 by deduce(
@@ -2163,8 +2163,8 @@ uint64 adler32_z(uint64 adler, const uint8* buf, uint64 len) {
     have to_integer(len) <= to_integer(at(before_block, len)) by deduce(
      to_integer(len) == at(before_block, to_integer(len)) - 16
     );
-    apply(integer::uint64_to_integer_less_equal_implies_less_equal(len, at(before_block, len)));
-    apply(integer::uint64_less_equal_transitive(len, at(before_block, len), old(len)));
+    apply(integer::uint64_le_of_to_integer_le(len, at(before_block, len)));
+    apply(integer::uint64_le_trans(len, at(before_block, len), old(len)));
    }
    have old(len) - at(before_block, len) <= 22208u64 by {
     apply(zlib_uint64_difference_bound(old(len), at(before_block, len), 22208u64));
@@ -2192,7 +2192,7 @@ uint64 adler32_z(uint64 adler, const uint8* buf, uint64 len) {
    }
    have to_integer(old(len) - at(before_block, len)) + 16 <= 18446744073709551615 by {
     apply(integer::add_le(to_integer(old(len) - at(before_block, len)), 22208, 16, 16));
-    apply(integer::le_transitive(to_integer(old(len) - at(before_block, len)) + 16, 22208 + 16, 18446744073709551615));
+    apply(integer::le_trans(to_integer(old(len) - at(before_block, len)) + 16, 22208 + 16, 18446744073709551615));
    }
    apply(integer::uint8_pointer_add_associate_uint64(old(buf), old(len) - at(before_block, len), 16u64));
    have to_integer(old(len) - len) == to_integer((old(len) - at(before_block, len)) + 16u64) by deduce(
@@ -2226,7 +2226,7 @@ uint64 adler32_z(uint64 adler, const uint8* buf, uint64 len) {
    apply(zlib_uint64_difference_bound(at(loop(3).entry, len), len, 5551u64));
    apply(integer::uint64_subtract_to_integer(at(loop(3).entry, len), len));
    rewrite(to_integer(at(loop(3).entry, len)) - to_integer(len), to_integer(at(loop(3).entry, len) - len));
-   apply(integer::le_transitive(to_integer(at(loop(3).entry, len) - len), 5551, 22208));
+   apply(integer::le_trans(to_integer(at(loop(3).entry, len) - len), 5551, 22208));
   }
   apply(zlib_prefix_observation(old(len), at(loop(3).entry, len)));
   apply(zlib_prefix_observation(at(loop(3).entry, len), len));
@@ -2275,7 +2275,7 @@ uint64 adler32_z(uint64 adler, const uint8* buf, uint64 len) {
   have adler <= 1500000u64;
   have sum2 <= 10000000000u64;
   have len <= 9223372036854775807u64 by {
-   apply(integer::uint64_less_equal_transitive(len, 15u64, 9223372036854775807u64));
+   apply(integer::uint64_le_trans(len, 15u64, 9223372036854775807u64));
   }
   loop {
    decreases to_integer(len);
@@ -2337,7 +2337,7 @@ uint64 adler32_z(uint64 adler, const uint8* buf, uint64 len) {
       apply(zlib_uint64_difference_bound(at(loop(4).entry, len), len, 15u64));
       apply(integer::uint64_subtract_to_integer(at(loop(4).entry, len), len));
       rewrite(to_integer(at(loop(4).entry, len)) - to_integer(len), to_integer(at(loop(4).entry, len) - len));
-      apply(integer::le_transitive(to_integer(at(loop(4).entry, len) - len), 15, 22208));
+      apply(integer::le_trans(to_integer(at(loop(4).entry, len) - len), 15, 22208));
      }
      apply(zlib_prefix_observation(old(len), at(loop(4).entry, len))); apply(zlib_prefix_observation(at(loop(4).entry, len), len));
      apply(zlib_prefix_pointer(old(buf), old(len), at(loop(4).entry, len)));
@@ -2393,7 +2393,7 @@ uint64 adler32_z(uint64 adler, const uint8* buf, uint64 len) {
      have len <= 15u64 by deduce(len <= at(loop(4).entry, len), at(loop(4).entry, len) <= 15u64);
      have to_integer(len - 1u64) == to_integer(len) - to_integer(1u64);
      have at(loop(4).entry, len) <= 22208u64 by {
-      apply(integer::uint64_less_equal_transitive(at(loop(4).entry, len), 15u64, 22208u64));
+      apply(integer::uint64_le_trans(at(loop(4).entry, len), 15u64, 22208u64));
      }
      apply(zlib_stream_remaining_step(at(loop(4).entry, len), len, 1u64));
      apply(zlib_stream_prefix_step_defined(at(loop(4).entry, len), len, 1u64)); apply(zlib_stream_prefix_step(at(loop(4).entry, len), len, 1u64));
@@ -2402,7 +2402,7 @@ uint64 adler32_z(uint64 adler, const uint8* buf, uint64 len) {
       apply(zlib_uint64_difference_bound(at(loop(4).entry, len), len, 15u64));
       apply(integer::uint64_subtract_to_integer(at(loop(4).entry, len), len));
       rewrite(to_integer(at(loop(4).entry, len)) - to_integer(len), to_integer(at(loop(4).entry, len) - len));
-      apply(integer::le_transitive(to_integer(at(loop(4).entry, len) - len), 15, 22208));
+      apply(integer::le_trans(to_integer(at(loop(4).entry, len) - len), 15, 22208));
      }
      apply(zlib_prefix_observation(at(loop(4).entry, len), len));
      have at(loop(4).entry, len) - len <= 15u64 by {
@@ -2439,7 +2439,7 @@ uint64 adler32_z(uint64 adler, const uint8* buf, uint64 len) {
       apply(zlib_uint64_difference_bound(at(loop(4).entry, len), at(before_decrement, len), 15u64));
       apply(integer::uint64_subtract_to_integer(at(loop(4).entry, len), at(before_decrement, len)));
       rewrite(to_integer(at(loop(4).entry, len)) - to_integer(at(before_decrement, len)), to_integer(at(loop(4).entry, len) - at(before_decrement, len)));
-      apply(integer::le_transitive(to_integer(at(loop(4).entry, len) - at(before_decrement, len)), 15, 22208));
+      apply(integer::le_trans(to_integer(at(loop(4).entry, len) - at(before_decrement, len)), 15, 22208));
      }
      apply(zlib_prefix_pointer(at(loop(4).entry, buf), at(loop(4).entry, len), at(before_decrement, len)));
      have 0u64 < at(before_decrement, len) by close();
@@ -2512,7 +2512,7 @@ uint64 adler32_z(uint64 adler, const uint8* buf, uint64 len) {
       have to_integer(len) <= to_integer(at(before_decrement, len)) by deduce(
        to_integer(len) == at(before_decrement, to_integer(len)) - 1
       );
-      apply(integer::uint64_to_integer_less_equal_implies_less_equal(len, at(before_decrement, len)));
+      apply(integer::uint64_le_of_to_integer_le(len, at(before_decrement, len)));
      }
      have len <= at(loop(4).entry, len) by deduce(len <= at(before_decrement, len), at(before_decrement, len) <= at(loop(4).entry, len), at(loop(4).entry, len) <= 2147483647u64);
      have to_integer(at(loop(4).entry, len) - at(before_decrement, len)) <= to_integer(2147483647u64) by {
@@ -2558,7 +2558,7 @@ uint64 adler32_z(uint64 adler, const uint8* buf, uint64 len) {
      }
      have to_integer(old(len) - at(before_decrement, len)) + 1 <= 18446744073709551615 by {
       apply(integer::add_le(to_integer(old(len) - at(before_decrement, len)), 22208, 1, 1));
-      apply(integer::le_transitive(to_integer(old(len) - at(before_decrement, len)) + 1, 22208 + 1, 18446744073709551615));
+      apply(integer::le_trans(to_integer(old(len) - at(before_decrement, len)) + 1, 22208 + 1, 18446744073709551615));
      }
      apply(integer::uint8_pointer_add_associate_uint64(old(buf), old(len) - at(before_decrement, len), 1u64));
      have to_integer(old(len) - len) == to_integer((old(len) - at(before_decrement, len)) + 1u64) by deduce(

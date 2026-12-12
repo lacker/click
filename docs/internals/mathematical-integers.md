@@ -189,8 +189,8 @@ its written operands, so an expanded proof cites the facts as written
 (`mdtests/solve_observes_an_operation_term_by_term.md`,
 `mdtests/solve_proves_a_64_bit_equality_from_bounds.md`).
 
-The checked `integer::uint32_less_equal_to_integer` and
-`integer::uint32_to_integer_less_equal_implies_less_equal` laws preserve and reflect unsigned non-strict
+The checked `integer::uint32_to_integer_le` and
+`integer::uint32_le_of_to_integer_le` laws preserve and reflect unsigned non-strict
 order. Each requires the corresponding order premise. Unlike signed casts,
 these observations retain values above `2147483647` through `4294967295`.
 The proved library theorem `integer::uint32_to_integer_bounds(value)` supplies
@@ -202,12 +202,12 @@ an undefined expression still requires its definedness prerequisites.
 Strict unsigned order needs no bridge: `to_integer(left) < to_integer(right)`
 is the native comparison `left < right` (see the single form for comparisons
 of observations above). The checked
-`integer::uint32_remainder_less_than_divisor` rule requires a nonzero native divisor and
+`integer::uint32_rem_lt_of_ne_zero` rule requires a nonzero native divisor and
 bounds `value % divisor` strictly below it for every u32 dividend. Combining
 these with `integer::uint32_to_integer_bounds` bounds the remainder's Integer observation
 without changing its unsigned meaning or defining division by zero.
 
-`integer::uint32_less_than_divisor_implies_remainder_is_value(value, divisor)` proves `value % divisor == value`
+`integer::uint32_rem_eq_self_of_lt(value, divisor)` proves `value % divisor == value`
 under the strict native unsigned premise `value < divisor`. This premise also
 excludes a zero divisor. It preserves exact byte lane values through Adler32's
 reduction without a signed cast or a change to the Rust implementation.

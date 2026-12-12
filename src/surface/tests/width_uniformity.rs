@@ -177,7 +177,7 @@ fn defined_identity(format: &Format, operator: &str, exact: &str) -> String {
 const FAMILIES: &[Family] = &[
     // Comparison bridges: a native comparison and its exact observations.
     Family {
-        name: "less_equal_to_integer",
+        name: "to_integer_le",
         applies: Applies::Everywhere,
         statement: |f| {
             two(
@@ -187,7 +187,7 @@ const FAMILIES: &[Family] = &[
         },
     },
     Family {
-        name: "less_than_to_integer",
+        name: "to_integer_lt",
         applies: Applies::Everywhere,
         statement: |f| {
             two(
@@ -197,7 +197,7 @@ const FAMILIES: &[Family] = &[
         },
     },
     Family {
-        name: "greater_equal_to_integer",
+        name: "to_integer_ge",
         applies: Applies::Everywhere,
         statement: |f| {
             two(
@@ -207,7 +207,7 @@ const FAMILIES: &[Family] = &[
         },
     },
     Family {
-        name: "to_integer_less_equal_implies_less_equal",
+        name: "le_of_to_integer_le",
         applies: Applies::Everywhere,
         statement: |f| {
             two(
@@ -217,7 +217,7 @@ const FAMILIES: &[Family] = &[
         },
     },
     Family {
-        name: "to_integer_less_than_implies_less_than",
+        name: "lt_of_to_integer_lt",
         applies: Applies::Everywhere,
         statement: |f| {
             two(
@@ -227,7 +227,7 @@ const FAMILIES: &[Family] = &[
         },
     },
     Family {
-        name: "to_integer_equal_implies_equal",
+        name: "eq_of_to_integer_eq",
         applies: Applies::Everywhere,
         statement: |f| {
             two(
@@ -238,7 +238,7 @@ const FAMILIES: &[Family] = &[
     },
     // Order: transitivity and its relatives.
     Family {
-        name: "less_equal_transitive",
+        name: "le_trans",
         applies: Applies::Everywhere,
         statement: |f| {
             three(
@@ -248,7 +248,7 @@ const FAMILIES: &[Family] = &[
         },
     },
     Family {
-        name: "less_than_transitive",
+        name: "lt_trans",
         applies: Applies::Everywhere,
         statement: |f| {
             three(
@@ -258,7 +258,7 @@ const FAMILIES: &[Family] = &[
         },
     },
     Family {
-        name: "less_equal_less_than_transitive",
+        name: "lt_of_le_of_lt",
         applies: Applies::Everywhere,
         statement: |f| {
             three(
@@ -268,7 +268,7 @@ const FAMILIES: &[Family] = &[
         },
     },
     Family {
-        name: "less_than_less_equal_transitive",
+        name: "lt_of_lt_of_le",
         applies: Applies::Everywhere,
         statement: |f| {
             three(
@@ -278,7 +278,7 @@ const FAMILIES: &[Family] = &[
         },
     },
     Family {
-        name: "greater_equal_transitive",
+        name: "ge_trans",
         applies: Applies::Everywhere,
         statement: |f| {
             three(
@@ -288,22 +288,22 @@ const FAMILIES: &[Family] = &[
         },
     },
     Family {
-        name: "less_than_implies_less_equal",
+        name: "le_of_lt",
         applies: Applies::Everywhere,
         statement: |f| two(f, "    requires a < b;\n    ensures a <= b;\n"),
     },
     Family {
-        name: "less_than_implies_not_greater_equal",
+        name: "not_ge_of_lt",
         applies: Applies::Everywhere,
         statement: |f| two(f, "    requires a < b;\n    ensures not (a >= b);\n"),
     },
     Family {
-        name: "greater_equal_implies_reversed_less_equal",
+        name: "le_of_ge",
         applies: Applies::Everywhere,
         statement: |f| two(f, "    requires a >= b;\n    ensures b <= a;\n"),
     },
     Family {
-        name: "less_equal_and_not_less_than_implies_equal",
+        name: "eq_of_le_of_not_lt",
         applies: Applies::Everywhere,
         statement: |f| {
             two(
@@ -313,7 +313,7 @@ const FAMILIES: &[Family] = &[
         },
     },
     Family {
-        name: "less_equal_and_not_equal_implies_less_than",
+        name: "lt_of_le_of_ne",
         applies: Applies::Everywhere,
         statement: |f| {
             two(
@@ -323,7 +323,7 @@ const FAMILIES: &[Family] = &[
         },
     },
     Family {
-        name: "positive_is_nonnegative",
+        name: "nonneg_of_pos",
         applies: Applies::Everywhere,
         statement: |f| {
             format!(
@@ -378,7 +378,7 @@ const FAMILIES: &[Family] = &[
     },
     // Increment and predecessor forms.
     Family {
-        name: "increment_upper_bound",
+        name: "add_one_le_of_lt",
         applies: Applies::WithOperations,
         statement: |f| {
             let t = f.name;
@@ -388,7 +388,7 @@ const FAMILIES: &[Family] = &[
         },
     },
     Family {
-        name: "increment_strictly_increases",
+        name: "lt_add_one_of_lt",
         applies: Applies::WithOperations,
         statement: |f| {
             let t = f.name;
@@ -398,7 +398,7 @@ const FAMILIES: &[Family] = &[
         },
     },
     Family {
-        name: "increment_lower_bound",
+        name: "le_add_one_of_le_of_lt",
         applies: Applies::WithOperations,
         statement: |f| {
             let t = f.name;
@@ -408,7 +408,7 @@ const FAMILIES: &[Family] = &[
         },
     },
     Family {
-        name: "positive_predecessor_is_nonnegative",
+        name: "sub_one_nonneg_of_pos",
         applies: Applies::WithOperations,
         statement: |f| {
             let t = f.name;
@@ -418,7 +418,7 @@ const FAMILIES: &[Family] = &[
         },
     },
     Family {
-        name: "positive_predecessor_strictly_decreases",
+        name: "sub_one_lt_of_pos",
         applies: Applies::WithOperations,
         statement: |f| {
             let t = f.name;
@@ -428,7 +428,7 @@ const FAMILIES: &[Family] = &[
         },
     },
     Family {
-        name: "nonnegative_predecessor_upper_bound",
+        name: "sub_one_le_of_nonneg_of_le",
         applies: Applies::SignedWithOperations,
         statement: |f| {
             let t = f.name;
@@ -438,7 +438,7 @@ const FAMILIES: &[Family] = &[
         },
     },
     Family {
-        name: "less_than_implies_positive_difference",
+        name: "sub_pos_of_lt",
         applies: Applies::UnsignedWithOperations,
         statement: |f| {
             let t = f.name;
@@ -449,22 +449,22 @@ const FAMILIES: &[Family] = &[
     },
     // Definedness forms, where C files definedness.
     Family {
-        name: "add_defined_by_integer_bounds",
+        name: "add_defined_of_integer_bounds",
         applies: Applies::WhereDefinednessIsFiled,
         statement: |f| defined_by_bounds(f, "+", SUM),
     },
     Family {
-        name: "subtract_defined_by_integer_bounds",
+        name: "sub_defined_of_integer_bounds",
         applies: Applies::WhereDefinednessIsFiled,
         statement: |f| defined_by_bounds(f, "-", DIFFERENCE),
     },
     Family {
-        name: "multiply_defined_by_integer_bounds",
+        name: "mul_defined_of_integer_bounds",
         applies: Applies::WhereDefinednessIsFiled,
         statement: |f| defined_by_bounds(f, "*", PRODUCT),
     },
     Family {
-        name: "increment_below_max_is_defined",
+        name: "add_one_defined_of_lt_max",
         applies: Applies::WhereDefinednessIsFiled,
         statement: |f| {
             format!(
@@ -475,7 +475,7 @@ const FAMILIES: &[Family] = &[
         },
     },
     Family {
-        name: "nonnegative_add_within_max_is_defined",
+        name: "add_defined_of_nonneg_of_le_max_sub",
         applies: Applies::WhereDefinednessIsFiled,
         statement: |f| {
             let t = f.name;
@@ -486,7 +486,7 @@ const FAMILIES: &[Family] = &[
         },
     },
     Family {
-        name: "nonnegative_subtract_within_value_is_defined",
+        name: "sub_defined_of_nonneg_of_le",
         applies: Applies::WhereDefinednessIsFiled,
         statement: |f| {
             let t = f.name;
@@ -525,7 +525,7 @@ fn theorem(family: &Family, format: &Format) -> String {
 /// the range, the standard-library item's intended regression. Each costs
 /// about a millisecond per format after the first verification's library
 /// setup (about 0.35s); the nightly per-format tests prove every family.
-const GATE_FAMILIES: &[&str] = &["less_equal_to_integer", "to_integer_bounds"];
+const GATE_FAMILIES: &[&str] = &["to_integer_le", "to_integer_bounds"];
 
 /// The theorems of `families` at `formats` that are not excluded.
 fn proved_theorems<'a>(

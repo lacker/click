@@ -2326,7 +2326,7 @@ const STORED_GUARD_LEMMAS: &str = r#"theorem adler_outer_nonempty_remaining(rema
   if remaining < 22208 {
    have 0 <= to_integer(remaining) by close();
    have to_integer(remaining) < 22208 by close();
-   apply(integer::lt_step_le(to_integer(remaining), 22208));
+   apply(integer::add_one_le_of_lt(to_integer(remaining), 22208));
    have to_integer(remaining) <= 22207 by close();
    apply(integer::small_remainder_interval(to_integer(remaining), 22208, 0, 22207, 22208));
    have defined(remaining % 22208) by close();

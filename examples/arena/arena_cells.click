@@ -754,8 +754,8 @@ int32 arena_alloc(struct arena* arena, int32 count, struct region* region) {
     step();
     step();
     have 0 <= arena->capacity by {
-        have 0 <= count by { apply(integer::int32_less_than_implies_less_equal(0, count)); }
-        apply(integer::int32_less_equal_transitive(0, count, arena->capacity));
+        have 0 <= count by { apply(integer::int32_le_of_lt(0, count)); }
+        apply(integer::int32_le_trans(0, count, arena->capacity));
     }
     have forall (k: int32) { 0 <= k and k < 0 implies arena->occupied[k] == 0 } by {
         intro() {
@@ -876,7 +876,7 @@ int32 arena_alloc(struct arena* arena, int32 count, struct region* region) {
                             arena->capacity) as int32) );
                 }
                 have at(find_first_free_run.head, i) <= i by {
-                    apply(integer::int32_less_than_implies_less_equal(at(find_first_free_run.head, i), i));
+                    apply(integer::int32_le_of_lt(at(find_first_free_run.head, i), i));
                 }
                 have lo <= i by {
                     deduce(lo <= at(region(13).entry, i), at(find_first_free_run.head, i) < i);
@@ -1378,7 +1378,7 @@ int32 arena_alloc(struct arena* arena, int32 count, struct region* region) {
             close();
         }
         have run_lo <= arena->capacity by {
-            apply(integer::int32_less_equal_transitive(run_lo, run_hi, arena->capacity));
+            apply(integer::int32_le_trans(run_lo, run_hi, arena->capacity));
         }
         have start < end by {
             deduce( (at(function.entry, 0) as int32) < (at(function.entry, count) as int32), (at(function.entry, count) as int32) <= (at(function.entry, i) as int32), (at(region(7).entry, count) as int32) <= (at(region(7).entry,
@@ -1437,10 +1437,10 @@ int32 arena_alloc(struct arena* arena, int32 count, struct region* region) {
                     have k < end;
                     have 0 <= start by { close(); }
                     have 0 <= k by {
-                        apply(click::integer::int32_less_equal_transitive(0, start, k));
+                        apply(click::integer::int32_le_trans(0, start, k));
                     }
                     have k < arena->capacity by {
-                        apply(integer::int32_less_than_less_equal_transitive(k, end, arena->capacity));
+                        apply(integer::int32_lt_of_lt_of_le(k, end, arena->capacity));
                     }
                     have old(arena->occupied[k]) == 0 by {
                         instantiate(forall (j: int32) { start <= j and j < end implies arena->occupied[j] == 0 }, k);
@@ -1513,10 +1513,10 @@ int32 arena_alloc(struct arena* arena, int32 count, struct region* region) {
                 }
                 have 0 <= start by { close(); }
                 have 0 <= i by {
-                    apply(click::integer::int32_less_equal_transitive(0, start, i));
+                    apply(click::integer::int32_le_trans(0, start, i));
                 }
                 have i < arena->capacity by {
-                    apply(integer::int32_less_than_less_equal_transitive(i, end, arena->capacity));
+                    apply(integer::int32_lt_of_lt_of_le(i, end, arena->capacity));
                 }
                 have contains(memory(*arena), memory(arena->occupied)) by {
                     close();
@@ -1578,7 +1578,7 @@ int32 arena_alloc(struct arena* arena, int32 count, struct region* region) {
                                         integer_value) <= to_integer((k as int32)) );
                             }
                             have at(mark_free_run.head, i) <= k by {
-                                apply(integer::int32_less_than_implies_less_equal(at(mark_free_run.head, i), k));
+                                apply(integer::int32_le_of_lt(at(mark_free_run.head, i), k));
                             }
                             have m <= k by {
                                 close();
@@ -1593,7 +1593,7 @@ int32 arena_alloc(struct arena* arena, int32 count, struct region* region) {
                                         int32), (at(mark_free_run.head, i) as int32) <= (k as int32) );
                             }
                             have k < at(mark_free_run.head, arena->capacity) by {
-                                apply(integer::int32_less_than_less_equal_transitive(k, end, at(mark_free_run.head, arena->capacity)));
+                                apply(integer::int32_lt_of_lt_of_le(k, end, at(mark_free_run.head, arena->capacity)));
                             }
                             have at(mark_free_run.head, i) != k by { deduce(at(mark_free_run.head, i) < k); }
                             have at(mark_free_run.head, separate(memory(arena->occupied[i]), memory(arena->occupied[k]))) by {
@@ -1626,7 +1626,7 @@ int32 arena_alloc(struct arena* arena, int32 count, struct region* region) {
                                     close();
                                 }
                                 have 0 <= k by {
-                                    apply(click::integer::int32_less_equal_transitive(0, start, k));
+                                    apply(click::integer::int32_le_trans(0, start, k));
                                 }
                                 have at(mark_free_run.head, i) != k by { deduce(k < at(mark_free_run.head, i)); }
                                 have at(mark_free_run.head, separate(memory(arena->occupied[i]), memory(arena->occupied[k]))) by {
@@ -1670,7 +1670,7 @@ int32 arena_alloc(struct arena* arena, int32 count, struct region* region) {
                                 close();
                             }
                             have k < at(mark_free_run.head, i) by {
-                                apply(integer::int32_less_than_less_equal_transitive(k, start, at(mark_free_run.head, i)));
+                                apply(integer::int32_lt_of_lt_of_le(k, start, at(mark_free_run.head, i)));
                             }
                             have at(mark_free_run.head, i) != k by { deduce(k < at(mark_free_run.head, i)); }
                             have at(mark_free_run.head, separate(memory(arena->occupied[i]), memory(arena->occupied[k]))) by {
@@ -1702,10 +1702,10 @@ int32 arena_alloc(struct arena* arena, int32 count, struct region* region) {
                                 close();
                             }
                             have at(mark_free_run.head, i) < k by {
-                                apply(integer::int32_less_than_less_equal_transitive(at(mark_free_run.head, i), end, k));
+                                apply(integer::int32_lt_of_lt_of_le(at(mark_free_run.head, i), end, k));
                             }
                             have at(mark_free_run.head, i) <= k by {
-                                apply(integer::int32_less_than_implies_less_equal(at(mark_free_run.head, i), k));
+                                apply(integer::int32_le_of_lt(at(mark_free_run.head, i), k));
                             }
                             have 0 <= k by {
                                 deduce((0 as int32) <= (at(region(24).entry, i) as int32), (at(mark_free_run.head, i) as int32) <= (k as int32));
@@ -1912,7 +1912,7 @@ int32 arena_alloc(struct arena* arena, int32 count, struct region* region) {
                         deduce(k < start, at(function.entry, start) < at(function.entry, end));
                     }
                     have k < arena->capacity by {
-                        apply(integer::int32_less_than_less_equal_transitive(k, end, arena->capacity));
+                        apply(integer::int32_lt_of_lt_of_le(k, end, arena->capacity));
                     }
                     have at(mark_free_run.entry, 0) <= at(mark_free_run.entry, k) and at(mark_free_run.entry, k) < at(mark_free_run.entry, arena->capacity);
                     instantiate(forall (j: int32) { at(mark_free_run.entry, 0) <= at(mark_free_run.entry, j) and at(mark_free_run.entry, j) < at(mark_free_run.entry, arena->capacity) implies at(mark_free_run.entry, arena->occupied[j]) == old(arena->occupied[j]) }, k);
@@ -1982,10 +1982,10 @@ int32 arena_alloc(struct arena* arena, int32 count, struct region* region) {
                     }
                     have 0 <= start by { close(); }
                     have 0 <= k by {
-                        apply(click::integer::int32_less_equal_transitive(0, start, k));
+                        apply(click::integer::int32_le_trans(0, start, k));
                     }
                     have k < arena->capacity by {
-                        apply(integer::int32_less_than_less_equal_transitive(k, end, arena->capacity));
+                        apply(integer::int32_lt_of_lt_of_le(k, end, arena->capacity));
                     }
                     have at(mark_free_run.exit, start) <= at(mark_free_run.exit, k) and at(mark_free_run.exit, k) < at(mark_free_run.exit, end);
                     instantiate(forall (j: int32) { at(mark_free_run.exit, start) <= at(mark_free_run.exit, j) and at(mark_free_run.exit, j) < at(mark_free_run.exit, end) implies at(mark_free_run.exit, arena->occupied[j]) == at(mark_free_run.exit, 1) }, k);
@@ -2049,7 +2049,7 @@ int32 arena_alloc(struct arena* arena, int32 count, struct region* region) {
                         deduce(at(function.entry, k) < at(function.entry, start), at(function.entry, start) < at(function.entry, end));
                     }
                     have k < arena->capacity by {
-                        apply(integer::int32_less_than_less_equal_transitive(k, end, arena->capacity));
+                        apply(integer::int32_lt_of_lt_of_le(k, end, arena->capacity));
                     }
                     have at(mark_free_run.exit, 0) <= at(mark_free_run.exit, k) and at(mark_free_run.exit, k) < at(mark_free_run.exit, start);
                     instantiate(forall (j: int32) { at(mark_free_run.exit, 0) <= at(mark_free_run.exit, j) and at(mark_free_run.exit, j) < at(mark_free_run.exit, start) implies at(mark_free_run.exit, arena->occupied[j]) == old(arena->occupied[j]) }, k);
@@ -2569,7 +2569,7 @@ void arena_free(struct region* region) {
                 close();
             }
             have i < arena->capacity by {
-                apply(integer::int32_less_than_less_equal_transitive(i, region->end, arena->capacity));
+                apply(integer::int32_lt_of_lt_of_le(i, region->end, arena->capacity));
             }
             have contains(memory(*arena), memory(arena->occupied)) by {
                 close();
@@ -2739,7 +2739,7 @@ void arena_free(struct region* region) {
                             deduce(region->end <= k, region->end == at(clear_occupied.head, region->end), at(region(5).entry, i) < at(region(5).entry, region->end));
                         }
                         have at(clear_occupied.head, i) <= k by {
-                            apply(integer::int32_less_than_implies_less_equal(at(clear_occupied.head, i), k));
+                            apply(integer::int32_le_of_lt(at(clear_occupied.head, i), k));
                         }
                         have 0 <= k by {
                             deduce((0 as int32) <= (at(region(5).entry, i) as int32), (at(clear_occupied.head, i) as int32) <= (k as int32));
@@ -2939,7 +2939,7 @@ void arena_free(struct region* region) {
                     deduce(at(region(3).exit, i) <= m, at(function.entry, m) <= at(function.entry, region->end), k < at(region(3).exit, i));
                 }
                 have k < arena->capacity by {
-                    apply(integer::int32_less_than_less_equal_transitive(k, region->end, arena->capacity));
+                    apply(integer::int32_lt_of_lt_of_le(k, region->end, arena->capacity));
                 }
                 have at(clear_occupied.entry, 0) <= at(clear_occupied.entry, k) and at(clear_occupied.entry, k) < at(clear_occupied.entry, arena->capacity);
                 instantiate(forall (j: int32) { at(clear_occupied.entry, 0) <= at(clear_occupied.entry, j) and at(clear_occupied.entry, j) < at(clear_occupied.entry, arena->capacity) implies at(clear_occupied.entry, arena->occupied[j]) == old(region->arena->occupied[j]) }, k);
@@ -3017,7 +3017,7 @@ void arena_free(struct region* region) {
                     deduce(at(function.entry, 0) <= at(function.entry, region->start), at(region(3).exit, i) <= k);
                 }
                 have k < arena->capacity by {
-                    apply(integer::int32_less_than_less_equal_transitive(k, region->end, arena->capacity));
+                    apply(integer::int32_lt_of_lt_of_le(k, region->end, arena->capacity));
                 }
                 have at(clear_occupied.exit, region->start) <= at(clear_occupied.exit, k) and at(clear_occupied.exit, k) < at(clear_occupied.exit, region->end);
                 instantiate(forall (j: int32) { at(clear_occupied.exit, region->start) <= at(clear_occupied.exit, j) and at(clear_occupied.exit, j) < at(clear_occupied.exit, region->end) implies at(clear_occupied.exit, arena->occupied[j]) == at(clear_occupied.exit, 0) }, k);
@@ -3047,7 +3047,7 @@ void arena_free(struct region* region) {
                     deduce(at(region(3).exit, i) <= m, at(function.entry, m) <= at(function.entry, region->end), k < at(region(3).exit, i));
                 }
                 have k < arena->capacity by {
-                    apply(integer::int32_less_than_less_equal_transitive(k, region->end, arena->capacity));
+                    apply(integer::int32_lt_of_lt_of_le(k, region->end, arena->capacity));
                 }
                 have at(clear_occupied.exit, 0) <= at(clear_occupied.exit, k) and at(clear_occupied.exit, k) < at(clear_occupied.exit, region->start);
                 instantiate(forall (j: int32) { at(clear_occupied.exit, 0) <= at(clear_occupied.exit, j) and at(clear_occupied.exit, j) < at(clear_occupied.exit, region->start) implies at(clear_occupied.exit, arena->occupied[j]) == old(region->arena->occupied[j]) }, k);

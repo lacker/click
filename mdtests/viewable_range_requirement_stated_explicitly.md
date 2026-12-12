@@ -38,17 +38,17 @@ int32 range_probe(uint8 bytes[], int32 len) {
             intro() {
                 have k < len by { close(); }
                 have to_integer(k + 1) <= to_integer(len) by {
-                    apply(click::integer::int32_increment_upper_bound(k, len));
+                    apply(click::integer::int32_add_one_le_of_lt(k, len));
                 }
                 have to_integer(len) <= to_integer(len + 1) by {
-                    apply(click::integer::int32_increment_lower_bound(len, len, 2147483647));
+                    apply(click::integer::int32_le_add_one_of_le_of_lt(len, len, 2147483647));
                 }
                 have k <= k + 1 by {
-                    apply(click::integer::int32_to_integer_less_equal_implies_less_equal(k, k + 1));
+                    apply(click::integer::int32_le_of_to_integer_le(k, k + 1));
                 }
                 have k + 1 <= len + 1 by {
-                    apply(click::integer::le_transitive(to_integer(k + 1), to_integer(len), to_integer(len + 1)));
-                    apply(click::integer::int32_to_integer_less_equal_implies_less_equal(k + 1, len + 1));
+                    apply(click::integer::le_trans(to_integer(k + 1), to_integer(len), to_integer(len + 1)));
+                    apply(click::integer::int32_le_of_to_integer_le(k + 1, len + 1));
                 }
                 apply(click::separation::contains_subrange(bytes, 0, len + 1, k, k + 1));
                 apply(click::separation::viewable_restrict(memory(bytes[0..len + 1]), memory(bytes[k..k + 1])));

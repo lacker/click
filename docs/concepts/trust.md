@@ -238,7 +238,7 @@ nonnegative factor; `round_down_le` concludes `value <= bound` from
 `value * divisor <= bound * divisor + remainder`; and `le_antisymmetric`
 concludes equality from opposite non-strict Integer bounds. The scaling
 declaration previously had a certificate proof; it is now trusted directly.
-The `lt_step_le` axiom states Integer discreteness: `a < b` implies
+The `add_one_le_of_lt` axiom states Integer discreteness: `a < b` implies
 `a + 1 <= b`. Its reverse and the non-strict-bound-plus-disequality rule
 are proved theorems. Addition, rounding, antisymmetry, and discreteness are
 new declarations. Their stated guards and conclusions have an independent

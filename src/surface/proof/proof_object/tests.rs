@@ -8917,14 +8917,14 @@ fn symbolic_arithmetic_definedness_retains_two_indexed_theorem_premises() {
     let cases = [
         (
             lower(&surface_add_goal),
-            "click::integer::int32_nonnegative_add_within_max_is_defined",
+            "click::integer::int32_add_defined_of_nonneg_of_le_max_sub",
             [amount_nonnegative.clone(), within_headroom.clone()],
             [kernel_nonnegative.clone(), kernel_headroom.clone()],
             "symbolic-add",
         ),
         (
             lower(&surface_subtract_goal),
-            "click::integer::int32_nonnegative_subtract_within_value_is_defined",
+            "click::integer::int32_sub_defined_of_nonneg_of_le",
             [amount_nonnegative.clone(), within_value.clone()],
             [kernel_nonnegative.clone(), kernel_within_value.clone()],
             "symbolic-subtract",

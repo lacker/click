@@ -28,7 +28,7 @@ int32 f() {
     ensures result == 0;
 } by {
     have stdio::decimal_length(0u64) == 1u64 by {
-        apply(stdio::decimal_length_1(0u64));
+        apply(stdio::decimal_length_eq_1(0u64));
     }
 }
 ```

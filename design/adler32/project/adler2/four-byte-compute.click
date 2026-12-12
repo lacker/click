@@ -4,9 +4,9 @@
 theorem adler_four_byte_lane_below_modulus(value: uint32) {
     requires value <= 255u32;
     ensures value < 65521u32 by {
-        apply(integer::uint32_less_equal_to_integer(value, 255u32));
+        apply(integer::uint32_to_integer_le(value, 255u32));
         have to_integer(value) + 1 <= 65521 by deduce(to_integer(value) <= 255);
-        apply(integer::step_le_lt(to_integer(value), 65521));
+        apply(integer::lt_of_add_one_le(to_integer(value), 65521));
     }
 }
 
@@ -177,16 +177,16 @@ impl adler2::Adler32 {
      step_until(statement(13).entry);
      have statement(12).call(0).result == 65521u32;
      have a_vec.0[0] == at(reduce_a, a_vec.0[0]) % statement(12).call(0).result;
-     apply(integer::uint32_less_than_divisor_implies_remainder_is_value(at(reduce_a, a_vec.0[0]), 65521u32));
+     apply(integer::uint32_rem_eq_self_of_lt(at(reduce_a, a_vec.0[0]), 65521u32));
      have a_vec.0[0] == old((bytes[0] as u32));
      have a_vec.0[1] == at(reduce_a, a_vec.0[1]) % statement(12).call(0).result;
-     apply(integer::uint32_less_than_divisor_implies_remainder_is_value(at(reduce_a, a_vec.0[1]), 65521u32));
+     apply(integer::uint32_rem_eq_self_of_lt(at(reduce_a, a_vec.0[1]), 65521u32));
      have a_vec.0[1] == old((bytes[1] as u32));
      have a_vec.0[2] == at(reduce_a, a_vec.0[2]) % statement(12).call(0).result;
-     apply(integer::uint32_less_than_divisor_implies_remainder_is_value(at(reduce_a, a_vec.0[2]), 65521u32));
+     apply(integer::uint32_rem_eq_self_of_lt(at(reduce_a, a_vec.0[2]), 65521u32));
      have a_vec.0[2] == old((bytes[2] as u32));
      have a_vec.0[3] == at(reduce_a, a_vec.0[3]) % statement(12).call(0).result;
-     apply(integer::uint32_less_than_divisor_implies_remainder_is_value(at(reduce_a, a_vec.0[3]), 65521u32));
+     apply(integer::uint32_rem_eq_self_of_lt(at(reduce_a, a_vec.0[3]), 65521u32));
      have a_vec.0[3] == old((bytes[3] as u32));
      let reduce_b = statement(13).entry;
      have at(reduce_b, b_vec.0[0]) == old((bytes[0] as u32));
@@ -204,16 +204,16 @@ impl adler2::Adler32 {
      step_until(statement(14).entry);
      have statement(13).call(0).result == 65521u32;
      have b_vec.0[0] == at(reduce_b, b_vec.0[0]) % statement(13).call(0).result by { close(); }
-     apply(integer::uint32_less_than_divisor_implies_remainder_is_value(at(reduce_b, b_vec.0[0]), 65521u32));
+     apply(integer::uint32_rem_eq_self_of_lt(at(reduce_b, b_vec.0[0]), 65521u32));
      have b_vec.0[0] == old((bytes[0] as u32));
      have b_vec.0[1] == at(reduce_b, b_vec.0[1]) % statement(13).call(0).result;
-     apply(integer::uint32_less_than_divisor_implies_remainder_is_value(at(reduce_b, b_vec.0[1]), 65521u32));
+     apply(integer::uint32_rem_eq_self_of_lt(at(reduce_b, b_vec.0[1]), 65521u32));
      have b_vec.0[1] == old((bytes[1] as u32));
      have b_vec.0[2] == at(reduce_b, b_vec.0[2]) % statement(13).call(0).result;
-     apply(integer::uint32_less_than_divisor_implies_remainder_is_value(at(reduce_b, b_vec.0[2]), 65521u32));
+     apply(integer::uint32_rem_eq_self_of_lt(at(reduce_b, b_vec.0[2]), 65521u32));
      have b_vec.0[2] == old((bytes[2] as u32));
      have b_vec.0[3] == at(reduce_b, b_vec.0[3]) % statement(13).call(0).result;
-     apply(integer::uint32_less_than_divisor_implies_remainder_is_value(at(reduce_b, b_vec.0[3]), 65521u32));
+     apply(integer::uint32_rem_eq_self_of_lt(at(reduce_b, b_vec.0[3]), 65521u32));
      have b_vec.0[3] == old((bytes[3] as u32));
      step_until(statement(15).entry);
      have b == 4u32;
@@ -379,8 +379,8 @@ impl adler2::Adler32 {
      have 0 <= to_integer((at(output_a, a) % 65521u32));
      have to_integer((at(output_a, a) % 65521u32)) <= 4294967295;
      have to_integer((at(output_a, a) % 65521u32)) < to_integer(65521u32);
-     apply(integer::lt_le(to_integer((at(output_a, a) % 65521u32)), 65521));
-     apply(integer::le_transitive(to_integer((at(output_a, a) % 65521u32)), 65521, 65535));
+     apply(integer::le_of_lt(to_integer((at(output_a, a) % 65521u32)), 65521));
+     apply(integer::le_trans(to_integer((at(output_a, a) % 65521u32)), 65521, 65535));
      step_until(statement(23).entry);
      let output_b = statement(23).entry;
      have at(output_b, b) == ((((4u32 + (old((bytes[0] as u32)) * 4u32)) + (old((bytes[1] as u32)) * 4u32 + (65521u32 - old((bytes[1] as u32))))) + (old((bytes[2] as u32)) * 4u32 + ((65521u32 - old((bytes[2] as u32))) * 2u32))) + (old((bytes[3] as u32)) * 4u32 + ((65521u32 - old((bytes[3] as u32))) * 3u32))) by deduce(b == ((((4u32 + (old((bytes[0] as u32)) * 4u32)) + (old((bytes[1] as u32)) * 4u32 + (65521u32 - old((bytes[1] as u32))))) + (old((bytes[2] as u32)) * 4u32 + ((65521u32 - old((bytes[2] as u32))) * 2u32))) + (old((bytes[3] as u32)) * 4u32 + ((65521u32 - old((bytes[3] as u32))) * 3u32))));
@@ -389,8 +389,8 @@ impl adler2::Adler32 {
      have 0 <= to_integer((at(output_b, b) % 65521u32));
      have to_integer((at(output_b, b) % 65521u32)) <= 4294967295;
      have to_integer((at(output_b, b) % 65521u32)) < to_integer(65521u32);
-     apply(integer::lt_le(to_integer((at(output_b, b) % 65521u32)), 65521));
-     apply(integer::le_transitive(to_integer((at(output_b, b) % 65521u32)), 65521, 65535));
+     apply(integer::le_of_lt(to_integer((at(output_b, b) % 65521u32)), 65521));
+     apply(integer::le_trans(to_integer((at(output_b, b) % 65521u32)), 65521, 65535));
      step_until(function.exit);
      have statement(22).call(0).result == 65521u32 by close();
      have self.a == ((at(output_a, a) % statement(22).call(0).result) as u16) by close();

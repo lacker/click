@@ -2064,92 +2064,92 @@ id = "library.function.integer::uint64_wrapping_mul"
 path = "reference/library/index.md#integeruint64_wrapping_mul"
 
 [[item]]
-id = "library.theorem.integer::int32_increment_upper_bound"
-path = "reference/library/index.md#integerint32_increment_upper_bound"
+id = "library.theorem.integer::int32_add_one_le_of_lt"
+path = "reference/library/index.md#integerint32_add_one_le_of_lt"
 
 [[item]]
-id = "library.theorem.integer::int32_increment_strictly_increases"
-path = "reference/library/index.md#integerint32_increment_strictly_increases"
+id = "library.theorem.integer::int32_lt_add_one_of_lt"
+path = "reference/library/index.md#integerint32_lt_add_one_of_lt"
 
 [[item]]
-id = "library.theorem.integer::int32_increment_lower_bound"
-path = "reference/library/index.md#integerint32_increment_lower_bound"
+id = "library.theorem.integer::int32_le_add_one_of_le_of_lt"
+path = "reference/library/index.md#integerint32_le_add_one_of_le_of_lt"
 
 [[item]]
-id = "library.theorem.integer::int32_positive_is_nonnegative"
-path = "reference/library/index.md#integerint32_positive_is_nonnegative"
+id = "library.theorem.integer::int32_nonneg_of_pos"
+path = "reference/library/index.md#integerint32_nonneg_of_pos"
 
 [[item]]
-id = "library.theorem.integer::int32_increment_below_max_is_defined"
-path = "reference/library/index.md#integerint32_increment_below_max_is_defined"
+id = "library.theorem.integer::int32_add_one_defined_of_lt_max"
+path = "reference/library/index.md#integerint32_add_one_defined_of_lt_max"
 
 [[item]]
-id = "library.theorem.integer::int32_nonnegative_add_within_max_is_defined"
-path = "reference/library/index.md#integerint32_nonnegative_add_within_max_is_defined"
+id = "library.theorem.integer::int32_add_defined_of_nonneg_of_le_max_sub"
+path = "reference/library/index.md#integerint32_add_defined_of_nonneg_of_le_max_sub"
 
 [[item]]
-id = "library.theorem.integer::int32_nonnegative_subtract_within_value_is_defined"
-path = "reference/library/index.md#integerint32_nonnegative_subtract_within_value_is_defined"
+id = "library.theorem.integer::int32_sub_defined_of_nonneg_of_le"
+path = "reference/library/index.md#integerint32_sub_defined_of_nonneg_of_le"
 
 [[item]]
-id = "library.theorem.integer::int32_positive_predecessor_is_nonnegative"
-path = "reference/library/index.md#integerint32_positive_predecessor_is_nonnegative"
+id = "library.theorem.integer::int32_sub_one_nonneg_of_pos"
+path = "reference/library/index.md#integerint32_sub_one_nonneg_of_pos"
 
 [[item]]
-id = "library.theorem.integer::int32_positive_predecessor_strictly_decreases"
-path = "reference/library/index.md#integerint32_positive_predecessor_strictly_decreases"
+id = "library.theorem.integer::int32_sub_one_lt_of_pos"
+path = "reference/library/index.md#integerint32_sub_one_lt_of_pos"
 
 [[item]]
-id = "library.theorem.integer::uint32_positive_predecessor_strictly_decreases"
-path = "reference/library/index.md#integeruint32_positive_predecessor_strictly_decreases"
+id = "library.theorem.integer::uint32_sub_one_lt_of_pos"
+path = "reference/library/index.md#integeruint32_sub_one_lt_of_pos"
 
 [[item]]
-id = "library.theorem.integer::uint32_increment_upper_bound"
-path = "reference/library/index.md#integeruint32_increment_upper_bound"
+id = "library.theorem.integer::uint32_add_one_le_of_lt"
+path = "reference/library/index.md#integeruint32_add_one_le_of_lt"
 
 [[item]]
-id = "library.theorem.integer::uint32_less_than_implies_positive_difference"
-path = "reference/library/index.md#integeruint32_less_than_implies_positive_difference"
+id = "library.theorem.integer::uint32_sub_pos_of_lt"
+path = "reference/library/index.md#integeruint32_sub_pos_of_lt"
 
 [[item]]
 id = "library.theorem.integer::uint32_difference_decreases_after_increment"
 path = "reference/library/index.md#integeruint32_difference_decreases_after_increment"
 
 [[item]]
-id = "library.theorem.integer::uint64_less_than_less_equal_transitive"
-path = "reference/library/index.md#integeruint64_less_than_less_equal_transitive"
+id = "library.theorem.integer::uint64_lt_of_lt_of_le"
+path = "reference/library/index.md#integeruint64_lt_of_lt_of_le"
 
 [[item]]
-id = "library.theorem.integer::uint64_less_equal_transitive"
-path = "reference/library/index.md#integeruint64_less_equal_transitive"
+id = "library.theorem.integer::uint64_le_trans"
+path = "reference/library/index.md#integeruint64_le_trans"
 
 [[item]]
-id = "library.theorem.integer::int32_nonnegative_predecessor_upper_bound"
-path = "reference/library/index.md#integerint32_nonnegative_predecessor_upper_bound"
+id = "library.theorem.integer::int32_sub_one_le_of_nonneg_of_le"
+path = "reference/library/index.md#integerint32_sub_one_le_of_nonneg_of_le"
 
 [[item]]
-id = "library.theorem.integer::int32_less_than_implies_less_equal"
-path = "reference/library/index.md#integerint32_less_than_implies_less_equal"
+id = "library.theorem.integer::int32_le_of_lt"
+path = "reference/library/index.md#integerint32_le_of_lt"
 
 [[item]]
-id = "library.theorem.integer::int32_less_than_less_equal_transitive"
-path = "reference/library/index.md#integerint32_less_than_less_equal_transitive"
+id = "library.theorem.integer::int32_lt_of_lt_of_le"
+path = "reference/library/index.md#integerint32_lt_of_lt_of_le"
 
 [[item]]
-id = "library.theorem.integer::int32_less_equal_less_than_transitive"
-path = "reference/library/index.md#integerint32_less_equal_less_than_transitive"
+id = "library.theorem.integer::int32_lt_of_le_of_lt"
+path = "reference/library/index.md#integerint32_lt_of_le_of_lt"
 
 [[item]]
-id = "library.theorem.integer::int32_less_equal_transitive"
-path = "reference/library/index.md#integerint32_less_equal_transitive"
+id = "library.theorem.integer::int32_le_trans"
+path = "reference/library/index.md#integerint32_le_trans"
 
 [[item]]
-id = "library.theorem.integer::int32_less_equal_and_not_less_than_implies_equal"
-path = "reference/library/index.md#integerint32_less_equal_and_not_less_than_implies_equal"
+id = "library.theorem.integer::int32_eq_of_le_of_not_lt"
+path = "reference/library/index.md#integerint32_eq_of_le_of_not_lt"
 
 [[item]]
-id = "library.theorem.integer::int32_less_equal_and_not_equal_implies_less_than"
-path = "reference/library/index.md#integerint32_less_equal_and_not_equal_implies_less_than"
+id = "library.theorem.integer::int32_lt_of_le_of_ne"
+path = "reference/library/index.md#integerint32_lt_of_le_of_ne"
 
 [[item]]
 id = "library.type.Nat"
@@ -3861,16 +3861,16 @@ id = "library.theorem.integer::uint32_multiply_to_integer"
 path = "reference/library/index.md#integeruint32_multiply_to_integer"
 
 [[item]]
-id = "library.theorem.integer::uint32_multiply_guard_by_integer_bound"
-path = "reference/library/index.md#integeruint32_multiply_guard_by_integer_bound"
+id = "library.theorem.integer::uint32_mul_guard_of_integer_bound"
+path = "reference/library/index.md#integeruint32_mul_guard_of_integer_bound"
 
 [[item]]
 id = "library.theorem.integer::uint64_add_to_integer"
 path = "reference/library/index.md#integeruint64_add_to_integer"
 
 [[item]]
-id = "library.theorem.integer::uint64_increment_upper_bound"
-path = "reference/library/index.md#integeruint64_increment_upper_bound"
+id = "library.theorem.integer::uint64_add_one_le_of_lt"
+path = "reference/library/index.md#integeruint64_add_one_le_of_lt"
 
 [[item]]
 id = "library.theorem.integer::uint64_multiply_to_integer"
@@ -3893,20 +3893,20 @@ id = "library.theorem.integer::uint64_remainder_to_integer"
 path = "reference/library/index.md#integeruint64_remainder_to_integer"
 
 [[item]]
-id = "library.theorem.integer::uint64_to_integer_less_equal_implies_less_equal"
-path = "reference/library/index.md#integeruint64_to_integer_less_equal_implies_less_equal"
+id = "library.theorem.integer::uint64_le_of_to_integer_le"
+path = "reference/library/index.md#integeruint64_le_of_to_integer_le"
 
 [[item]]
-id = "library.theorem.integer::uint32_less_equal_to_integer"
-path = "reference/library/index.md#integeruint32_less_equal_to_integer"
+id = "library.theorem.integer::uint32_to_integer_le"
+path = "reference/library/index.md#integeruint32_to_integer_le"
 
 [[item]]
-id = "library.theorem.integer::uint32_to_integer_less_equal_implies_less_equal"
-path = "reference/library/index.md#integeruint32_to_integer_less_equal_implies_less_equal"
+id = "library.theorem.integer::uint32_le_of_to_integer_le"
+path = "reference/library/index.md#integeruint32_le_of_to_integer_le"
 
 [[item]]
-id = "library.theorem.integer::uint32_to_integer_equal_implies_equal"
-path = "reference/library/index.md#integeruint32_to_integer_equal_implies_equal"
+id = "library.theorem.integer::uint32_eq_of_to_integer_eq"
+path = "reference/library/index.md#integeruint32_eq_of_to_integer_eq"
 
 [[item]]
 id = "library.theorem.integer::uint32_to_integer_bounds"
@@ -3917,16 +3917,16 @@ id = "library.theorem.integer::int32_add_to_integer"
 path = "reference/library/index.md#integerint32_add_to_integer"
 
 [[item]]
-id = "library.theorem.integer::int32_less_equal_to_integer"
-path = "reference/library/index.md#integerint32_less_equal_to_integer"
+id = "library.theorem.integer::int32_to_integer_le"
+path = "reference/library/index.md#integerint32_to_integer_le"
 
 [[item]]
 id = "library.theorem.integer::int32_subtract_to_integer"
 path = "reference/library/index.md#integerint32_subtract_to_integer"
 
 [[item]]
-id = "library.theorem.integer::int32_add_defined_by_integer_bounds"
-path = "reference/library/index.md#integerint32_add_defined_by_integer_bounds"
+id = "library.theorem.integer::int32_add_defined_of_integer_bounds"
+path = "reference/library/index.md#integerint32_add_defined_of_integer_bounds"
 
 [[item]]
 id = "library.theorem.integer::to_int8_round_trip"
@@ -4009,12 +4009,12 @@ id = "primitive.resource.subscriber"
 path = "reference/language/index.md#subscriber"
 
 [[item]]
-id = "library.theorem.integer::int32_to_integer_less_equal_implies_less_equal"
-path = "reference/library/index.md#integerint32_to_integer_less_equal_implies_less_equal"
+id = "library.theorem.integer::int32_le_of_to_integer_le"
+path = "reference/library/index.md#integerint32_le_of_to_integer_le"
 
 [[item]]
-id = "library.theorem.integer::int64_to_integer_less_equal_implies_less_equal"
-path = "reference/library/index.md#integerint64_to_integer_less_equal_implies_less_equal"
+id = "library.theorem.integer::int64_le_of_to_integer_le"
+path = "reference/library/index.md#integerint64_le_of_to_integer_le"
 
 [[item]]
 id = "library.theorem.integer::int64_subtract_to_integer"
@@ -4041,12 +4041,12 @@ id = "library.theorem.integer::nonpositive_dividend_remainder"
 path = "reference/library/index.md#integernonpositive_dividend_remainder"
 
 [[item]]
-id = "library.theorem.integer::uint32_remainder_less_than_divisor"
-path = "reference/library/index.md#integeruint32_remainder_less_than_divisor"
+id = "library.theorem.integer::uint32_rem_lt_of_ne_zero"
+path = "reference/library/index.md#integeruint32_rem_lt_of_ne_zero"
 
 [[item]]
-id = "library.theorem.integer::uint32_less_than_divisor_implies_remainder_is_value"
-path = "reference/library/index.md#integeruint32_less_than_divisor_implies_remainder_is_value"
+id = "library.theorem.integer::uint32_rem_eq_self_of_lt"
+path = "reference/library/index.md#integeruint32_rem_eq_self_of_lt"
 
 [[item]]
 id = "library.theorem.integer::multiply_add"
@@ -4157,8 +4157,8 @@ id = "library.theorem.integer::uint64_unpack_uint16_high"
 path = "reference/library/index.md#integeruint64_unpack_uint16_high"
 
 [[item]]
-id = "library.theorem.integer::uint64_less_than_implies_not_greater_equal"
-path = "reference/library/index.md#integeruint64_less_than_implies_not_greater_equal"
+id = "library.theorem.integer::uint64_not_ge_of_lt"
+path = "reference/library/index.md#integeruint64_not_ge_of_lt"
 
 [[item]]
 id = "library.function.stdio::pow10"
@@ -4237,44 +4237,44 @@ id = "library.theorem.stdio::pow10_nonzero"
 path = "reference/library/index.md#stdiopow10_nonzero"
 
 [[item]]
-id = "library.theorem.stdio::decimal_length_1"
-path = "reference/library/index.md#stdiodecimal_length_1"
+id = "library.theorem.stdio::decimal_length_eq_1"
+path = "reference/library/index.md#stdiodecimal_length_eq_1"
 
 [[item]]
-id = "library.theorem.stdio::decimal_length_2"
-path = "reference/library/index.md#stdiodecimal_length_2"
+id = "library.theorem.stdio::decimal_length_eq_2"
+path = "reference/library/index.md#stdiodecimal_length_eq_2"
 
 [[item]]
-id = "library.theorem.stdio::decimal_length_3"
-path = "reference/library/index.md#stdiodecimal_length_3"
+id = "library.theorem.stdio::decimal_length_eq_3"
+path = "reference/library/index.md#stdiodecimal_length_eq_3"
 
 [[item]]
-id = "library.theorem.stdio::decimal_length_4"
-path = "reference/library/index.md#stdiodecimal_length_4"
+id = "library.theorem.stdio::decimal_length_eq_4"
+path = "reference/library/index.md#stdiodecimal_length_eq_4"
 
 [[item]]
-id = "library.theorem.stdio::decimal_length_5"
-path = "reference/library/index.md#stdiodecimal_length_5"
+id = "library.theorem.stdio::decimal_length_eq_5"
+path = "reference/library/index.md#stdiodecimal_length_eq_5"
 
 [[item]]
-id = "library.theorem.stdio::decimal_length_6"
-path = "reference/library/index.md#stdiodecimal_length_6"
+id = "library.theorem.stdio::decimal_length_eq_6"
+path = "reference/library/index.md#stdiodecimal_length_eq_6"
 
 [[item]]
-id = "library.theorem.stdio::decimal_length_7"
-path = "reference/library/index.md#stdiodecimal_length_7"
+id = "library.theorem.stdio::decimal_length_eq_7"
+path = "reference/library/index.md#stdiodecimal_length_eq_7"
 
 [[item]]
-id = "library.theorem.stdio::decimal_length_8"
-path = "reference/library/index.md#stdiodecimal_length_8"
+id = "library.theorem.stdio::decimal_length_eq_8"
+path = "reference/library/index.md#stdiodecimal_length_eq_8"
 
 [[item]]
-id = "library.theorem.stdio::decimal_length_9"
-path = "reference/library/index.md#stdiodecimal_length_9"
+id = "library.theorem.stdio::decimal_length_eq_9"
+path = "reference/library/index.md#stdiodecimal_length_eq_9"
 
 [[item]]
-id = "library.theorem.stdio::decimal_length_10"
-path = "reference/library/index.md#stdiodecimal_length_10"
+id = "library.theorem.stdio::decimal_length_eq_10"
+path = "reference/library/index.md#stdiodecimal_length_eq_10"
 
 [[item]]
 id = "library.theorem.stdio::decimal_digit_power_nonzero"
@@ -4973,12 +4973,12 @@ id = "library.theorem.integer::equal_multiply"
 path = "reference/library/index.md#integerequal_multiply"
 
 [[item]]
-id = "library.theorem.integer::equal_le"
-path = "reference/library/index.md#integerequal_le"
+id = "library.theorem.integer::le_of_eq"
+path = "reference/library/index.md#integerle_of_eq"
 
 [[item]]
-id = "library.theorem.integer::equal_ge"
-path = "reference/library/index.md#integerequal_ge"
+id = "library.theorem.integer::ge_of_eq"
+path = "reference/library/index.md#integerge_of_eq"
 
 [[item]]
 id = "language.word.float32_from_bits"
@@ -4989,16 +4989,16 @@ id = "language.word.float64_from_bits"
 path = "reference/language/grammar.md#exact-float-bit-literals"
 
 [[item]]
-id = "library.theorem.integer::lt_step_le"
-path = "reference/library/index.md#integerlt_step_le"
+id = "library.theorem.integer::add_one_le_of_lt"
+path = "reference/library/index.md#integeradd_one_le_of_lt"
 
 [[item]]
-id = "library.theorem.integer::step_le_lt"
-path = "reference/library/index.md#integerstep_le_lt"
+id = "library.theorem.integer::lt_of_add_one_le"
+path = "reference/library/index.md#integerlt_of_add_one_le"
 
 [[item]]
-id = "library.theorem.integer::le_ne_lt"
-path = "reference/library/index.md#integerle_ne_lt"
+id = "library.theorem.integer::lt_of_le_of_ne"
+path = "reference/library/index.md#integerlt_of_le_of_ne"
 
 [[item]]
 id = "language.lambda"
@@ -5045,8 +5045,8 @@ id = "library.theorem.integer::negate_order"
 path = "reference/library/index.md#integernegate_order"
 
 [[item]]
-id = "library.theorem.integer::le_transitive"
-path = "reference/library/index.md#integerle_transitive"
+id = "library.theorem.integer::le_trans"
+path = "reference/library/index.md#integerle_trans"
 
 [[item]]
 id = "library.theorem.integer::product_lower_bound"
@@ -5058,8 +5058,8 @@ path = "reference/library/index.md#integerproduct_upper_bound"
 
 
 [[item]]
-id = "library.theorem.integer::lt_le"
-path = "reference/library/index.md#integerlt_le"
+id = "library.theorem.integer::le_of_lt"
+path = "reference/library/index.md#integerle_of_lt"
 
 [[item]]
 id = "library.theorem.integer::add_right_order"
@@ -5070,8 +5070,8 @@ id = "library.theorem.integer::subtract_right_order"
 path = "reference/library/index.md#integersubtract_right_order"
 
 [[item]]
-id = "library.theorem.integer::lt_le_predecessor"
-path = "reference/library/index.md#integerlt_le_predecessor"
+id = "library.theorem.integer::le_sub_one_of_lt"
+path = "reference/library/index.md#integerle_sub_one_of_lt"
 
 [[item]]
 id = "library.theorem.integer::subtract_left_order"
@@ -5150,12 +5150,12 @@ id = "library.theorem.integer::small_remainder_interval"
 path = "reference/library/index.md#integersmall_remainder_interval"
 
 [[item]]
-id = "library.theorem.integer::nonzero_from_one"
-path = "reference/library/index.md#integernonzero_from_one"
+id = "library.theorem.integer::ne_zero_of_one_le"
+path = "reference/library/index.md#integerne_zero_of_one_le"
 
 [[item]]
-id = "library.theorem.integer::nonzero_from_negative_one"
-path = "reference/library/index.md#integernonzero_from_negative_one"
+id = "library.theorem.integer::ne_zero_of_le_neg_one"
+path = "reference/library/index.md#integerne_zero_of_le_neg_one"
 
 [[item]]
 id = "library.theorem.integer::quotient_negate_divisor"

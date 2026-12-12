@@ -252,7 +252,7 @@ int32 owned_string_push(struct owned_string* owner, int32 value) {
     have owner->data[index] == value by { close(); }
     step();
     have 0 <= old(owner->len) + 1 by {
-        apply(click::integer::int32_increment_lower_bound(old(owner->len), 0, old(owner->cap)));
+        apply(click::integer::int32_le_add_one_of_le_of_lt(old(owner->len), 0, old(owner->cap)));
         close();
     }
     have owner->data == old(owner->data) by {
@@ -413,7 +413,7 @@ int32 owned_string_clear(struct owned_string* owner) {
 } by {
     unfold(owned_string(owner));
     have 0 < owner->cap by {
-        apply(click::integer::int32_less_equal_less_than_transitive(0, owner->len, owner->cap));
+        apply(click::integer::int32_lt_of_le_of_lt(0, owner->len, owner->cap));
     }
     step();
     step();

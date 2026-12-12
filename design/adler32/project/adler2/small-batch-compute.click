@@ -71,7 +71,7 @@ theorem adler_signed_count_decrease(previous: uint64, current: uint64, amount: u
  requires current <= previous;
  requires current == previous - amount;
  ensures to_integer(current as uint32 as int32) == to_integer(previous as uint32 as int32) - to_integer(amount) by {
-  apply(integer::uint64_less_equal_transitive(current, previous, 22208u64));
+  apply(integer::uint64_le_trans(current, previous, 22208u64));
   apply(adler_count_observation(previous));
   apply(adler_count_observation(current));
   apply(integer::uint64_subtract_to_integer(previous, amount));
@@ -120,7 +120,7 @@ theorem adler_tail_index_after_next(total: int32, previous: int32, current: int3
 theorem adler_narrow_residue(value: uint32) {
     requires to_integer(value) < 65521;
     ensures to_integer(value as uint16) == to_integer(value) by {
-        apply(integer::lt_step_le(to_integer(value), 65521));
+        apply(integer::add_one_le_of_lt(to_integer(value), 65521));
         have to_integer(value) <= 65535 by deduce(to_integer(value) + 1 <= 65521);
         apply(integer::to_uint16_round_trip(to_integer(value)));
         close();
@@ -400,7 +400,7 @@ impl adler2::Adler32 {
      have bytes.len() % 4u64 <= bytes.len() by close();
      have bytes.len() - bytes.len() % 4u64 <= bytes.len();
      apply(adler_small_outer_remainder(bytes.len() - bytes.len() % 4u64));
-     have bytes.len() <= 2147483647u64 by { apply(integer::uint64_less_equal_transitive(bytes.len(), 22207u64, 2147483647u64)); }
+     have bytes.len() <= 2147483647u64 by { apply(integer::uint64_le_trans(bytes.len(), 22207u64, 2147483647u64)); }
      have 0 <= old((((bytes.len() - bytes.len() % 4u64) as u32) as i32)) by deduce(0 <= (((bytes.len() - bytes.len() % 4u64) as u32) as i32));
      have old((((bytes.len() - bytes.len() % 4u64) as u32) as i32)) <= 22204 by deduce((((bytes.len() - bytes.len() % 4u64) as u32) as i32) <= 22204);
      have old((((bytes.len() - bytes.len() % 4u64) as u32) as i32)) % 4 == 0 by deduce((((bytes.len() - bytes.len() % 4u64) as u32) as i32) % 4 == 0);
@@ -436,7 +436,7 @@ impl adler2::Adler32 {
       deduce(to_integer(bytes.len()) - to_integer(bytes.len() % 22208u64) <= to_integer(bytes.len()) - 0);
      }
      have to_integer(bytes.len()) <= to_integer(old(bytes.len()));
-     apply(integer::le_transitive(to_integer(bytes.len() - bytes.len() % 22208u64), to_integer(bytes.len()), to_integer(old(bytes.len()))));
+     apply(integer::le_trans(to_integer(bytes.len() - bytes.len() % 22208u64), to_integer(bytes.len()), to_integer(old(bytes.len()))));
      step_until(loop(0).entry);
      have separate(memory((a_vec as (uint8 *))[0..16]), memory(bytes[0u64..bytes.len()])) by close();
      have separate(memory((b_vec as (uint8 *))[0..16]), memory(bytes[0u64..bytes.len()])) by close();
@@ -501,12 +501,12 @@ impl adler2::Adler32 {
       rewrite(to_integer(backing_length), to_integer(bytes.len()) + to_integer(remainder.len()));
       close();
      }
-     apply(integer::uint64_to_integer_less_equal_implies_less_equal(bytes.len(), backing_length));
+     apply(integer::uint64_le_of_to_integer_le(bytes.len(), backing_length));
      have backing_length <= 22207u64 by {
       rewrite(backing_length, old(bytes.len()));
       close();
      }
-     apply(integer::uint64_less_equal_transitive(bytes.len(), backing_length, 22207u64));
+     apply(integer::uint64_le_trans(bytes.len(), backing_length, 22207u64));
      have forall (k: int32) { 0 <= k and k < ((backing_length as u32) as i32) implies bytes[k] == old(bytes[k]) } by {
       intro() {
        intro() {
@@ -1010,7 +1010,7 @@ impl adler2::Adler32 {
        have at(lane_head, ((adler_chunk_bytes(iter.len()) as uint32) as int32)) <= old((((bytes.len() - bytes.len() % 4u64) as uint32) as int32));
        have 4 <= at(lane_head, ((adler_chunk_bytes(iter.len()) as uint32) as int32));
        have 0 <= at(lane_head, ((adler_chunk_bytes(iter.len()) as uint32) as int32));
-       have old((((bytes.len() - bytes.len() % 4u64) as u32) as i32)) <= 22208 by { apply(integer::int32_less_equal_transitive(old((((bytes.len() - bytes.len() % 4u64) as u32) as i32)), 22204, 22208)); }
+       have old((((bytes.len() - bytes.len() % 4u64) as u32) as i32)) <= 22208 by { apply(integer::int32_le_trans(old((((bytes.len() - bytes.len() % 4u64) as u32) as i32)), 22204, 22208)); }
        have 4u64 <= at(lane_head, adler_chunk_bytes(iter.len()));
        have at(lane_head, adler_chunk_bytes(iter.len())) <= bytes.len() - bytes.len() % 4u64;
        have bytes.len() - bytes.len() % 4u64 <= bytes.len();
@@ -1051,12 +1051,12 @@ impl adler2::Adler32 {
        apply(adler_chunk_bytes_next(at(lane_head, iter.len()), iter.len()));
        have adler_chunk_bytes(iter.len()) == at(lane_head, adler_chunk_bytes(iter.len())) - 4u64;
        have at(lane_head, adler_chunk_bytes(iter.len())) <= 22208u64;
-       have at(lane_head, adler_chunk_bytes(iter.len())) <= 2147483647u64 by { apply(integer::uint64_less_equal_transitive(at(lane_head, adler_chunk_bytes(iter.len())), 22208u64, 2147483647u64)); }
+       have at(lane_head, adler_chunk_bytes(iter.len())) <= 2147483647u64 by { apply(integer::uint64_le_trans(at(lane_head, adler_chunk_bytes(iter.len())), 22208u64, 2147483647u64)); }
        have adler_chunk_bytes(iter.len()) <= 2147483647u64 by deduce(adler_chunk_bytes(iter.len()) == at(lane_head, adler_chunk_bytes(iter.len())) - 4u64, at(lane_head, adler_chunk_bytes(iter.len())) <= 22208u64);
        apply(adler_index_observation(at(lane_head, adler_chunk_bytes(iter.len()))));
        apply(adler_index_observation(adler_chunk_bytes(iter.len())));
        apply(adler_count_nonincreasing(at(lane_head, adler_chunk_bytes(iter.len())), adler_chunk_bytes(iter.len()), 4u64));
-       apply(integer::uint64_to_integer_less_equal_implies_less_equal(adler_chunk_bytes(iter.len()), at(lane_head, adler_chunk_bytes(iter.len()))));
+       apply(integer::uint64_le_of_to_integer_le(adler_chunk_bytes(iter.len()), at(lane_head, adler_chunk_bytes(iter.len()))));
        apply(adler_signed_count_decrease(at(lane_head, adler_chunk_bytes(iter.len())), adler_chunk_bytes(iter.len()), 4u64));
        have defined(at(lane_head, ((adler_chunk_bytes(iter.len()) as uint32) as int32)) - 4) by close();
        apply(integer::int32_subtract_to_integer(at(lane_head, ((adler_chunk_bytes(iter.len()) as uint32) as int32)), 4));
@@ -1345,8 +1345,8 @@ impl adler2::Adler32 {
        have to_integer(iter.len()) <= to_integer(at(lane_head, iter.len())) by deduce(
         to_integer(iter.len()) == to_integer(at(lane_head, iter.len())) - 1
        );
-       apply(integer::uint64_to_integer_less_equal_implies_less_equal(iter.len(), at(lane_head, iter.len())));
-       apply(integer::uint64_less_equal_transitive(iter.len(), at(lane_head, iter.len()), 5551u64));
+       apply(integer::uint64_le_of_to_integer_le(iter.len(), at(lane_head, iter.len())));
+       apply(integer::uint64_le_trans(iter.len(), at(lane_head, iter.len()), 5551u64));
        apply(adler_chunk_bytes_value(iter.len()));
        have to_integer(((adler_chunk_bytes(iter.len()) as uint32) as int32)) == to_integer(iter.len()) * 4 by {
         rewrite(to_integer(((adler_chunk_bytes(iter.len()) as uint32) as int32)), to_integer(adler_chunk_bytes(iter.len())));
@@ -1364,7 +1364,7 @@ impl adler2::Adler32 {
         apply(integer::subtract_le(to_integer(at(lane_head, adler_chunk_bytes(iter.len()))), to_integer(bytes.len() - bytes.len() % 4u64), 4, 0));
         close();
        }
-       apply(integer::uint64_to_integer_less_equal_implies_less_equal(adler_chunk_bytes(iter.len()), bytes.len() - bytes.len() % 4u64));
+       apply(integer::uint64_le_of_to_integer_le(adler_chunk_bytes(iter.len()), bytes.len() - bytes.len() % 4u64));
        apply(integer::uint64_subtract_to_integer(bytes.len() - bytes.len() % 4u64, at(lane_head, adler_chunk_bytes(iter.len()))));
        have to_integer(bytes.len() - bytes.len() % 4u64) <= 22207 by close();
        have to_integer((bytes.len() - bytes.len() % 4u64) - at(lane_head, adler_chunk_bytes(iter.len()))) <= 22207 by {
@@ -1649,7 +1649,7 @@ impl adler2::Adler32 {
      have a <= 65520u32 by close();
      apply(adler_scalar_batch_product_bound((remainder_chunk.len() as u32), a));
      have to_integer((remainder_chunk.len() as u32)) * to_integer(a) <= 4294967295 by close();
-     apply(integer::uint32_multiply_guard_by_integer_bound((remainder_chunk.len() as u32), a));
+     apply(integer::uint32_mul_guard_of_integer_bound((remainder_chunk.len() as u32), a));
      apply(integer::uint32_multiply_to_integer((remainder_chunk.len() as u32), a));
      apply(adler_count_observation(bytes.len() - bytes.len() % 4u64));
      have to_integer((remainder_chunk.len() as u32)) == to_integer(((bytes.len() - bytes.len() % 4u64) as u32 as i32)) by {
@@ -1711,32 +1711,32 @@ impl adler2::Adler32 {
      have b_vec.0[0] <= 4294967295u32 / 4u32 by {
       have to_integer(b_vec.0[0]) <= to_integer(65521u32);
       have to_integer(65521u32) <= to_integer(4294967295u32 / 4u32) by close();
-      apply(integer::le_transitive(to_integer(b_vec.0[0]), to_integer(65521u32), to_integer(4294967295u32 / 4u32)));
-      apply(integer::uint32_to_integer_less_equal_implies_less_equal(b_vec.0[0], 4294967295u32 / 4u32));
+      apply(integer::le_trans(to_integer(b_vec.0[0]), to_integer(65521u32), to_integer(4294967295u32 / 4u32)));
+      apply(integer::uint32_le_of_to_integer_le(b_vec.0[0], 4294967295u32 / 4u32));
      }
      have b_vec.0[1] < statement(13).call(0).result;
      have b_vec.0[1] < 65521u32 by { rewrite(65521u32, statement(13).call(0).result); close(); }
      have b_vec.0[1] <= 4294967295u32 / 4u32 by {
       have to_integer(b_vec.0[1]) <= to_integer(65521u32);
       have to_integer(65521u32) <= to_integer(4294967295u32 / 4u32) by close();
-      apply(integer::le_transitive(to_integer(b_vec.0[1]), to_integer(65521u32), to_integer(4294967295u32 / 4u32)));
-      apply(integer::uint32_to_integer_less_equal_implies_less_equal(b_vec.0[1], 4294967295u32 / 4u32));
+      apply(integer::le_trans(to_integer(b_vec.0[1]), to_integer(65521u32), to_integer(4294967295u32 / 4u32)));
+      apply(integer::uint32_le_of_to_integer_le(b_vec.0[1], 4294967295u32 / 4u32));
      }
      have b_vec.0[2] < statement(13).call(0).result;
      have b_vec.0[2] < 65521u32 by { rewrite(65521u32, statement(13).call(0).result); close(); }
      have b_vec.0[2] <= 4294967295u32 / 4u32 by {
       have to_integer(b_vec.0[2]) <= to_integer(65521u32);
       have to_integer(65521u32) <= to_integer(4294967295u32 / 4u32) by close();
-      apply(integer::le_transitive(to_integer(b_vec.0[2]), to_integer(65521u32), to_integer(4294967295u32 / 4u32)));
-      apply(integer::uint32_to_integer_less_equal_implies_less_equal(b_vec.0[2], 4294967295u32 / 4u32));
+      apply(integer::le_trans(to_integer(b_vec.0[2]), to_integer(65521u32), to_integer(4294967295u32 / 4u32)));
+      apply(integer::uint32_le_of_to_integer_le(b_vec.0[2], 4294967295u32 / 4u32));
      }
      have b_vec.0[3] < statement(13).call(0).result;
      have b_vec.0[3] < 65521u32 by { rewrite(65521u32, statement(13).call(0).result); close(); }
      have b_vec.0[3] <= 4294967295u32 / 4u32 by {
       have to_integer(b_vec.0[3]) <= to_integer(65521u32);
       have to_integer(65521u32) <= to_integer(4294967295u32 / 4u32) by close();
-      apply(integer::le_transitive(to_integer(b_vec.0[3]), to_integer(65521u32), to_integer(4294967295u32 / 4u32)));
-      apply(integer::uint32_to_integer_less_equal_implies_less_equal(b_vec.0[3], 4294967295u32 / 4u32));
+      apply(integer::le_trans(to_integer(b_vec.0[3]), to_integer(65521u32), to_integer(4294967295u32 / 4u32)));
+      apply(integer::uint32_le_of_to_integer_le(b_vec.0[3], 4294967295u32 / 4u32));
      }
      have to_integer((b_vec.0[0])) < to_integer(65521u32);
      have to_integer(b_vec.0[0]) <= 65520 by deduce(to_integer(b_vec.0[0]) < 65521);
@@ -1849,14 +1849,14 @@ impl adler2::Adler32 {
      apply(adler_recombine_difference(a_vec.0[2]));
      have 65521u32 - a_vec.0[2] <= 4294967295u32 / 2u32 by {
       have to_integer(65521u32) <= to_integer(4294967295u32 / 2u32) by close();
-      apply(integer::le_transitive(to_integer(65521u32 - a_vec.0[2]), to_integer(65521u32), to_integer(4294967295u32 / 2u32)));
-      apply(integer::uint32_to_integer_less_equal_implies_less_equal(65521u32 - a_vec.0[2], 4294967295u32 / 2u32));
+      apply(integer::le_trans(to_integer(65521u32 - a_vec.0[2]), to_integer(65521u32), to_integer(4294967295u32 / 2u32)));
+      apply(integer::uint32_le_of_to_integer_le(65521u32 - a_vec.0[2], 4294967295u32 / 2u32));
      }
      apply(adler_recombine_difference(a_vec.0[3]));
      have 65521u32 - a_vec.0[3] <= 4294967295u32 / 3u32 by {
       have to_integer(65521u32) <= to_integer(4294967295u32 / 3u32) by close();
-      apply(integer::le_transitive(to_integer(65521u32 - a_vec.0[3]), to_integer(65521u32), to_integer(4294967295u32 / 3u32)));
-      apply(integer::uint32_to_integer_less_equal_implies_less_equal(65521u32 - a_vec.0[3], 4294967295u32 / 3u32));
+      apply(integer::le_trans(to_integer(65521u32 - a_vec.0[3]), to_integer(65521u32), to_integer(4294967295u32 / 3u32)));
+      apply(integer::uint32_le_of_to_integer_le(65521u32 - a_vec.0[3], 4294967295u32 / 3u32));
      }
      have to_integer(at(correction_b, b_vec.0[1]) + (65521u32 - at(correction_b, a_vec.0[1]))) == to_integer(at(correction_b, b_vec.0[1])) + (65521 - to_integer(at(correction_b, a_vec.0[1]))) * 1;
      have to_integer(at(correction_b, b_vec.0[2]) + ((65521u32 - at(correction_b, a_vec.0[2])) * 2u32)) == to_integer(at(correction_b, b_vec.0[2])) + (65521 - to_integer(at(correction_b, a_vec.0[2]))) * 2;
@@ -2015,7 +2015,7 @@ impl adler2::Adler32 {
      have 65521u32 == statement(14).call(0).result by deduce(statement(14).call(0).result == 65521u32);
      have b == at(before_scalar_mod, b) % statement(14).call(0).result;
      have statement(14).call(0).result != 0u32 by { rewrite(statement(14).call(0).result, 65521u32); close(); }
-     have at(before_scalar_mod, b) % statement(14).call(0).result < statement(14).call(0).result by { apply(integer::uint32_remainder_less_than_divisor(at(before_scalar_mod, b), statement(14).call(0).result)); }
+     have at(before_scalar_mod, b) % statement(14).call(0).result < statement(14).call(0).result by { apply(integer::uint32_rem_lt_of_ne_zero(at(before_scalar_mod, b), statement(14).call(0).result)); }
      have b < statement(14).call(0).result by { rewrite(b, at(before_scalar_mod, b) % statement(14).call(0).result); close(); }
      have b < 65521u32 by { rewrite(65521u32, statement(14).call(0).result); close(); }
      have to_integer(b) < to_integer(65521u32);
@@ -2278,7 +2278,7 @@ impl adler2::Adler32 {
        apply(adler_index_observation(at(tail_head, loop(5).iter.len())));
        apply(adler_index_observation(loop(5).iter.len()));
        apply(adler_count_nonincreasing(at(tail_head, loop(5).iter.len()), loop(5).iter.len(), 1u64));
-       apply(integer::uint64_to_integer_less_equal_implies_less_equal(loop(5).iter.len(), at(tail_head, loop(5).iter.len())));
+       apply(integer::uint64_le_of_to_integer_le(loop(5).iter.len(), at(tail_head, loop(5).iter.len())));
        apply(adler_signed_count_decrease(at(tail_head, loop(5).iter.len()), loop(5).iter.len(), 1u64));
        have defined(at(tail_head, ((loop(5).iter.len() as u32) as i32)) - 1) by close();
        apply(integer::int32_subtract_to_integer(at(tail_head, ((loop(5).iter.len() as u32) as i32)), 1));
@@ -2311,7 +2311,7 @@ impl adler2::Adler32 {
         );
        }
        have defined(((((backing_length as u32) as i32) - ((loop(5).iter.len() as u32) as i32))) - 1) by {
-        apply(integer::int32_nonnegative_subtract_within_value_is_defined((((backing_length as u32) as i32) - ((loop(5).iter.len() as u32) as i32)), 1));
+        apply(integer::int32_sub_defined_of_nonneg_of_le((((backing_length as u32) as i32) - ((loop(5).iter.len() as u32) as i32)), 1));
        }
        have to_integer(((backing_length as u32) as i32) - ((loop(5).iter.len() as u32) as i32)) - 1 <= 2147483647 and to_integer(((backing_length as u32) as i32) - ((loop(5).iter.len() as u32) as i32)) - 1 >= -2147483648 by { all { to_integer(((backing_length as u32) as i32) - ((loop(5).iter.len() as u32) as i32)) - 1 <= 2147483647 => { close(); } to_integer(((backing_length as u32) as i32) - ((loop(5).iter.len() as u32) as i32)) - 1 >= -2147483648 => { close(); } } }
        apply(integer::int32_subtract_to_integer((((backing_length as u32) as i32) - ((loop(5).iter.len() as u32) as i32)), 1));

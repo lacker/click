@@ -16,10 +16,10 @@ theorem tail_bounds(n: uint64, size: uint64) {
         have 0 < to_integer(size) by close();
         have size != 0u64 by {
             have 1 <= to_integer(size) by {
-                apply(integer::lt_step_le(0, to_integer(size)));
+                apply(integer::add_one_le_of_lt(0, to_integer(size)));
                 close();
             }
-            apply(integer::nonzero_from_one(to_integer(size)));
+            apply(integer::ne_zero_of_one_le(to_integer(size)));
             close();
         }
         apply(integer::uint64_remainder_to_integer(n, size));
@@ -33,7 +33,7 @@ theorem tail_bounds(n: uint64, size: uint64) {
             close();
         }
         have tail < to_integer(size) by {
-            apply(integer::step_le_lt(tail, to_integer(size)));
+            apply(integer::lt_of_add_one_le(tail, to_integer(size)));
         }
         have to_integer(n % size) < to_integer(size) by {
             rewrite(to_integer(n % size), tail);
@@ -74,15 +74,15 @@ theorem complete_prefix(n: uint64) {
             deduce(0 <= to_integer(tail));
         }
         have to_integer(prefix) <= 2147483647 by {
-            apply(integer::le_transitive(to_integer(prefix), length, 2147483647));
+            apply(integer::le_trans(to_integer(prefix), length, 2147483647));
         }
         have to_integer(prefix) <= 4294967295 by {
-            apply(integer::le_transitive(to_integer(prefix), 2147483647, 4294967295));
+            apply(integer::le_trans(to_integer(prefix), 2147483647, 4294967295));
         }
         have to_integer(word) == to_integer(prefix) by close();
         have 0 <= to_integer(word) by close();
         have -2147483648 <= to_integer(word) by {
-            apply(integer::le_transitive(-2147483648, 0, to_integer(word)));
+            apply(integer::le_trans(-2147483648, 0, to_integer(word)));
         }
         have to_integer(word) <= 2147483647 by close();
         have to_integer(narrowed) == to_integer(word) by close();
@@ -105,7 +105,7 @@ theorem consume_chunk(n: int32) {
     requires 4 <= n;
     ensures (n - 4) % 4 == n % 4 by {
         have 0 <= to_integer(n) by {
-            apply(integer::le_transitive(0, 4, to_integer(n)));
+            apply(integer::le_trans(0, 4, to_integer(n)));
         }
         have 0 <= shorter by { deduce(shorter == to_integer(n) - 4, 4 <= to_integer(n)); }
         apply(integer::truncation_identity(shorter, 4));
@@ -123,7 +123,7 @@ theorem consume_chunk(n: int32) {
         have to_integer(n) == (quotient + 1) * 4 + remainder by close();
         apply(integer::nonnegative_remainder_from_reconstruction(to_integer(n), 4, quotient + 1, remainder));
 
-        apply(integer::int32_nonnegative_subtract_within_value_is_defined(n, 4));
+        apply(integer::int32_sub_defined_of_nonneg_of_le(n, 4));
         apply(integer::int32_subtract_to_integer(n, 4));
         apply(integer::int32_remainder_to_integer(n - 4, 4));
         apply(integer::int32_remainder_to_integer(n, 4));
@@ -141,7 +141,7 @@ theorem short_tail(n: int32) {
     requires n < 4;
     ensures n % 4 == n by {
         have to_integer(n) <= 3 by {
-            apply(integer::lt_le_predecessor(to_integer(n), 4));
+            apply(integer::le_sub_one_of_lt(to_integer(n), 4));
             close();
         }
         apply(integer::nonnegative_remainder_from_reconstruction(to_integer(n), 4, 0, to_integer(n)));

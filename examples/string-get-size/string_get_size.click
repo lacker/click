@@ -320,7 +320,7 @@ int32 string_get_size(uint64 size, uint64 blk_size, uint32 units, char buf[], in
                 initialize by close();
                 maintain by {
                     have i <= 8;
-                    apply(integer::int32_nonnegative_add_within_max_is_defined(i, 1));
+                    apply(integer::int32_add_defined_of_nonneg_of_le_max_sub(i, 1));
                     apply(integer::int32_add_to_integer(i, 1));
                     step();
                     step();
@@ -439,7 +439,7 @@ int32 string_get_size(uint64 size, uint64 blk_size, uint32 units, char buf[], in
                 initialize by close();
                 maintain by {
                     have i <= 14;
-                    apply(integer::int32_nonnegative_add_within_max_is_defined(i, 1));
+                    apply(integer::int32_add_defined_of_nonneg_of_le_max_sub(i, 1));
                     apply(integer::int32_add_to_integer(i, 1));
                     if (units & 1u32) == 1u32 {
                         if 1024u64 <= size {
@@ -649,7 +649,7 @@ int32 string_get_size(uint64 size, uint64 blk_size, uint32 units, char buf[], in
                     let head = statement(18).statement(0).entry;
                     step_until(loop.back_edge);
                     have to_integer(at(head, sf_cap)) * 10 <= 4294967295;
-                    apply(integer::uint32_multiply_guard_by_integer_bound(at(head, sf_cap), 10u32));
+                    apply(integer::uint32_mul_guard_of_integer_bound(at(head, sf_cap), 10u32));
                     apply(integer::uint32_multiply_to_integer(at(head, sf_cap), 10u32));
                     have at(head, sf_cap) <= 99u32;
                     have 1u32 <= sf_cap;
@@ -683,14 +683,14 @@ int32 string_get_size(uint64 size, uint64 blk_size, uint32 units, char buf[], in
             } {
                 true => {
                     have to_integer(remainder) * 1000 <= 4294967295;
-                    apply(integer::uint32_multiply_guard_by_integer_bound(remainder, 1000u32));
+                    apply(integer::uint32_mul_guard_of_integer_bound(remainder, 1000u32));
                     apply(integer::uint32_multiply_to_integer(remainder, 1000u32));
                     have remainder * 1000u32 <= 1023000u32;
                     have remainder * 1000u32 >> 10 <= 999u32 by { close(); }
                     step();
                     step();
                     have to_integer(remainder) <= 999 by { close(); }
-                    apply(integer::uint32_to_integer_less_equal_implies_less_equal(remainder, 999u32));
+                    apply(integer::uint32_le_of_to_integer_le(remainder, 999u32));
                 }
                 false => {
                     have remainder <= 999u32;

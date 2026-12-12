@@ -23,7 +23,7 @@ uint32 observe(uint32 *p, uint32 divisor) {
 } by {
  step_until(function.exit);
  have p[0] < divisor;
- apply(integer::uint32_less_than_divisor_implies_remainder_is_value(p[0], divisor));
+ apply(integer::uint32_rem_eq_self_of_lt(p[0], divisor));
  have p[0] == at(statement(0).entry, p[0]) % divisor by {
   have at(statement(0).entry, p[0]) == p[0] by close();
   rewrite(at(statement(0).entry, p[0]), p[0]);
@@ -34,7 +34,7 @@ uint32 observe(uint32 *p, uint32 divisor) {
   close();
  }
  have at(statement(0).entry, p[0]) < 65521u32 by close();
- apply(integer::uint32_less_than_divisor_implies_remainder_is_value(at(statement(0).entry, p[0]), 65521u32));
+ apply(integer::uint32_rem_eq_self_of_lt(at(statement(0).entry, p[0]), 65521u32));
  have p[0] == at(statement(0).entry, p[0]) % 65521u32 by close();
  close();
 }

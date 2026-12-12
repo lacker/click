@@ -54,7 +54,7 @@ void mark_tail(struct arena* arena, int32 end) {
             apply(click::separation::separate_elements(arena->occupied, i, 1));
             have contains(memory(arena->occupied[0..arena->capacity]), memory(arena->occupied[i])) by {
                 have i < arena->capacity by {
-                    apply(click::integer::int32_less_than_less_equal_transitive(i, end, arena->capacity));
+                    apply(click::integer::int32_lt_of_lt_of_le(i, end, arena->capacity));
                 }
                 apply(click::separation::contains_element(arena->occupied, 0, arena->capacity, i));
             }

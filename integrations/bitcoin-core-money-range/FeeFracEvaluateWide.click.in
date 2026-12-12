@@ -16,7 +16,7 @@ int64 FeeFrac::EvaluateFee<@INSTANCE@>(int32 at_size) const {
     ensures @CALLER_BOUND_2@;
 } by {
     have 1 <= this->size by {
-        apply(integer::lt_step_le(0, to_integer(this->size)));
+        apply(integer::add_one_le_of_lt(0, to_integer(this->size)));
         close();
     }
     have at_size <= 2147483647 by { deduce(at_size <= this->size, this->size <= 2147483647); }

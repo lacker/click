@@ -1824,9 +1824,7 @@ mod observed_integer_argument_tests {
         let claim = crate::surface::claim_labels::claim(source, &[], "ensures a == b");
         let expanded = expand_c_claim_source_by_label(source, &[], &claim).unwrap();
         assert!(
-            expanded.contains(
-                "apply(click::integer::int32_less_equal_and_not_less_than_implies_equal(a, b));"
-            ),
+            expanded.contains("apply(click::integer::int32_eq_of_le_of_not_lt(a, b));"),
             "{expanded}"
         );
         crate::surface::without_implicit_solve(|| verify_c_sources(&expanded, &[])).unwrap();

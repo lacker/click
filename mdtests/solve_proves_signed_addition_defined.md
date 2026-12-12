@@ -2,7 +2,7 @@
 
 `defined(a + b)` over `int32` or `int64` holds when the exact sum is in the
 type's range. The implicit closer proves both bounds with the solver and applies
-`integer::int32_add_defined_by_integer_bounds` (or the `int64` one).
+`integer::int32_add_defined_of_integer_bounds` (or the `int64` one).
 
 ```click
 theorem addition_defined(total: int32, b: int32) {

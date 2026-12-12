@@ -197,7 +197,7 @@ void child_release(struct child* obj) {
     } else {
         unfold(child_ref(obj));
         have 1 < obj->refs by {
-            apply(click::integer::int32_less_equal_and_not_equal_implies_less_than(1, obj->refs));
+            apply(click::integer::int32_lt_of_le_of_ne(1, obj->refs));
         }
         have to_integer(obj->refs - 1) >= 1;
         step();

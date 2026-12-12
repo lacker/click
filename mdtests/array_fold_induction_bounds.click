@@ -17,10 +17,10 @@ theorem array_fold_induction_bounds(lo: int32, hi: int32) {
         have 1 <= hi by { deduce(0 <= lo, lo < hi); }
         have lo <= hi by { deduce(lo < hi); }
         have defined(hi - 1) by {
-            apply(integer::int32_nonnegative_subtract_within_value_is_defined(hi, 1));
+            apply(integer::int32_sub_defined_of_nonneg_of_le(hi, 1));
         }
         have defined(hi - lo) by {
-            apply(integer::int32_nonnegative_subtract_within_value_is_defined(hi, lo));
+            apply(integer::int32_sub_defined_of_nonneg_of_le(hi, lo));
         }
         have to_integer(hi - 1) == to_integer(hi) - 1 by {
             apply(integer::int32_subtract_to_integer(hi, 1));

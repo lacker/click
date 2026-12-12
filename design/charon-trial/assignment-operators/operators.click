@@ -14,13 +14,13 @@ impl MulAssign<u32> for U32X4 {
         ensures self.0[2] == old(self.0[2]) * rhs;
         ensures self.0[3] == old(self.0[3]) * rhs;
     } by {
-        apply(integer::uint32_multiply_guard_by_integer_bound(self.0[0], rhs));
+        apply(integer::uint32_mul_guard_of_integer_bound(self.0[0], rhs));
         apply(integer::uint32_multiply_to_integer(self.0[0], rhs));
-        apply(integer::uint32_multiply_guard_by_integer_bound(self.0[1], rhs));
+        apply(integer::uint32_mul_guard_of_integer_bound(self.0[1], rhs));
         apply(integer::uint32_multiply_to_integer(self.0[1], rhs));
-        apply(integer::uint32_multiply_guard_by_integer_bound(self.0[2], rhs));
+        apply(integer::uint32_mul_guard_of_integer_bound(self.0[2], rhs));
         apply(integer::uint32_multiply_to_integer(self.0[2], rhs));
-        apply(integer::uint32_multiply_guard_by_integer_bound(self.0[3], rhs));
+        apply(integer::uint32_mul_guard_of_integer_bound(self.0[3], rhs));
         apply(integer::uint32_multiply_to_integer(self.0[3], rhs));
         if rhs == 0u32 {
             step_until(function.exit);

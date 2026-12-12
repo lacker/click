@@ -26,7 +26,7 @@ fn next(value: &mut u32) -> u32 {
     have 0 <= old(to_integer(*value)) + 1;
     have old(to_integer(*value)) < 255;
     have old(to_integer(*value)) + 1 <= 255 by {
-        apply(click::integer::lt_step_le(old(to_integer(*value)), 255));
+        apply(click::integer::add_one_le_of_lt(old(to_integer(*value)), 255));
     }
     have to_integer(*value) == old(to_integer(*value)) + 1 by {
         have old(to_integer(*value)) + 1 <= 4294967295;

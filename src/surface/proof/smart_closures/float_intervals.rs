@@ -209,9 +209,9 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
         let inclusive = at_most(left, right);
         let proof_steps = if strict {
             let (original, law) = if plan.lower {
-                (endpoint - 1, "lt_step_le")
+                (endpoint - 1, "add_one_le_of_lt")
             } else {
-                (endpoint + 1, "lt_le_predecessor")
+                (endpoint + 1, "le_sub_one_of_lt")
             };
             let [left, right] = ordered(integer_endpoint(&original));
             let strict = less(left.clone(), right.clone());

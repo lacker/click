@@ -20,7 +20,7 @@ int run(char buf[]) {
     have stdio::buffer_fields(run.string_literal(0), 2u64, 0, List<VarArg>::Nil, List<uint64>::Nil, 0, false, 0u64, 0u64) == List<PrintField>::Nil by { close(); }
     have stdio::buffer_fields(run.string_literal(0), 1u64, 1, List<VarArg>::Cons(VarArg::UInt(123u32), List<VarArg>::Nil), List<uint64>::Nil, 0, true, 0u64, 0u64) == List<PrintField>::Cons(PrintField::Unsigned(123u32, 0u64, 0u64), List<PrintField>::Nil) by { close(); }
     have stdio::buffer_fields(run.string_literal(0), 0u64, 2, List<VarArg>::Cons(VarArg::UInt(123u32), List<VarArg>::Nil), List<uint64>::Nil, 0, false, 0u64, 0u64) == List<PrintField>::Cons(PrintField::Unsigned(123u32, 0u64, 0u64), List<PrintField>::Nil) by { close(); }
-    have stdio::decimal_length(123u64) == 3u64 by { apply(stdio::decimal_length_3(123u64)); }
+    have stdio::decimal_length(123u64) == 3u64 by { apply(stdio::decimal_length_eq_3(123u64)); }
     have stdio::print_length(PrintField::Unsigned(123u32, 0u64, 0u64)) == 3u64 by { close(); }
     have stdio::output_size(List<PrintField>::Cons(PrintField::Unsigned(123u32, 0u64, 0u64), List<PrintField>::Nil)) == 3u64 by { close(); }
     step(snprintf, {

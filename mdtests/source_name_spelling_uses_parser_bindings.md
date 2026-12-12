@@ -19,7 +19,7 @@ resource cell(p: int32*) {
     fact marker == 0;
 }
 
-/* banner */ theorem int32_positive_is_nonnegative(x: int32) {
+/* banner */ theorem int32_nonneg_of_pos(x: int32) {
     ensures x == x by close();
 }
 

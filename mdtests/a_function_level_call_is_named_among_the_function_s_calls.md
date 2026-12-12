@@ -63,10 +63,10 @@ int32 f(int32 a) {
     apply(integer::add_le(1, to_integer(b), 1, to_integer(b)));
     apply(integer::add_le(to_integer(b), 201, to_integer(b), 201));
     have -2147483648 <= to_integer(b) + to_integer(b) by {
-        apply(integer::le_transitive(-2147483648, 2, to_integer(b) + to_integer(b)));
+        apply(integer::le_trans(-2147483648, 2, to_integer(b) + to_integer(b)));
     }
     have to_integer(b) + to_integer(b) <= 2147483647 by {
-        apply(integer::le_transitive(to_integer(b) + to_integer(b), 402, 2147483647));
+        apply(integer::le_trans(to_integer(b) + to_integer(b), 402, 2147483647));
     }
     step_until(statement(1).call(twice, 0).entry);
     step() by { close(); }

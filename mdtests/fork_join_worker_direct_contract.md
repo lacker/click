@@ -163,9 +163,9 @@ void *fill_range(void *argument) {
                 close();
             }
             have at(statement(1).region(3).entry, index) < 2147483647 by {
-                apply(integer::int32_less_than_less_equal_transitive(at(statement(1).region(3).entry, index), job->end, 2147483647));
+                apply(integer::int32_lt_of_lt_of_le(at(statement(1).region(3).entry, index), job->end, 2147483647));
             }
-            apply(integer::int32_increment_below_max_is_defined(at(statement(1).region(3).entry, index)));
+            apply(integer::int32_add_one_defined_of_lt_max(at(statement(1).region(3).entry, index)));
             have to_integer(index) == to_integer(at(before_write, index)) + 1 by {
                 have to_integer(index) == to_integer(at(statement(1).region(3).entry, index) + 1) by { close(); }
                 apply(integer::int32_add_to_integer(at(statement(1).region(3).entry, index), 1));
@@ -176,7 +176,7 @@ void *fill_range(void *argument) {
                     intro() {
                         have k <= at(statement(1).region(3).entry, index) by {
                             have to_integer(k) < to_integer(index) by { close(); }
-                            apply(integer::lt_le_predecessor(to_integer(k), to_integer(index)));
+                            apply(integer::le_sub_one_of_lt(to_integer(k), to_integer(index)));
                             have to_integer(at(statement(1).region(3).entry, index)) == to_integer(index) - 1 by {
                                 rewrite(to_integer(index), to_integer(at(before_write, index)) + 1);
                                 close();
@@ -185,7 +185,7 @@ void *fill_range(void *argument) {
                                 rewrite(to_integer(at(statement(1).region(3).entry, index)), to_integer(index) - 1);
                                 close();
                             }
-                            apply(integer::int32_to_integer_less_equal_implies_less_equal(k, at(statement(1).region(3).entry, index)));
+                            apply(integer::int32_le_of_to_integer_le(k, at(statement(1).region(3).entry, index)));
                         }
                         instantiate(at(statement(1).region(3).entry, forall (k: int32) {
                             job->begin <= k and k <= index implies job->output[k] == job->value
@@ -199,14 +199,14 @@ void *fill_range(void *argument) {
             }
             have job->begin <= index by {
                 have at(statement(1).region(3).entry, job->begin) <= at(statement(1).region(3).entry, index) by { close(); }
-                apply(integer::int32_increment_lower_bound(at(statement(1).region(3).entry, index), at(statement(1).region(3).entry, job->begin), job->end));
+                apply(integer::int32_le_add_one_of_le_of_lt(at(statement(1).region(3).entry, index), at(statement(1).region(3).entry, job->begin), job->end));
                 have to_integer(job->begin) <= to_integer(index) by { close(); }
-                apply(integer::int32_to_integer_less_equal_implies_less_equal(job->begin, index));
+                apply(integer::int32_le_of_to_integer_le(job->begin, index));
             }
             have index <= job->end by {
-                apply(integer::int32_increment_upper_bound(at(statement(1).region(3).entry, index), job->end));
+                apply(integer::int32_add_one_le_of_lt(at(statement(1).region(3).entry, index), job->end));
                 have to_integer(index) <= to_integer(job->end) by { close(); }
-                apply(integer::int32_to_integer_less_equal_implies_less_equal(index, job->end));
+                apply(integer::int32_le_of_to_integer_le(index, job->end));
             }
             have 0 <= to_integer(job->end) - to_integer(index) by {
                 deduce(index <= job->end);

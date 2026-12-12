@@ -152,7 +152,9 @@ fn machine_integer_order_bridge_applications_scale_with_steps_and_unused_bounds(
             }
             source.push_str("ensures x <= y by { ");
             for _ in 0..size {
-                source.push_str(&format!("have x <= y by {{ apply(integer::{ty}_to_integer_less_equal_implies_less_equal(x, y)); }} "));
+                source.push_str(&format!(
+                    "have x <= y by {{ apply(integer::{ty}_le_of_to_integer_le(x, y)); }} "
+                ));
             }
             source.push_str("close(); } }");
             let (result, work) = crate::instrumentation::measure_deterministic_work(|| {

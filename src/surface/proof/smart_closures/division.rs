@@ -112,7 +112,7 @@ fn trans(steps: &mut Vec<ProofStep>, a: SyntaxTerm, b: SyntaxTerm, c: SyntaxTerm
     proved(
         steps,
         le(a.clone(), c.clone()),
-        "le_transitive",
+        "le_trans",
         vec![a.clone(), b.clone(), c.clone()],
         vec![le(a, b.clone()), le(b, c)],
     );
@@ -138,14 +138,14 @@ fn positive_interval(
     proved(
         &mut steps,
         pos.clone(),
-        "le_transitive",
+        "le_trans",
         vec![lit(1), c(lo_d), d.clone()],
         vec![le(lit(1), c(lo_d)), ps(2)],
     );
     proved(
         &mut steps,
         nz.clone(),
-        "nonzero_from_one",
+        "ne_zero_of_one_le",
         vec![d.clone()],
         vec![pos.clone()],
     );
@@ -413,7 +413,7 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
                     proved(
                         &mut steps,
                         nz.clone(),
-                        "nonzero_from_one",
+                        "ne_zero_of_one_le",
                         vec![wd.clone()],
                         vec![positive.clone()],
                     );
@@ -489,14 +489,14 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
             proved(
                 &mut steps,
                 le(wd.clone(), lit(-1)),
-                "le_transitive",
+                "le_trans",
                 vec![wd.clone(), c(&e3.0), lit(-1)],
                 vec![e3.1.clone(), le(c(&e3.0), lit(-1))],
             );
             proved(
                 &mut steps,
                 nz.clone(),
-                "nonzero_from_negative_one",
+                "ne_zero_of_le_neg_one",
                 vec![wd.clone()],
                 vec![le(wd.clone(), lit(-1))],
             );
@@ -548,7 +548,7 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
             proved(
                 &mut steps,
                 le(lit(1), nd.clone()),
-                "le_transitive",
+                "le_trans",
                 vec![lit(1), c(&ends[2].0), nd.clone()],
                 vec![le(lit(1), c(&ends[2].0)), ends[2].1.clone()],
             );
@@ -556,7 +556,7 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
             proved(
                 &mut steps,
                 negative_nonzero.clone(),
-                "nonzero_from_one",
+                "ne_zero_of_one_le",
                 vec![nd.clone()],
                 vec![le(lit(1), nd.clone())],
             );

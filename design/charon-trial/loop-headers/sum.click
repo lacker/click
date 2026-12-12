@@ -37,10 +37,10 @@ fn sum(bytes: &[u8]) -> i32 {
                 );
             }
             have 0 <= to_integer(((i as uint32) as int32)) by {
-                apply(integer::int32_less_equal_to_integer(0, ((i as uint32) as int32)));
+                apply(integer::int32_to_integer_le(0, ((i as uint32) as int32)));
             }
             have to_integer(((i as uint32) as int32)) <= 1000 by {
-                apply(integer::int32_less_equal_to_integer(((i as uint32) as int32), 1000));
+                apply(integer::int32_to_integer_le(((i as uint32) as int32), 1000));
             }
             have to_integer(total) <= 255000 by {
                 deduce(
@@ -68,10 +68,10 @@ fn sum(bytes: &[u8]) -> i32 {
                 close();
             }
             have 0 <= to_integer((bytes[((i as uint32) as int32)] as int32)) by {
-                apply(integer::int32_less_equal_to_integer(0, (bytes[((i as uint32) as int32)] as int32)));
+                apply(integer::int32_to_integer_le(0, (bytes[((i as uint32) as int32)] as int32)));
             }
             have to_integer((bytes[((i as uint32) as int32)] as int32)) <= 255 by {
-                apply(integer::int32_less_equal_to_integer((bytes[((i as uint32) as int32)] as int32), 255));
+                apply(integer::int32_to_integer_le((bytes[((i as uint32) as int32)] as int32), 255));
             }
             have to_integer(total) + to_integer((bytes[((i as uint32) as int32)] as int32)) >= -2147483648 by {
                 deduce(
@@ -86,7 +86,7 @@ fn sum(bytes: &[u8]) -> i32 {
                 );
             }
             have defined(total + (bytes[((i as uint32) as int32)] as int32)) by {
-                apply(integer::int32_add_defined_by_integer_bounds(total, (bytes[((i as uint32) as int32)] as int32))); close();
+                apply(integer::int32_add_defined_of_integer_bounds(total, (bytes[((i as uint32) as int32)] as int32))); close();
             }
             have to_integer(total + (bytes[((i as uint32) as int32)] as int32)) == to_integer(total) + to_integer((bytes[((i as uint32) as int32)] as int32)) by {
                 apply(integer::int32_add_to_integer(total, (bytes[((i as uint32) as int32)] as int32)));
@@ -106,7 +106,7 @@ fn sum(bytes: &[u8]) -> i32 {
                 );
             }
             have defined(((i as uint32) as int32) + 1) by {
-                apply(integer::int32_increment_below_max_is_defined(((i as uint32) as int32)));
+                apply(integer::int32_add_one_defined_of_lt_max(((i as uint32) as int32)));
             }
             have to_integer(((i as uint32) as int32) + 1) == to_integer(((i as uint32) as int32)) + 1 by {
                 apply(integer::int32_add_to_integer(((i as uint32) as int32), 1));

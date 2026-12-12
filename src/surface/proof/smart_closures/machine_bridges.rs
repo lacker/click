@@ -282,7 +282,7 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
                 vec![ProofStep::CloseByFact],
             ))?;
         let proof = proof.driver().apply_step_then_close(application(
-            "le_transitive",
+            "le_trans",
             vec![a, b, c],
             premises.to_vec(),
         ))?;

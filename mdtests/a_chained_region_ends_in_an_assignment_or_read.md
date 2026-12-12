@@ -36,9 +36,9 @@ int32 loaded(const uint8* p) {
     have 0 <= to_integer(x) by close();
     have to_integer(x) <= 255 by close();
     have to_integer(x) <= to_integer(2147483647 - 2) by {
-        apply(click::integer::le_transitive(to_integer(x), 255, to_integer(2147483647 - 2)));
+        apply(click::integer::le_trans(to_integer(x), 255, to_integer(2147483647 - 2)));
     }
-    apply(click::integer::int32_nonnegative_add_within_max_is_defined(x, 2));
+    apply(click::integer::int32_add_defined_of_nonneg_of_le_max_sub(x, 2));
     apply(click::integer::int32_add_to_integer(x, 2));
     have 2 <= to_integer(x) + 2 by {
         rewrite(2, 0 + 2);

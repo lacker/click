@@ -40,7 +40,7 @@ uint32 round_up(uint32 r, uint32 cap) {
             let head = loop(0).head;
             step_until(loop.back_edge);
             have to_integer(at(head, cap)) * 10 <= 4294967295;
-            apply(integer::uint32_multiply_guard_by_integer_bound(at(head, cap), 10u32));
+            apply(integer::uint32_mul_guard_of_integer_bound(at(head, cap), 10u32));
             apply(integer::uint32_multiply_to_integer(at(head, cap), 10u32));
             have at(head, cap) <= 99u32;
             have 1u32 <= cap;

@@ -33,7 +33,7 @@ fn increment_first(bytes: &mut [u8]) {
 } by {
     step_until(function.exit);
     have to_integer(old(bytes[0])) < 255 by { close(); }
-    apply(integer::lt_step_le(to_integer(old(bytes[0])), 255));
+    apply(integer::add_one_le_of_lt(to_integer(old(bytes[0])), 255));
     have 0 <= to_integer(old(bytes[0])) + 1 by { close(); }
     apply(integer::to_uint8_round_trip(to_integer(old(bytes[0])) + 1));
     have bytes[0] == old(bytes[0]) + 1 by {
