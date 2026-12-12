@@ -506,11 +506,16 @@ impl<'a> Proof<'a> {
         witness_names: &[(String, String)],
         lifecycle: bool,
     ) -> Result<CheckedFocusedTransition, ClickError> {
+        let operation = match (lifecycle, unfold) {
+            (true, true) => "destroy",
+            (true, false) => "create",
+            (false, true) => "unfold",
+            (false, false) => "fold",
+        };
         if let ResourceClause::Named { resource, .. } = resource
             && let ResourceClause::Declared { name, .. } = resource.as_ref()
             && matches!(name.as_str(), "mutex_live" | "mutex_guard" | "mutex_use")
         {
-            let operation = if unfold { "unfold" } else { "fold" };
             return Err(self.step_error(format!("`{name}` has no resource body to {operation}")));
         }
         let ProofContext::Execution(context) = self.context.as_ref() else {
@@ -523,7 +528,6 @@ impl<'a> Proof<'a> {
                 .get(name)
                 .is_some_and(ResourceDefinition::is_sealed)
         {
-            let operation = if unfold { "unfold" } else { "fold" };
             return Err(self.step_error(format!(
                 "`{name}` is an abstract resource: it has no body, so no proof can {operation} \
                  it; only contracts produce and consume its instances"

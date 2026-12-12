@@ -226,13 +226,10 @@ impl<'p, 'a> ProofDriver<'p, Proof<'a>> {
         ) {
             driver_proof.require_execution_frontier("a step's obligation proofs")?;
         }
-        let this = if matches!(
-            step,
-            ProofStep::FoldResource(_) | ProofStep::CreateResource(_)
-        ) {
-            "this `fold`"
-        } else {
-            "this step"
+        let this = match &step {
+            ProofStep::CreateResource(_) => "this `create`",
+            ProofStep::FoldResource(_) => "this `fold`",
+            _ => "this step",
         };
         let (probe, recorded) = driver_proof.prepare_written_step(&step);
         // A successful preparation is conditional on every recorded requirement.
