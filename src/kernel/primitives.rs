@@ -12282,7 +12282,7 @@ pub struct StateAt {
     pub(super) point: program_point::PathLink,
 }
 
-#[derive(Clone, Debug, Default, Eq, PartialEq, Hash, Ord, PartialOrd)]
+#[derive(Clone, Debug, Default)]
 pub struct ExecutionState {
     pub(super) aggregate_destination: Option<Arc<AggregateDestination>>,
     /// Lexical field values for scratch resource-body evaluation only.
@@ -12309,9 +12309,6 @@ pub struct ExecutionState {
     /// beside the immutable ledger lets nested candidate calls reuse the
     /// caller's participant when lending a view.
     pub(super) borrow_participant: Option<super::borrows::BorrowParticipantId>,
-    /// Exact resource-occurrence bindings for live borrowed views. This map
-    /// is carried with checked state so nested calls can reborrow by identity.
-    pub(super) borrow_bindings: super::borrows::BorrowBindings,
     /// Live child completion rights travel with the C path through ordinary
     /// statements. `None` is the canonical state before any thread operation.
     pub(super) thread_ledger: Option<super::threads::ThreadLedger>,
@@ -12372,6 +12369,100 @@ pub struct ExecutionState {
     /// The mints this path has made, in the order it made them
     /// (`crate::kernel::model_fields::MintId`). Provenance only.
     pub(crate) mint_log: MintLog,
+}
+
+impl ExecutionState {
+    // Resource contexts compare their contents structurally. Execution also
+    // distinguishes independently issued nonempty borrow journals. Read that
+    // identity from the same root as call planning. Keep this exhaustive.
+    fn identity_key(&self) -> impl Ord + Hash + '_ {
+        let Self {
+            aggregate_destination,
+            instance_field_scope,
+            resource_bindings,
+            body_field_view,
+            locals,
+            at,
+            resources,
+            borrow_ledger,
+            borrow_participant,
+            thread_ledger,
+            mutex_ledger,
+            preserves_mutex_protocols,
+            mutex_input_reservations,
+            opaque_mutex_acquisitions,
+            named_mutex_authorities,
+            pending_thread_create,
+            population_access,
+            observed_population_families,
+            population_effects,
+            next_local_frame,
+            next_local_lifetime,
+            enclosing_frame_holds_locals,
+            step_results,
+            aggregate_step_objects,
+            literal_values,
+            mint_log,
+        } = self;
+        (
+            (
+                aggregate_destination,
+                instance_field_scope,
+                resource_bindings,
+                body_field_view,
+                locals,
+                at,
+                resources,
+                borrow_ledger,
+                borrow_participant,
+                resources.borrow_dependencies.live_identity(),
+            ),
+            (
+                thread_ledger,
+                mutex_ledger,
+                preserves_mutex_protocols,
+                mutex_input_reservations,
+                opaque_mutex_acquisitions,
+                named_mutex_authorities,
+                pending_thread_create,
+                population_access,
+                observed_population_families,
+            ),
+            (
+                population_effects,
+                next_local_frame,
+                next_local_lifetime,
+                enclosing_frame_holds_locals,
+                step_results,
+                aggregate_step_objects,
+                literal_values,
+                mint_log,
+            ),
+        )
+    }
+}
+
+impl PartialEq for ExecutionState {
+    fn eq(&self, other: &Self) -> bool {
+        self.identity_key() == other.identity_key()
+    }
+}
+impl Eq for ExecutionState {}
+
+impl Ord for ExecutionState {
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        self.identity_key().cmp(&other.identity_key())
+    }
+}
+impl PartialOrd for ExecutionState {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
+}
+impl Hash for ExecutionState {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        self.identity_key().hash(state);
+    }
 }
 
 /// The mints one path has made, oldest first. A fork shares the log, and each

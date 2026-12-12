@@ -245,9 +245,6 @@ impl ExecutionState {
         resource: &ResourceFact,
         assumptions: &PureFactContext,
     ) -> Result<Option<(Option<ResourceOccurrenceId>, BorrowBinding)>, String> {
-        if !self.borrow_bindings_are_consistent() {
-            return Err("resource and borrow binding sidecars disagree".into());
-        }
         let bindings = self.borrow_bindings();
         let resources = self.resources();
         let mut exact_principals = resources.exact_principal_view_occurrences(resource);
@@ -284,9 +281,6 @@ impl ExecutionState {
         &self,
         resource: &ResourceFact,
     ) -> Result<Option<BorrowBinding>, String> {
-        if !self.borrow_bindings_are_consistent() {
-            return Err("resource and borrow binding sidecars disagree".into());
-        }
         let mut selected = None;
         let mut saw_unbound = false;
         let mut saw_bound = false;
@@ -372,6 +366,16 @@ pub(crate) struct BorrowBindingsState {
 }
 
 impl BorrowBindingsState {
+    /// Independent empty journals compare alike. Every update issues a
+    /// nonzero identity, so empty journals also sort before live ones.
+    pub(in crate::kernel) fn live_identity(&self) -> u64 {
+        if self.map.is_empty() {
+            0
+        } else {
+            self.identity
+        }
+    }
+
     pub(crate) fn updated(
         &self,
         map: PersistentMap<ResourceOccurrenceId, BorrowBinding>,
@@ -470,8 +474,7 @@ pub(crate) fn next_borrow_binding_identity() -> u64 {
 
 impl PartialEq for BorrowBindings {
     fn eq(&self, other: &Self) -> bool {
-        (self.state.map.is_empty() && other.state.map.is_empty())
-            || self.state.identity == other.state.identity
+        self.state.live_identity() == other.state.live_identity()
     }
 }
 
@@ -479,22 +482,13 @@ impl Eq for BorrowBindings {}
 
 impl Hash for BorrowBindings {
     fn hash<H: Hasher>(&self, state: &mut H) {
-        if self.state.map.is_empty() {
-            0_u64.hash(state);
-        } else {
-            self.state.identity.hash(state);
-        }
+        self.state.live_identity().hash(state);
     }
 }
 
 impl Ord for BorrowBindings {
     fn cmp(&self, other: &Self) -> Ordering {
-        match (self.state.map.is_empty(), other.state.map.is_empty()) {
-            (true, true) => Ordering::Equal,
-            (true, false) => Ordering::Less,
-            (false, true) => Ordering::Greater,
-            (false, false) => self.state.identity.cmp(&other.state.identity),
-        }
+        self.state.live_identity().cmp(&other.state.live_identity())
     }
 }
 

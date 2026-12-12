@@ -1199,7 +1199,6 @@ fn bind_program_function_arguments_impl(
     // fields with a checked callee participant when it lends new views.
     callee_state.borrow_ledger = caller_state.borrow_ledger.clone();
     callee_state.borrow_participant = caller_state.borrow_participant;
-    callee_state.borrow_bindings = caller_state.borrow_bindings.clone();
     callee_state = initialize_program_function_globals(&callee_state, function);
     // The incoming aggregate fields stand for values the caller already
     // supplied. Keep their reads at a recorded point before the synthetic
@@ -1431,7 +1430,6 @@ pub(super) fn bind_contract_arguments(
         .map(|events| events.enter_call());
     callee_state.borrow_ledger = caller_state.borrow_ledger.clone();
     callee_state.borrow_participant = caller_state.borrow_participant;
-    callee_state.borrow_bindings = caller_state.borrow_bindings.clone();
     if let Some(function) = storage {
         callee_state = initialize_callee_globals(&callee_state, function);
     }

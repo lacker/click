@@ -1342,10 +1342,10 @@ fn walk_execution_state<S: VariableSubstitution + ?Sized>(
         resource_bindings: state.resource_bindings.clone(),
         instance_field_scope: walk_resource_context(&state.instance_field_scope, s),
         body_field_view: state.body_field_view.clone(),
-        resources: walk_resource_context(&state.resources, s),
+        resources: walk_resource_context(&state.resources, s)
+            .with_borrow_dependency_state(state.resources.borrow_dependency_state()),
         borrow_ledger: state.borrow_ledger.clone(),
         borrow_participant: state.borrow_participant,
-        borrow_bindings: state.borrow_bindings.clone(),
         thread_ledger: state.thread_ledger.clone(),
         mutex_ledger: state.mutex_ledger.clone(),
         mutex_input_reservations: state.mutex_input_reservations.clone(),

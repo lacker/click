@@ -333,7 +333,8 @@ impl AssumedMutexProtocol {
                     supplied: ResourceFact::own(Resource::Instance(current.clone())),
                 });
             }
-            if borrows.has_active_memory_borrows() || state.borrow_bindings.iter().next().is_some()
+            if borrows.has_active_memory_borrows()
+                || state.borrow_bindings().iter().next().is_some()
             {
                 return Err("protected mutex release requires returned memory borrows".into());
             }

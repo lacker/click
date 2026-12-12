@@ -1302,7 +1302,6 @@ fn thread_reborrowed_view_stays_pinned_until_child_joins() {
                 .is_err(),
             "the original whole share is split while children are live"
         );
-        assert!(second.parent().borrow_bindings_are_consistent());
         assert!(
             !second
                 .parent()
@@ -1322,7 +1321,6 @@ fn thread_reborrowed_view_stays_pinned_until_child_joins() {
                 &PureFactContext::new(),
             )
             .unwrap();
-        assert!(joined.parent().borrow_bindings_are_consistent());
         let (finished, _) = joined
             .join(
                 if reverse { a } else { b },
@@ -1335,7 +1333,6 @@ fn thread_reborrowed_view_stays_pinned_until_child_joins() {
             Some(&binding),
             "the exact root share must be reconstructed after both joins"
         );
-        assert!(finished.parent().borrow_bindings_are_consistent());
         assert!(
             finished
                 .parent()
@@ -1604,7 +1601,6 @@ fn two_workers_recover_one_escrowed_owner_only_after_both_join() {
                 .unwrap()
                 .has_active_memory_borrows()
         );
-        assert!(finished.parent().borrow_bindings_are_consistent());
     }
 }
 
@@ -1688,7 +1684,17 @@ fn shared_reader_completion_right_is_consumed_once_on_its_own_path() {
             &PureFactContext::new(),
         )
         .unwrap();
-    assert!(finished.parent().borrow_bindings_are_consistent());
+    let (occurrence, binding) = original
+        .parent()
+        .borrow_bindings()
+        .iter()
+        .next()
+        .map(|(id, binding)| (*id, binding.clone()))
+        .unwrap();
+    assert_eq!(
+        finished.parent().borrow_bindings().get(&occurrence),
+        Some(&binding)
+    );
 }
 
 #[test]

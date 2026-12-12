@@ -5236,7 +5236,7 @@ fn v11_composite_expansion_emits_a_destination_beside_an_equal_ambient_child() {
 }
 
 #[test]
-fn v11_tampered_cstate_mirror_is_rejected_and_stale_sidecar_is_dropped() {
+fn replacing_resources_replaces_borrow_bindings_and_preserves_fork_identity() {
     let support = ResourceFact::own_token("v11_tamper_support".into(), Vec::new());
     let child = ResourceFact::view_token("v11_tamper_child".into(), Vec::new());
     let resources = ResourceContext::new().unchecked_with_facts([support.clone(), child.clone()]);
@@ -5260,15 +5260,23 @@ fn v11_tampered_cstate_mirror_is_rejected_and_stale_sidecar_is_dropped() {
         resources,
         [(child_occurrence, binding.clone())],
     );
-    assert!(state.borrow_bindings_are_consistent());
-    let mut tampered = binding.clone();
-    tampered.viewed = ResourceFact::view_token("v11_other_child".into(), Vec::new());
-    let mut tampered_state = state;
-    tampered_state.borrow_bindings =
-        BorrowBindings::default().with_inserted(child_occurrence, tampered);
-    assert!(!tampered_state.borrow_bindings_are_consistent());
+    assert_eq!(
+        state.borrow_bindings().get(&child_occurrence),
+        Some(&binding)
+    );
+    let reissued = state.clone().with_borrow_bindings(
+        BorrowBindings::default().with_inserted(child_occurrence, binding.clone()),
+    );
+    assert_eq!(state.resources(), reissued.resources());
+    assert_ne!(state, reissued);
+    assert_ne!(state.cmp(&reissued), std::cmp::Ordering::Equal);
 
-    let retained = tampered_state.with_resource_context(ResourceContext::new());
+    let retained = state.clone().with_resource_context(ResourceContext::new());
+    assert!(retained.borrow_bindings().is_empty());
+    assert_eq!(
+        state.borrow_bindings().get(&child_occurrence),
+        Some(&binding)
+    );
     assert!(
         retained
             .resources()
@@ -5276,7 +5284,6 @@ fn v11_tampered_cstate_mirror_is_rejected_and_stale_sidecar_is_dropped() {
             .next()
             .is_none()
     );
-    assert!(retained.borrow_bindings_are_consistent());
 
     let first = BorrowBindings::default().with_inserted(child_occurrence, binding.clone());
     let mut other_binding = binding;
