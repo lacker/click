@@ -2278,14 +2278,10 @@ fn prepare_conditional_address_requirements(
         let Some(value_type) = program_expression_lvalue_type(state, arm) else {
             return Ok(None);
         };
-        let Some((index, unsigned, wide)) =
-            super::operators::pointer_index_term(index.clone().into_native())
-        else {
+        let Some(index) = super::operators::pointer_index_term(index.clone().into_native()) else {
             return Ok(None);
         };
-        let address = pointer
-            .address()
-            .offset_by_typed_elements(index, width, unsigned, wide);
+        let address = index.offset_address(pointer.address(), width);
         obligations.extend(super::memory_loads::written_initialization_requirement(
             state.memory(),
             state.path_link(),
