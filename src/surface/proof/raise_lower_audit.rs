@@ -1876,14 +1876,11 @@ pass
         assert_eq!(reason, "unspelled: proposition");
     }
 
-    /// A bare binder names the instance its state holds. Once a call
-    /// consumes that instance, a fact about it is raised where it was minted:
-    /// the function's entry for the entry instance `b`, even when the proof
-    /// holds it open across the first statement (whose recorded entry shares
-    /// the function entry's point), and the exit of the call that returned it
-    /// for the first call's `c`.
+    /// Consumed entry instance `b` is named at function entry, even when
+    /// held open across the first statement. The first call's `c` stays
+    /// available as a descriptor when the second call shadows its name.
     #[test]
-    fn a_consumed_instance_is_raised_at_its_introduction() {
+    fn consumed_instances_raise_at_entry_or_through_a_shadowed_binder() {
         let c = "struct node { struct node *next; };\n\
                  void touch(struct node *child) {}\n\
                  void caller(struct node *child, int *slot) { *slot = 0; touch(child); touch(child); }\n";
@@ -1942,8 +1939,9 @@ void caller(struct node* child, int32* slot) {
             "{raised:#?}"
         );
         assert!(
-            raised.iter().any(|(outcome, raised, _)| outcome == "same"
-                && raised.contains("at(statement(1).exit, c)")),
+            raised
+                .iter()
+                .any(|(outcome, raised, _)| outcome == "same" && raised.contains("shadowed(1, c)")),
             "{raised:#?}"
         );
         assert!(

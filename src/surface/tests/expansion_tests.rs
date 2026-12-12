@@ -33282,7 +33282,7 @@ fn an_ended_instance_name_at_its_point_replays_after_expansion() {
         .map(|(name, source)| (name.as_str(), source.as_str()))
         .collect::<Vec<_>>();
     verify_c_sources(source, &c_sources).expect("the written proof verifies");
-    for point in ["first", "second"] {
+    for point in ["statement(0).exit", "statement(1).exit"] {
         let have = source
             .find(&format!("have at({point}, kk.v)"))
             .expect("the proof reads the point");

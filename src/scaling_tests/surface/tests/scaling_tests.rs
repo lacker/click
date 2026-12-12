@@ -12936,7 +12936,7 @@ fn a_mint_is_named_and_found_in_constant_work_as_recorded_states_and_mints_grow(
 /// A recorded point names the proof-step mints its path made since the state
 /// recorded before it, where the point's state still holds the instance of
 /// that very mint: one made again before the point is not named. Recording
-/// the point costs the mints made since that state and finding a mint's point
+/// the point visits new mints and changed resources. Finding a mint's point
 /// is one lookup, however many statements, mints and instances came before.
 #[test]
 fn a_point_names_the_proof_step_mints_it_holds_in_work_of_the_mints_since() {
@@ -13071,8 +13071,8 @@ fn a_point_names_the_proof_step_mints_it_holds_in_work_of_the_mints_since() {
     }
     assert_eq!(
         samples,
-        [3, 3, 3],
-        "recording the point costs one per mint made since the state before it"
+        [5, 5, 5],
+        "recording the point visits three new mints and two changed instances"
     );
     assert!(
         lookups.windows(2).all(|pair| pair[0] == pair[1]),
