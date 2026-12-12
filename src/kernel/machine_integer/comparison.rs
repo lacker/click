@@ -2047,12 +2047,9 @@ pub(crate) fn comparison_view_through_integer_operations(
             if !operation(side) {
                 return Some(side.clone());
             }
-            // TODO((B)): read the operation through the observation-only
-            // identity form once `machine_integer/identity.rs` has one.
-            let (observed, needed) =
-                identity::machine_operation_of_integer_value(side.as_ref(), ty)?;
+            let (observed, needed) = identity::machine_operation_of_integer_value_shared(side, ty)?;
             bounds.extend(needed);
-            Some(observed.into())
+            Some(observed)
         };
         let (left, right) = (read(left)?, read(right)?);
         Some((
