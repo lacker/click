@@ -1,9 +1,8 @@
 # Click library
 
-The Click library is the public Surface Click API in the
-[`library/`](https://github.com/clicklang/click/tree/master/library) modules.
-It isn't the Rust crate's internal `pub` API. This page lists it one module
-per section.
+This page covers the modules you can use in a proof and the contracts
+Click supplies for calls to C, C++ and Rust libraries. The declarations live
+in [`library/`](https://github.com/clicklang/click/tree/master/library).
 
 ## Layers
 
@@ -16,39 +15,43 @@ how far it is trusted:
   Their declarations sit in `library/primitives.click` and are documented under
   [verifier primitives](../language/index.md#verifier-primitives) in the
   language reference, not here.
-- **Language library interfaces** state what the C, C++ or Rust library the
-  verified code calls does, designed as
-  [library interfaces](../../concepts/library-interfaces.md) describes. Each
-  is an assumed `extern` contract, listed in
-  [trust](../../concepts/trust.md#library-interfaces), and it comes with the
-  code that uses it, not with a sidecar import. `click::c::string` is written
-  in Click below. The C front end builds in the allocator family
-  ([heap allocation](../language/c.md#heap-allocation)) and loads the Click
-  `snprintf` interface ([formatted output](../language/c.md#formatted-output)),
-  and the C++ and Rust importers append the generic contracts of
-  `library/cpp/` and `library/rust/core.interface.click`, written out at each called
-  instance, and the Rust integer-method contracts of
-  `library/rust/integers.interface.click` an import calls. The Rust core-method
-  contracts state their results with the `click::rust::` modules below.
-- **The specification library** is checked Click: types, pure functions,
-  predicates and theorems. A theorem is either proved or a kernel standard
-  theorem whose declaration is checked against its kernel builder. The
-  `click::rust::vec` axioms are trusted, not proved.
+- **Language library interfaces** describe calls to C, C++ and Rust
+  libraries. Click assumes their contracts and checks the caller's
+  obligations. A module can also export proof helpers. For example,
+  `click::c::string` supplies the contract for `strlen` and the predicate
+  `string::len`. The C front end handles
+  [heap allocation](../language/c.md#heap-allocation) directly. See
+  [library interfaces](../../concepts/library-interfaces.md) for how
+  contracts are selected and [trust](../../concepts/trust.md#library-interfaces)
+  for the assumptions.
+- **The specification library** supplies types, pure functions, predicates,
+  theorems and axioms. Click checks theorem proofs or matches declarations
+  against kernel builders. Axioms, including the floating-point order laws
+  and the `click::rust::vec` axioms, are trusted. See
+  [the Click library](../../concepts/trust.md#the-click-library).
 
 ## Modules
 
 | Module | Seen | Layer |
 | --- | --- | --- |
+| [`click::primitives`](../language/index.md#verifier-primitives) | implicit | verifier primitives |
 | [`click::nat`](#clicknat) | implicit | specification |
 | [`click::list`](#clicklist) | implicit | specification |
 | [`click::option`](#clickoption) | implicit | specification |
 | [`click::result`](#clickresult) | implicit | specification |
 | [`click::integer`](#clickinteger) | `import click::integer;` | specification |
+| [`click::float_order`](#floating-point-order) | `import click::float_order;` | specification, with trusted axioms |
 | [`click::permutation`](#clickpermutation) | `import click::permutation;` | specification |
 | [`click::bytes`](#clickbytes) | `import click::bytes;`, or with `click::c::string` | specification |
 | [`click::c::stdarg`](#clickcstdarg) | `import click::c::stdarg;`, or when a contract declares `...args` | C language interface |
 | [`click::c::stdio`](#clickcstdio) | `import click::c::stdio;`, or with the projected `<stdio.h>` | C library interface |
+| [Formatted output contracts](#formatted-output-contracts) | C calls to `fprintf`, `printf` or `snprintf` | C library interface |
+| [`click::c::assert`](#clickcassert) | C declaration or call of `__builtin_abort` | C library interface |
+| [`click::c::errno`](#clickcerrno) | C declaration or call of `__errno_location` | C library interface |
+| [`click::c::math`](#clickcmath) | C declaration or call of a modeled math function | C library interface |
 | [`click::c::string`](#clickcstring) | `import click::c::string;`, or when the C declares or calls a modeled string function | C library interface and specification |
+| [`click::cpp::vector_state`](#c-standard-library-interfaces) | `import click::cpp::vector_state;` | specification |
+| [`click::cpp::span_state`](#c-standard-library-interfaces) | `import click::cpp::span_state;` | specification |
 | [C++ standard library interfaces](#c-standard-library-interfaces), `library/cpp/` (not a module) | when a C++ import calls one of its functions | C++ library interface |
 | [`click::rust::i8` ... `click::rust::usize`](#clickrusti8-through-clickrustusize) | `import click::rust::u32;`; named by path in Rust core-method contracts | specification |
 | [`click::rust::option`](#clickrustoption) | `import click::rust::option;` | specification |
@@ -57,12 +60,13 @@ how far it is trusted:
 | [`click::rust::slice`](#clickrustslice) | `import click::rust::slice;` | specification |
 | [`click::rust::str`](#clickruststr) | `import click::rust::str;`, or with a Rust sidecar's `&str` value | specification |
 | [Rust core interfaces](#rust-core-interfaces), `library/rust/core.interface.click` (not a module) | when a Rust import calls one of its methods | Rust library interface |
+| [Rust integer methods](#rust-integer-methods), `library/rust/integers.interface.click` | when a Rust import calls one of its methods | Rust library interface |
 | [Rust string slice methods](#rust-string-slice-methods), `library/rust/str.interface.click` (not a module) | when a Rust import calls one of its methods | Rust library interface |
 | [`click::separation`](#clickseparation) | `import click::separation;` | specification |
 
-`click::primitives` and `click::c::builtins` are implicit too; they hold the
-verifier primitives. Any module not marked implicit needs its
-`import click::...;` line; see
+A full path such as `click::integer::le_of_lt` works without an import. Write `import click::integer;`
+to use `integer::le_of_lt`, or `import click::integer::{le_of_lt};` to
+use `le_of_lt` alone. See
 [Click library imports](../../concepts/sidecars.md#click-library-imports).
 
 ## Checking this page
@@ -688,6 +692,9 @@ for `Option`, the importer lays the Rust value out itself.
 ## `click::integer`
 
 Source: `library/integer.click`, `import click::integer;`. Width-specific order, definedness and `to_integer` lemmas, unsigned wrapping operations, round trips through the `to_*` conversions, and `Integer` truncating-division laws. [Trust](../../concepts/trust.md#the-click-library) says which theorems are kernel standard theorems.
+
+See also [additional integer laws](#additional-integer-laws) for order,
+arithmetic, address and pointer lemmas.
 
 ### Reading order theorem names
 
@@ -7142,19 +7149,12 @@ returns `1` for positive infinity, `-1` for negative infinity, and `0` for
 finite values and NaNs. The projection widens a `float` argument to `double`
 exactly for this classification.
 
-## `click::c::string`
+## Formatted output contracts
 
-`library/c/string.interface.click` defines the C library contracts and the proof
-vocabulary for C strings. A C declaration or call brings the modeled
-contracts. To use a proof helper, a sidecar can name its full path or import
-the module. For example, `import click::c::string::{cstr_at, readable};`
-selects the C-string resource and its readability predicate.
-
-### External C contracts
-
-These declarations cover the narrow byte-oriented libc slice supported by Click.
-They are body-less assumptions: callers must satisfy their requirements, and
-Click does not verify an implementation of the external function.
+Click loads the contracts in `library/c/fprintf.interface.click`,
+`library/c/printf.interface.click` and `library/c/snprintf.interface.click`
+for the corresponding C calls. They use the [stdio](#clickcstdio)
+specification module. See [formatted output](../language/c.md#formatted-output).
 
 ### `fprintf`
 
@@ -7271,6 +7271,20 @@ views for any `%s` arguments. The result counts the full output even when
 byte is the terminator when the result does not fit.
 
 **Verified use:** [`mdtests/snprintf_counts_the_characters_that_do_not_fit.md`](https://github.com/clicklang/click/blob/master/mdtests/snprintf_counts_the_characters_that_do_not_fit.md).
+
+## `click::c::string`
+
+`library/c/string.interface.click` defines the C library contracts and the proof
+vocabulary for C strings. A C declaration or call brings the modeled
+contracts. To use a proof helper, a sidecar can name its full path or import
+the module. For example, `import click::c::string::{cstr_at, readable};`
+selects the C-string resource and its readability predicate.
+
+### External C contracts
+
+These declarations cover the narrow byte-oriented libc slice supported by Click.
+They are body-less assumptions: callers must satisfy their requirements, and
+Click does not verify an implementation of the external function.
 
 ### `memcpy`
 
@@ -7643,9 +7657,11 @@ theorem len_has_terminator(bytes: uint8[], len: uint64) {
 
 ## C++ standard library interfaces
 
-Source: `library/cpp/span.interface.click`, `library/cpp/array.interface.click` and
-`library/cpp/as_writable_bytes.interface.click`. These files are not modules: the C++
-importer adds the selected contracts to the sidecar's environment and writes each
+The C++ importer selects contracts from `library/cpp/memcpy.interface.click`,
+`library/cpp/vector.interface.click`, `library/cpp/span_state_contracts.interface.click`,
+`library/cpp/span.interface.click`, `library/cpp/array.interface.click` and
+`library/cpp/as_writable_bytes.interface.click`. The importer adds the selected
+contracts to the sidecar and writes each
 `template<...> extern` block out at each element type and extent a call
 names, `std::span<int>::size`. Its name table,
 `src/languages/cpp/standard_library.rs`, lists the functions and element
@@ -10056,26 +10072,6 @@ their usual evaluation obligations.
 
 **Verified use:** [`mdtests/separation_rebase.md`](https://github.com/clicklang/click/blob/master/mdtests/separation_rebase.md).
 
-## Namespace and extension rules
-
-Library functions, predicates and theorems have qualified names, such as
-`click::integer::multiply_add`, so a user declaration may share a library
-declaration's bare name; the file then writes the library's by its path. A
-selective import of a name the file also declares is refused. Library types,
-constructors and resources keep bare names, which a user definition can't
-redefine. A C function contract can have the same name as a library pure
-function when no user Click definition creates a conflict.
-
-To add a public symbol:
-
-1. Add its declaration to the `library/` module for its topic.
-2. Add a focused mdtest that uses it from an ordinary sidecar.
-3. Add its semantic entry here; the inventory and exact-declaration checks fail
-   until this page agrees with the source.
-4. Add general prover or kernel support only when the definition exposes a
-   reusable reasoning gap. Don't hard-code a domain-specific library name into
-   the kernel merely because it is useful.
-
 ### `separation::separate_adjacent_ranges`
 
 ```click
@@ -10094,6 +10090,10 @@ permission. Application requires both explicit ordering premises and does not
 inspect memory history or search for ranges.
 
 **Verified use:** [`mdtests/separation_adjacent_ranges.md`](https://github.com/clicklang/click/blob/master/mdtests/separation_adjacent_ranges.md).
+
+## Additional integer laws
+
+These declarations belong to [`click::integer`](#clickinteger).
 
 ### `integer::le_of_lt`
 
@@ -12159,7 +12159,8 @@ theorem uint64_shift_left_exact(x: uint64, k: int32) {
 ## Floating-point order
 
 [`library/float_order.click`](https://github.com/clicklang/click/blob/master/library/float_order.click) provides
-local transitivity laws for IEEE comparisons. The two true premises exclude
+axioms for IEEE comparisons, rounding and arithmetic bounds.
+For transitivity, the two true premises exclude
 NaN from every operand. Infinities and signed zeros obey the same laws.
 Use these with an explicitly stated intermediate endpoint.
 
@@ -13234,3 +13235,23 @@ axiom float64_subtract_finite_monotone(c: double, a: double, b: double) {
     ensures a - c <= b - c and c - b <= c - a;
 }
 ```
+
+## Namespace and extension rules
+
+Library functions, predicates and theorems have qualified names, such as
+`click::integer::multiply_add`, so a user declaration may share a library
+declaration's bare name; the file then writes the library's by its path. A
+selective import of a name the file also declares is refused. Library types,
+constructors and resources keep bare names, which a user definition can't
+redefine. A C function contract can have the same name as a library pure
+function when no user Click definition creates a conflict.
+
+To add a public symbol:
+
+1. Add its declaration to the `library/` module for its topic.
+2. Add a focused mdtest that uses it from an ordinary sidecar.
+3. Add its semantic entry here; the inventory and exact-declaration checks fail
+   until this page agrees with the source.
+4. Add general prover or kernel support only when the definition exposes a
+   reusable reasoning gap. Don't hard-code a domain-specific library name into
+   the kernel merely because it is useful.

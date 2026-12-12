@@ -141,14 +141,14 @@ library imports reach the files that import it, like its other declarations.
 Without an import a file sees the implicit modules: `click::nat`,
 `click::list`, `click::option` and `click::result`, and the
 [verifier primitives](../reference/language/index.md#verifier-primitives),
-declared in `click::primitives` and `click::c::builtins`. Library contracts come
-with the code instead of an import: when the verified C declares or calls
+declared in `click::primitives`. The verified program can bring additional
+contracts into scope. When the verified C declares or calls
 `memcpy`, `memcmp`, `memset` or `strlen`, through `<string.h>` or its own
 prototype, the file sees the C string contracts and proof declarations in
 `click::c::string`, along with the shared `click::bytes` predicates used by
 the contracts
 (`mdtests/a_string_function_call_brings_the_c_string_contracts.md`).
-A short path such as `string::readable` requires an import of its module. A
+Use `import click::c::string;` to write the short path `string::readable`. A
 selective import can bring `readable` into scope by itself, and the full
 `click::c::string::readable` path can be used directly
 (`mdtests/string_predicates_need_an_import_without_a_string_function.md`).

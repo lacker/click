@@ -1,12 +1,14 @@
 # The Click library
 
-The Click library is one Click module per file in this directory, listed
-here in library order. A file sees the implicit modules, the modules it
-imports with `import click::...;`, and the modules those import:
+The table lists Click modules and the interface files selected by language
+front ends. A full path such as `click::integer::le_of_lt` brings its module
+into scope. To use the shorter `integer::le_of_lt`, write
+`import click::integer;`. A file also sees the implicit modules and the
+dependencies of its imports.
 
 | Module | Seen | Contents |
 | --- | --- | --- |
-| `separation.click` | `import click::separation;` | Explicit separation-under-containment axiom over `Resource` descriptors |
+| `separation.click` | `import click::separation;` | Separation, containment and viewability laws over `Resource` descriptors |
 | `primitives.click` | implicit | Verifier primitives, part of the language: the abstract resources the kernel interprets (`mutex_guard`, `mutex_live`, `mutex_use`, `publisher`, `subscriber`, `authority`, `allocation`) |
 | `nat.click` | implicit | `Nat`, `to_nat`, `nat::add` and their laws |
 | `list.click` | implicit | `List<T>`, `list::append`, `list::contains`, `list::length` and their laws |
@@ -15,11 +17,16 @@ imports with `import click::...;`, and the modules those import:
 | `permutation.click` | `import click::permutation;` | `permutation::count`, generic over the element type, and `permutation::permutation` over `int32[]` |
 | `bytes.click` | `import click::bytes;`, or with `c/string` | `bytes::count`, `bytes::equal` and the other byte-range predicates over `uint8[]` |
 | `c/string.interface.click` | `import click::c::string;`, or when the C declares or calls a modeled string function | `memcpy`, `memcmp`, `memset` and `strlen` contracts, C-string predicates and theorems, and the `cstr_at` resource |
+| `c/assert.interface.click`, `c/errno.interface.click`, `c/math.interface.click` | C declaration or call of a modeled function | Assertion failure, Linux errno access and floating-point math contracts |
+| `c/stdarg.click` | `import click::c::stdarg;` or a contract declaring `...args` | `VarArg` values |
+| `c/stdio.interface.click` | projected `<stdio.h>` | `stdout` and its non-null guarantee |
 | `c/stdio.click` | `import click::c::stdio;`, or with the projected `<stdio.h>` | `stream`, `write_requests` and decimal formatting functions and theorems |
 | `c/printf.interface.click`, `c/fprintf.interface.click`, `c/snprintf.interface.click` | with the corresponding C calls | Variadic contracts for formatted output using the functions in `c/stdio.click` |
 | `float_order.click` | `import click::float_order;` | Transitivity and rounded arithmetic bounds for ordered `float` and `double` comparisons |
 | `integer.click` | `import click::integer;` | `integer::` order, increment and definedness lemmas over native integer widths, `to_integer` bridges for native arithmetic, unsigned wrapping operations, and `Integer` division laws |
 | `rust/i8.click` ... `rust/usize.click` | `import click::rust::u32;`; the integer-method contracts of `rust/integers.interface.click` name them by path | One module per Rust integer type: `u32::min`, `u32::checked_add` and the other core methods the importer specifies, and the Rust names of the lemmas a Rust proof applies (`u32::multiply_to_integer`) |
+| `cpp/memcpy.interface.click` | C++ call to `memcpy` | Byte copy with native pointer types |
+| `cpp/vector_state.click` and `cpp/vector.interface.click` | `import click::cpp::vector_state;` for the state module, C++ calls for contracts | Logical state and accessors of `std::vector<unsigned char>` |
 | `cpp/span.interface.click` | selected when a C++ import calls one of its methods | `std::span<T>` and static-extent `std::span<T, N>` contracts, as template methods written out at each called element type and extent |
 | `cpp/span_state.click` and `cpp/span_state_contracts.interface.click` | `import click::cpp::span_state::{span_state};` | Logical state, copy construction, and `empty()` for dynamic `std::span<int>` |
 | `cpp/array.interface.click` | selected when a C++ import calls one of its methods | `std::array<T, N>` contracts, with each element accessor's `const` and mutable overload as two template methods |
@@ -29,6 +36,7 @@ imports with `import click::...;`, and the modules those import:
 | `rust/vec.click` | `import click::rust::vec;` | The primitive type `Vec<T>`, its bodyless operations and their trusted axioms |
 | `rust/slice.click` | `import click::rust::slice;` | the operations of `Slice<T>`, the built-in Rust slice: its data pointer and length as one value |
 | `rust/str.click` | `import click::rust::str;` | the operations of `Str`, the built-in Rust string slice: its length, data pointer and bytes, and its retyping from bytes |
+| `rust/str.interface.click` | Rust import calling a modeled `str` method | String slice method contracts |
 | `rust/core.interface.click` | appended to a Rust sidecar when an import calls one of its methods | The `Vec`, `slice::swap` and `Option`/`Result` unwrapping contracts, as generic `extern fn` blocks written out at each called type; a block no call names is dropped |
 | `rust/integers.interface.click` | the line of each integer method an import calls is appended to its Rust sidecar | One-line `extern fn` contracts of the integer core methods, `u32::min`, each stating its result with the function of the same path in `rust/<type>.click` |
 
@@ -40,12 +48,12 @@ Each declaration is in one layer, which sets its trust:
   documents them (`docs/reference/language/index.md#verifier-primitives`), with
   `primitive.` inventory IDs.
 - **Language library interfaces** are assumed `extern` contracts for the C,
-  C++ or Rust library the verified code calls: `c/`, `cpp/`, `rust/core.interface.click`
-  and `rust/integers.interface.click`. How they are designed and added is in
-  [library interfaces](../docs/concepts/library-interfaces.md); each is listed
-  in [trust](../docs/concepts/trust.md#library-interfaces).
-- **The specification library** is every other module: checked types, pure
-  functions, predicates and theorems, plus the trusted `rust/vec.click` axioms.
+  C++ or Rust library the verified code calls. The `.interface.click` files
+  can also include proof declarations. See
+  [library interfaces](../docs/concepts/library-interfaces.md) for design and [trust](../docs/concepts/trust.md#library-interfaces) for assumptions.
+- **The specification library** includes types, pure functions, predicates,
+  theorems and trusted axioms such as those in `float_order.click` and
+  `rust/vec.click`.
 
 `integer::uint64_product_bound_from_division` turns the native nonzero-divisor bound
 `x <= 18446744073709551615u64 / y` into an exact Integer product bound. Combine
@@ -59,8 +67,8 @@ modules its declarations use with its own `import click::...;` lines.
 Built-in tactics apply library theorems whatever a file imports; a library
 theorem's verifier identity is its qualified name, `click::module::name`,
 so a file theorem may share its bare name (`library_theorem_identity` in
-`src/surface/parser.rs`). Imports gate the declarations a file names. A
-library module's own proofs are checked against the whole library.
+`src/surface/names.rs`). Imports gate the declarations a file names. A
+library proof can use only earlier library theorems in declaration order.
 
 Each module is parsed with the declarations of the modules before it, and
 its diagnostics name its own file and line. Types, pure functions, and
