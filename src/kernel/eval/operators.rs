@@ -802,8 +802,8 @@ pub(in crate::kernel) fn apply_program_add(
             apply_program_int32_add(left, right, facts, obligations, assumptions)
         }
         (ProgramValue::Pointer(pointer), offset @ (crate::kernel::integer64_c_value!(_))) => {
-            let mut facts = facts;
-            let Some((offset, unsigned, wide)) = pointer_index_term(offset) else {
+            let facts = facts;
+            let Some(index) = pointer_index_term(offset) else {
                 return Vec::new();
             };
             let Some(byte_width) = pointer_value_step_width(&pointer, left_step_width) else {
@@ -816,22 +816,19 @@ pub(in crate::kernel) fn apply_program_add(
                 }];
             };
             let pointer = gnu_void_arithmetic_operand(pointer);
-            let offset = canonicalized_offset_index_term(offset, &mut facts);
-            pointer_offset_by_elements_paths(
+            pointer_offset_by_index_paths(
                 state,
                 pointer,
-                MachineOperandView::Old(&offset),
+                index,
                 byte_width,
-                unsigned,
-                wide,
                 facts,
                 obligations,
                 assumptions,
             )
         }
         (offset @ (crate::kernel::integer64_c_value!(_)), ProgramValue::Pointer(pointer)) => {
-            let mut facts = facts;
-            let Some((offset, unsigned, wide)) = pointer_index_term(offset) else {
+            let facts = facts;
+            let Some(index) = pointer_index_term(offset) else {
                 return Vec::new();
             };
             let Some(byte_width) = pointer_value_step_width(&pointer, right_step_width) else {
@@ -844,14 +841,11 @@ pub(in crate::kernel) fn apply_program_add(
                 }];
             };
             let pointer = gnu_void_arithmetic_operand(pointer);
-            let offset = canonicalized_offset_index_term(offset, &mut facts);
-            pointer_offset_by_elements_paths(
+            pointer_offset_by_index_paths(
                 state,
                 pointer,
-                MachineOperandView::Old(&offset),
+                index,
                 byte_width,
-                unsigned,
-                wide,
                 facts,
                 obligations,
                 assumptions,
@@ -3411,24 +3405,52 @@ struct PointerFormationGuard {
 
 /// Observe the completed C integer index exactly. Facts may establish access
 /// bounds, but cannot choose a different address representation.
-pub(in crate::kernel) fn pointer_index_term(
-    value: ProgramValue,
-) -> Option<(OldMachineTerm, bool, bool)> {
-    match value.numeric_value().clone() {
+pub(in crate::kernel) fn pointer_index_term(value: ProgramValue) -> Option<PointerIndex> {
+    match value.numeric_value() {
         ProgramValue::PointerInteger(_) => unreachable!("numeric projection"),
         value @ (ProgramValue::Bool(_)
         | ProgramValue::Int8(_)
         | ProgramValue::Int16(_)
         | ProgramValue::Int32(_)
         | ProgramValue::UInt8(_)
-        | ProgramValue::UInt16(_)) => Some((
-            promote_program_path_value(value, MachineIntegerType::Int32)?,
-            false,
-            false,
-        )),
+        | ProgramValue::UInt16(_)) => Some(PointerIndex::Int32(promote_program_path_root(
+            value,
+            MachineIntegerType::Int32,
+        )?)),
+        _ => pointer_wide_index_term(value.numeric_value().clone())
+            .map(|(word, unsigned)| PointerIndex::Wide(word, unsigned)),
+    }
+}
+
+/// A pointer arithmetic index at the operation's width: an `int32` index
+/// root, the C promotion of every value narrower than 32 bits or signed at
+/// 32, or a 64-bit written word and its signedness.
+pub(in crate::kernel) enum PointerIndex {
+    Int32(KernelTerm),
+    Wide(OldMachineTerm, bool),
+}
+
+impl PointerIndex {
+    /// The address `elements` of `byte_width` bytes past `address`.
+    pub(in crate::kernel) fn offset_address(&self, address: &Address, byte_width: u32) -> Address {
+        match self {
+            Self::Int32(root) => address.offset_by_shared_elements(
+                MachineOperandView::Shared(root).retain(MachineIntegerType::Int32),
+                byte_width,
+            ),
+            Self::Wide(word, unsigned) => {
+                address.offset_by_typed_elements(word.clone(), byte_width, *unsigned, true)
+            }
+        }
+    }
+}
+
+/// The 64-bit written index word of an unsigned 32-bit or 64-bit value, and
+/// whether it is unsigned.
+fn pointer_wide_index_term(value: ProgramValue) -> Option<(OldMachineTerm, bool)> {
+    match value {
         ProgramValue::UInt32(value) => Some((
             OldMachineTerm::uint64_from_32(value.export_written_word()?),
-            true,
             true,
         )),
 
@@ -3437,22 +3459,56 @@ pub(in crate::kernel) fn pointer_index_term(
                 .written_predicate_operand()
                 .into_owned(),
             false,
-            true,
         )),
         // A 64-bit index keeps its own form, so a body's access and a
         // contract's place name one address in one spelling.
         value @ ProgramValue::UInt64(_) => Some((
             crate::kernel::spec::program_value_bitvector_term(&value)?,
             true,
-            true,
         )),
-        ProgramValue::Int128(_)
-        | ProgramValue::UInt128(_)
-        | ProgramValue::Void
-        | ProgramValue::Pointer(_)
-        | ProgramValue::Parameter(_)
-        | ProgramValue::Float32(_)
-        | ProgramValue::Float64(_) => None,
+        // Narrower values are `int32` indexes; the rest index nothing.
+        _ => None,
+    }
+}
+
+/// `pointer` displaced by `index` elements of `byte_width` bytes. An
+/// `int32` index displaces by its root; a 64-bit index by its canonical
+/// written word.
+fn pointer_offset_by_index_paths(
+    state: &ExecutionState,
+    pointer: Pointer,
+    index: PointerIndex,
+    byte_width: u32,
+    mut facts: ExecutionFacts,
+    obligations: Vec<ProofObligation>,
+    assumptions: &PureFactContext,
+) -> Vec<ExpressionPath> {
+    match index {
+        PointerIndex::Int32(root) => pointer_offset_by_elements_paths(
+            state,
+            pointer,
+            MachineOperandView::Shared(&root),
+            byte_width,
+            false,
+            false,
+            facts,
+            obligations,
+            assumptions,
+        ),
+        PointerIndex::Wide(word, unsigned) => {
+            let offset = canonicalized_offset_index_term(word, &mut facts);
+            pointer_offset_by_elements_paths(
+                state,
+                pointer,
+                MachineOperandView::Old(&offset),
+                byte_width,
+                unsigned,
+                true,
+                facts,
+                obligations,
+                assumptions,
+            )
+        }
     }
 }
 
@@ -3587,11 +3643,16 @@ fn pointer_offset_by_elements_paths(
     // byte offset to element `i` at stride `K` (`byte_product_offsets`).
     // The term is the same either way.
     let mut facts = facts;
-    if !literally_zero
-        && let MachineOperandView::Old(offset) = offset
-        && let Some(defined) =
+    let defined = match offset {
+        _ if literally_zero => None,
+        MachineOperandView::Old(offset) => {
             byte_product_defined(offset, byte_width, unsigned, wide, &facts, assumptions)
-    {
+        }
+        MachineOperandView::Shared(_) => {
+            byte_product_defined_view(offset, byte_width, &facts, assumptions)
+        }
+    };
+    if let Some(defined) = defined {
         // Only a path whose facts are already contradictory can refuse it,
         // and such a path decides every condition; it needs no relation.
         let _ = add_path_fact(&mut facts, assumptions, defined);
@@ -3778,6 +3839,47 @@ fn byte_product_defined(
         MachineIntegerType::Int32,
         crate::kernel::machine_integer::Operation::Multiply,
         [left.as_ref(), right.as_ref()].map(MachineOperandView::Old),
+    )?;
+    let [upper, lower] = query.bounds();
+    Some(Proposition::And(Box::new(upper), Box::new(lower)))
+}
+
+/// [`byte_product_defined`] for an `int32` index root: `i * K` with a
+/// constant stride `K` in `2..=INT_MAX`, decided not to overflow, yields the
+/// bounds of its exact value. The decision reads the multiplication's own
+/// operands; facts only decide it.
+fn byte_product_defined_view(
+    offset: MachineOperandView<'_>,
+    byte_width: u32,
+    facts: &(impl ExecutionFactSource + ?Sized),
+    assumptions: &PureFactContext,
+) -> Option<Proposition> {
+    if byte_width != 1 {
+        return None;
+    }
+    let (MachineIntegerType::Int32, MachineBinaryOp::Multiply, [left, right]) = offset.binary()?
+    else {
+        return None;
+    };
+    let stride = match (left.word32_constant(), right.word32_constant()) {
+        (None, Some(stride)) | (Some(stride), None) => stride,
+        _ => return None,
+    };
+    if !(2..=i32::MAX as u32).contains(&stride) {
+        return None;
+    }
+    let decided = StoredConditionTerm::machine_overflows_views(
+        MachineIntegerType::Int32,
+        OverflowOperation::Multiply,
+        [left, right],
+    );
+    if decide_stored_with_facts(assumptions, facts, &decided) != Some(false) {
+        return None;
+    }
+    let query = crate::kernel::machine_integer::definedness::OverflowQueryView::from_operands(
+        MachineIntegerType::Int32,
+        crate::kernel::machine_integer::Operation::Multiply,
+        [left, right],
     )?;
     let [upper, lower] = query.bounds();
     Some(Proposition::And(Box::new(upper), Box::new(lower)))
@@ -8045,5 +8147,38 @@ mod pointer_domain_tests {
     mod scaling_tests {
         use super::*;
         include!("../../scaling_tests/kernel/eval/operators/pointer_domains.rs");
+    }
+}
+
+#[cfg(test)]
+mod pointer_index_root_tests {
+    use super::*;
+
+    /// A narrow or `int32` index displaces an address by its `int32` root to
+    /// the address the written index word names, without exporting the word.
+    #[test]
+    fn int32_index_roots_name_the_written_index_address() {
+        use MachineIntegerType as T;
+        let _session = crate::kernel::VerificationSession::enter();
+        let base = Address::symbolic(Variable(997_300));
+        for (index, source) in [T::Int8, T::UInt8, T::Int16, T::UInt16, T::Int32]
+            .into_iter()
+            .enumerate()
+        {
+            let value = source.symbolic_value(Variable(997_310 + index as u64));
+            let Some(PointerIndex::Int32(root)) = pointer_index_term(value.clone()) else {
+                panic!("{source:?} indexes at int32");
+            };
+            let word = promote_program_path_value(value, T::Int32).expect("written index");
+            let mut facts = ExecutionFacts::default();
+            let written = canonicalized_offset_index_term(word, &mut facts);
+            for byte_width in [1, 4] {
+                assert_eq!(
+                    PointerIndex::Int32(root.clone()).offset_address(&base, byte_width),
+                    base.offset_by_typed_elements(written.clone(), byte_width, false, false),
+                    "{source:?} at {byte_width}"
+                );
+            }
+        }
     }
 }
