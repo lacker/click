@@ -23,7 +23,7 @@ use crate::persistent::PersistentMap;
 use super::OldMachineTerm;
 #[cfg(test)]
 use super::Proposition;
-use super::borrows::{BorrowBinding, BorrowBindings, BorrowLedger, StableViewTransferPlan};
+use super::borrows::{BorrowBinding, BorrowLedger, StableViewTransferPlan};
 use super::functions::suspend_verified_worker;
 use super::{
     Address, AddressBase, ExecutionBudget, ExecutionEnvironment, ExecutionResult, ExecutionState,
@@ -154,7 +154,6 @@ pub(super) enum PendingThreadMemoryDelta {
 struct PendingCreateAuthority {
     resources: ResourceContext,
     borrow_ledger: Option<BorrowLedger>,
-    borrow_bindings: BorrowBindings,
     thread_ledger: Option<ThreadLedger>,
     mutex_ledger: Option<super::mutexes::MutexLedger>,
     mutex_input_reservations: Option<super::mutexes::MutexInputReservations>,
@@ -168,7 +167,6 @@ impl PendingCreateAuthority {
         Self {
             resources: state.resources.clone(),
             borrow_ledger: state.borrow_ledger.clone(),
-            borrow_bindings: state.borrow_bindings.clone(),
             thread_ledger: state.thread_ledger.clone(),
             mutex_ledger: state.mutex_ledger.clone(),
             mutex_input_reservations: state.mutex_input_reservations.clone(),
@@ -181,7 +179,6 @@ impl PendingCreateAuthority {
     fn install(&self, state: &mut ExecutionState) {
         state.resources = self.resources.clone();
         state.borrow_ledger = self.borrow_ledger.clone();
-        state.borrow_bindings = self.borrow_bindings.clone();
         state.thread_ledger = self.thread_ledger.clone();
         state.mutex_ledger = self.mutex_ledger.clone();
         state.mutex_input_reservations = self.mutex_input_reservations.clone();
@@ -267,7 +264,6 @@ impl PendingThreadCreate {
                 success: PendingCreateAuthority {
                     resources: storage.success.resources.clone(),
                     borrow_ledger: storage.success.borrow_ledger.clone(),
-                    borrow_bindings: storage.success.borrow_bindings.clone(),
                     thread_ledger: storage.success.thread_ledger.clone(),
                     mutex_ledger: storage.success.mutex_ledger.clone(),
                     mutex_input_reservations: storage.success.mutex_input_reservations.clone(),
@@ -278,7 +274,6 @@ impl PendingThreadCreate {
                 failure: PendingCreateAuthority {
                     resources: storage.failure.resources.clone(),
                     borrow_ledger: storage.failure.borrow_ledger.clone(),
-                    borrow_bindings: storage.failure.borrow_bindings.clone(),
                     thread_ledger: storage.failure.thread_ledger.clone(),
                     mutex_ledger: storage.failure.mutex_ledger.clone(),
                     mutex_input_reservations: storage.failure.mutex_input_reservations.clone(),
@@ -305,7 +300,6 @@ impl PendingThreadCreate {
         let map_authority = |authority: &PendingCreateAuthority| PendingCreateAuthority {
             resources: resources(&authority.resources),
             borrow_ledger: authority.borrow_ledger.clone(),
-            borrow_bindings: authority.borrow_bindings.clone(),
             thread_ledger: authority.thread_ledger.clone(),
             mutex_ledger: authority.mutex_ledger.clone(),
             mutex_input_reservations: authority.mutex_input_reservations.clone(),
@@ -1313,7 +1307,7 @@ impl ThreadContext {
             .recover_suspended_views_with_entry_partition(
                 ledger.clone(),
                 resources,
-                self.parent.borrow_bindings().clone(),
+                self.parent.borrow_bindings(),
                 local_bindings,
                 if framed {
                     completion.entry_partition

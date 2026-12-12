@@ -6,18 +6,9 @@ verifies the selected proof unit before emitting the complete rewritten file.
 Other proof units in that file can still fail. Run [`click verify`](verify.md)
 on the rewritten file to check them all.
 
-Use expansion to optimize or audit a proof that already verifies. Repair
-failing proofs before expanding them.
-
-The rewrite removes avoidable planning and search while retaining the
-unavoidable cost of parsing and directly checking the selected operations. A
-smart hotspot should become approximately as cheap as that explicit checked
-proof permits. A slow emitted simple operation is a verifier defect rather than
-another expansion candidate.
-
-An unnamed resource witness can be rendered as `result` when it is exactly
-the checked return pointer. Expansion rechecks that this form denotes
-the same premise, including inside address casts and `at(...)` expressions.
+Expand a successful smart tactic to remove search costs. If checking the
+explicit steps is still slow, investigate the checker. Repair failing proofs
+before expanding them.
 
 ## Synopsis
 
@@ -28,11 +19,8 @@ usage: click expand [--work-limit <UNITS>] [--time-limit <DURATION>] [--output <
 
 Replace the following:
 
-- `UNITS`: the deterministic work budget of each of the command's two
-  phases, generating the expansion and checking it; the default is
-  `50000000`, `click verify`'s budget.
-- `DURATION`: the whole command's wall-clock crash-containment bound; the
-  default is `10m`.
+- `UNITS`: work units per phase.
+- `DURATION`: [time limit](index.md#duration-syntax) for the whole command.
 - `PATH`: a path beside the input for the complete rewritten sidecar or mdtest.
 - `LINE` and `COLUMN`: one-based coordinates selecting a smart tactic. The
   column may be omitted when the line starts exactly one smart tactic.
@@ -186,9 +174,9 @@ selected type instance; expansion preserves the generic declaration.
 
 | Option | Meaning |
 | --- | --- |
-| `--claim LABEL` | Expand all smart tactics in one named claim, including one loop phase, instead of selecting a tactic by location. `--claim PATH:LINE[:COLUMN]` names the innermost claim whose clause or proof covers that line of the target. |
-| `--work-limit UNITS` | Set the deterministic work budget of each phase. Generating the expansion (reading the inputs, selecting the tactic and finding its certificate) and checking the generated proof are charged to separate budgets of `UNITS` each: finding a proof fits the budget a verification gets, and the expanded proof is valid within that budget on its own. A budget that runs out fails the command with `work limit reached:` and names its phase, `the expansion generation phase` or `the expansion check phase`. The default is `50000000`, `click verify`'s. |
-| `--time-limit DURATION` | Set the wall-clock crash-containment bound of the whole command. The default is `10m`. It stops a hung or CPU-starved run and is not a verdict about the proof; smart search inside the expansion is bounded by its deterministic smart work budget, not by a clock. |
+| `--claim` | Expand every smart tactic in the selected [claim](#claim-names), including a single loop phase. |
+| `--work-limit UNITS` | Give generation and checking separate budgets of `UNITS` each (default `50000000`). On exhaustion, `work limit reached:` names `the expansion generation phase` or `the expansion check phase`. |
+| `--time-limit DURATION` | Stop a hung or CPU-starved command after this duration (default `10m`). The limit covers both phases together. A timeout gives no proof verdict. |
 | `--output PATH` | Write the complete verified rewrite in the input's directory. |
 | `--in-place` | Atomically replace the input only after verification succeeds. |
 | `-h`, `--help` | Print command help and exit successfully. |
@@ -227,6 +215,10 @@ selection, expansion extraction, or rewritten proof verification fails, a
 work budget is exhausted, the crash-containment bound stops the run, or file
 output fails. In-place output uses an adjacent temporary file
 and an atomic rename after all checks pass.
+
+An unnamed resource witness can be rendered as `result` when it is exactly
+the checked return pointer. Expansion rechecks that this form denotes
+the same premise, including inside address casts and `at(...)` expressions.
 
 Both site and whole-function-claim expansion reject diagnostic-only printed
 forms of unnamed kernel values with a missing-surface-name error. Whole-claim

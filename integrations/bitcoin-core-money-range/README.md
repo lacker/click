@@ -97,7 +97,7 @@ Clang resource directory needed by the compiler driver.
 The sysroot is parse-only input: Clang needs it to type-check Bitcoin Core,
 but a function declared in its headers is never exported or verified. Calls
 into it are checked against Click's standard-library contracts; see
-[the C++ standard library](../../docs/reference/cli/capture.md#c-standard-library).
+[the C++ standard library](../../docs/reference/language/cpp.md#c-standard-library).
 Some CMake link probes warn because this header-only setup does not install a
 Linux runtime; successful configuration and the selected compile command, not
 a binary build, are the setup requirements.

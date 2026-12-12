@@ -335,7 +335,7 @@ fn candidate_function_entry_preserves_outer_borrow_authority() {
 
     assert_eq!(callee.borrow_ledger(), Some(&ledger));
     assert_eq!(callee.borrow_participant(), Some(participant));
-    assert!(callee.borrow_bindings_are_consistent());
+    assert_eq!(callee.borrow_bindings(), caller_state.borrow_bindings());
 }
 
 #[test]
@@ -1560,7 +1560,7 @@ fn candidate_nested_reader_reborrows_and_restores_outer_view_binding() {
     .expect("nested reader recovery should run");
     assert_eq!(ledger, outer_callee.borrow_ledger().cloned());
     assert_eq!(participant, outer_callee.borrow_participant());
-    assert_eq!(bindings, outer_callee.borrow_bindings().clone());
+    assert_eq!(bindings, outer_callee.borrow_bindings());
     assert!(resources.satisfies_fact(
         &ResourceFact::view_memory(crate::kernel::test_terms::int32_literal_range(
             pointer, 0, 1
@@ -1629,7 +1629,7 @@ fn candidate_nested_call_preserves_outer_view_for_wider_output() {
     assert!(resources.satisfies_fact(&output, &PureFactContext::new()));
     assert_eq!(ledger, outer_callee.borrow_ledger().cloned());
     assert_eq!(participant, outer_callee.borrow_participant());
-    assert_eq!(bindings, outer_callee.borrow_bindings().clone());
+    assert_eq!(bindings, outer_callee.borrow_bindings());
 }
 
 fn assert_unbacked_output_rejected(output_start: u32, output_end: u32, name: &str) {

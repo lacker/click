@@ -3,7 +3,7 @@
 `arrays.rs` and `arrays.click` are byte-for-byte copies of the existing
 `examples/rust-arrays` source and sidecar. The whole sidecar verifies through
 Charon, including shared length, signed indexing, mutation, empty arrays, and
-frame preservation. Only the import configuration switches backends.
+frame preservation.
 
 `bounds.rs` is a synthetic scaling checkpoint: lengths of empty `u32`,
 1024-element `i32`, and million-element `u32` arrays verify without element
@@ -33,8 +33,3 @@ rejects a conflicting Rust borrow and unsupported element width.
 scripts/check.sh --charon-live
 cargo nextest run --lib --test rust_import -E 'test(charon_scalar_) | test(charon_array_lengths)'
 ```
-
-This closes `rust-arrays` in the unchanged-fixture inventory. The subsequent
-array-value increments corrected its misleading signature diagnostic and added
-compact borrowed states; `rust-array-values` now verifies unchanged too.
-Historical checkpoint parity was 10/16 (62.5%), with 14/16 (87.5%) importing.

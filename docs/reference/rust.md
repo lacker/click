@@ -7,11 +7,8 @@ flow path into Click's shared execution, memory, and certificate rules.
 Verification uses the same sidecars, tactics, and bounded engine as C and C++.
 [Language coverage](coverage.md) compares the Rust subset with C and C++.
 
-Charon is the extraction backend. On `x86_64-unknown-linux-gnu`, releases provide
-an optional pinned frontend and compiler runtime through
-`click add rust`. Rust support remains experimental and covers
-the subset listed in [Language coverage](coverage.md). Contributor builds use
-`scripts/build-charon.sh`; ordinary verification of committed locks needs
+On Linux x86-64 GNU, `click add rust` installs the pinned frontend and
+compiler runtime. With current captures, `click verify --locked` needs
 neither Charon nor rustc.
 
 The working example is
@@ -25,52 +22,23 @@ stable while the disjoint field is mutated.
 
 ## Installed Rust frontend
 
-`click add rust` installs a bundle at
-`CLICK_HOME/versions/VERSION/frontends/rust` (with the usual default
-`CLICK_HOME`). The bundle's bounded `frontend.json` explicitly identifies
-Charon, its paired driver, rustc, and the sysroot. Extraction checks the running
-Click version, pinned Charon version/revision, compiler commit and host before
-compiling. The Charon wrapper's paired-driver layout is validated against the
-explicit driver entry. The bundle supplies its own target libraries and loader
-paths; installed extraction does not search for rustup or use ambient compiler
-flags. A missing bundle names `click add rust`. A mismatched or
-incomplete installed bundle names its exact frontend path to remove before
-reinstalling: ordinary installation retains an existing bundle. Version errors
-show the expected identity and the bounded identity actually reported. A
-`CLICK_CHARON` override instead points to correcting/unsetting that override
-and the source-build setup command. Hosts without a packaged bundle are
-reported as unavailable rather than being given an install command that
-cannot supply their platform.
-The Rust front end currently ships a Linux x86-64 GNU bundle.
+Rust project units automatically use the bundle in
+`CLICK_HOME/versions/VERSION/frontends/rust`. Its `frontend.json` identifies
+Charon, its driver, rustc, and the sysroot. Extraction checks the Click
+version, Charon revision and version, compiler commit, host, and driver layout.
+The bundle supplies its own libraries and loader paths and ignores ambient
+compiler flags.
 
-Rust project units use this frontend automatically. `CLICK_CHARON` is a
-contributor override: a bundle directory selects that bundle, while an
-executable selects the existing source-build path and its rustup-managed pinned
-toolchain. The project schema and lock format are described
-in [`click capture`](cli/capture.md#project-units) and
-[project configuration](../concepts/own-project.md).
+- **Missing bundle.** Run `click add rust` on a supported host.
+- **Incomplete or mismatched bundle.** Remove the frontend directory named in
+  the diagnostic before reinstalling. Installation retains an existing bundle.
+- **Development override.** [`CLICK_CHARON`](cli/environment.md#click_charon)
+  selects a bundle directory or a source-built executable with its pinned
+  rustup toolchain. Correct or unset the override if its identity check fails.
 
-The release workflow builds Charon with `scripts/build-charon.sh --release`
-and assembles the bundle with `scripts/package-rust-frontend.py`, including its
-compiler libraries and license files. The installed-layout regression relocates
-that bundle and an installed Click, extracts and verifies the unchanged basic
-Rust example with crate-qualified sidecar names and the existing adler2
-saved-checksum proof, repeats locking byte-for-byte,
-checks mismatched identity refusal, then verifies after removing the frontend.
-
-A separate release-packaging check consumes the exact archive and checksum
-produced by `scripts/package-rust-frontend-archive.sh`. It starts with only a
-Click launcher, invokes the real `click add rust` command using
-local release assets through its ordinary curl subprocess, relocates the
-installed home, and verifies the basic Rust example with an empty PATH and no
-user Rust toolchain. It checks repeated installation and locking, then offline
-verification after removing the frontend. The
-[C/Rust checksum demonstration](https://github.com/clicklang/click/blob/master/design/adler32/project/checksum-correspondence.md#reproduce)
-is checked from a relocated prepared directory by a nightly test instead. The
-release workflow runs the packaging check
-before attaching assets to a release and on pull requests touching packaging.
-The dedicated integration target stays outside the normal ten-minute gate;
-there is no development-binary fallback for its release archive.
+See [project units](cli/capture.md#project-units) for configuration and
+[Rust release archive installation](../internals/testing.md#rust-release-archive-installation)
+for packaging tests.
 
 ## Reproduce the example
 
@@ -108,16 +76,13 @@ library, with no other inputs:
 ```
 
 `click capture` runs the compiler with a bounded process and writes
-`.click/captures/<unit>/<source>.ullbc` and `.click/captures/manifest.json`. Ordinary
-verification loads those files without executing the compiler. Source, unit
-description, artifact, or profile changes require refresh, and a changed
-source is named. The lock includes the compiler/extractor identity; after
-updating the extractor or adapter semantics, refresh existing imports. The
-normal example gate checks locked native inputs offline, while the nightly
-gate's live Charon tests refresh and verify all 16 original Rust fixtures.
+`.click/captures/<unit>/<source>.ullbc` and `.click/captures/manifest.json`.
+`click verify` reuses current captures and refreshes missing or stale ones.
+Changes to the source, unit, artifact, or profile invalidate a capture.
+Refresh captures after updating the extractor or adapter semantics.
 
 A Rust unit's lock entry uses the envelope shared with C and C++, and its
-import identity the shared formula ([import.md](cli/capture.md)); the `rust`
+import identity the shared formula ([`click capture`](cli/capture.md)); the `rust`
 section records the lock schema, the source and the front end. Legacy
 configurations still accept `"charon-trial"` as a backend compatibility alias.
 Historical single-file crate/output labels inside serialized artifacts remain

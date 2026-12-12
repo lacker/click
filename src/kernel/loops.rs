@@ -1118,7 +1118,7 @@ fn loop_state_components_match_at_back_edge_inner(
     if top_state.borrow_participant != next_state.borrow_participant {
         changed.push("stable-view borrow participant");
     }
-    if top_state.borrow_bindings != next_state.borrow_bindings {
+    if top_state.borrow_bindings() != next_state.borrow_bindings() {
         changed.push("stable-view occurrence bindings");
     }
     if top_state.preserves_mutex_protocols != next_state.preserves_mutex_protocols {
@@ -3558,7 +3558,7 @@ fn loop_exit_state_difference(
     }
     let same_resources =
         loop_exit_resources_agree(left.resources(), right.resources(), assumptions);
-    if same_memory && same_resources {
+    if same_memory && same_resources && left.borrow_bindings() == right.borrow_bindings() {
         aligned.resources = left.resources.clone();
         if left.equal_up_to_creation_ledger_identity(&aligned) {
             return None;
@@ -3573,7 +3573,6 @@ fn loop_exit_state_difference(
         resource_bindings,
         borrow_ledger,
         borrow_participant,
-        borrow_bindings,
         thread_ledger,
         mutex_ledger,
         preserves_mutex_protocols,
@@ -3657,7 +3656,9 @@ fn loop_exit_state_difference(
     }
     component!(borrow_ledger, "stable-view borrow authority");
     component!(borrow_participant, "stable-view borrow participant");
-    component!(borrow_bindings, "stable-view occurrence bindings");
+    if left.borrow_bindings() != right.borrow_bindings() {
+        differences.push("stable-view occurrence bindings".to_string());
+    }
     component!(thread_ledger, "thread completion authority");
     component!(mutex_ledger, "mutex authority");
     component!(
@@ -6373,7 +6374,7 @@ fn loop_body_resource_context(
     );
     // Only bindings attached to newly produced views are listed here. The
     // inherited map is shared, not scanned or reconstructed from contexts.
-    let mut body_bindings = top_state.borrow_bindings().clone();
+    let mut body_bindings = top_state.borrow_bindings();
     let produced =
         super::borrows::BorrowBindings::from_state(body_resources.borrow_dependency_state());
     for (occurrence, binding) in produced.iter() {

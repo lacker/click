@@ -3310,12 +3310,22 @@ fn written_store_alias_frame_expands_and_rechecks() {
 #[cfg(not(feature = "fast-gate"))]
 #[ignore = "nightly: expands and cold-replays the augmented size recompute claim"]
 fn applied_conclusion_spellings_do_not_prove_facts_by_search() {
+    replay_compute_size_claim("rbtree_size_recompute_model.click");
+}
+
+#[test]
+#[cfg(not(feature = "fast-gate"))]
+#[ignore = "nightly: expands and cold-replays the augmented size contract"]
+fn joined_child_link_separation_replays() {
+    replay_compute_size_claim("rbtree_size_compute.click");
+}
+
+#[cfg(not(feature = "fast-gate"))]
+fn replay_compute_size_claim(sidecar: &str) {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("examples")
         .join("rbtree");
-    let path = root
-        .join("rbtree-augmented")
-        .join("rbtree_size_recompute_model.click");
+    let path = root.join("rbtree-augmented").join(sidecar);
     let source = fs::read_to_string(&path).unwrap();
     let project = read_click_project_at_root(&path, &source, &root).unwrap();
     let prepared = read_verification_inputs_for_project(&path, &source, &project).unwrap();

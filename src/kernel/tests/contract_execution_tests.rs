@@ -381,7 +381,6 @@ fn borrowed_contract_input_roots_only_the_exact_principal_view() {
             .map(|binding| &binding.viewed),
         Some(&viewed)
     );
-    assert!(rooted.borrow_bindings_are_consistent());
 }
 
 /// Every proof unit of one function shares one installed root: a second

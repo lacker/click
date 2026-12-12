@@ -41,6 +41,23 @@ pub(super) fn collect_match_carriers(matched: &KernelMatch, variables: &mut Carr
             && MachineIntegerType::from_program_type(*ty).is_some()
         {
             collect_machine_operand_carriers(MachineOperandView::Shared(child), variables);
+        } else if let (KernelType::Algebraic(_), KernelTermNode::Variable(variable)) =
+            (child.ty(), child.node())
+        {
+            // Read in place, charged as the argument and algebraic walks of
+            // its exported descriptor were.
+            if variables.visit() && variables.visit() {
+                variables.algebraic.insert(*variable);
+            }
+        } else if let Some(pointer) = child
+            .pointer_payload()
+            .and_then(crate::kernel::SharedPointer::written_view)
+        {
+            // The handle's written view, charged as the argument and value
+            // walks of its exported descriptor were.
+            if variables.visit() && variables.visit() {
+                collect_pointer_value_components(pointer, variables);
+            }
         } else if let Ok(argument) = export.argument(child) {
             collect_argument_carriers(&argument, variables, &mut seen);
         }

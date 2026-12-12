@@ -957,7 +957,7 @@ fn recover_candidate_stable_view_resources(
             rejoin_borrowed_memory(return_resources, transfer, assumptions),
             caller_state.borrow_ledger().cloned(),
             caller_state.borrow_participant(),
-            caller_state.borrow_bindings().clone(),
+            caller_state.borrow_bindings(),
             None,
         ));
     };
@@ -988,7 +988,7 @@ fn recover_candidate_stable_view_resources(
             rejoin_borrowed_memory(return_resources, transfer, assumptions),
             caller_state.borrow_ledger().cloned(),
             caller_state.borrow_participant(),
-            caller_state.borrow_bindings().clone(),
+            caller_state.borrow_bindings(),
             None,
         ));
     }
@@ -13679,7 +13679,7 @@ fn prepare_contract_resource_transfer_unexplained(
             &ledger,
             caller,
             callee,
-            caller_state.borrow_bindings(),
+            &caller_state.borrow_bindings(),
             &composite_backings,
             purpose == ResourceTransitionPurpose::SuspendedWorker,
             helper_call.is_some(),
@@ -23581,17 +23581,6 @@ fn contract_exit_outcome_with_boundary_transfer(
             Ok(()) => {}
             Err(error) => return Ok(Err(error)),
         }
-    }
-    // Execution and proof rewrites construct this partition as they go.
-    // Retain its exact resources, projections, quantities and occurrence IDs;
-    // completing a path neither re-admits it nor canonicalizes the ambient
-    // frame. The binding mirror is a constant-time shared-root invariant.
-    if let StatementOutcome::Return { state, .. } | StatementOutcome::Throw { state, .. } = &outcome
-        && !state.borrow_bindings_are_consistent()
-    {
-        return Ok(Err(RuntimeError::FunctionContract(
-            "stable-view return resources are not a valid bound context".into(),
-        )));
     }
     let callee_state = if let Some(receipt) = checked_transfer {
         receipt.callee.clone()

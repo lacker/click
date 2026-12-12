@@ -186,7 +186,7 @@ fn loop_binding_carryover_ignores_ambient_observations() {
                 );
                 assert_eq!(
                     entry.borrow_bindings(),
-                    &bindings,
+                    bindings,
                     "the entry branch is unchanged"
                 );
                 queries.push((work, maps, call_work, call_maps));

@@ -1,86 +1,19 @@
 # Loops and invariants
 
-This page explains how Click proves C loops: invariants, termination measures,
-loops over memory, and the loop proof tactics.
+Click proves a loop by checking that its invariant holds at entry and that
+each path back to the loop head preserves it. On a normal exit, combine the
+invariant with the false loop condition to prove what follows.
 
-A loop that no contract-admitted path reaches needs no ranking measure. Exact
-checked execution retains this fact even when ownership adds an inherited
-frame check to the source loop; reachable summarized loops still require their
-own termination evidence (`mdtests/unreachable_owned_loops_terminate.md`).
+Each loop summary declares how to handle termination. Use `decreases` to show
+progress on every continuing path, or write `loop diverges { ... }` for a
+loop that may run forever. A service loop can still have a useful invariant.
 
-Loops require summaries. Click cannot prove a symbolic loop by unrolling it
-forever.
+## Termination measures
 
-When a sidecar is parsed against its C or Rust source, an unbound value name
-in a loop specification is a type error naming the clause. This includes
-invariants, decreases, resources, and initialize and maintain proofs; C locals and
-lexically scoped proof binders remain valid names
-(`mdtests/loop_unknown_name_in_invariant.md`).
-
-A loop invariant is a fact that must hold:
-
-- before the first iteration,
-- at the start of every iteration,
-- and after one iteration preserves it.
-
-A loop's `views` clause and `viewable` invariant over a local pointer use its
-declared element type:
-`uint8*` counts bytes and `uint64*` counts eight-byte elements. The C and typed
-Rust annotation paths retain those types; the invariant does not acquire
-read authority merely from the pointer declaration.
-
-A nested loop can select a subview through an outer cursor whose address is
-proved equal to that subrange of the enclosing view. Resource selection uses
-the checked pointer-alias graph and range bounds at entry, retaining the
-enclosing owner's authority and any stable-view binding. A pure `viewable`
-fact alone supplies no resource.
-
-A loop may declare conditional resources using the same `if` form as a
-resource body:
-
-<!-- verified-example: mdtests/mutex_parity_direct.md -->
-```click
-loop {
-    decreases n - i;
-    invariant 0 <= i and i <= n;
-    if i % 2 == 1 {
-        owns mutex_guard(&object->mutex);
-    }
-    owns mutex_live(&object->mutex);
-    owns object->mutex;
-}
-```
-
-The condition is evaluated at entry, at an arbitrary iteration's start, and
-at each backedge. Write the condition as a scalar comparison over C values,
-independent of the mutex heldness it describes. When it is true, the loop
-must own the stated resource.
-A branch proving the condition may use that ownership; proving the condition
-alone does not create ownership. The next iteration may carry a different
-mutex acquisition, but it must belong to the same initialization.
-
-An ordinary named resource with a conditional `owns` body remains an
-alternative when the abstraction is useful elsewhere. The direct form needs
-no extra model field or explicit folding and unfolding.
-
-The current symbolic case supports guards of empty mutexes with locally owned
-lifetimes. Other conditional `owns` and `views` clauses require their condition
-to be decided when the loop resource context is formed. Conditional named
-binders and nested conditional blocks are not supported yet.
-
-These checks prove that every finite iteration prefix is safe and that the
-invariant is available if the loop exits. They say nothing about whether the
-loop exits, so a summarized loop also declares why it ends: every `loop`
-block carries either a `decreases` clause or the `diverges` marker. A
-constant-true service loop writes `loop diverges { ... }` and can still have a
-useful invariant even though it has no exit state.
-
-The `decreases` clause is one expression, and what it names decides
-which measure it is: a nonempty int32, unsigned, or `Integer` ranking
-expression, a lexicographic
-tuple of them, or one of the loop's own resource binders. The same uniform
-rule applies to a C function's own `decreases`; there is no `decreases
-resource` form anywhere.
+A `decreases` clause takes a scalar measure (`int32`, unsigned, or `Integer`),
+a nonempty lexicographic tuple of such measures, or one of the loop's
+resource binders. C functions use the same syntax. Name a resource binder
+directly without a `resource` keyword.
 
 <!-- verified-example: mdtests/count_to_n_loop_invariant.md -->
 ```click
@@ -103,9 +36,8 @@ loop {
 
 The expression is checked at each continuing body path: the loop guard and
 the available function preconditions and invariants must establish that every
-component is nonnegative. A tuple decreases lexicographically: an earlier
-component must remain equal and a later component must be strictly smaller at
-some pivot. This supports count-up loops as well as countdowns, for example
+component is nonnegative. A tuple decreases lexicographically when its first
+changed component decreases. This supports count-up loops as well as countdowns, for example
 `decreases limit - index;` when the body increments `index`. A component need
 not be a C expression: it is any pure ranking expression, including a memory
 read, an application of a pure Click function, or a resource model field, and
@@ -139,6 +71,10 @@ without importing those pointer comparisons. A recursive call that consumes a
 child inside a ranked loop is ranked by a model measure, and the loop may free
 the node and continue
 (`mdtests/c_decreases_model_measure_recursion_consumes_inside_loop.md`).
+
+A loop unreachable under the contract needs no ranking measure, even when
+it inherits a frame check from the enclosing function
+(`mdtests/unreachable_owned_loops_terminate.md`).
 
 Termination is also a claim about everything the loop body calls: every
 reachable loop, recursive cycle, and callee needs a checked ranking proof. A
@@ -329,18 +265,13 @@ one phase over, and expands to the planned preservation proof.
 
 ## What invariants do
 
-An invariant is the bridge from the loop body to the postcondition. If the
-postcondition needs `i == n` after the loop, Click must know enough at loop exit
-to combine:
+For example, if a loop runs while `i < n`, the failed guard gives `i >= n`.
+An invariant `i <= n` supplies the other bound, proving `i == n` on that exit.
 
-- the invariant facts,
-- the failed loop condition,
-- and the function requirements.
-
-The failed condition describes an exit *if one occurs*. Invariant preservation
-does not prove that such an iteration is eventually reached. The loop's
-`decreases` clause certifies that it is; only a loop or function marked
-`diverges` goes without that evidence.
+Loop clauses and their `initialize` and `maintain` proofs can refer to
+in-scope locals and proof binders. An unbound name in a C or Rust loop
+specification produces a type error naming the clause
+(`mdtests/loop_unknown_name_in_invariant.md`).
 
 ### The pass count
 
@@ -724,6 +655,55 @@ a view and cannot store to it
 condition reads therefore reads the same value at every iteration, as
 `region->end` does in `examples/arena`'s `arena_free`, whose loop owns a
 clearing window with iterated ownership of `data`.
+
+### Views and element widths
+
+A loop's `views` clause and `viewable` invariant over a local pointer use its
+declared element type:
+`uint8*` counts bytes and `uint64*` counts eight-byte elements. The C and typed
+Rust annotation paths retain those types; the invariant does not acquire
+read authority merely from the pointer declaration.
+
+A nested loop can select a subview through an outer cursor whose address is
+proved equal to that subrange of the enclosing view. Resource selection uses
+the checked pointer-alias graph and range bounds at entry, retaining the
+enclosing owner's authority and any stable-view binding. A pure `viewable`
+fact alone supplies no resource.
+
+### Conditional ownership
+
+A loop may declare conditional resources using the same `if` form as a
+resource body:
+
+<!-- verified-example: mdtests/mutex_parity_direct.md -->
+```click
+loop {
+    decreases n - i;
+    invariant 0 <= i and i <= n;
+    if i % 2 == 1 {
+        owns mutex_guard(&object->mutex);
+    }
+    owns mutex_live(&object->mutex);
+    owns object->mutex;
+}
+```
+
+The condition is evaluated at entry, at an arbitrary iteration's start, and
+at each backedge. Write the condition as a scalar comparison over C values,
+independent of the mutex heldness it describes. When it is true, the loop
+must own the stated resource.
+A branch proving the condition may use that ownership; proving the condition
+alone does not create ownership. The next iteration may carry a different
+mutex acquisition, but it must belong to the same initialization.
+
+An ordinary named resource with a conditional `owns` body remains an
+alternative when the abstraction is useful elsewhere. The direct form needs
+no extra model field or explicit folding and unfolding.
+
+The current symbolic case supports guards of empty mutexes with locally owned
+lifetimes. Other conditional `owns` and `views` clauses require their condition
+to be decided when the loop resource context is formed. Conditional named
+binders and nested conditional blocks are not supported yet.
 
 ## Modeled instances in loops
 

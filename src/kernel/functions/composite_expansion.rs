@@ -899,20 +899,15 @@ pub(crate) fn instantiate_composite_resource_facts_in(
     )
 }
 
-/// The body facts a `fold` of `composite` must establish, lowered at `state`
-/// from the compiled definition, each with its source fact's index. The
-/// facts are requirements: they are not assumed, and a fact whose lowering
-/// is refused names the refusal. A source fact that names a predicate
-/// compiles to the named fact followed by its unfolded definition; the
-/// named fact is the requirement, and the definition follows from it.
-pub(crate) fn lower_composite_resource_required_facts(
-    composite: &ResourceFact,
-    definitions: &[CompositeResourceDefinition],
+/// The compiled definition of `composite` and `state` with the definition's
+/// parameters bound to the instance's arguments.
+fn bind_composite_resource_parameters<'d>(
+    composite: &Resource,
+    definitions: &'d [CompositeResourceDefinition],
     state: &ExecutionState,
-    assumptions: &PureFactContext,
-) -> Result<Vec<(usize, Proposition)>, String> {
-    let Resource::Composite { name, arguments } = composite.resource() else {
-        return Err("a fold requires a composite resource".to_owned());
+) -> Result<(&'d CompositeResourceDefinition, ExecutionState), String> {
+    let Resource::Composite { name, arguments } = composite else {
+        return Err("expected a composite resource".to_owned());
     };
     let definition = definitions
         .iter()
@@ -942,6 +937,51 @@ pub(crate) fn lower_composite_resource_required_facts(
             parameter.program_type(),
         );
     }
+    Ok((definition, state))
+}
+
+/// A guarded composite's body condition, lowered at `state` from the
+/// compiled definition at the instance's arguments; `None` for an
+/// unguarded body. The condition reads only the definition's parameters.
+pub(crate) fn lower_composite_resource_condition(
+    composite: &Resource,
+    definitions: &[CompositeResourceDefinition],
+    state: &ExecutionState,
+    assumptions: &PureFactContext,
+) -> Result<Option<Proposition>, String> {
+    let (definition, state) = bind_composite_resource_parameters(composite, definitions, state)?;
+    let Some(condition) = definition.condition() else {
+        return Ok(None);
+    };
+    crate::kernel::program_lower_spec_proposition_with_checked_obligations(
+        &state,
+        condition,
+        Some(&state),
+        assumptions,
+        assumptions,
+    )
+    .map(|(proposition, ..)| Some(proposition))
+    .map_err(|refusal| refusal.message)
+}
+
+/// The body facts a `fold` of `composite` must establish, lowered at `state`
+/// from the compiled definition, each with its source fact's index. The
+/// facts are requirements: they are not assumed, and a fact whose lowering
+/// is refused names the refusal. A source fact that names a predicate
+/// compiles to the named fact followed by its unfolded definition; the
+/// named fact is the requirement, and the definition follows from it.
+pub(crate) fn lower_composite_resource_required_facts(
+    composite: &ResourceFact,
+    definitions: &[CompositeResourceDefinition],
+    state: &ExecutionState,
+    assumptions: &PureFactContext,
+) -> Result<Vec<(usize, Proposition)>, String> {
+    let (definition, mut state) =
+        bind_composite_resource_parameters(composite.resource(), definitions, state)?;
+    let (name, arguments) = match composite.resource() {
+        Resource::Composite { name, arguments } => (name, arguments),
+        _ => unreachable!("the parameters were bound for a composite"),
+    };
     let held = state.resources().clone();
     bind_composite_witness_values(
         definition,

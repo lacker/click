@@ -19,10 +19,7 @@ for two populations, contributions already made and credits still to spend;
 each worker spends a credit and creates a contribution while it holds the
 lock, so the control's facts tie the counter to the contribution count.
 `mdtests/mutex_counter_*_rejected.md` refuse a wrong increment, a fabricated
-credit, a doubled contribution, and a total read before the second join. The
-earlier counted-resource and explicit-authority proposals were superseded by
-population authority and deleted (they remain in git history): a mutex protects an ordinary control that owns
-`authority(...)`, as `examples/shared-refcount/` shows.
+credit, a doubled contribution, and a total read before the second join.
 
 The unchanged [mutex parity source](mutex_held_parity.c) and its
 [sidecar](mutex_held_parity.click) now verify under the modeled pthread
@@ -31,12 +28,13 @@ parities, and the largest positive value. A conditional resource owns
 `mutex_guard` when its `parity` field is one; the loop invariant relates that
 field to `i % 2`. Each iteration returns the required ownership with a fresh
 acquisition when appropriate. The final conditional unlock and destruction
-verify as well. The normal example test gate checks the sidecar and pins the
-original C bytes. The [direct sidecar](mutex_held_parity_direct.click) verifies
+verify as well. The source-integrity test pins the original C bytes.
+The [direct sidecar](mutex_held_parity_direct.click) verifies
 the same source using `if i % 2 == 1 { owns mutex_guard(&object->mutex); }`
-in the loop contract. Both forms remain checked by the normal gate.
+in the loop contract. The nightly `frozen_mutex_parity_verifies` test checks the entire
+project, including the counter and both parity proofs.
 
-This first milestone covers an initialized empty mutex whose lifetime is owned
+The parity example covers an initialized empty mutex whose lifetime is owned
 locally. It does not demonstrate shared-worker interference or protected
 payload transfer. Conditional loop abstraction currently supports one direct
 guard ingredient under a scalar model comparison. Nonempty mutex invariants,
@@ -48,9 +46,7 @@ Hostile regressions reject a false parity invariant and an unguarded unlock.
 Kernel tests additionally reject missing or extra guard custody, stale
 acquisitions, changed initialization, outstanding use loans, and changes to
 framed mutexes. Deterministic scaling tests vary unrelated definitions,
-resources, and mutexes. The next milestone is the shared-worker counter above;
-after that proof, compare the implemented resource machinery with the design
-and with the abstractions the two demonstrations actually needed.
+resources, and mutexes.
 
 ## Binding direction
 
@@ -80,36 +76,15 @@ remain future work.
 | C library interface | Click's built-in `<pthread.h>`, `<stddef.h>`, and `<stdatomic.h>`, with the [modeled pthread specification](../../src/languages/c/modeled_pthread_spec.md). Proofs hold for any C library that implements that interface; Click does not import or verify a platform's headers or runtime to supply it. |
 | Compile options | `-std=c11 -pthread -funsigned-char -D_POSIX_C_SOURCE=200809L`. No optimizer- or scheduler-specific ordering assumption belongs in a proof. |
 | Thread API | The selected `pthread.h` declarations for `pthread_create` and `pthread_join`, with joinable threads only. The declaration projection spells `pthread_t` as its x86-64 ABI `unsigned long`; checked modeled rules treat its value as a handle rather than deriving thread behavior from integer arithmetic. Spawn success creates exactly one child and a completion handle; failure creates none. A successful join consumes that handle exactly once. |
-| Later mutex API | `pthread_mutex_init`, `pthread_mutex_lock`, `pthread_mutex_unlock`, and `pthread_mutex_destroy` on one ordinary POSIX mutex, with checked guard/resource transfer. No recursive mutex, condition variable, cancellation, detach, or signal operation. |
-| Later atomic subset | C11 `_Atomic int` with `atomic_init`, `atomic_store_explicit(..., memory_order_release)`, and `atomic_load_explicit(..., memory_order_acquire)` for one-shot publication. No read-modify-write, fence, relaxed protocol, or implicit strengthening to sequential consistency. |
+| Mutex API | `pthread_mutex_init`, `pthread_mutex_lock`, `pthread_mutex_unlock`, and `pthread_mutex_destroy` on one ordinary POSIX mutex, with checked guard/resource transfer. No recursive mutex, condition variable, cancellation, detach, or signal operation. |
+| Atomic subset | C11 `_Atomic int` with `atomic_init`, `atomic_store_explicit(..., memory_order_release)`, and `atomic_load_explicit(..., memory_order_acquire)` for one-shot publication. No read-modify-write, fence, relaxed protocol, or implicit strengthening to sequential consistency. |
 
-The first Click import is a declaration-only projection of `<pthread.h>` and
-`<stddef.h>` sufficient to parse the frozen source unchanged. The separate
-modeled runtime supplies checked create/join transitions under an explicit
-assumption; the declarations themselves supply no pthread external contracts
-or scheduler semantics. Only null attributes and null join-result arguments
-are in the selected first probe. The frozen source is now a verified modeled
-concurrency example.
-
-The pthread implementation is a trusted runtime boundary, not a verified C
-body. Its specification identifies these exact declarations and types. A
-compiler import cannot supply them, even from the platform's real
-`<pthread.h>`. A valid joinable handle
-held only by this parent, with no detach, cancellation, competing join, or
-self-join, is assumed to join successfully; this assumption must be scoped to
-those preconditions by a checked rule. Thread creation may fail and must not
-transfer ownership on failure. The thread body and both client paths remain
-verification obligations. A native compiler run below checks C syntax only;
-it does not establish any concurrency property.
-
-## Sequential worker checkpoint
-
-An earlier sequential mdtest verified `fill_range` from the frozen source with
-the contract a spawn transfers as the worker's task; that proof alone made no
-concurrency claim.
-`mdtests/fork_join_worker_direct_contract.md` verifies the same worker with
-direct `views`/`owns` clauses; its generated certificates expand and reverify.
-The complete example sidecar uses that direct contract for its checked spawns.
+Declarations identify the API. The modeled runtime supplies the checked
+transitions. Creation can fail without transferring the task. A valid
+join requires this parent's live joinable handle, with no detach,
+cancellation, competing join or self-join. See the
+[worker contract](../../mdtests/fork_join_worker_direct_contract.md) and
+[publication proof](../concurrency-publication/README.md).
 
 ## Frozen fork/join program
 
@@ -137,6 +112,3 @@ On the selected Linux toolchain, the source-only syntax check is:
 gcc -std=c11 -pthread -funsigned-char -D_POSIX_C_SOURCE=200809L \
   -Wall -Wextra -Werror -fsyntax-only examples/concurrency-fork-join/fork_join.c
 ```
-
-The local macOS syntax smoke used Homebrew Clang 19.1.7 with the same source
-and options; it is not evidence for the selected Linux ABI or runtime.

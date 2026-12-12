@@ -341,18 +341,15 @@ work units (the units `click profile` reports), decide:
   certification, and lowering work outside any tactic, and names what was
   running when exhausted.
 
-`--time-limit` is only crash containment. It stops a genuinely hung,
-nonpolling, or CPU-starved run through a CLI process watchdog as well as the
-cooperative deadline. A watchdog stop exits with a containment message and no
-proof verdict. Successful operations cancel their watchdog. Library
-verification keeps cooperative limits and does not terminate its host process.
-A run stopped by containment says it was stopped by the
-crash-containment bound and that this is not a verdict about the proof. No
-tactic has a wall-clock limit. Verifier work that is slow but charges few
-units is a Click defect, not a slow proof: `click profile` shows it as a
-step whose time is out of proportion to its units, and only the
-crash-containment bound stops it. The per-class budgets and their calibration
-are in [Testing](../../internals/testing.md#time-bounded-runs).
+`--time-limit` stops a hung or CPU-starved run without a proof verdict.
+The CLI uses both a cooperative deadline and a watchdog for code that
+doesn't poll. Successful runs cancel the watchdog. Library calls use only
+cooperative limits and never terminate the host process.
+
+Individual tactics have no wall-clock limit. If `click profile` shows a
+step taking disproportionate time for its work units, investigate a verifier
+defect. See [Testing](../../internals/testing.md#time-bounded-runs) for budget
+calibration.
 
 ## Examples
 

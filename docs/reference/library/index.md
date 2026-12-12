@@ -10861,6 +10861,11 @@ theorem nonnegative_remainder_from_reconstruction(n: Integer, d: Integer, q: Int
 
 **Verified use:** [`signed_interval_remainder_reconstruction.md`](https://github.com/clicklang/click/blob/master/mdtests/signed_interval_remainder_reconstruction.md).
 
+### Pointer offset tests
+
+The pointer translation axioms and addition associativity theorems below
+share two checks. See the scalar-width strict replay matrix in [`pointer_offsets.rs`](https://github.com/clicklang/click/blob/master/src/surface/proof/smart_closures/pointer_offsets.rs) and representative named applications in [`pointer_offset_explicit_bridge.md`](https://github.com/clicklang/click/blob/master/mdtests/pointer_offset_explicit_bridge.md).
+
 ### `integer::uint8_pointer_translate_int32`
 
 ```click
@@ -10873,7 +10878,7 @@ axiom uint8_pointer_translate_int32(p: uint8*, q: uint8*, a: int32, b: int32, c:
 
 **Axiom:** trusted, not proved; both the pointer relation and exact Integer displacement equation are required.
 
-**Verified use:** the scalar-width strict replay matrix in [`pointer_offsets.rs`](https://github.com/clicklang/click/blob/master/src/surface/proof/smart_closures/pointer_offsets.rs); representative named applications in [`pointer_offset_explicit_bridge.md`](https://github.com/clicklang/click/blob/master/mdtests/pointer_offset_explicit_bridge.md).
+**Verified use:** [pointer offset tests](#pointer-offset-tests).
 
 ### `integer::uint8_pointer_add_associate_int32`
 
@@ -10894,7 +10899,7 @@ theorem uint8_pointer_add_associate_int32(p: uint8*, i: int32, j: int32) {
 
 **Proved:** from pointer translation and the corresponding addition observation theorem.
 
-**Verified use:** the scalar-width strict replay matrix in [`pointer_offsets.rs`](https://github.com/clicklang/click/blob/master/src/surface/proof/smart_closures/pointer_offsets.rs); representative named applications in [`pointer_offset_explicit_bridge.md`](https://github.com/clicklang/click/blob/master/mdtests/pointer_offset_explicit_bridge.md).
+**Verified use:** [pointer offset tests](#pointer-offset-tests).
 
 ### `integer::uint8_pointer_translate_uint64`
 
@@ -10908,7 +10913,7 @@ axiom uint8_pointer_translate_uint64(p: uint8*, q: uint8*, a: uint64, b: uint64,
 
 **Axiom:** trusted, not proved; both the pointer relation and exact Integer displacement equation are required.
 
-**Verified use:** the scalar-width strict replay matrix in [`pointer_offsets.rs`](https://github.com/clicklang/click/blob/master/src/surface/proof/smart_closures/pointer_offsets.rs); representative named applications in [`pointer_offset_explicit_bridge.md`](https://github.com/clicklang/click/blob/master/mdtests/pointer_offset_explicit_bridge.md).
+**Verified use:** [pointer offset tests](#pointer-offset-tests).
 
 ### `integer::uint8_pointer_add_associate_uint64`
 
@@ -10929,7 +10934,7 @@ theorem uint8_pointer_add_associate_uint64(p: uint8*, i: uint64, j: uint64) {
 
 **Proved:** from pointer translation and the corresponding addition observation theorem.
 
-**Verified use:** the scalar-width strict replay matrix in [`pointer_offsets.rs`](https://github.com/clicklang/click/blob/master/src/surface/proof/smart_closures/pointer_offsets.rs); representative named applications in [`pointer_offset_explicit_bridge.md`](https://github.com/clicklang/click/blob/master/mdtests/pointer_offset_explicit_bridge.md).
+**Verified use:** [pointer offset tests](#pointer-offset-tests).
 
 ### `integer::int8_pointer_translate_int32`
 
@@ -10943,7 +10948,7 @@ axiom int8_pointer_translate_int32(p: int8*, q: int8*, a: int32, b: int32, c: in
 
 **Axiom:** trusted, not proved; both the pointer relation and exact Integer displacement equation are required.
 
-**Verified use:** the scalar-width strict replay matrix in [`pointer_offsets.rs`](https://github.com/clicklang/click/blob/master/src/surface/proof/smart_closures/pointer_offsets.rs); representative named applications in [`pointer_offset_explicit_bridge.md`](https://github.com/clicklang/click/blob/master/mdtests/pointer_offset_explicit_bridge.md).
+**Verified use:** [pointer offset tests](#pointer-offset-tests).
 
 ### `integer::int8_pointer_add_associate_int32`
 
@@ -10964,7 +10969,7 @@ theorem int8_pointer_add_associate_int32(p: int8*, i: int32, j: int32) {
 
 **Proved:** from pointer translation and the corresponding addition observation theorem.
 
-**Verified use:** the scalar-width strict replay matrix in [`pointer_offsets.rs`](https://github.com/clicklang/click/blob/master/src/surface/proof/smart_closures/pointer_offsets.rs); representative named applications in [`pointer_offset_explicit_bridge.md`](https://github.com/clicklang/click/blob/master/mdtests/pointer_offset_explicit_bridge.md).
+**Verified use:** [pointer offset tests](#pointer-offset-tests).
 
 ### `integer::int8_pointer_translate_uint64`
 
@@ -10978,7 +10983,7 @@ axiom int8_pointer_translate_uint64(p: int8*, q: int8*, a: uint64, b: uint64, c:
 
 **Axiom:** trusted, not proved; both the pointer relation and exact Integer displacement equation are required.
 
-**Verified use:** the scalar-width strict replay matrix in [`pointer_offsets.rs`](https://github.com/clicklang/click/blob/master/src/surface/proof/smart_closures/pointer_offsets.rs); representative named applications in [`pointer_offset_explicit_bridge.md`](https://github.com/clicklang/click/blob/master/mdtests/pointer_offset_explicit_bridge.md).
+**Verified use:** [pointer offset tests](#pointer-offset-tests).
 
 ### `integer::int8_pointer_add_associate_uint64`
 
@@ -10999,7 +11004,7 @@ theorem int8_pointer_add_associate_uint64(p: int8*, i: uint64, j: uint64) {
 
 **Proved:** from pointer translation and the corresponding addition observation theorem.
 
-**Verified use:** the scalar-width strict replay matrix in [`pointer_offsets.rs`](https://github.com/clicklang/click/blob/master/src/surface/proof/smart_closures/pointer_offsets.rs); representative named applications in [`pointer_offset_explicit_bridge.md`](https://github.com/clicklang/click/blob/master/mdtests/pointer_offset_explicit_bridge.md).
+**Verified use:** [pointer offset tests](#pointer-offset-tests).
 
 ### `integer::uint16_pointer_translate_int32`
 
@@ -11013,7 +11018,7 @@ axiom uint16_pointer_translate_int32(p: uint16*, q: uint16*, a: int32, b: int32,
 
 **Axiom:** trusted, not proved; both the pointer relation and exact Integer displacement equation are required.
 
-**Verified use:** the scalar-width strict replay matrix in [`pointer_offsets.rs`](https://github.com/clicklang/click/blob/master/src/surface/proof/smart_closures/pointer_offsets.rs); representative named applications in [`pointer_offset_explicit_bridge.md`](https://github.com/clicklang/click/blob/master/mdtests/pointer_offset_explicit_bridge.md).
+**Verified use:** [pointer offset tests](#pointer-offset-tests).
 
 ### `integer::uint16_pointer_add_associate_int32`
 
@@ -11034,7 +11039,7 @@ theorem uint16_pointer_add_associate_int32(p: uint16*, i: int32, j: int32) {
 
 **Proved:** from pointer translation and the corresponding addition observation theorem.
 
-**Verified use:** the scalar-width strict replay matrix in [`pointer_offsets.rs`](https://github.com/clicklang/click/blob/master/src/surface/proof/smart_closures/pointer_offsets.rs); representative named applications in [`pointer_offset_explicit_bridge.md`](https://github.com/clicklang/click/blob/master/mdtests/pointer_offset_explicit_bridge.md).
+**Verified use:** [pointer offset tests](#pointer-offset-tests).
 
 ### `integer::uint16_pointer_translate_uint64`
 
@@ -11048,7 +11053,7 @@ axiom uint16_pointer_translate_uint64(p: uint16*, q: uint16*, a: uint64, b: uint
 
 **Axiom:** trusted, not proved; both the pointer relation and exact Integer displacement equation are required.
 
-**Verified use:** the scalar-width strict replay matrix in [`pointer_offsets.rs`](https://github.com/clicklang/click/blob/master/src/surface/proof/smart_closures/pointer_offsets.rs); representative named applications in [`pointer_offset_explicit_bridge.md`](https://github.com/clicklang/click/blob/master/mdtests/pointer_offset_explicit_bridge.md).
+**Verified use:** [pointer offset tests](#pointer-offset-tests).
 
 ### `integer::uint16_pointer_add_associate_uint64`
 
@@ -11069,7 +11074,7 @@ theorem uint16_pointer_add_associate_uint64(p: uint16*, i: uint64, j: uint64) {
 
 **Proved:** from pointer translation and the corresponding addition observation theorem.
 
-**Verified use:** the scalar-width strict replay matrix in [`pointer_offsets.rs`](https://github.com/clicklang/click/blob/master/src/surface/proof/smart_closures/pointer_offsets.rs); representative named applications in [`pointer_offset_explicit_bridge.md`](https://github.com/clicklang/click/blob/master/mdtests/pointer_offset_explicit_bridge.md).
+**Verified use:** [pointer offset tests](#pointer-offset-tests).
 
 ### `integer::int16_pointer_translate_int32`
 
@@ -11083,7 +11088,7 @@ axiom int16_pointer_translate_int32(p: int16*, q: int16*, a: int32, b: int32, c:
 
 **Axiom:** trusted, not proved; both the pointer relation and exact Integer displacement equation are required.
 
-**Verified use:** the scalar-width strict replay matrix in [`pointer_offsets.rs`](https://github.com/clicklang/click/blob/master/src/surface/proof/smart_closures/pointer_offsets.rs); representative named applications in [`pointer_offset_explicit_bridge.md`](https://github.com/clicklang/click/blob/master/mdtests/pointer_offset_explicit_bridge.md).
+**Verified use:** [pointer offset tests](#pointer-offset-tests).
 
 ### `integer::int16_pointer_add_associate_int32`
 
@@ -11104,7 +11109,7 @@ theorem int16_pointer_add_associate_int32(p: int16*, i: int32, j: int32) {
 
 **Proved:** from pointer translation and the corresponding addition observation theorem.
 
-**Verified use:** the scalar-width strict replay matrix in [`pointer_offsets.rs`](https://github.com/clicklang/click/blob/master/src/surface/proof/smart_closures/pointer_offsets.rs); representative named applications in [`pointer_offset_explicit_bridge.md`](https://github.com/clicklang/click/blob/master/mdtests/pointer_offset_explicit_bridge.md).
+**Verified use:** [pointer offset tests](#pointer-offset-tests).
 
 ### `integer::int16_pointer_translate_uint64`
 
@@ -11118,7 +11123,7 @@ axiom int16_pointer_translate_uint64(p: int16*, q: int16*, a: uint64, b: uint64,
 
 **Axiom:** trusted, not proved; both the pointer relation and exact Integer displacement equation are required.
 
-**Verified use:** the scalar-width strict replay matrix in [`pointer_offsets.rs`](https://github.com/clicklang/click/blob/master/src/surface/proof/smart_closures/pointer_offsets.rs); representative named applications in [`pointer_offset_explicit_bridge.md`](https://github.com/clicklang/click/blob/master/mdtests/pointer_offset_explicit_bridge.md).
+**Verified use:** [pointer offset tests](#pointer-offset-tests).
 
 ### `integer::int16_pointer_add_associate_uint64`
 
@@ -11139,7 +11144,7 @@ theorem int16_pointer_add_associate_uint64(p: int16*, i: uint64, j: uint64) {
 
 **Proved:** from pointer translation and the corresponding addition observation theorem.
 
-**Verified use:** the scalar-width strict replay matrix in [`pointer_offsets.rs`](https://github.com/clicklang/click/blob/master/src/surface/proof/smart_closures/pointer_offsets.rs); representative named applications in [`pointer_offset_explicit_bridge.md`](https://github.com/clicklang/click/blob/master/mdtests/pointer_offset_explicit_bridge.md).
+**Verified use:** [pointer offset tests](#pointer-offset-tests).
 
 ### `integer::uint32_pointer_translate_int32`
 
@@ -11153,7 +11158,7 @@ axiom uint32_pointer_translate_int32(p: uint32*, q: uint32*, a: int32, b: int32,
 
 **Axiom:** trusted, not proved; both the pointer relation and exact Integer displacement equation are required.
 
-**Verified use:** the scalar-width strict replay matrix in [`pointer_offsets.rs`](https://github.com/clicklang/click/blob/master/src/surface/proof/smart_closures/pointer_offsets.rs); representative named applications in [`pointer_offset_explicit_bridge.md`](https://github.com/clicklang/click/blob/master/mdtests/pointer_offset_explicit_bridge.md).
+**Verified use:** [pointer offset tests](#pointer-offset-tests).
 
 ### `integer::uint32_pointer_add_associate_int32`
 
@@ -11174,7 +11179,7 @@ theorem uint32_pointer_add_associate_int32(p: uint32*, i: int32, j: int32) {
 
 **Proved:** from pointer translation and the corresponding addition observation theorem.
 
-**Verified use:** the scalar-width strict replay matrix in [`pointer_offsets.rs`](https://github.com/clicklang/click/blob/master/src/surface/proof/smart_closures/pointer_offsets.rs); representative named applications in [`pointer_offset_explicit_bridge.md`](https://github.com/clicklang/click/blob/master/mdtests/pointer_offset_explicit_bridge.md).
+**Verified use:** [pointer offset tests](#pointer-offset-tests).
 
 ### `integer::uint32_pointer_translate_uint64`
 
@@ -11188,7 +11193,7 @@ axiom uint32_pointer_translate_uint64(p: uint32*, q: uint32*, a: uint64, b: uint
 
 **Axiom:** trusted, not proved; both the pointer relation and exact Integer displacement equation are required.
 
-**Verified use:** the scalar-width strict replay matrix in [`pointer_offsets.rs`](https://github.com/clicklang/click/blob/master/src/surface/proof/smart_closures/pointer_offsets.rs); representative named applications in [`pointer_offset_explicit_bridge.md`](https://github.com/clicklang/click/blob/master/mdtests/pointer_offset_explicit_bridge.md).
+**Verified use:** [pointer offset tests](#pointer-offset-tests).
 
 ### `integer::uint32_pointer_add_associate_uint64`
 
@@ -11209,7 +11214,7 @@ theorem uint32_pointer_add_associate_uint64(p: uint32*, i: uint64, j: uint64) {
 
 **Proved:** from pointer translation and the corresponding addition observation theorem.
 
-**Verified use:** the scalar-width strict replay matrix in [`pointer_offsets.rs`](https://github.com/clicklang/click/blob/master/src/surface/proof/smart_closures/pointer_offsets.rs); representative named applications in [`pointer_offset_explicit_bridge.md`](https://github.com/clicklang/click/blob/master/mdtests/pointer_offset_explicit_bridge.md).
+**Verified use:** [pointer offset tests](#pointer-offset-tests).
 
 ### `integer::int32_pointer_translate_int32`
 
@@ -11223,7 +11228,7 @@ axiom int32_pointer_translate_int32(p: int32*, q: int32*, a: int32, b: int32, c:
 
 **Axiom:** trusted, not proved; both the pointer relation and exact Integer displacement equation are required.
 
-**Verified use:** the scalar-width strict replay matrix in [`pointer_offsets.rs`](https://github.com/clicklang/click/blob/master/src/surface/proof/smart_closures/pointer_offsets.rs); representative named applications in [`pointer_offset_explicit_bridge.md`](https://github.com/clicklang/click/blob/master/mdtests/pointer_offset_explicit_bridge.md).
+**Verified use:** [pointer offset tests](#pointer-offset-tests).
 
 ### `integer::int32_pointer_add_associate_int32`
 
@@ -11244,7 +11249,7 @@ theorem int32_pointer_add_associate_int32(p: int32*, i: int32, j: int32) {
 
 **Proved:** from pointer translation and the corresponding addition observation theorem.
 
-**Verified use:** the scalar-width strict replay matrix in [`pointer_offsets.rs`](https://github.com/clicklang/click/blob/master/src/surface/proof/smart_closures/pointer_offsets.rs); representative named applications in [`pointer_offset_explicit_bridge.md`](https://github.com/clicklang/click/blob/master/mdtests/pointer_offset_explicit_bridge.md).
+**Verified use:** [pointer offset tests](#pointer-offset-tests).
 
 ### `integer::int32_pointer_translate_uint64`
 
@@ -11258,7 +11263,7 @@ axiom int32_pointer_translate_uint64(p: int32*, q: int32*, a: uint64, b: uint64,
 
 **Axiom:** trusted, not proved; both the pointer relation and exact Integer displacement equation are required.
 
-**Verified use:** the scalar-width strict replay matrix in [`pointer_offsets.rs`](https://github.com/clicklang/click/blob/master/src/surface/proof/smart_closures/pointer_offsets.rs); representative named applications in [`pointer_offset_explicit_bridge.md`](https://github.com/clicklang/click/blob/master/mdtests/pointer_offset_explicit_bridge.md).
+**Verified use:** [pointer offset tests](#pointer-offset-tests).
 
 ### `integer::int32_pointer_add_associate_uint64`
 
@@ -11279,7 +11284,7 @@ theorem int32_pointer_add_associate_uint64(p: int32*, i: uint64, j: uint64) {
 
 **Proved:** from pointer translation and the corresponding addition observation theorem.
 
-**Verified use:** the scalar-width strict replay matrix in [`pointer_offsets.rs`](https://github.com/clicklang/click/blob/master/src/surface/proof/smart_closures/pointer_offsets.rs); representative named applications in [`pointer_offset_explicit_bridge.md`](https://github.com/clicklang/click/blob/master/mdtests/pointer_offset_explicit_bridge.md).
+**Verified use:** [pointer offset tests](#pointer-offset-tests).
 
 ### `integer::uint64_pointer_translate_int32`
 
@@ -11293,7 +11298,7 @@ axiom uint64_pointer_translate_int32(p: uint64*, q: uint64*, a: int32, b: int32,
 
 **Axiom:** trusted, not proved; both the pointer relation and exact Integer displacement equation are required.
 
-**Verified use:** the scalar-width strict replay matrix in [`pointer_offsets.rs`](https://github.com/clicklang/click/blob/master/src/surface/proof/smart_closures/pointer_offsets.rs); representative named applications in [`pointer_offset_explicit_bridge.md`](https://github.com/clicklang/click/blob/master/mdtests/pointer_offset_explicit_bridge.md).
+**Verified use:** [pointer offset tests](#pointer-offset-tests).
 
 ### `integer::uint64_pointer_add_associate_int32`
 
@@ -11314,7 +11319,7 @@ theorem uint64_pointer_add_associate_int32(p: uint64*, i: int32, j: int32) {
 
 **Proved:** from pointer translation and the corresponding addition observation theorem.
 
-**Verified use:** the scalar-width strict replay matrix in [`pointer_offsets.rs`](https://github.com/clicklang/click/blob/master/src/surface/proof/smart_closures/pointer_offsets.rs); representative named applications in [`pointer_offset_explicit_bridge.md`](https://github.com/clicklang/click/blob/master/mdtests/pointer_offset_explicit_bridge.md).
+**Verified use:** [pointer offset tests](#pointer-offset-tests).
 
 ### `integer::uint64_pointer_translate_uint64`
 
@@ -11328,7 +11333,7 @@ axiom uint64_pointer_translate_uint64(p: uint64*, q: uint64*, a: uint64, b: uint
 
 **Axiom:** trusted, not proved; both the pointer relation and exact Integer displacement equation are required.
 
-**Verified use:** the scalar-width strict replay matrix in [`pointer_offsets.rs`](https://github.com/clicklang/click/blob/master/src/surface/proof/smart_closures/pointer_offsets.rs); representative named applications in [`pointer_offset_explicit_bridge.md`](https://github.com/clicklang/click/blob/master/mdtests/pointer_offset_explicit_bridge.md).
+**Verified use:** [pointer offset tests](#pointer-offset-tests).
 
 ### `integer::uint64_pointer_add_associate_uint64`
 
@@ -11349,7 +11354,7 @@ theorem uint64_pointer_add_associate_uint64(p: uint64*, i: uint64, j: uint64) {
 
 **Proved:** from pointer translation and the corresponding addition observation theorem.
 
-**Verified use:** the scalar-width strict replay matrix in [`pointer_offsets.rs`](https://github.com/clicklang/click/blob/master/src/surface/proof/smart_closures/pointer_offsets.rs); representative named applications in [`pointer_offset_explicit_bridge.md`](https://github.com/clicklang/click/blob/master/mdtests/pointer_offset_explicit_bridge.md).
+**Verified use:** [pointer offset tests](#pointer-offset-tests).
 
 ### `integer::int64_pointer_translate_int32`
 
@@ -11363,7 +11368,7 @@ axiom int64_pointer_translate_int32(p: int64*, q: int64*, a: int32, b: int32, c:
 
 **Axiom:** trusted, not proved; both the pointer relation and exact Integer displacement equation are required.
 
-**Verified use:** the scalar-width strict replay matrix in [`pointer_offsets.rs`](https://github.com/clicklang/click/blob/master/src/surface/proof/smart_closures/pointer_offsets.rs); representative named applications in [`pointer_offset_explicit_bridge.md`](https://github.com/clicklang/click/blob/master/mdtests/pointer_offset_explicit_bridge.md).
+**Verified use:** [pointer offset tests](#pointer-offset-tests).
 
 ### `integer::int64_pointer_add_associate_int32`
 
@@ -11384,7 +11389,7 @@ theorem int64_pointer_add_associate_int32(p: int64*, i: int32, j: int32) {
 
 **Proved:** from pointer translation and the corresponding addition observation theorem.
 
-**Verified use:** the scalar-width strict replay matrix in [`pointer_offsets.rs`](https://github.com/clicklang/click/blob/master/src/surface/proof/smart_closures/pointer_offsets.rs); representative named applications in [`pointer_offset_explicit_bridge.md`](https://github.com/clicklang/click/blob/master/mdtests/pointer_offset_explicit_bridge.md).
+**Verified use:** [pointer offset tests](#pointer-offset-tests).
 
 ### `integer::int64_pointer_translate_uint64`
 
@@ -11398,7 +11403,7 @@ axiom int64_pointer_translate_uint64(p: int64*, q: int64*, a: uint64, b: uint64,
 
 **Axiom:** trusted, not proved; both the pointer relation and exact Integer displacement equation are required.
 
-**Verified use:** the scalar-width strict replay matrix in [`pointer_offsets.rs`](https://github.com/clicklang/click/blob/master/src/surface/proof/smart_closures/pointer_offsets.rs); representative named applications in [`pointer_offset_explicit_bridge.md`](https://github.com/clicklang/click/blob/master/mdtests/pointer_offset_explicit_bridge.md).
+**Verified use:** [pointer offset tests](#pointer-offset-tests).
 
 ### `integer::int64_pointer_add_associate_uint64`
 
@@ -11419,7 +11424,7 @@ theorem int64_pointer_add_associate_uint64(p: int64*, i: uint64, j: uint64) {
 
 **Proved:** from pointer translation and the corresponding addition observation theorem.
 
-**Verified use:** the scalar-width strict replay matrix in [`pointer_offsets.rs`](https://github.com/clicklang/click/blob/master/src/surface/proof/smart_closures/pointer_offsets.rs); representative named applications in [`pointer_offset_explicit_bridge.md`](https://github.com/clicklang/click/blob/master/mdtests/pointer_offset_explicit_bridge.md).
+**Verified use:** [pointer offset tests](#pointer-offset-tests).
 
 ### `integer::float32_pointer_translate_int32`
 
@@ -11433,7 +11438,7 @@ axiom float32_pointer_translate_int32(p: float*, q: float*, a: int32, b: int32, 
 
 **Axiom:** trusted, not proved; both the pointer relation and exact Integer displacement equation are required.
 
-**Verified use:** the scalar-width strict replay matrix in [`pointer_offsets.rs`](https://github.com/clicklang/click/blob/master/src/surface/proof/smart_closures/pointer_offsets.rs); representative named applications in [`pointer_offset_explicit_bridge.md`](https://github.com/clicklang/click/blob/master/mdtests/pointer_offset_explicit_bridge.md).
+**Verified use:** [pointer offset tests](#pointer-offset-tests).
 
 ### `integer::float32_pointer_add_associate_int32`
 
@@ -11454,7 +11459,7 @@ theorem float32_pointer_add_associate_int32(p: float*, i: int32, j: int32) {
 
 **Proved:** from pointer translation and the corresponding addition observation theorem.
 
-**Verified use:** the scalar-width strict replay matrix in [`pointer_offsets.rs`](https://github.com/clicklang/click/blob/master/src/surface/proof/smart_closures/pointer_offsets.rs); representative named applications in [`pointer_offset_explicit_bridge.md`](https://github.com/clicklang/click/blob/master/mdtests/pointer_offset_explicit_bridge.md).
+**Verified use:** [pointer offset tests](#pointer-offset-tests).
 
 ### `integer::float32_pointer_translate_uint64`
 
@@ -11468,7 +11473,7 @@ axiom float32_pointer_translate_uint64(p: float*, q: float*, a: uint64, b: uint6
 
 **Axiom:** trusted, not proved; both the pointer relation and exact Integer displacement equation are required.
 
-**Verified use:** the scalar-width strict replay matrix in [`pointer_offsets.rs`](https://github.com/clicklang/click/blob/master/src/surface/proof/smart_closures/pointer_offsets.rs); representative named applications in [`pointer_offset_explicit_bridge.md`](https://github.com/clicklang/click/blob/master/mdtests/pointer_offset_explicit_bridge.md).
+**Verified use:** [pointer offset tests](#pointer-offset-tests).
 
 ### `integer::float32_pointer_add_associate_uint64`
 
@@ -11489,7 +11494,7 @@ theorem float32_pointer_add_associate_uint64(p: float*, i: uint64, j: uint64) {
 
 **Proved:** from pointer translation and the corresponding addition observation theorem.
 
-**Verified use:** the scalar-width strict replay matrix in [`pointer_offsets.rs`](https://github.com/clicklang/click/blob/master/src/surface/proof/smart_closures/pointer_offsets.rs); representative named applications in [`pointer_offset_explicit_bridge.md`](https://github.com/clicklang/click/blob/master/mdtests/pointer_offset_explicit_bridge.md).
+**Verified use:** [pointer offset tests](#pointer-offset-tests).
 
 ### `integer::float64_pointer_translate_int32`
 
@@ -11503,7 +11508,7 @@ axiom float64_pointer_translate_int32(p: double*, q: double*, a: int32, b: int32
 
 **Axiom:** trusted, not proved; both the pointer relation and exact Integer displacement equation are required.
 
-**Verified use:** the scalar-width strict replay matrix in [`pointer_offsets.rs`](https://github.com/clicklang/click/blob/master/src/surface/proof/smart_closures/pointer_offsets.rs); representative named applications in [`pointer_offset_explicit_bridge.md`](https://github.com/clicklang/click/blob/master/mdtests/pointer_offset_explicit_bridge.md).
+**Verified use:** [pointer offset tests](#pointer-offset-tests).
 
 ### `integer::float64_pointer_add_associate_int32`
 
@@ -11524,7 +11529,7 @@ theorem float64_pointer_add_associate_int32(p: double*, i: int32, j: int32) {
 
 **Proved:** from pointer translation and the corresponding addition observation theorem.
 
-**Verified use:** the scalar-width strict replay matrix in [`pointer_offsets.rs`](https://github.com/clicklang/click/blob/master/src/surface/proof/smart_closures/pointer_offsets.rs); representative named applications in [`pointer_offset_explicit_bridge.md`](https://github.com/clicklang/click/blob/master/mdtests/pointer_offset_explicit_bridge.md).
+**Verified use:** [pointer offset tests](#pointer-offset-tests).
 
 ### `integer::float64_pointer_translate_uint64`
 
@@ -11538,7 +11543,7 @@ axiom float64_pointer_translate_uint64(p: double*, q: double*, a: uint64, b: uin
 
 **Axiom:** trusted, not proved; both the pointer relation and exact Integer displacement equation are required.
 
-**Verified use:** the scalar-width strict replay matrix in [`pointer_offsets.rs`](https://github.com/clicklang/click/blob/master/src/surface/proof/smart_closures/pointer_offsets.rs); representative named applications in [`pointer_offset_explicit_bridge.md`](https://github.com/clicklang/click/blob/master/mdtests/pointer_offset_explicit_bridge.md).
+**Verified use:** [pointer offset tests](#pointer-offset-tests).
 
 ### `integer::float64_pointer_add_associate_uint64`
 
@@ -11559,7 +11564,7 @@ theorem float64_pointer_add_associate_uint64(p: double*, i: uint64, j: uint64) {
 
 **Proved:** from pointer translation and the corresponding addition observation theorem.
 
-**Verified use:** the scalar-width strict replay matrix in [`pointer_offsets.rs`](https://github.com/clicklang/click/blob/master/src/surface/proof/smart_closures/pointer_offsets.rs); representative named applications in [`pointer_offset_explicit_bridge.md`](https://github.com/clicklang/click/blob/master/mdtests/pointer_offset_explicit_bridge.md).
+**Verified use:** [pointer offset tests](#pointer-offset-tests).
 
 These declarations define `&` bit by bit and derive the low-mask laws from that definition by induction on the mask width.
 

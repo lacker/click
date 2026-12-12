@@ -226,7 +226,7 @@ Some details of the configuration:
 - Click does not read a `Makefile` or a C `compile_commands.json`. Copy the
   flags by hand from `make -n` output or from the entry's `arguments` or
   `command`. (A `compilation_database` field exists only for
-  [C++ imports](../reference/cli/capture.md#preliminary-c-semantic-artifact).)
+  [C++ imports](../reference/language/cpp.md).)
 - GCC never reads your platform's libc headers. A `#include <string.h>`
   finds Click's own header, as in direct mode, after any `-I` or `-isystem`
   directory you list; see
