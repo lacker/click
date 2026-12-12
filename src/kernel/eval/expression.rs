@@ -2264,6 +2264,54 @@ fn evaluate_program_cast_paths(
     .collect())
 }
 
+/// The cast of a thin pointer to the thin pointer type `target_type`, by the
+/// rules `evaluate_cast_value_paths` applies to a native pointer operand:
+/// a pointer coercion or an implicit C conversion retypes it, any other
+/// pointer conversion is [`cast_pointer_value`], and a view of a struct's
+/// initial member widens to the struct. `None` for a cast mode those rules
+/// do not convert a pointer under.
+fn thin_pointer_cast(
+    pointer: &Pointer,
+    target_type: ProgramType,
+    integer_mode: IntegerCastMode,
+    explicit_qualification: bool,
+    pointee_struct_size: Option<u32>,
+) -> Option<Result<Pointer, RuntimeError>> {
+    let implicit = matches!(
+        integer_mode,
+        IntegerCastMode::CConversion | IntegerCastMode::ResultConversion
+    ) && !explicit_qualification;
+    let cast = if integer_mode == IntegerCastMode::PointerCoercion || implicit {
+        if integer_mode != IntegerCastMode::PointerCoercion
+            || !matches!(target_type, ProgramType::VoidPointer | ProgramType::Pointer)
+            || pointer.program_type().is_object_pointer()
+        {
+            Ok(
+                if implicit && pointer.program_type() == ProgramType::VoidPointer {
+                    cast_pointer_value(pointer.clone(), target_type)
+                } else {
+                    pointer.clone().with_type(target_type)
+                },
+            )
+        } else {
+            Err(RuntimeError::TypeMismatch)
+        }
+    } else if matches!(
+        integer_mode,
+        IntegerCastMode::Standard
+            | IntegerCastMode::CConversion
+            | IntegerCastMode::ResultConversion
+    ) {
+        Ok(cast_pointer_value(pointer.clone(), target_type))
+    } else {
+        return None;
+    };
+    Some(cast.map(|pointer| match pointee_struct_size {
+        Some(size) => struct_view_of_initial_member(pointer, size),
+        None => pointer,
+    }))
+}
+
 pub(super) fn evaluate_cast_value_paths(
     state: &ExecutionState,
     expression: &ProgramExpression,
@@ -2286,6 +2334,34 @@ pub(super) fn evaluate_cast_value_paths(
         {
             let result = super::retained_expression::retain_read_for_signed_widening(result);
             paths.push(path.map_value(|_| ExecutionValue::Shared(result)));
+            continue;
+        }
+        // A retained thin pointer cast to a thin pointer type reads the
+        // handle's written view; the native rules below apply unchanged.
+        if target_type.is_pointer()
+            && !target_type.is_slice_pointer()
+            && let ExpressionOutcome::Value(value) = &path.outcome
+            && value.shared().is_some()
+            && let Some(pointer) = value.pointer()
+            && !pointer.is_wide()
+            && let Some(cast) = thin_pointer_cast(
+                pointer,
+                target_type,
+                integer_mode,
+                explicit_qualification,
+                pointee_struct_size,
+            )
+        {
+            paths.push(ExpressionPath {
+                outcome: match cast {
+                    Ok(pointer) => ExpressionOutcome::Value(ExecutionValue::Native(
+                        ProgramValue::Pointer(pointer),
+                    )),
+                    Err(error) => ExpressionOutcome::RuntimeError(error),
+                },
+                facts: path.facts,
+                obligations: path.obligations,
+            });
             continue;
         }
         let ExpressionPath {
