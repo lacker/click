@@ -1,7 +1,6 @@
 # Place-based resource clauses
 
-Resource clauses name source-language places or ranges of places. The accepted
-October 2026 migration is complete. The
+Resource clauses name source-language places or ranges of places. The
 [C resource-clause reference](../docs/reference/language/c.md)
 and [Rust reference](../docs/reference/rust.md#signatures-in-rust-syntax)
 describe the current syntax and checked fixtures.
@@ -13,19 +12,22 @@ For a pointer, `owns p` names its slot and `owns *p` names its referent.
 A pointer parameter's private slot cannot be transferred by its caller;
 the contract must name the referent instead.
 
-A range requires a pointer or array and counts elements of that type. A
-struct-pointer range counts structs, rather than the historical four-byte
-cells. `&place`, `object(p)` and ranges on scalar fields were retired and
-are refused with their replacements. Use a field, `*p`, or a typed range.
-Wide symbolic struct ranges have since gained the bounded support described in
-[Allocation sizes](heap-allocation-sizes.md); the original migration's blanket refusal is
-not a current support statement.
+A range counts elements of the pointer or array type. For a pointer to a
+struct, `views p[0..n]` covers `n` structs. A symbolic `n` works when the
+proof establishes the required bounds. Compare the
+[in-bounds read](../mdtests/symbolic_struct_range_at.md) with the
+[refusal at the exclusive end](../mdtests/symbolic_struct_range_at_rejects_end.md).
+[Typed indices](typed-indices.md) and [allocation sizes](heap-allocation-sizes.md)
+describe the conversion to offsets and the extent limits. Name scalar storage
+with a field or dereference. The parser refuses `&place`, `object(p)` and a
+range on a scalar field in these clauses.
 
 C++ reference parameters name the referent directly; Rust references use `*r`
 and automatic field dereference, `r.field`. C++ receivers use `this`.
-Rust slices carry their length and support whole-slice clauses. These
-spellings do not derive permission from the native type: resource clauses
-still state the required authority.
+For supported Rust parameters the type can supply a default clause.
+For example, `bytes: &[u8]` gives a view of the whole slice. An explicit
+clause naming the parameter replaces its default. See the
+[reference rules and exclusions](rust-borrow-authority-assessment.md#function-contracts).
 
 Place lowering uses the admitted layout. C++ base-tail padding and Rust's
 compiler-selected field layouts cannot be inferred from a handwritten cell
@@ -49,12 +51,7 @@ layout through calls: `result.field` reads a field and `&result` names the
 returned address. A local binding to that result keeps the existing reference
 carrier and permissions. See [supported C++](../docs/reference/cli/capture.md).
 
-## Decisions and history
+## Reading at another width
 
-Reading at another width uses the checked byte representation or an explicit
-load, rather than a second width annotation on resource ranges. The
-[specification rulings](proof-language-rulings.md) retain the decision.
-
-The [original migration record](https://github.com/clicklang/click/blob/2175760b9/design/place-based-resource-clauses.md)
-contains the old acceptance table, corpus counts and implementation sequence.
-Those pre-migration refusals and counts are not current behavior.
+Use the checked byte representation or an explicit load. A range always
+uses its element type. See the [specification rulings](proof-language-rulings.md).

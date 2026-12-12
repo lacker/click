@@ -91,8 +91,8 @@ Rust proof or a universal functional-correctness theorem.
 The model's local exclusive-child operations remain independent. Native Rust
 regressions establish updated-value transport and parent reuse, and production
 synchronous borrowed-memory calls now track an exact child receipt, nested
-dependency and one-time return. That call-scoped protocol does not yet assign
-authority identities or end frontiers to local mutable references. The field model also
+dependency and one-time return. Local reference legality is checked by rustc.
+The field model also
 conservatively suspends *all* parent access for an exclusive child and admits
 only one child at a time; that is stricter than Rust's field-sensitive rules.
 It must not become the acceptance rule for a Rust frontend unchanged.
@@ -114,26 +114,10 @@ Rust forbids disjoint mutable borrows.
 
 ## Compiler and proof responsibilities
 
-The recommended first frontend trusts pinned rustc type and borrow checking
-for accepted safe Rust, including move legality and legal parent reuse.
-Click need not independently reconstruct Rust's borrow checker. It must still
-translate mutations, calls, and contracts soundly and relate the updated
-borrowed contents to the lender's contents. Ghost/sidecar access must not
-introduce conflicting usable authority that rustc never checked.
-
-The explicit `end_child` in these traces describes resource accounting; it
-does not prescribe a source annotation or require extracting every inferred
-lifetime. An importer may use compiler borrow information, an explicit-memory
-interpretation, or a value-based interpretation with resolution rules. Choose
-that boundary after comparing typed HIR and MIR on these witnesses.
-
-Verus is a useful architectural reference: its main translation uses typed
-HIR into a verification IR, uses Rust lifetime checking, and gives mutable
-references initial/final values with a resolution analysis. Those are options
-to study, rather than grounds for assuming MIR or a complete loan export is
-mandatory. See its [architecture](https://github.com/verus-lang/verus/blob/main/source/CODE.md),
-[borrowing guide](https://verus-lang.github.io/verus/guide/mutation-references-borrowing.html),
-and [mutable-reference guide](https://verus-lang.github.io/verus/guide/mutable-references.html).
+The [production boundary](rust-borrow-authority-assessment.md) trusts rustc
+for local borrow legality. The explicit `end_child` in these traces models
+resource recovery. It imposes no source annotation. Click checks the effects
+of calls and the sidecar's authority over the borrowed storage.
 
 Interior mutability needs a type-specific sharing protocol. `&Cell<T>` cannot
 map to a stable read-only view of its payload; `&Mutex<T>` grants operations

@@ -13,10 +13,8 @@ concurrency, representation-copy, cleanup and shared-heap demonstrations have
 landed with bounded support claims. They are evidence for those slices, not
 unfinished launch milestones or general language completeness.
 
-The current Rust host/dependency requirements and proof-tooling boundaries
-remain in the roadmap. The former Linux-only Rust launch ruling and the
-historical "C++ first, Rust next" sequence do not override it. C, C++ and Rust
-have equal standing in the public support claim.
+C, C++ and Rust have equal standing in the public support claim. The
+roadmap tracks host, dependency, language and proof-tooling requirements.
 
 Verifier correctness and tooling stability precede feature work. A false
 acceptance, broken expansion, unusable diagnostic or slow simple checker is a
@@ -35,17 +33,16 @@ The [current object-model audit](https://github.com/clicklang/click/blob/master/
 likewise distinguishes selected passing mechanisms from remaining composition
 checks. That audit is bounded evidence, not a full-corpus verdict.
 
-MVR requires the agreed unchanged pinned source and public inline boundary,
-sequential memory safety and defined behavior, tree and red-black invariants,
-exact node/in-order preservation, traversal, termination and modular
-augmentation callbacks. The roadmap defines the compiler/target and any
-explicit source/runtime assumptions. Passing copied helper bodies or individual
-case proofs does not establish the whole pinned implementation.
+The [launch checklist](https://github.com/clicklang/click/blob/master/roadmap/rbtree-example.md#launch-claim)
+specifies the required operations, invariants and compiler profile. A checked
+projection of the unchanged source suffices. The public header entry points
+need their own coverage when the translation unit never calls them. Keep the
+existing postorder and sequential RCU checks outside the launch claim.
 
-Completion requires the full agreed proof and the required repository checks.
-The proof must not be promoted to concurrent RCU correctness or verification
-of the entire Linux kernel. [Trust](../concepts/trust.md) describes the shared
-compiler, translation and external-assumption boundary.
+Record successful pinned proofs, example runs, mutations, expansion audits
+and the ordinary gate at the release commit. See the
+[offline reproduction](https://github.com/clicklang/click/blob/master/integrations/linux-rbtree/README.md#verify-the-pinned-proofs)
+and [trust assumptions](../concepts/trust.md).
 
 ## Launch and later work
 

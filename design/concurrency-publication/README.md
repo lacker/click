@@ -4,7 +4,7 @@
 milestone of the completed concurrency demo. The
 producer initializes an ordinary payload and release-stores a ready flag; the
 consumer acquire-loads the flag until it is set and then reads the payload,
-before the parent joins the producer. The intended proof shows that the
+before the parent joins the producer. The proof shows that the
 consumer reads the producer's value without requiring its polling loop to
 terminate.
 

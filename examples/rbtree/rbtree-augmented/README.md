@@ -146,9 +146,8 @@ recomputation, rotation, and full ancestor propagation. Writable insertion
 entry-point cases are described below; general ancestor and writable erase
 integration remain unfinished.
 
-This is an entry-point integration increment of
-[chunk 14](../../../roadmap/rbtree-example.md#augmented), not the completed
-augmentation proof. The general structural entry-point proofs still import
+The [augmentation milestone](../../../roadmap/rbtree-example.md#augmented)
+requires the general entry points. The general structural entry-point proofs still import
 callback contracts without writable footprints. The concrete sized insertion
 cases below connect verified writable callbacks to selected paths. Each
 imported module is verified separately; importing its contract does not rerun
@@ -156,21 +155,20 @@ its proof.
 
 Run `click verify examples/rbtree/rbtree-augmented` to check these entry points.
 
-`rbtree_size_metadata.click` separates a checked sized subtree into ordinary
-`rb_at` ownership and `sized_metadata_at` ownership of the cached size cells.
-The metadata resource indexes its children by pure getters of its logical
-model, rather than by the program's child links. `split_sized_tree` preserves
-both the structural shape and the full sized model. This is the ownership
-bridge for callbacks that update metadata while structural proofs rearrange
-links; rejoining the resources and integrating the writable callback table
-remain unfinished.
+The [sized tree](rbtree_size_model.click) and its
+[context](rbtree_size_context_resources.click) record both the packed
+parent/color word and the typed parent relationship. The numeric address
+and color bits alone cannot supply the parent pointer needed to fold
+`rb_at`. The typed fact relates the pointer obtained by masking off the
+low bits to the model's parent.
 
-`rbtree_size_metadata.click` now verifies both directions of the ownership
-bridge. `split_sized_tree` separates tree links from cache cells indexed by
-logical node identities. `join_sized_tree` restores `sized_at` when the
-structural shape agrees with the metadata model and its counts are valid.
-It preserves the complete model and proves recursive termination by subtree
-size. All nine split/rejoin expansion sites pass.
+In [the metadata proof](rbtree_size_metadata.click), `split_sized_tree`
+separates structural `rb_at` ownership from `sized_metadata_at` ownership of
+the cached sizes. Logical node identities index the cache cells, so callbacks
+can update metadata while the structural proof rearranges links.
+`join_sized_tree` restores `sized_at` when the shapes agree and the counts
+are valid. It preserves the complete model and proves recursive termination by subtree
+size.
 
 `rbtree_size_callback_frames.click` supplies `CopySizedStructure`: the unchanged
 copy callback updates its two metadata cells while preserving independently
