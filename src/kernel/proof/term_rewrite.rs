@@ -9818,34 +9818,45 @@ impl<'a> TermRewrite<'a> {
         crate::kernel::WrittenMachineRead::from_word(rewritten).ok()
     }
 
+    /// Rewrites a shared float literal or variable as `bits()` rewrites its
+    /// leaves; `None` for any other node.
+    fn float_shared_leaf(
+        &mut self,
+        root: &KernelTerm,
+        written: &OldMachineTerm,
+    ) -> Option<OldMachineTerm> {
+        let variable = match root.node() {
+            KernelTermNode::FloatLiteral { .. } => None,
+            KernelTermNode::Variable(variable) => Some(*variable),
+            _ => return None,
+        };
+        match variable {
+            Some(variable) => self.reserve_machine_variable_once(variable),
+            None => self.reserve_source_variables(self.new_carrier_variables()),
+        }
+        Some(match self.rewrite_leaf(written) {
+            Some(word) => word,
+            None if self.checked_work_exhausted() => OldMachineTerm::constant(0),
+            None => written.clone(),
+        })
+    }
+
     fn float_word(&mut self, operand: FloatOperandView<'_>) -> OldMachineTerm {
         let written = operand.written_operand().expect("float operand");
-        let Some((from, to)) = self.float_exact else {
-            // A shared literal or variable is a leaf: rewrite it as
-            // `bits()` rewrites its leaves, without the compound walk.
-            if let FloatOperandView::Shared(root) = operand
-                && let Some(variable) = match root.node() {
-                    KernelTermNode::FloatLiteral { .. } => Some(None),
-                    KernelTermNode::Variable(variable) => Some(Some(*variable)),
-                    _ => None,
-                }
-            {
-                match variable {
-                    Some(variable) => self.reserve_machine_variable_once(variable),
-                    None => self.reserve_source_variables(self.new_carrier_variables()),
-                }
-                return match self.rewrite_leaf(written) {
-                    Some(word) => word,
-                    None if self.checked_work_exhausted() => OldMachineTerm::constant(0),
-                    None => written.clone(),
-                };
-            }
-            return self.bits(written);
-        };
+        let exact = self.float_exact;
+        if exact.is_none()
+            && let FloatOperandView::Shared(root) = operand
+            && let Some(word) = self.float_shared_leaf(root, written)
+        {
+            return word;
+        }
+        // Without an exact replacement, the walk finds no candidate and
+        // rewrites each leaf; compound roots no longer fall to `bits()`.
         let root = operand.retained_operand();
         let source_disabled = self.source_disabled;
         let rewritten = root.map_children_cached(
             |candidate| {
+                let (from, to) = exact?;
                 (!source_disabled && FloatOperandView::Shared(candidate).syntax_equal(from))
                     .then(|| to.retained_operand())
             },
@@ -9867,23 +9878,32 @@ impl<'a> TermRewrite<'a> {
                 let operand = FloatOperandView::Shared(leaf);
                 let source = operand.written_operand().expect("float operand");
                 let format = operand.format();
-                let mapped = match source {
-                    // Both branches have the result's type. Keep the guard
-                    // and the written branches through exact substitution.
-                    OldMachineTerm::If {
-                        condition,
-                        then_term,
-                        else_term,
-                    } => OldMachineTerm::If {
-                        condition: self.rewrite_conditional_guard(condition, true),
-                        then_term: Box::new(
-                            self.float_word(FloatOperandView::Native(format, then_term)),
-                        ),
-                        else_term: Box::new(
-                            self.float_word(FloatOperandView::Native(format, else_term)),
-                        ),
-                    },
-                    _ => self.bits(source),
+                let shared_leaf = if exact.is_none() {
+                    self.float_shared_leaf(leaf, source)
+                } else {
+                    None
+                };
+                let mapped = if let Some(word) = shared_leaf {
+                    word
+                } else {
+                    match source {
+                        // Both branches have the result's type. Keep the guard
+                        // and the written branches through exact substitution.
+                        OldMachineTerm::If {
+                            condition,
+                            then_term,
+                            else_term,
+                        } if exact.is_some() => OldMachineTerm::If {
+                            condition: self.rewrite_conditional_guard(condition, true),
+                            then_term: Box::new(
+                                self.float_word(FloatOperandView::Native(format, then_term)),
+                            ),
+                            else_term: Box::new(
+                                self.float_word(FloatOperandView::Native(format, else_term)),
+                            ),
+                        },
+                        _ => self.bits(source),
+                    }
                 };
                 if self.checked_work_exhausted() {
                     return Err(());
@@ -13861,6 +13881,53 @@ mod tests {
                     written(root)
                 );
             }
+            assert!(!unchanged.replaced_anything());
+        }
+    }
+
+    #[test]
+    fn compound_float_roots_are_rewritten_at_their_leaves() {
+        use crate::kernel::{FloatBinaryOperator, KernelFloatType};
+        let _session = VerificationSession::enter();
+        for format in [KernelFloatType::Float32, KernelFloatType::Float64] {
+            let ty = KernelType::Program(format.program_type());
+            let [a, b, c] = [1_007_595, 1_007_596, 1_007_597]
+                .map(|id| KernelTerm::variable(ty.clone(), Variable(id)));
+            let sum = |left: &KernelTerm| {
+                KernelTerm::float_binary(
+                    format,
+                    FloatBinaryOperator::Add,
+                    [left.clone(), c.clone()],
+                )
+                .unwrap()
+            };
+            let written = |root: &KernelTerm| {
+                FloatOperandView::Shared(root)
+                    .written_operand()
+                    .unwrap()
+                    .clone()
+            };
+            let program_values = BTreeMap::from([(
+                Variable(1_007_595),
+                TypedProgramValueReplacement::Bitvector(written(&b)),
+            )]);
+            let (integer, algebraic) = (BTreeMap::new(), BTreeMap::new());
+            let mut rewrite =
+                TermRewrite::for_typed_variables(&program_values, &integer, &algebraic);
+            let conversions = crate::omt_census::bits_conversion_count();
+            assert_eq!(
+                rewrite.float_word(FloatOperandView::Shared(&sum(&a))),
+                written(&sum(&b))
+            );
+            assert_eq!(crate::omt_census::bits_conversion_count(), conversions);
+            assert!(rewrite.replaced_anything());
+            let mut unchanged =
+                TermRewrite::for_typed_variables(&program_values, &integer, &algebraic);
+            let untouched = sum(&b);
+            assert_eq!(
+                unchanged.float_word(FloatOperandView::Shared(&untouched)),
+                written(&untouched)
+            );
             assert!(!unchanged.replaced_anything());
         }
     }
