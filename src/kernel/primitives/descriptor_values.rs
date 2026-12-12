@@ -2167,12 +2167,21 @@ impl StoredIntegerTerm {
 pub struct StoredAlgebraicTerm(StoredAlgebraic);
 #[derive(Clone)]
 enum StoredAlgebraic {
-    Input(Arc<AlgebraicTerm>),
+    Input(Arc<AlgebraicInput>),
     Shared(KernelTerm),
 }
+/// An exact algebraic field input and its storage key, built once.
+struct AlgebraicInput {
+    term: AlgebraicTerm,
+    key: std::sync::OnceLock<AlgebraicStorageKey>,
+}
+use crate::kernel::execution_value::storage_keys::AlgebraicStorageKey;
 impl From<AlgebraicTerm> for StoredAlgebraicTerm {
     fn from(value: AlgebraicTerm) -> Self {
-        Self(StoredAlgebraic::Input(Arc::new(value)))
+        Self(StoredAlgebraic::Input(Arc::new(AlgebraicInput {
+            term: value,
+            key: std::sync::OnceLock::new(),
+        })))
     }
 }
 impl StoredAlgebraicTerm {
@@ -2193,7 +2202,10 @@ impl StoredAlgebraicTerm {
     }
     pub(crate) fn into_native_compat(self) -> AlgebraicTerm {
         match self.0 {
-            StoredAlgebraic::Input(value) => Arc::unwrap_or_clone(value),
+            StoredAlgebraic::Input(value) => match Arc::try_unwrap(value) {
+                Ok(input) => input.term,
+                Err(value) => value.term.clone(),
+            },
             StoredAlgebraic::Shared(root) => KernelTermExport::default()
                 .algebraic(&root)
                 .expect("algebraic field output"),
@@ -2201,16 +2213,29 @@ impl StoredAlgebraicTerm {
     }
     pub(crate) fn algebraic_type(&self) -> &AlgebraicType {
         match &self.0 {
-            StoredAlgebraic::Input(value) => &value.algebraic_type,
+            StoredAlgebraic::Input(value) => &value.term.algebraic_type,
             StoredAlgebraic::Shared(root) => match root.ty() {
                 KernelType::Algebraic(ty) => ty,
                 _ => unreachable!("stored algebraic type"),
             },
         }
     }
+    /// The structural storage key this term orders and hashes by: the
+    /// shared root's key, or the input's, built once. Both read native
+    /// algebraic order without exporting a shared root.
+    pub(in crate::kernel) fn storage_key(&self) -> AlgebraicStorageKey {
+        use crate::kernel::execution_value::storage_keys::algebraic_for_root;
+        match &self.0 {
+            StoredAlgebraic::Input(value) => value
+                .key
+                .get_or_init(|| AlgebraicStorageKey::native(&value.term))
+                .clone(),
+            StoredAlgebraic::Shared(root) => algebraic_for_root(root),
+        }
+    }
     pub(crate) fn old_form(&self) -> &AlgebraicTerm {
         match &self.0 {
-            StoredAlgebraic::Input(value) => value,
+            StoredAlgebraic::Input(value) => &value.term,
             StoredAlgebraic::Shared(root) => root
                 .algebraic_native_term()
                 .expect("algebraic field output"),
@@ -3347,25 +3372,28 @@ impl PartialOrd for StoredAlgebraicTerm {
         Some(self.cmp(other))
     }
 }
+/// Native algebraic order without exporting a shared root: two inputs
+/// compare as written, and any pair with a shared root through the
+/// structural storage key, whose order is the native terms' order. Hashing
+/// is by the storage key, so an input and a shared root of one value hash
+/// alike.
 impl Ord for StoredAlgebraicTerm {
     fn cmp(&self, other: &Self) -> std::cmp::Ordering {
-        if let (Some(left), Some(right)) = (self.root(), other.root()) {
-            if left == right {
-                return std::cmp::Ordering::Equal;
+        match (&self.0, &other.0) {
+            // Inputs are native terms already: compare them as written.
+            (StoredAlgebraic::Input(left), StoredAlgebraic::Input(right)) => {
+                left.term.cmp(&right.term)
             }
-            if matches!(left.node(), KernelTermNode::Constructor(_))
-                && matches!(right.node(), KernelTermNode::Constructor(_))
-            {
-                use crate::kernel::execution_value::storage_keys::algebraic_for_root;
-                return algebraic_for_root(left).cmp(&algebraic_for_root(right));
+            (StoredAlgebraic::Shared(left), StoredAlgebraic::Shared(right)) if left == right => {
+                std::cmp::Ordering::Equal
             }
+            _ => self.storage_key().cmp(&other.storage_key()),
         }
-        self.old_form().cmp(other.old_form())
     }
 }
 impl std::hash::Hash for StoredAlgebraicTerm {
     fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
-        self.old_form().hash(state);
+        self.storage_key().hash(state);
     }
 }
 impl std::fmt::Debug for StoredConditionTerm {
@@ -4719,10 +4747,12 @@ mod term_payload_contract_tests {
             let root = KernelTermImport::for_exact_field_inputs().algebraic(value);
             let retained = StoredAlgebraicTerm::from_root(root).unwrap();
             assert!(input.root().is_none());
+            // Equal stored terms hash alike, input or retained; the hash is the
+            // storage key's, not the native term's.
+            assert_eq!(hash(&input), hash(&retained));
             for stored in [&input, &retained] {
                 assert_eq!(stored.old_form(), value);
                 assert_eq!(format!("{stored:?}"), format!("{value:?}"));
-                assert_eq!(hash(stored), hash(value));
                 for other in &values {
                     let other = StoredAlgebraicTerm::from(other.clone());
                     assert_eq!(stored == &other, value == other.old_form());
@@ -5535,6 +5565,50 @@ mod leaf_identity_tests {
             assert_eq!(hashes[index], state.finish(), "{index}");
             for (other, expected) in written.iter().zip(orders[index]) {
                 assert_eq!(identity.cmp(other), expected, "{index}");
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod stored_algebraic_order_tests {
+    use super::*;
+
+    /// A stored algebraic term orders, compares and hashes by its storage
+    /// key: an input and a shared root of one value are equal and hash
+    /// alike, and distinct values keep their native order.
+    #[test]
+    fn input_and_shared_algebraic_terms_order_by_native_order() {
+        use std::hash::{Hash, Hasher};
+        let _session = crate::kernel::VerificationSession::enter();
+        let hash = |term: &StoredAlgebraicTerm| {
+            let mut hasher = std::collections::hash_map::DefaultHasher::new();
+            term.hash(&mut hasher);
+            hasher.finish()
+        };
+        let mut natives = (0..3)
+            .map(|index| {
+                let mut term = KernelMatch::test_scrutinee(vec![]);
+                term.node = AlgebraicTermNode::Variable(Variable(997_400 + index));
+                term
+            })
+            .collect::<Vec<_>>();
+        natives.sort();
+        let stored = |term: &AlgebraicTerm| {
+            let input = StoredAlgebraicTerm::from(term.clone());
+            let shared = StoredAlgebraicTerm::from_root(
+                KernelTermImport::for_exact_field_inputs().algebraic(term),
+            )
+            .expect("algebraic root");
+            (input, shared)
+        };
+        for (index, left) in natives.iter().enumerate() {
+            let (input, shared) = stored(left);
+            assert_eq!(input, shared);
+            assert_eq!(hash(&input), hash(&shared));
+            for right in &natives[index + 1..] {
+                let (other_input, other_shared) = stored(right);
+                assert!(input < other_shared && shared < other_input);
             }
         }
     }
