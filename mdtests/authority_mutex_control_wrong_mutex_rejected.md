@@ -44,7 +44,7 @@ int32 run() {
     step();
     branch { true => { step(); close(); } false => {} }
     step();
-    fold(authority(reference(obj)));
+    create(authority(reference(obj)));
     let control = fold(control(obj), { refs: 0 });
     let { lifetime: lifetime } = step(pthread_mutex_init, { state: control });
     let { lifetime: other } = step(pthread_mutex_init);

@@ -23,20 +23,20 @@ void mint_pair(int32* o, int32 n, int32 m) {
     produces (n + m) of tok(o);
     ensures count(tok(o)) == n + m;
 } by {
-    fold(n of tok(o));
+    create(n of tok(o));
     have count(tok(o)) == n;
     have defined(count(tok(o)) + m) by {
         rewrite(count(tok(o)), n);
         close();
     }
-    fold(m of tok(o));
+    create(m of tok(o));
 }
 void spend_n(int32* o, int32 n) {
     owns authority(tok(o));
     requires 0 <= n;
     consumes n of tok(o);
     ensures count(tok(o)) == old(count(tok(o))) - n;
-} by { unfold(n of tok(o)); }
+} by { destroy(n of tok(o)); }
 void run(int32* o, int32 n, int32 m) {
     owns authority(tok(o));
     requires count(tok(o)) == 0;

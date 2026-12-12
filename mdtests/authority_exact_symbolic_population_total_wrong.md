@@ -31,7 +31,7 @@ void mint_n(int32* o, int32 n) {
     produces n of tok(o);
     ensures count(tok(o)) == old(count(tok(o))) + n;
 } by {
-    fold(n of tok(o));
+    create(n of tok(o));
 }
 
 void wraps_its_population(int32* o, int32 k) {

@@ -52,8 +52,8 @@ void object_finish(struct object* obj) {
     consumes object_ref(obj);
 } by {
     unfold(object_control(obj));
-    unfold(object_ref(obj));
-    unfold(authority(object_ref(obj)));
+    destroy(object_ref(obj));
+    destroy(authority(object_ref(obj)));
 }
 ```
 

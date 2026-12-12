@@ -41,14 +41,14 @@ int32 run() {
     step();
     branch { true => { step(); close(); } false => {} }
     step();
-    fold(authority(reference(obj)));
+    create(authority(reference(obj)));
     let control = fold(control(obj), { refs: 0 });
     let { lifetime: lifetime } = step(pthread_mutex_init, { state: control });
     step(pthread_mutex_destroy, { lifetime: lifetime });
     let { lifetime: second } = step(pthread_mutex_init, { state: control });
     step(pthread_mutex_destroy, { lifetime: lifetime });
     unfold(control);
-    unfold(authority(reference(obj)));
+    destroy(authority(reference(obj)));
     step();
     step();
     close();

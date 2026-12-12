@@ -74,8 +74,8 @@ void object_release(struct object *obj) {
         to_integer(refs) + to_integer(slack) == 3
     );
     have obj->refs == refs;
-    unfold(reference(obj));
-    fold(permit(obj));
+    destroy(reference(obj));
+    create(permit(obj));
     have obj->refs >= 1;
     step();
     let restored = fold(control(obj), { refs: refs - 1, slack: slack + 1 });

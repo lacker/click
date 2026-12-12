@@ -20,7 +20,7 @@ void release(int32* pool, int32* member, int32 tag) {
     owns authority(slot(pool, _, _));
     consumes slot(pool, member, tag);
     ensures count(slot(pool, _, _)) == old(count(slot(pool, _, _))) - 1;
-} by { unfold(slot(pool, member, tag)); }
+} by { destroy(slot(pool, member, tag)); }
 void forward(int32* pool, int32* member, int32 tag) {
     owns authority(slot(pool, _, _));
     consumes slot(pool, member, tag);
@@ -28,13 +28,13 @@ void forward(int32* pool, int32* member, int32 tag) {
 }
 void lifecycle() { ensures 1 == 1; } by {
     step(); step(); step(); step(); step(); step();
-    fold(authority(slot(&pool, _, _)));
-    fold(slot(&pool, &first, 10));
-    fold(slot(&pool, &second, 20));
+    create(authority(slot(&pool, _, _)));
+    create(slot(&pool, &first, 10));
+    create(slot(&pool, &second, 20));
     step();
     have count(slot(&pool, _, _)) == 1;
-    unfold(slot(&pool, &second, 20));
-    unfold(authority(slot(&pool, _, _)));
+    destroy(slot(&pool, &second, 20));
+    destroy(authority(slot(&pool, _, _)));
 }
 ```
 

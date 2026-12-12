@@ -49,7 +49,7 @@ struct object* object_retain(struct object* obj) {
 } by {
     with(object_control(obj)) {
         step();
-        fold(object_ref(obj));
+        create(object_ref(obj));
     }
 }
 
@@ -60,7 +60,7 @@ void object_release_nonfinal(struct object* obj) {
     consumes object_ref(obj);
 } by {
     with(object_control(obj)) {
-        unfold(object_ref(obj));
+        destroy(object_ref(obj));
         have 1 < obj->refs;
         have to_integer(obj->refs - 1) >= 1;
         step();

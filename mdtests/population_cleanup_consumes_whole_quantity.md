@@ -24,10 +24,10 @@ uint32 cleanup(struct counter* p) {
     requires to_integer(count(remaining(p))) == 0;
 } by {
     step();
-    fold(3 of remaining(p));
+    create(3 of remaining(p));
     fold(control(p));
     unfold(control(p));
-    unfold(3 of remaining(p));
+    destroy(3 of remaining(p));
     step();
     close();
 }

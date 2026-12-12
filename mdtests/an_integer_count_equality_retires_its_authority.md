@@ -38,10 +38,10 @@ void pool_destroy(struct pool* pool) {
     ensures pool->capacity == 0;
 } by {
     unfold(pool_control(pool));
-    unfold(pool->capacity of pool_slot(pool));
+    destroy(pool->capacity of pool_slot(pool));
     have count(pool_slot(pool)) == 0;
     step();
-    unfold(authority(pool_slot(pool)));
+    destroy(authority(pool_slot(pool)));
 }
 ```
 

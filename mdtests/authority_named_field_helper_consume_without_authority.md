@@ -25,26 +25,26 @@ verifying "private_helper.c";
 void consume(int32* pool, int32* p) {
     consumes member: ticket(pool, p);
     produces p[0..1];
-} by { unfold(member); step_until(function.exit); close(); }
+} by { destroy(member); step_until(function.exit); close(); }
 int32 run() { ensures result == 0 or result == 3; } by {
     step(); step(); step(); step();
     branch { true => { step_until(function.exit); close(); } false => {} }
     step(); step();
-    fold(authority(ticket(&pool, _)));
-    let first = fold(ticket(&pool, p), { serial: 1 });
-    let second = fold(ticket(&pool, p + 1), { serial: 2 });
+    create(authority(ticket(&pool, _)));
+    let first = create(ticket(&pool, p), { serial: 1 });
+    let second = create(ticket(&pool, p + 1), { serial: 2 });
     fold(control(&pool));
     step(consume, { member: first });
 
     have second.serial == 2 by close();
     unfold(control(&pool));
     have count(ticket(&pool, _)) == 2 by close();
-    unfold(second);
-    unfold(authority(ticket(&pool, _)));
+    destroy(second);
+    destroy(authority(ticket(&pool, _)));
     step_until(function.exit); close();
 }
 ```
 
 ```expect
-fail: missing resource fact `owns authority(ticket(&pool, _))`
+fail: Requires owns authority(ticket(...))
 ```

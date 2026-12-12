@@ -207,6 +207,7 @@ impl<'p, 'a> ProofDriver<'p, Proof<'a>> {
                 &step,
                 ProofStep::Reveal(_)
                     | ProofStep::UnfoldResource(_)
+                    | ProofStep::DestroyResource(_)
                     | ProofStep::UnfoldWitnesses { .. }
             )
         {
@@ -232,7 +233,10 @@ impl<'p, 'a> ProofDriver<'p, Proof<'a>> {
         }
         // A bare `fold` is checked as a bare step is: its fast path, then the
         // implicit `close()` for each body fact it leaves open.
-        if matches!(step, ProofStep::FoldResource(_)) {
+        if matches!(
+            step,
+            ProofStep::FoldResource(_) | ProofStep::CreateResource(_)
+        ) {
             return driver_proof.driver().apply_bare_statement_step(step);
         }
         if let ProofStep::StepProved { step: inner, proof } = &step {
@@ -536,6 +540,10 @@ impl<'p, 'a> ProofDriver<'p, Proof<'a>> {
                 arguments,
             } => driver_proof.apply_induction(hypothesis, arguments),
             ProofStep::Reveal(target) => driver_proof.apply_definition(target),
+            ProofStep::DestroyResource(resource) => {
+                let resolved = driver_proof.resolve_proof_resource_arguments(resource)?;
+                driver_proof.apply_lifecycle(&resolved, resource, false)
+            }
             ProofStep::UnfoldResource(resource) | ProofStep::UnfoldWitnesses { resource, .. } => {
                 let names = match &step {
                     ProofStep::UnfoldWitnesses { names, .. } => names.as_slice(),
@@ -561,7 +569,7 @@ impl<'p, 'a> ProofDriver<'p, Proof<'a>> {
                 let resource = driver_proof.resolve_proof_resource_arguments(resource)?;
                 driver_proof.apply_release_view(&resource)
             }
-            ProofStep::FoldResource(_) => {
+            ProofStep::FoldResource(_) | ProofStep::CreateResource(_) => {
                 unreachable!("fold was routed through obligation generation")
             }
             ProofStep::ObserveResource(resource) => {

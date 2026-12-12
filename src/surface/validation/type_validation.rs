@@ -3488,8 +3488,10 @@ fn validate_pure_theorem_tactics(
             | ProofTactic::ObserveSubject(_)
             | ProofTactic::Iterated(_)
             | ProofTactic::UnfoldResource(_)
+            | ProofTactic::DestroyResource(_)
             | ProofTactic::UnfoldWitnesses { .. }
             | ProofTactic::FoldResource(_)
+            | ProofTactic::CreateResource(_)
             | ProofTactic::ReleaseView(_)
             | ProofTactic::Sorry => {
                 return Err(ClickError::new(format!(
@@ -3518,6 +3520,8 @@ pub(in crate::surface) fn tactic_name(tactic: &ProofTactic) -> &'static str {
         ProofTactic::Reveal(_) => "reveal",
         ProofTactic::UnfoldResource(_) | ProofTactic::UnfoldWitnesses { .. } => "unfold",
         ProofTactic::FoldResource(_) => "fold",
+        ProofTactic::CreateResource(_) => "create",
+        ProofTactic::DestroyResource(_) => "destroy",
         ProofTactic::ReleaseView(_) => "release_view",
         ProofTactic::Induct { .. } => "induct",
         ProofTactic::Match(_) => "match",

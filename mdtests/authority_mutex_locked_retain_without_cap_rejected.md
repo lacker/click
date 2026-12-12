@@ -40,7 +40,7 @@ void object_retain(struct object *obj) {
 } by {
     let { guard: guard, state: state } = step(pthread_mutex_lock, { access: access });
     let { refs: refs } = unfold(state);
-    fold(reference(obj));
+    create(reference(obj));
     step();
     let restored = fold(control(obj), { refs: refs + 1 });
     step(pthread_mutex_unlock, { access: access, guard: guard, state: restored });

@@ -1008,7 +1008,9 @@ fn write_tactic(output: &mut String, tactic: &ProofTactic, indent: usize, follow
         ProofTactic::StepProved { step, proof } => {
             let (head, record) = if matches!(
                 step.as_ref(),
-                ProofTactic::FoldResource(_) | ProofTactic::UserTactic(_)
+                ProofTactic::FoldResource(_)
+                    | ProofTactic::CreateResource(_)
+                    | ProofTactic::UserTactic(_)
             ) {
                 let mut written = String::new();
                 write_tactic(&mut written, step, 0, false);
@@ -1105,11 +1107,16 @@ fn write_tactic(output: &mut String, tactic: &ProofTactic, indent: usize, follow
                 format_resource_call(resource)
             ),
         ),
-        ProofTactic::UnfoldResource(resource) => line(
+        ProofTactic::UnfoldResource(resource) | ProofTactic::DestroyResource(resource) => line(
             output,
             &prefix,
             &format!(
-                "unfold({});",
+                "{}({});",
+                if matches!(tactic, ProofTactic::DestroyResource(_)) {
+                    "destroy"
+                } else {
+                    "unfold"
+                },
                 if matches!(resource, ResourceClause::Named { .. }) {
                     format_resource_call(resource)
                 } else {
@@ -1118,6 +1125,7 @@ fn write_tactic(output: &mut String, tactic: &ProofTactic, indent: usize, follow
             ),
         ),
         ProofTactic::FoldResource(ResourceClause::Named { binding, resource })
+        | ProofTactic::CreateResource(ResourceClause::Named { binding, resource })
             if binding.fold_fields.is_some() =>
         {
             // Hidden record fields are reconstructed from the child map by
@@ -1165,16 +1173,26 @@ fn write_tactic(output: &mut String, tactic: &ProofTactic, indent: usize, follow
                 output,
                 &prefix,
                 &format!(
-                    "{result}fold({}, {{ {inputs} }});{record}",
+                    "{result}{}({}, {{ {inputs} }});{record}",
+                    if matches!(tactic, ProofTactic::CreateResource(_)) {
+                        "create"
+                    } else {
+                        "fold"
+                    },
                     format_resource_target(resource)
                 ),
             );
         }
-        ProofTactic::FoldResource(resource) => line(
+        ProofTactic::FoldResource(resource) | ProofTactic::CreateResource(resource) => line(
             output,
             &prefix,
             &format!(
-                "fold({});",
+                "{}({});",
+                if matches!(tactic, ProofTactic::CreateResource(_)) {
+                    "create"
+                } else {
+                    "fold"
+                },
                 if matches!(resource, ResourceClause::Named { .. }) {
                     format_resource_call(resource)
                 } else {
@@ -1637,7 +1655,7 @@ fn step_head_spelling(step: &ProofTactic) -> String {
         ProofTactic::StepBind(name) => format!("let {{ result: {name} }} = step()"),
         ProofTactic::StepCall(transport) => transport.to_string(),
         // A `fold` prints as it does alone, without its `;`.
-        ProofTactic::FoldResource(_) => {
+        ProofTactic::FoldResource(_) | ProofTactic::CreateResource(_) => {
             let mut written = String::new();
             write_tactic(&mut written, step, 0, false);
             written.trim_end().trim_end_matches(';').to_string()

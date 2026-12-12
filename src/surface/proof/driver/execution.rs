@@ -84,6 +84,7 @@ fn bridges_without_executing(tactic: &ProofTactic) -> bool {
         tactic,
         ProofTactic::Have(_)
             | ProofTactic::UnfoldResource(_)
+            | ProofTactic::DestroyResource(_)
             | ProofTactic::UnfoldWitnesses { .. }
             | ProofTactic::Reveal(_)
             | ProofTactic::ObserveResource(_)
@@ -1546,7 +1547,9 @@ fn flat_post_execution_tactic(tactic: &ProofTactic) -> Option<PostExecutionTacti
         ProofTactic::StepProved { step, .. }
             if matches!(
                 step.as_ref(),
-                ProofTactic::FoldResource(_) | ProofTactic::UserTactic(_)
+                ProofTactic::FoldResource(_)
+                    | ProofTactic::CreateResource(_)
+                    | ProofTactic::UserTactic(_)
             ) =>
         {
             Some(PostExecutionTactic::ResourceStepProved(tactic.clone()))

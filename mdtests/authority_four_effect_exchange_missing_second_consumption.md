@@ -27,9 +27,9 @@ void move(int32* source, int32* destination, int32* p) {
     produces slot(source);
     ensures p[0] == old(p[0]);
 } by {
-    unfold(item(source, p));
-    fold(item(destination, p));
-    fold(slot(source));
+    destroy(item(source, p));
+    create(item(destination, p));
+    create(slot(source));
 }
 
 ```

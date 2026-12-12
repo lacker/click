@@ -42,8 +42,8 @@ int32 run(void* p, void* q) {
     branch {
         true => {
             have count(ticket(p)) == 2;
-            unfold(ticket(p));
-            unfold(ticket(p));
+            destroy(ticket(p));
+            destroy(ticket(p));
             step(); close();
         }
         false => {}
@@ -52,18 +52,18 @@ int32 run(void* p, void* q) {
     branch {
         true => {
             step();
-            unfold(ticket(p));
-            unfold(ticket(p));
+            destroy(ticket(p));
+            destroy(ticket(p));
             have count(ticket(q)) == 1;
             step(); close();
         }
         false => {}
     }
     step();
-    unfold(ticket(p));
+    destroy(ticket(p));
     have count(ticket(p)) == 1;
     step();
-    unfold(ticket(p));
+    destroy(ticket(p));
     have count(ticket(p)) == 0;
     have count(ticket(q)) == 1;
     step(); close();

@@ -32,7 +32,7 @@ void* worker(void* argument) {
 void* consumer(void* argument) {
     owns authority(ticket(argument));
     consumes ticket(argument);
-} by { unfold(ticket(argument)); }
+} by { destroy(ticket(argument)); }
 int32 run(void* p, void* q) {
     owns authority(ticket(p));
     owns authority(ticket(q));
@@ -49,8 +49,8 @@ int32 run(void* p, void* q) {
     branch {
         true => {
             have count(ticket(p)) == 2;
-            unfold(ticket(p));
-            unfold(ticket(p));
+            destroy(ticket(p));
+            destroy(ticket(p));
             step(); close();
         }
         false => {}
@@ -59,8 +59,8 @@ int32 run(void* p, void* q) {
     branch {
         true => {
             step();
-            unfold(ticket(p));
-            unfold(ticket(p));
+            destroy(ticket(p));
+            destroy(ticket(p));
             have count(ticket(q)) == 1;
             step(); close();
         }
@@ -68,7 +68,7 @@ int32 run(void* p, void* q) {
     }
     step();
     step();
-    unfold(ticket(p));
+    destroy(ticket(p));
     have count(ticket(p)) == 0;
     step(); close();
 }

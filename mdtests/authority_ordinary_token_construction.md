@@ -36,7 +36,7 @@ int32 pack(int32 n) {
     produces wrapped(result);
 } by {
     step_until(function.exit);
-    fold(pair(result, result));
+    create(pair(result, result));
     fold(wrapped(result));
 }
 ```

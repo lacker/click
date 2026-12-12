@@ -18,8 +18,8 @@ int32 run(void* p) {
     requires count(ticket(p)) == 3;
     ensures result == 0;
 } by {
-    unfold(ticket(p));
-    unfold(ticket(p));
+    destroy(ticket(p));
+    destroy(ticket(p));
     have count(ticket(p)) == 1;
     step();
     close();

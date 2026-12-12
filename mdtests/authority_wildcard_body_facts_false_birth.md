@@ -27,19 +27,19 @@ int32 lifecycle() { ensures result == 0 or result == 9; } by {
     step(); step(); step(); step();
     branch { true => { step_until(function.exit); close(); } false => {} }
     step(); step();
-    fold(authority(slot(&pool, _)));
+    create(authority(slot(&pool, _)));
     have 0 <= p[1] by close();
-    fold(slot(&pool, p));
-    fold(slot(&pool, p + 1));
+    create(slot(&pool, p));
+    create(slot(&pool, p + 1));
     have count(slot(&pool, _)) == 2 by close();
     with(slot(&pool, p)) { step(); have 0 <= p[0] by close(); }
     have count(slot(&pool, _)) == 2 by close();
     with(slot(&pool, p)) {
         with(slot(&pool, p + 1)) { step(); step(); }
     }
-    unfold(slot(&pool, p));
-    unfold(slot(&pool, p + 1));
-    unfold(authority(slot(&pool, _)));
+    destroy(slot(&pool, p));
+    destroy(slot(&pool, p + 1));
+    destroy(authority(slot(&pool, _)));
     step_until(function.exit); close();
 }
 ```

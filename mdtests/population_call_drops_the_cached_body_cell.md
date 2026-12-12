@@ -43,7 +43,7 @@ struct object* object_retain(struct object* obj) {
 } by {
     with(control(obj)) {
         step();
-        fold(object_ref(obj));
+        create(object_ref(obj));
         step_until(function.exit);
     }
     close();

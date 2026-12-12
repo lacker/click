@@ -33,9 +33,9 @@ void checkout(struct pool* pool, struct payload* p) {
 } by {
     with(control(pool)) {
         have 1 <= count(slot(pool)) by close();
-        unfold(slot(pool));
+        destroy(slot(pool));
         step();
-        fold(item(pool, p));
+        create(item(pool, p));
     }
 }
 

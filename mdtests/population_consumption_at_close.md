@@ -64,7 +64,7 @@ uint32 contribute_early(struct counter* p) {
         have (to_integer(count(remaining(p))) - 1) <= 3 by {
             deduce(to_integer(count(remaining(p))) <= 3);
         }
-        unfold(remaining(p));
+        destroy(remaining(p));
         step();
         have to_integer(p->value) == (3 - to_integer(count(remaining(p)))) by {
             have to_integer(p->value) == to_integer(old(p->value)) + 1 by {
@@ -155,7 +155,7 @@ uint32 contribute_nested(struct counter* p) {
         have (to_integer(count(remaining(p))) - 1) <= 3 by {
             deduce(to_integer(count(remaining(p))) <= 3);
         }
-        unfold(remaining(p));
+        destroy(remaining(p));
         step();
         have to_integer(p->value) == (3 - to_integer(count(remaining(p)))) by {
             have to_integer(p->value) == to_integer(old(p->value)) + 1 by {
@@ -267,7 +267,7 @@ uint32 contribute_branch(struct counter* p, int32 report) {
         have (to_integer(count(remaining(p))) - 1) <= 3 by {
             deduce(to_integer(count(remaining(p))) <= 3);
         }
-        unfold(remaining(p));
+        destroy(remaining(p));
         step();
         have to_integer(p->value) == (3 - to_integer(count(remaining(p)))) by {
             have to_integer(p->value) == to_integer(old(p->value)) + 1 by {
@@ -372,7 +372,7 @@ uint32 sequential_early(struct counter* p) {
 } by {
     unfold(storage(p));
     step();
-    fold(3 of remaining(p));
+    create(3 of remaining(p));
     have to_integer(p->value) == (3 - to_integer(count(remaining(p)))) by {
         have -2147483648 <= (to_integer(old(count(remaining(p)))) + 3) by {
             deduce(0 <= to_integer(old(count(remaining(p)))));
@@ -401,8 +401,8 @@ uint32 sequential_early(struct counter* p) {
         deduce(old((count(remaining(p)) as int32)) >= at(function.entry, 0), at(function.entry, to_integer(count(remaining(p)))) == at(function.entry, 0));
     }
     unfold(control(p));
-    unfold(remaining(p));
-    unfold(authority(remaining(p)));
+    destroy(remaining(p));
+    destroy(authority(remaining(p)));
     step();
     close();
     have result == 2 by {

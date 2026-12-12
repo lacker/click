@@ -16,7 +16,7 @@ int32 bump(int32 result) {
     constructs pair(result, program::result);
     produces pair(result, program::result) by {
         step_until(function.exit);
-        fold(pair(result, program::result));
+        create(pair(result, program::result));
     }
 }
 ```

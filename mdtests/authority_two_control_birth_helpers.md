@@ -72,7 +72,7 @@ void pool_init(struct pool* pool, int32 capacity) {
 } by {
     unfold(pool_storage(pool));
     step(); step();
-    fold(capacity of pool_slot(pool));
+    create(capacity of pool_slot(pool));
     fold(pool_control(pool));
     step_until(function.exit); reveal(valid_pool(pool, count(pool_object(pool, _)), count(pool_slot(pool)))); close();
 }

@@ -23,9 +23,9 @@ void shrink(int32* counter) {
     ensures count(member(counter)) == old(count(member(counter))) - 1;
 } by {
     unfold(control(counter));
-    unfold(2 of member(counter));
+    destroy(2 of member(counter));
     step();
-    fold(member(counter));
+    create(member(counter));
     fold(control(counter));
 }
 void lifecycle(int32* counter) {
@@ -35,12 +35,12 @@ void lifecycle(int32* counter) {
     ensures count(member(counter)) == 0;
 } by {
     step();
-    fold(3 of member(counter));
+    create(3 of member(counter));
     fold(control(counter));
     step();
     have count(member(counter)) == 2 by close();
     unfold(control(counter));
-    unfold(3 of member(counter));
+    destroy(3 of member(counter));
 }
 ```
 

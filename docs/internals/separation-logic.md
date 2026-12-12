@@ -505,13 +505,14 @@ Resources with bodies add a definitional layer: each folded head owns its body.
   fact. It exposes immediate pure facts and viewed immediate contained resource
   facts, but not owned contained resource facts.
 
-Populations are separate. A family declared `authorized` has bodyless members
+Populations are separate. A family declared `authorized` has members
 governed by an exclusive `authority(R(..))` resource:
 
-- `fold(authority(R(..)))` establishes an empty population and
-  `unfold(authority(R(..)))` retires one whose count is zero.
-- `fold(R(..))` creates one member and `unfold(R(..))` destroys one, each
-  under the owned authority.
+- `create(authority(R(..)))` establishes an empty population and
+  `destroy(authority(R(..)))` retires one whose count is zero.
+- `create(R(..))` adds one member and `destroy(R(..))` consumes one, each
+  under the owned authority. Opening and restoring an existing member with
+  `unfold` and `fold` preserves its membership and count.
 - `count(R(arguments))` observes the exact population quantity under the
   owned authority, while `_` arguments sum all matching populations.
 

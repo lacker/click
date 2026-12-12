@@ -15,7 +15,7 @@ int32 mint(struct s* o) {
     owns authority(ref(o));
     produces 1 of ref(o);
 } by {
-    fold(1 of ref(o));
+    create(1 of ref(o));
 }
 ```
 

@@ -51,12 +51,12 @@ uint32 run(struct counter* p) {
     ensures result == 0 or result == 3;
 } by {
     step();
-    fold(3 of member(p));
+    create(3 of member(p));
     fold(holder(p));
     have count(member(p)) == 2 by close();
     let state = fold(control(p), { value: p->value });
     let { lifetime: lifetime } = step(pthread_mutex_init, { state: state });
-    branch { true => { unfold(state); unfold(holder(p)); unfold(3 of member(p)); step(); close(); } false => {} }
+    branch { true => { unfold(state); unfold(holder(p)); destroy(3 of member(p)); step(); close(); } false => {} }
     step();
     unfold(state);
     step();
@@ -66,7 +66,7 @@ uint32 run(struct counter* p) {
     step(pthread_mutex_destroy, { lifetime: lifetime });
     unfold(state);
     unfold(holder(p));
-    unfold(3 of member(p));
+    destroy(3 of member(p));
     step();
     close();
 }

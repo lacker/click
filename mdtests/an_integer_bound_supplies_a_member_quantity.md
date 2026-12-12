@@ -2,7 +2,7 @@
 
 A built-in check reads machine facts, and an Integer premise about
 `to_integer(capacity)` files the native fact it is equivalent to. Here
-`0 <= to_integer(capacity)` gives `fold(capacity of pool_slot(pool))` the
+`0 <= to_integer(capacity)` gives `create(capacity of pool_slot(pool))` the
 nonnegative quantity it needs, and `to_integer(count(pool_slot(pool))) == 0`
 gives the count update its exact base, so `count(pool_slot(pool))` after the
 fold is defined.
@@ -43,7 +43,7 @@ void pool_init(struct pool* pool, int32 capacity) {
 } by {
     unfold(pool_storage(pool));
     step(); step();
-    fold(capacity of pool_slot(pool));
+    create(capacity of pool_slot(pool));
     fold(pool_control(pool));
 }
 ```

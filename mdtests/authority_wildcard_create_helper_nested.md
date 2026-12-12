@@ -20,7 +20,7 @@ void issue(int32* pool, int32* member, int32 tag) {
     requires defined(count(slot(pool, _, _)) + 1);
     produces slot(pool, member, tag);
     ensures count(slot(pool, _, _)) == old(count(slot(pool, _, _))) + 1;
-} by { fold(slot(pool, member, tag)); }
+} by { create(slot(pool, member, tag)); }
 void forward(int32* pool, int32* member, int32 tag) {
     owns authority(slot(pool, _, _));
     requires defined(count(slot(pool, _, _)) + 1);
@@ -29,15 +29,15 @@ void forward(int32* pool, int32* member, int32 tag) {
 }
 void lifecycle() { ensures 1 == 1; } by {
     step(); step(); step(); step(); step(); step(); step(); step();
-    fold(authority(slot(&pool, _, _)));
-    fold(slot(&pool, &first, 10));
-    fold(slot(&pool, &second, 20));
+    create(authority(slot(&pool, _, _)));
+    create(slot(&pool, &first, 10));
+    create(slot(&pool, &second, 20));
     step();
     have count(slot(&pool, _, _)) == 3;
-    unfold(slot(&pool, &first, 10));
-    unfold(slot(&pool, &second, 20));
-    unfold(slot(&pool, &third, 30));
-    unfold(authority(slot(&pool, _, _)));
+    destroy(slot(&pool, &first, 10));
+    destroy(slot(&pool, &second, 20));
+    destroy(slot(&pool, &third, 30));
+    destroy(authority(slot(&pool, _, _)));
 }
 ```
 

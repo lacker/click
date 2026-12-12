@@ -23,19 +23,19 @@ void issue(int32* pool, int32* member) {
     produces slot(pool, member);
     ensures count(slot(pool, _)) == old(count(slot(pool, _))) + 1;
 } by {
-    fold(slot(pool, member));
+    create(slot(pool, member));
 }
 void lifecycle() { ensures 1 == 1; } by {
     step(); step(); step(); step(); step(); step(); step(); step();
-    fold(authority(slot(&pool, _)));
-    fold(slot(&pool, &first));
-    fold(slot(&pool, &second));
+    create(authority(slot(&pool, _)));
+    create(slot(&pool, &first));
+    create(slot(&pool, &second));
     step();
     have count(slot(&pool, _)) == 3;
-    unfold(slot(&pool, &first));
-    unfold(slot(&pool, &second));
-    unfold(slot(&pool, &third));
-    unfold(authority(slot(&pool, _)));
+    destroy(slot(&pool, &first));
+    destroy(slot(&pool, &second));
+    destroy(slot(&pool, &third));
+    destroy(authority(slot(&pool, _)));
 }
 ```
 

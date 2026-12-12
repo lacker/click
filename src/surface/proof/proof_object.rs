@@ -4465,6 +4465,8 @@ fn proof_step_source_name(step: &ProofStep) -> &'static str {
         ProofStep::Reveal(_) => "reveal",
         ProofStep::UnfoldResource(_) | ProofStep::UnfoldWitnesses { .. } => "unfold",
         ProofStep::FoldResource(_) => "fold",
+        ProofStep::CreateResource(_) => "create",
+        ProofStep::DestroyResource(_) => "destroy",
         ProofStep::ReleaseView(_) => "release_view",
         ProofStep::ObserveResource(_) | ProofStep::ObserveSubject(_) => "observe",
         ProofStep::Iterated(tactic) => tactic.name(),

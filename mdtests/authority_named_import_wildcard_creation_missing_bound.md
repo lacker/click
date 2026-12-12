@@ -14,7 +14,7 @@ void issue(int32* pool) {
     produces member: ticket(pool, 7);
     ensures member.serial == 7;
     ensures count(ticket(pool, _)) == old(count(ticket(pool, _))) + 1;
-} by { let member = fold(ticket(pool, 7), { serial: 7 }); }
+} by { let member = create(ticket(pool, 7), { serial: 7 }); }
 void nested(int32* pool) {
     owns authority(ticket(pool, _));
     produces member: ticket(pool, 7);
@@ -23,14 +23,14 @@ void nested(int32* pool) {
 } by { let { member: member } = step(issue); }
 int32 run() { ensures result == 0; } by {
     step(); step();
-    fold(authority(ticket(&pool, _)));
-    let retained = fold(ticket(&pool, 7), { serial: 3 });
+    create(authority(ticket(&pool, _)));
+    let retained = create(ticket(&pool, 7), { serial: 3 });
     let { member: member } = step(nested);
     have count(ticket(&pool, _)) == 2 by close();
     have count(ticket(&pool, 7)) == 2 by close();
     have member.serial == 7 by close();
     have retained.serial == 3 by close();
-    unfold(member); unfold(retained); unfold(authority(ticket(&pool, _)));
+    destroy(member); destroy(retained); destroy(authority(ticket(&pool, _)));
 }
 ```
 

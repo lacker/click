@@ -65,7 +65,7 @@ void child_release_nonfinal(struct child* obj) {
     consumes child_ref(obj);
 } by {
     unfold(child_control(obj));
-    unfold(child_ref(obj));
+    destroy(child_ref(obj));
     have to_integer(obj->refs - 1) >= 0;
     step();
     fold(child_control(obj));
@@ -88,7 +88,7 @@ void parent_detach(struct parent* p) {
             step_until(statement(1).entry);
             step(child_release_nonfinal);
             unfold(child_control(kid));
-            unfold(authority(child_ref(kid)));
+            destroy(authority(child_ref(kid)));
             step_until(function.exit);
             let out = fold(parent(p), { link: ParentLink::Empty });
             close();

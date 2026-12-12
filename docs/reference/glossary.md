@@ -399,11 +399,9 @@ frontier.
 
 To replace an exposed composite-resource body with its named form. Folding
 checks the required pure body facts, consumes the contained resource facts, and
-produces the composite resource fact. The pure facts remain available. Folding
-an [authorized resource](#authorized-resource) creates one member under its
-owned authority, and `fold(authority(R(..)))` establishes an empty
-population. Predicates can be unfolded but don't have a corresponding surface `fold`
-operation.
+produces the composite resource fact. The pure facts remain available. Folding an open
+[authorized resource](#authorized-resource) restores the same member without
+changing the population.
 
 ### Footprint
 
@@ -766,7 +764,7 @@ also carries state and continuations; a point does not. Contrast with a
 
 The members of one [authorized resource](#authorized-resource) family at given
 arguments, governed by its exclusive `authority(R(..))`. Members are created by
-`fold` and destroyed by `unfold` under that authority, and
+`create` and destroyed by `destroy` under that authority, and
 [`count(R(..))`](#count) observes how many exist.
 
 ### Postcondition
@@ -1141,9 +1139,8 @@ To expose one definition layer of a named predicate, a pure-function
 application, or a composite resource. Unfolding a resource consumes the
 composite resource fact and exposes its immediate pure facts and contained
 resources; it doesn't recursively expose every nested layer. Unfolding a member
-of an [authorized resource](#authorized-resource) destroys it under the owned
-authority, and `unfold(authority(R(..)))` retires a population whose count is
-zero.
+of an [authorized resource](#authorized-resource) exposes its private body
+without changing its membership.
 
 ## V
 

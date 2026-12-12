@@ -22,7 +22,7 @@ struct object* retain(struct object* obj) {
     ensures result == obj;
 } by {
     step();
-    fold(reference(obj));
+    create(reference(obj));
 }
 ```
 

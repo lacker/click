@@ -1624,7 +1624,7 @@ void object_retain_many(struct object* obj, int32 amount) {
     with(control(obj)) {
         have obj->refs == count(reference(obj)) by close();
         step();
-        fold(amount of reference(obj));
+        create(amount of reference(obj));
     }
     step_until(function.exit);
     close();

@@ -25,7 +25,7 @@ void object_retain(struct object* obj) {
 } by {
     with(control(obj)) {
         step();
-        fold(reference(obj));
+        create(reference(obj));
     }
 }
 
@@ -35,7 +35,7 @@ void object_release_nonfinal(struct object* obj) {
     requires obj->refs > 1;
 } by {
     with(control(obj)) {
-        unfold(reference(obj));
+        destroy(reference(obj));
         step();
     }
 }
@@ -46,8 +46,8 @@ void object_release_final(struct object* obj) {
     consumes reference(obj);
 } by {
     unfold(control(obj));
-    unfold(reference(obj));
-    unfold(authority(reference(obj)));
+    destroy(reference(obj));
+    destroy(authority(reference(obj)));
 }
 
 verifying "object_retain_many.c";
@@ -62,7 +62,7 @@ void object_retain_many(struct object* obj, int32 amount) {
 } by {
     with(control(obj)) {
         step();
-        fold(amount of reference(obj));
+        create(amount of reference(obj));
     }
 }
 
@@ -75,7 +75,7 @@ void object_release_many_nonfinal(struct object* obj, int32 amount) {
     ensures defined(obj->refs);
 } by {
     with(control(obj)) {
-        unfold(amount of reference(obj));
+        destroy(amount of reference(obj));
         step();
     }
 }
@@ -99,8 +99,8 @@ int32 refcount_pipeline(int32 amount) {
     }
     step();
     have defined(obj->refs + amount);
-    fold(authority(reference(obj)));
-    fold(reference(obj));
+    create(authority(reference(obj)));
+    create(reference(obj));
     fold(control(obj));
     step();
     with(control(obj)) {

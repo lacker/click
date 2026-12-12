@@ -24,14 +24,14 @@ void inspect(int32* pool, int32* member) {
 }
 void lifecycle() { ensures 1 == 1; } by {
     step(); step(); step(); step(); step(); step();
-    fold(authority(slot(&pool, _)));
-    fold(slot(&pool, &first));
-    fold(slot(&pool, &second));
+    create(authority(slot(&pool, _)));
+    create(slot(&pool, &first));
+    create(slot(&pool, &second));
     step();
     have count(slot(&pool, _)) == 2;
-    unfold(slot(&pool, &first));
-    unfold(slot(&pool, &second));
-    unfold(authority(slot(&pool, _)));
+    destroy(slot(&pool, &first));
+    destroy(slot(&pool, &second));
+    destroy(authority(slot(&pool, _)));
 }
 ```
 

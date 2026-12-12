@@ -22,7 +22,7 @@ void first(int32* p) {
     produces ticket(p);
     ensures one(count(ticket(p)));
 } by {
-    fold(ticket(p));
+    create(ticket(p));
     have one(count(ticket(p))) by {
         reveal(one(count(ticket(p))));
         close();
@@ -36,7 +36,7 @@ void second(int32* p) {
     ensures count(ticket(p)) == 2;
 } by {
     reveal(one(count(ticket(p))));
-    fold(ticket(p));
+    create(ticket(p));
 }
 
 void both(int32* p) {

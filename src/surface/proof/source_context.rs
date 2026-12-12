@@ -70,8 +70,10 @@ impl SourceContext {
                     | ProofTactic::UserTactic(_)
                     | ProofTactic::Reveal(_)
                     | ProofTactic::UnfoldResource(_)
+                    | ProofTactic::DestroyResource(_)
                     | ProofTactic::UnfoldWitnesses { .. }
                     | ProofTactic::FoldResource(_)
+                    | ProofTactic::CreateResource(_)
                     | ProofTactic::ReleaseView(_)
                     | ProofTactic::Iterated(_)
                     | ProofTactic::Instantiate { .. }
@@ -84,7 +86,9 @@ impl SourceContext {
                     | ProofTactic::ReleaseView(_)
                     | ProofTactic::Iterated(_)
                     | ProofTactic::FoldResource(_)
+                    | ProofTactic::CreateResource(_)
                     | ProofTactic::UnfoldResource(_)
+                    | ProofTactic::DestroyResource(_)
                     | ProofTactic::UnfoldWitnesses { .. }
                     | ProofTactic::Reveal(_)
                     | ProofTactic::ApplyFactUsing { .. }

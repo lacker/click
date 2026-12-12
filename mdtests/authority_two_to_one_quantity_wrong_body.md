@@ -23,21 +23,21 @@ void shrink(int32* counter) {
     ensures count(member(counter)) == old(count(member(counter))) - 1;
 } by {
     unfold(control(counter));
-    unfold(2 of member(counter));
+    destroy(2 of member(counter));
     step();
-    fold(2 of member(counter));
+    create(2 of member(counter));
     fold(control(counter));
 }
 void lifecycle() { ensures 1 == 1; } by {
     step(); step();
-    fold(authority(member(&counter)));
-    fold(3 of member(&counter));
+    create(authority(member(&counter)));
+    create(3 of member(&counter));
     fold(control(&counter));
     step();
     have count(member(&counter)) == 2 by close();
     unfold(control(&counter));
-    unfold(2 of member(&counter));
-    unfold(authority(member(&counter)));
+    destroy(2 of member(&counter));
+    destroy(authority(member(&counter)));
 }
 ```
 

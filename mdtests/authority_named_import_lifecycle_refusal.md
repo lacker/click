@@ -2,7 +2,7 @@
 
 After `preserve` consumes `first`, the caller can still read the value it last
 held, `first.serial`, and sees the population count drop to zero, but
-`unfold(first)` is refused: the caller no longer owns the instance.
+`destroy(first)` is refused: the caller no longer owns the instance.
 
 ```c filename=helper.c
 void preserve(int32* pool) {}
@@ -16,16 +16,16 @@ void preserve(int32* pool) {
     owns authority(ticket(pool));
     consumes member: ticket(pool);
     ensures to_integer(count(ticket(pool))) == to_integer(old(count(ticket(pool))) - 1);
-} by { unfold(member); }
+} by { destroy(member); }
 int32 run() { ensures result == 0; } by {
     step(); step();
-    fold(authority(ticket(&pool)));
-    let first = fold(ticket(&pool), { serial: 1 });
+    create(authority(ticket(&pool)));
+    let first = create(ticket(&pool), { serial: 1 });
     step(preserve, { member: first });
     have first.serial == 1 by close();
     have to_integer(count(ticket(&pool))) == 0 by close();
-    unfold(first);
-    unfold(authority(ticket(&pool)));
+    destroy(first);
+    destroy(authority(ticket(&pool)));
 }
 ```
 

@@ -24,7 +24,7 @@ void object_retain(int32* obj) {
     produces object_ref(obj);
     ensures count(object_ref(obj)) == 1;
 } by {
-    fold(object_ref(obj));
+    create(object_ref(obj));
 }
 ```
 

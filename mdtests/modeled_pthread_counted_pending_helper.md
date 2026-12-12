@@ -22,7 +22,7 @@ authorized resource ticket(p: void*) {}
 void* worker(void* argument) {
     owns authority(ticket(argument));
     consumes ticket(argument);
-} by { unfold(ticket(argument)); }
+} by { destroy(ticket(argument)); }
 void observe(void* p) {
     owns authority(ticket(p));
     ensures 1 == 1;
@@ -36,7 +36,7 @@ int32 run(void* p) {
 } by {
     step();
     step();
-    branch { true => { unfold(ticket(p)); step(); close(); } false => {} }
+    branch { true => { destroy(ticket(p)); step(); close(); } false => {} }
     step();
     step();
     step();

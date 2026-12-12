@@ -30,21 +30,21 @@ void make(int32* pool, int32* p) {
     ensures member.serial == 1;
     ensures p[0] == old(p[0]);
     ensures count(ticket(pool, _)) == old(count(ticket(pool, _))) + 1;
-} by { let member = fold(ticket(pool, p), { serial: 1 }); }
+} by { let member = create(ticket(pool, p), { serial: 1 }); }
 int32 run() { ensures result == 0 or result == 3; } by {
     step(); step(); step(); step();
     branch { true => { step_until(function.exit); close(); } false => {} }
     step(); step();
-    fold(authority(ticket(&pool, _)));
-    let second = fold(ticket(&pool, p + 1), { serial: 2 });
+    create(authority(ticket(&pool, _)));
+    let second = create(ticket(&pool, p + 1), { serial: 2 });
     fold(control(&pool));
     unfold(control(&pool));
     let { member: first } = step(make);
 
     have second.serial == 2;
     have count(ticket(&pool, _)) == 2;
-    unfold(first); unfold(second);
-    unfold(authority(ticket(&pool, _)));
+    destroy(first); destroy(second);
+    destroy(authority(ticket(&pool, _)));
 }
 ```
 

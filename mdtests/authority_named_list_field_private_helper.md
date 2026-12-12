@@ -31,9 +31,9 @@ int32 run() { ensures result == 0 or result == 9; } by {
     step(); step(); step(); step();
     branch { true => { step_until(function.exit); close(); } false => {} }
     step(); step();
-    fold(authority(ticket(&pool, _)));
-    let first = fold(ticket(&pool, p), { model: List<int32>::Cons(1, List<int32>::Nil) });
-    let second = fold(ticket(&pool, p + 1), { model: List<int32>::Cons(2, List<int32>::Nil) });
+    create(authority(ticket(&pool, _)));
+    let first = create(ticket(&pool, p), { model: List<int32>::Cons(1, List<int32>::Nil) });
+    let second = create(ticket(&pool, p + 1), { model: List<int32>::Cons(2, List<int32>::Nil) });
     fold(control(&pool));
     step(bump, { member: first });
     have first.model == List<int32>::Cons(1, List<int32>::Nil);
@@ -41,8 +41,8 @@ int32 run() { ensures result == 0 or result == 9; } by {
     unfold(control(&pool));
     have count(ticket(&pool, _)) == 2;
     have count(ticket(&pool, p)) == 1;
-    unfold(first); unfold(second);
-    unfold(authority(ticket(&pool, _)));
+    destroy(first); destroy(second);
+    destroy(authority(ticket(&pool, _)));
 }
 ```
 

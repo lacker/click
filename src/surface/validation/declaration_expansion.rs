@@ -1747,10 +1747,12 @@ fn expand_declared_resource_tactic(
             expand_declared_resource_tactic_with_propositions(tactic, resource_definitions)
         }
         tactic @ (ProofTactic::UnfoldResource(_)
+        | ProofTactic::DestroyResource(_)
         | ProofTactic::UnfoldWitnesses { .. }
         | ProofTactic::ObserveResource(_)
         | ProofTactic::ObserveSubject(_)
         | ProofTactic::FoldResource(_)
+        | ProofTactic::CreateResource(_)
         | ProofTactic::Iterated(_)) => {
             expand_declared_resource_tactic_with_resources(tactic, resource_definitions)
         }
@@ -2089,6 +2091,12 @@ fn expand_declared_resource_tactic_with_resources(
             names,
         }),
         ProofTactic::ObserveResource(resource) => Ok(ProofTactic::ObserveResource(
+            expand_declared_resource_clause(resource, resource_definitions)?,
+        )),
+        ProofTactic::CreateResource(resource) => Ok(ProofTactic::CreateResource(
+            expand_declared_resource_clause(resource, resource_definitions)?,
+        )),
+        ProofTactic::DestroyResource(resource) => Ok(ProofTactic::DestroyResource(
             expand_declared_resource_clause(resource, resource_definitions)?,
         )),
         ProofTactic::FoldResource(resource) => Ok(ProofTactic::FoldResource(

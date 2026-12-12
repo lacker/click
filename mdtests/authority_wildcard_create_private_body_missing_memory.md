@@ -13,7 +13,7 @@ void issue(int32* pool, int32* p) {
     consumes p[0..1];
     requires defined(count(slot(pool, _)) + 1);
     produces slot(pool, p);
-} by { step(); fold(slot(pool, p)); }
+} by { step(); create(slot(pool, p)); }
 void caller(int32* pool, int32* p) {
     owns authority(slot(pool, _));
     requires defined(count(slot(pool, _)) + 1);

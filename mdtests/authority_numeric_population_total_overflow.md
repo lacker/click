@@ -14,7 +14,7 @@ void mint_n(int32* o, int32 n) {
     requires defined(count(tok(o)) + n);
     produces n of tok(o);
     ensures count(tok(o)) == old(count(tok(o))) + n;
-} by { fold(n of tok(o)); }
+} by { create(n of tok(o)); }
 void total(int32* o) {
     owns authority(tok(o));
     requires count(tok(o)) == 0;

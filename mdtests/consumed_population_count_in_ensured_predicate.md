@@ -71,7 +71,7 @@ void consume_population(struct owner* owner, int32 amount) {
         reveal(valid_capacity(owner, count(item(owner, _)), count(slot(owner))));
         have defined(owner->used + count(slot(owner)));
         apply(subtract_from_sum(owner->capacity, owner->used, count(slot(owner)), amount));
-        unfold(amount of slot(owner));
+        destroy(amount of slot(owner));
         step();
         have owner->capacity == owner->used + count(slot(owner));
     }

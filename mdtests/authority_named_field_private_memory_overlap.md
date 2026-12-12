@@ -24,18 +24,18 @@ int32 run() { ensures result == 0 or result == 3; } by {
     step(); step(); step(); step();
     branch { true => { step_until(function.exit); close(); } false => {} }
     step(); step();
-    fold(authority(ticket(&pool, _)));
-    let first = fold(ticket(&pool, 7), { cell: p, serial: 1 });
-    let second = fold(ticket(&pool, 7), { cell: p, serial: 2 });
+    create(authority(ticket(&pool, _)));
+    let first = create(ticket(&pool, 7), { cell: p, serial: 1 });
+    let second = create(ticket(&pool, 7), { cell: p, serial: 2 });
     have count(ticket(&pool, _)) == 2 by close();
     have count(ticket(&pool, 7)) == 2 by close();
     have first.serial == 1 by close();
     have second.serial == 2 by close();
-    unfold(first);
+    destroy(first);
     have count(ticket(&pool, _)) == 1 by close();
     have second.serial == 2 by close();
-    unfold(second);
-    unfold(authority(ticket(&pool, _)));
+    destroy(second);
+    destroy(authority(ticket(&pool, _)));
     step_until(function.exit); close();
 }
 ```

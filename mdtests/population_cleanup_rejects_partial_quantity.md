@@ -24,9 +24,9 @@ uint32 cleanup(struct counter* p) {
     requires count(remaining(p)) == 0;
 } by {
     step();
-    fold(3 of remaining(p));
+    create(3 of remaining(p));
     fold(control(p));
-    with(control(p)) { unfold(2 of remaining(p)); }
+    with(control(p)) { destroy(2 of remaining(p)); }
     step();
     close();
 }

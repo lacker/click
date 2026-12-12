@@ -46,7 +46,7 @@ void release(struct object *obj) {
     let { guard: guard, state: state } = step(pthread_mutex_lock, { access: access });
     have count(reference(obj)) == at(statement(0).exit, count(reference(obj))) by close();
     unfold(state);
-    unfold(reference(obj));
+    destroy(reference(obj));
     step();
     have (obj->refs as int32) == ((at(statement(0).exit, count(reference(obj))) - 1) as int32);
     let restored = fold(control(obj), { refs: obj->refs });
@@ -61,15 +61,15 @@ int32 run() {
     step();
     branch { true => { step(); close(); } false => {} }
     step();
-    fold(authority(reference(obj)));
-    fold(reference(obj));
+    create(authority(reference(obj)));
+    create(reference(obj));
     let control = fold(control(obj), { refs: 1 });
     let { lifetime: lifetime } = step(pthread_mutex_init, { state: control });
     step(release, { access: lifetime });
     step(pthread_mutex_destroy, { lifetime: lifetime });
     unfold(control);
     have count(reference(obj)) == 0;
-    unfold(authority(reference(obj)));
+    destroy(authority(reference(obj)));
     step();
     step();
     close();

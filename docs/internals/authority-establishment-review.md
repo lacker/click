@@ -3,7 +3,7 @@
 This records the implemented lifetime protocol for population authority, the
 only population semantics. Its base case is an exact unary population
 established in the storage creator's execution proof. A field-free resource with a private owned-memory
-body can be folded to create one member and unfolded to consume it while
+body can be created or destroyed while
 matching authority is owned. Opening an existing member temporarily exposes
 its body without changing membership. Current `count(R(p))` reads the checked
 total only with that authority. Retirement requires zero members. Verified
@@ -16,7 +16,7 @@ live storage before transferring it. A verified helper may create or consume
 one imported member while returning its authority, including a private
 owned-memory body. Creation consumes exactly the body's ordinary owned memory
 clauses and produces the member; consumption consumes the member and produces
-those same memory clauses. The standalone proof checks `fold` or `unfold`, and
+those same memory clauses. The standalone proof checks `create` or `destroy`, and
 the concrete call updates the caller's population under transferred authority.
 Certification requires that check: a declared consumption of an exact member
 whose population the helper governs must appear as a recorded death at its
@@ -207,11 +207,11 @@ it. Other wrapper bodies remain future work.
 ## Syntax and staged implementation
 
 The intended resource expression remains `authority(reference(p))`, composed
-using ordinary `owns`, `consumes`, and `produces`. No new keyword is selected.
-Folding an ordinary abstract token uses an outcome contract's `constructs`
+using ordinary `owns`, `consumes`, and `produces`.
+Creating an ordinary abstract token uses an outcome contract's `constructs`
 clause. Population authority uses its own lifetime and registration rules.
-Use `fold(authority(reference(p)))` to establish an empty population and
-`unfold(authority(reference(p)))` to retire one with zero members. These reuse the
+Use `create(authority(reference(p)))` to establish an empty population and
+`destroy(authority(reference(p)))` to retire one with zero members. These reuse the
 existing tactic syntax and record a dedicated checked certificate event.
 Ordinary `fold(control(p))`, `with(control(p))`, and `unfold(control(p))` now use
 the checked resource-body exchange for the restricted shape above; folding
@@ -262,7 +262,7 @@ Here `control(p)` packages the allocation, memory, authority, and counter
 invariant. Its allocation ownership serves ordinary eventual deallocation;
 it does not justify establishing authority. The caller must obtain authority
 at the creation site before invoking this helper. The original C need not
-change. The creator uses the checked authority `fold` operation before the call.
+change. The creator uses the checked authority `create` operation before the call.
 
 The concrete bridge points are successful `resolve_pending_heap_allocations`
 and real `declare_local` / `declare_aggregate_local` events in
@@ -295,10 +295,11 @@ The source parser recognizes `authority(R(p))` for an exact unary, field-free,
 pointer-anchored declared family, and lowers it to a distinct exclusive kernel
 resource. Ordinary resource evaluation refuses to mint it. The explicit
 project mode and proof artifacts carry the semantics choice. Checked source
-`fold`/`unfold` establish and retire authority; direct `fold(R(p))` and
-`unfold(R(p))` create and consume one field-free member, exchanging its private
+`create` and `destroy` establish and retire authority. Direct `create(R(p))` and
+`destroy(R(p))` create and consume one field-free member, exchanging its private
 owned-memory body. The exchange requires matching owned authority and is
-rechecked by the certificate checker. `with(R(p))` exposes that body while
+rechecked by the certificate checker. `unfold(R(p))` and `fold(R(p))` open and restore the body.
+`with(R(p))` exposes that body while
 preserving membership, and its close restores the body. Current exact
 `count(R(p))` reads the ledger. A verified
 ordinary helper can borrow and return the same authority and member through

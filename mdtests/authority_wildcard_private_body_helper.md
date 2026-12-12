@@ -25,22 +25,23 @@ int32 update(int32* pool, int32* p) {
     owns slot(pool, p);
     ensures result == 7;
     ensures p[0] == 7;
-} by { with(slot(pool, p)) { step(); } }
+} by { unfold(slot(pool, p)); step(); fold(slot(pool, p)); }
 int32 lifecycle() { ensures result == 0 or result == 9; } by {
     step(); step(); step(); step();
     branch { true => { step_until(function.exit); close(); } false => {} }
     step(); step();
-    fold(authority(slot(&pool, _)));
-    fold(slot(&pool, p));
-    fold(slot(&pool, p + 1));
+    create(authority(slot(&pool, _)));
+    create(slot(&pool, p));
+    create(slot(&pool, p + 1));
     step();
     have count(slot(&pool, _)) == 2;
-    with(slot(&pool, p)) {
-        with(slot(&pool, p + 1)) { step(); step(); }
-    }
     unfold(slot(&pool, p));
-    unfold(slot(&pool, p + 1));
-    unfold(authority(slot(&pool, _)));
+    have count(slot(&pool, _)) == 2;
+    with(slot(&pool, p + 1)) { step(); step(); }
+    fold(slot(&pool, p));
+    destroy(slot(&pool, p));
+    destroy(slot(&pool, p + 1));
+    destroy(authority(slot(&pool, _)));
 }
 ```
 

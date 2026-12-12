@@ -11,7 +11,7 @@ void issue(int32* pool, int32* member) {
     owns authority(slot(pool, _));
     produces slot(pool, member);
 } by {
-    fold(slot(pool, member));
+    create(slot(pool, member));
 }
 ```
 

@@ -32,7 +32,7 @@ void bump(struct object *obj) {
     let { guard: guard, state: state } = step(pthread_mutex_lock, { access: access });
     unfold(state);
     if obj->refs < 1000 {
-        fold(reference(obj));
+        create(reference(obj));
         step();
         step();
         let grown = fold(control(obj), { refs: obj->refs });

@@ -1665,7 +1665,9 @@ impl<'a> Proof<'a> {
     /// retained successor. A refusal is returned without re-execution.
     fn apply_primitive_step(&self, step: &ProofStep) -> Result<Self, ClickError> {
         match step {
-            ProofStep::FoldResource(resource) => self.apply_primitive_fold(resource),
+            ProofStep::FoldResource(resource) | ProofStep::CreateResource(resource) => {
+                self.apply_primitive_fold(step, resource)
+            }
             ProofStep::UserTactic(_) => self.apply_execution_user_tactic(step.clone()),
             _ => self.apply_execution_statement_step_with_policy(
                 step.clone(),

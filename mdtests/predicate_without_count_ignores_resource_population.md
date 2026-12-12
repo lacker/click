@@ -34,7 +34,7 @@ void wrap_zero(int32* cell) {
     produces zero_cell(cell);
 } by {
     reveal(is_zero(cell));
-    fold(zero_cell(cell));
+    create(zero_cell(cell));
 }
 ```
 

@@ -46,7 +46,7 @@ void checkout(struct pool* pool, struct payload* p) {
         }
         have defined(pool->checked_out + 1) by { close(); }
         step();
-        fold(item(pool, p));
+        create(item(pool, p));
         have to_integer(pool->capacity) == to_integer(old(pool->capacity)) by { close(); }
         have to_integer(old(pool->capacity)) ==
             to_integer(old(pool->checked_out)) + to_integer(old(count(slot(pool)))) by {

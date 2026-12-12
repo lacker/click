@@ -39,7 +39,7 @@ void child_retain(struct child* obj) {
 } by {
     unfold(child_control(obj));
     step();
-    fold(child_ref(obj));
+    create(child_ref(obj));
     fold(child_control(obj));
 }
 void child_release(struct child* obj) {
@@ -48,7 +48,7 @@ void child_release(struct child* obj) {
     consumes child_ref(obj);
 } by {
     unfold(child_control(obj));
-    unfold(child_ref(obj));
+    destroy(child_ref(obj));
     have 1 < obj->refs;
     have to_integer(obj->refs - 1) >= 1;
     step();

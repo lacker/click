@@ -18,15 +18,15 @@ authorized resource slot(pool: int32*, p: int32*) { owns p[0..1]; }
 verifying "wildcard_private_body.c";
 int32 lifecycle() { ensures result == 9; } by {
     step(); step(); step(); step(); step(); step();
-    fold(authority(slot(&pool, _)));
-    fold(slot(&pool, &first));
-    fold(slot(&pool, &second));
+    create(authority(slot(&pool, _)));
+    create(slot(&pool, &first));
+    create(slot(&pool, &second));
     have count(slot(&pool, _)) == 2 by close();
     with(slot(&pool, &first)) { step(); }
     have count(slot(&pool, _)) == 2 by close();
-    unfold(slot(&pool, &first));
-    unfold(slot(&pool, &second));
-    unfold(authority(slot(&pool, _)));
+    destroy(slot(&pool, &first));
+    destroy(slot(&pool, &second));
+    destroy(authority(slot(&pool, _)));
 }
 ```
 

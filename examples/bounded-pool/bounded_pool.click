@@ -47,7 +47,7 @@ void pool_init(struct pool* pool, int32 capacity) {
 } by {
     unfold(pool_storage(pool));
     step(); step();
-    fold(capacity of pool_slot(pool));
+    create(capacity of pool_slot(pool));
     fold(pool_control(pool));
     step_until(function.exit);
     reveal(valid_pool(pool, count(pool_object(pool, _)), count(pool_slot(pool))));
@@ -64,11 +64,11 @@ void pool_destroy(struct pool* pool) {
     ensures valid_pool(pool, count(pool_object(pool, _)), count(pool_slot(pool)));
 } by {
     unfold(pool_control(pool));
-    unfold(pool->capacity of pool_slot(pool));
+    destroy(pool->capacity of pool_slot(pool));
     have count(pool_slot(pool)) == 0;
     step();
-    unfold(authority(pool_slot(pool)));
-    unfold(authority(pool_object(pool, _)));
+    destroy(authority(pool_slot(pool)));
+    destroy(authority(pool_object(pool, _)));
     step_until(function.exit);
     reveal(valid_pool(pool, count(pool_object(pool, _)), count(pool_slot(pool))));
 }
@@ -106,7 +106,7 @@ void pool_checkout(struct pool* pool, struct object* object) {
     with(pool_control(pool)) {
         have defined(count(pool_object(pool, _)) + 1);
         have defined(pool->checked_out + 1);
-        unfold(pool_slot(pool));
+        destroy(pool_slot(pool));
         have separate(memory(pool->checked_out), memory(object->value)) by { close(); }
         step();
         have separate(statement(0).footprint, memory(object->value)) by {
@@ -115,7 +115,7 @@ void pool_checkout(struct pool* pool, struct object* object) {
         have object->value == at(statement(0).entry, object->value) by {
             preserve(memory(object->value), statement(0));
         }
-        fold(pool_object(pool, object));
+        create(pool_object(pool, object));
         have pool->capacity == pool->checked_out + count(pool_slot(pool));
     }
     step_until(function.exit);
@@ -139,7 +139,7 @@ void pool_return(struct pool* pool, struct object* object) {
 } by {
     with(pool_control(pool)) {
         have defined(count(pool_slot(pool)) + 1);
-        unfold(pool_object(pool, object));
+        destroy(pool_object(pool, object));
         have separate(memory(pool->checked_out), memory(object->value)) by { close(); }
         step();
         have separate(statement(0).footprint, memory(object->value)) by {
@@ -148,7 +148,7 @@ void pool_return(struct pool* pool, struct object* object) {
         have object->value == at(statement(0).entry, object->value) by {
             preserve(memory(object->value), statement(0));
         }
-        fold(pool_slot(pool));
+        create(pool_slot(pool));
         have pool->capacity == pool->checked_out + count(pool_slot(pool));
     }
     step_until(function.exit);
@@ -307,7 +307,7 @@ void pool_shrink(struct pool* pool, int32 amount) {
     ensures valid_pool(pool, count(pool_object(pool, _)), count(pool_slot(pool)));
 } by {
     with(pool_control(pool)) {
-        unfold(amount of pool_slot(pool));
+        destroy(amount of pool_slot(pool));
         step();
         have defined(old(count(pool_slot(pool))) - amount);
         have to_integer(count(pool_slot(pool))) == to_integer(old(count(pool_slot(pool)))) - to_integer(amount) by {
@@ -355,7 +355,7 @@ void pool_grow(struct pool* pool, int32 amount) {
         have defined(pool->capacity) by { close(); }
         have defined(pool->capacity + amount);
         step();
-        fold(amount of pool_slot(pool));
+        create(amount of pool_slot(pool));
         have pool->capacity == pool->checked_out + count(pool_slot(pool));
     }
     step_until(function.exit);
@@ -389,8 +389,8 @@ void pool_transfer(struct pool* source, struct pool* destination, struct object*
             have defined(count(pool_slot(source)) + 1);
             have defined(count(pool_object(destination, _)) + 1);
             have defined(destination->checked_out + 1);
-            unfold(pool_object(source, object));
-            unfold(pool_slot(destination));
+            destroy(pool_object(source, object));
+            destroy(pool_slot(destination));
             have separate(memory(source->checked_out), memory(destination->checked_out));
             have separate(memory(source->checked_out), memory(destination->capacity));
             have separate(memory(source->checked_out), memory(object->value)) by { close(); }
@@ -432,8 +432,8 @@ void pool_transfer(struct pool* source, struct pool* destination, struct object*
                 preserve(memory(object->value), statement(1));
             }
             have object->value == old(object->value) by { close(); }
-            fold(pool_object(destination, object));
-            fold(pool_slot(source));
+            create(pool_object(destination, object));
+            create(pool_slot(source));
             have destination->capacity
                 == destination->checked_out + count(pool_slot(destination));
         }

@@ -66,7 +66,7 @@ void* release(void* argument) {
     step();
     let { guard: guard, state: state } = step(pthread_mutex_lock, { access: access });
     unfold(state);
-    unfold(reference(obj));
+    destroy(reference(obj));
     step();
     let restored = fold(control(obj), { refs: obj->refs });
     step(pthread_mutex_unlock, { access: access, guard: guard, state: restored });
@@ -82,9 +82,9 @@ int32 run() {
     step();
     branch { true => { step(); close(); } false => {} }
     step();
-    fold(authority(reference(obj)));
-    fold(reference(obj));
-    fold(reference(obj));
+    create(authority(reference(obj)));
+    create(reference(obj));
+    create(reference(obj));
     let control = fold(control(obj), { refs: 2 });
     let { lifetime: lifetime } = step(pthread_mutex_init, { state: control });
     step();
@@ -92,10 +92,10 @@ int32 run() {
         true => {
             step(pthread_mutex_destroy, { lifetime: lifetime });
             unfold(control);
-            unfold(reference(obj));
-            unfold(reference(obj));
+            destroy(reference(obj));
+            destroy(reference(obj));
             have count(reference(obj)) == 0;
-            unfold(authority(reference(obj)));
+            destroy(authority(reference(obj)));
             step();
             step();
             close();
@@ -108,9 +108,9 @@ int32 run() {
             step();
             step(pthread_mutex_destroy, { lifetime: lifetime });
             unfold(control);
-            unfold(reference(obj));
+            destroy(reference(obj));
             have count(reference(obj)) == 0;
-            unfold(authority(reference(obj)));
+            destroy(authority(reference(obj)));
             step();
             step();
             close();
@@ -122,7 +122,7 @@ int32 run() {
     step(pthread_mutex_destroy, { lifetime: lifetime });
     unfold(control);
     have count(reference(obj)) == 0;
-    unfold(authority(reference(obj)));
+    destroy(authority(reference(obj)));
     step();
     step();
     close();

@@ -2,7 +2,7 @@
 
 A count premise stated at entry with `to_integer` serves a `fold` as its
 machine form does. Here the pool's slot count is zero at entry and
-`fold(capacity of pool_slot(pool))` adds `capacity` slots. Folding
+`create(capacity of pool_slot(pool))` adds `capacity` slots. Folding
 `pool_control` requires the Integer ledger fact
 `to_integer(pool->capacity) == to_integer(pool->checked_out) + to_integer(count(pool_slot(pool)))`
 over the grown count `entry + capacity`. The Integer premise
@@ -43,7 +43,7 @@ void pool_init(struct pool* pool, int32 capacity) {
 } by {
     unfold(pool_storage(pool));
     step(); step();
-    fold(capacity of pool_slot(pool));
+    create(capacity of pool_slot(pool));
     fold(pool_control(pool));
 }
 ```

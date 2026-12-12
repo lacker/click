@@ -59,11 +59,11 @@ void pool_destroy(struct pool* pool) {
     unfold(pool_control(pool));
     have to_integer(count(pool_object(pool, _))) == 0;
     have to_integer(pool->capacity) == to_integer(count(pool_slot(pool)));
-    unfold(pool->capacity of pool_slot(pool));
+    destroy(pool->capacity of pool_slot(pool));
     have to_integer(count(pool_slot(pool))) == 0;
     step();
-    unfold(authority(pool_slot(pool)));
-    unfold(authority(pool_object(pool, _)));
+    destroy(authority(pool_slot(pool)));
+    destroy(authority(pool_object(pool, _)));
     step_until(function.exit); reveal(valid_pool(pool, count(pool_object(pool, _)), count(pool_slot(pool)))); close();
 }
 void fixed(struct pool* pool) {

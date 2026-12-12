@@ -10,10 +10,10 @@ resource control(pool: int32*) { owns authority(ticket(pool)); }
 verifying "field_family.c";
 int32 run() { ensures result == 0; } by {
     step(); step();
-    fold(authority(ticket(&pool)));
-    let first = fold(ticket(&pool), { serial: 1 });
+    create(authority(ticket(&pool)));
+    let first = create(ticket(&pool), { serial: 1 });
     fold(control(&pool));
-    unfold(first);
+    destroy(first);
 }
 ```
 

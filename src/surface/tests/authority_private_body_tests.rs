@@ -66,18 +66,18 @@ fn authority_member_local_body_uses_scalar_allocation_ownership() {
             ensures result == 7;
         } by {
             step();
-            fold(authority(reference(&x)));
-            fold(reference(&x));
+            create(authority(reference(&x)));
+            create(reference(&x));
             have count(reference(&x)) == 1 by { close(); }
-            unfold(reference(&x));
+            destroy(reference(&x));
             have count(reference(&x)) == 0 by { close(); }
-            unfold(authority(reference(&x)));
+            destroy(authority(reference(&x)));
             step_until(function.exit);
             close();
         }
     "#;
     verify_c_project(&project(click_source), &[("private_body.c", c_source)])
-        .expect("scalar allocation supplies the body, and unfold restores it before local access");
+        .expect("scalar allocation supplies the body, and destroy restores it before local access");
 }
 
 #[test]
@@ -112,13 +112,13 @@ fn authority_member_private_heap_body_round_trip() {
                 }
                 false => {}
             }
-            fold(authority(reference(p)));
-            fold(reference(p));
+            create(authority(reference(p)));
+            create(reference(p));
             with(reference(p)) {
                 have count(reference(p)) == 1 by { close(); }
             }
-            unfold(reference(p));
-            unfold(authority(reference(p)));
+            destroy(reference(p));
+            destroy(authority(reference(p)));
             step_until(function.exit);
             close();
         }
@@ -165,12 +165,12 @@ fn authority_helper_returns_member_with_private_memory_body() {
             step();
             step();
             branch { true => { step_until(function.exit); close(); } false => {} }
-            fold(authority(reference(p)));
-            fold(reference(p));
+            create(authority(reference(p)));
+            create(reference(p));
             step();
             step();
-            unfold(reference(p));
-            unfold(authority(reference(p)));
+            destroy(reference(p));
+            destroy(authority(reference(p)));
             step_until(function.exit);
             close();
         }
@@ -211,7 +211,7 @@ fn authority_helpers_create_and_consume_member_with_private_memory_body() {
         } by {
             step();
             step();
-            fold(reference(p));
+            create(reference(p));
             step_until(function.exit);
             close();
         }
@@ -223,7 +223,7 @@ fn authority_helpers_create_and_consume_member_with_private_memory_body() {
             produces p[1..2];
             ensures result == 7;
         } by {
-            unfold(reference(p));
+            destroy(reference(p));
             step();
             step();
             step_until(function.exit);
@@ -236,14 +236,14 @@ fn authority_helpers_create_and_consume_member_with_private_memory_body() {
             step();
             step();
             branch { true => { step_until(function.exit); close(); } false => {} }
-            fold(authority(reference(p)));
+            create(authority(reference(p)));
             step();
             step();
             have count(reference(p)) == 1 by { close(); }
             step();
             step();
             have count(reference(p)) == 0 by { close(); }
-            unfold(authority(reference(p)));
+            destroy(authority(reference(p)));
             step_until(function.exit);
             close();
         }
@@ -275,7 +275,7 @@ fn authority_creating_helper_cannot_outlive_caller_scalar_storage() {
             ensures result == 7;
         } by {
             step();
-            fold(reference(p));
+            create(reference(p));
             step_until(function.exit);
             close();
         }
@@ -283,7 +283,7 @@ fn authority_creating_helper_cannot_outlive_caller_scalar_storage() {
             ensures result == 7;
         } by {
             step();
-            fold(authority(reference(&x)));
+            create(authority(reference(&x)));
             step_until(function.exit);
             close();
         }
@@ -314,7 +314,7 @@ fn authority_consuming_helper_cannot_return_the_wrong_private_body() {
             produces p[1..2];
             ensures result == 7;
         } by {
-            unfold(reference(p));
+            destroy(reference(p));
             step_until(function.exit);
             close();
         }
@@ -363,9 +363,9 @@ fn authority_member_private_heap_body_cannot_back_two_births() {
             step();
             step();
             branch { true => { step_until(function.exit); close(); } false => {} }
-            fold(authority(reference(p)));
-            fold(reference(p));
-            fold(reference(p));
+            create(authority(reference(p)));
+            create(reference(p));
+            create(reference(p));
         }
     "#;
     let error = verify_c_project(&project(click_source), &[("private_body.c", c_source)])
@@ -427,18 +427,18 @@ fn authority_control_wrapper_tracks_memory_and_member_count_through_open_scopes(
             step(); step();
             branch { true => { step_until(function.exit); close(); } false => {} }
             step();
-            fold(authority(reference(p)));
+            create(authority(reference(p)));
             fold(control(p));
             with(control(p)) {
-                fold(reference(p));
+                create(reference(p));
                 step();
             }
             with(control(p)) {
-                unfold(reference(p));
+                destroy(reference(p));
                 step();
             }
             unfold(control(p));
-            unfold(authority(reference(p)));
+            destroy(authority(reference(p)));
             step_until(function.exit); close();
         }
     "#;
@@ -476,7 +476,7 @@ fn authority_control_wrapper_rejects_a_false_close_invariant() {
             step(); step();
             branch { true => { step_until(function.exit); close(); } false => {} }
             step();
-            fold(authority(reference(p)));
+            create(authority(reference(p)));
             fold(control(p));
             with(control(p)) {
                 step();
@@ -561,9 +561,9 @@ fn authority_control_wrapper_requires_its_counter_memory() {
             step(); step();
             branch { true => { step_until(function.exit); close(); } false => {} }
             step();
-            fold(authority(reference(p)));
+            create(authority(reference(p)));
             step();
-            fold(reference(p));
+            create(reference(p));
             fold(control(p));
         }
     "#;
@@ -609,7 +609,7 @@ fn authority_control_survives_balanced_helper_calls() {
         } by {
             with(control(p)) {
                 step();
-                fold(reference(p));
+                create(reference(p));
             }
             step_until(function.exit); close();
         }
@@ -619,7 +619,7 @@ fn authority_control_survives_balanced_helper_calls() {
             requires p[0] > 0;
         } by {
             with(control(p)) {
-                unfold(reference(p));
+                destroy(reference(p));
                 step();
             }
             step_until(function.exit); close();
@@ -628,7 +628,7 @@ fn authority_control_survives_balanced_helper_calls() {
             step(); step();
             branch { true => { step_until(function.exit); close(); } false => {} }
             step();
-            fold(authority(reference(p)));
+            create(authority(reference(p)));
             fold(control(p));
             step();
             with(control(p)) {
@@ -637,7 +637,7 @@ fn authority_control_survives_balanced_helper_calls() {
             }
             step();
             unfold(control(p));
-            unfold(authority(reference(p)));
+            destroy(authority(reference(p)));
             step_until(function.exit); close();
         }
     "#;
@@ -693,8 +693,8 @@ fn authority_final_release_helper_retires_population_and_allocation() {
             consumes reference(obj);
         } by {
             unfold(control(obj));
-            unfold(reference(obj));
-            unfold(authority(reference(obj)));
+            destroy(reference(obj));
+            destroy(authority(reference(obj)));
             step();
             step_until(function.exit); close();
         }
@@ -703,8 +703,8 @@ fn authority_final_release_helper_retires_population_and_allocation() {
             step(); step();
             branch { true => { step_until(function.exit); close(); } false => {} }
             step();
-            fold(authority(reference(obj)));
-            fold(reference(obj));
+            create(authority(reference(obj)));
+            create(reference(obj));
             fold(control(obj));
             step();
             step_until(function.exit); close();

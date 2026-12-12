@@ -11870,7 +11870,7 @@ impl Parser {
             self.expect(Token::Semicolon)?;
             return self.bind_unfold_outputs(target, bindings);
         }
-        if self.peek_ident() != Some("fold") {
+        if !matches!(self.peek_ident(), Some("fold" | "create")) {
             return self.parse_point_let(output);
         }
         let CallOutputPattern::Single(name) = output else {
@@ -11878,9 +11878,10 @@ impl Parser {
                         "resource construction requires one result name: `let name = fold(resource, { ... })`",
                     ));
         };
-        self.expect_ident_spelling("fold")?;
+        let create = self.peek_ident() == Some("create");
+        self.position += 1;
         self.expect(Token::LParen)?;
-        self.parse_fold(Some(name))
+        self.parse_fold(Some(name), create)
     }
 
     /// `let name = <point>;` after its `=`: names a program point until the
@@ -11976,7 +11977,11 @@ impl Parser {
     /// resource whose every field is hidden is folded without a name,
     /// `fold(pair(p), { first: c });`, under the binder it is held by.
     #[inline(never)]
-    fn parse_fold(&mut self, name: Option<String>) -> Result<ProofTactic, ClickError> {
+    fn parse_fold(
+        &mut self,
+        name: Option<String>,
+        create: bool,
+    ) -> Result<ProofTactic, ClickError> {
         enum Target {
             Indexed(Box<IteratedTarget>),
             Held(ResourceClause),
@@ -11984,7 +11989,7 @@ impl Parser {
         }
 
         let target = self.parse_grouped_argument(|parser| {
-            if name.is_none() && parser.indexed_resource_target_follows() {
+            if !create && name.is_none() && parser.indexed_resource_target_follows() {
                 return parser.parse_iterated_target().map(Target::Indexed);
             }
             if name.is_some()
@@ -12006,37 +12011,48 @@ impl Parser {
             }
             Target::Held(resource) => {
                 self.expect(Token::RParen)?;
-                return self.parse_step_proof(ProofTactic::FoldResource(resource));
+                return self.parse_step_proof(if create {
+                    ProofTactic::CreateResource(resource)
+                } else {
+                    ProofTactic::FoldResource(resource)
+                });
             }
             Target::Construction(resource) => resource,
         };
-        self.parse_fold_construction(name, resource)
+        self.parse_fold_construction(name, resource, create)
     }
 
     fn parse_fold_construction(
         &mut self,
         name: Option<String>,
         resource: ResourceClause,
+        create: bool,
     ) -> Result<ProofTactic, ClickError> {
+        let tactic = if create { "create" } else { "fold" };
         let ResourceClause::Declared {
             name: resource_name,
             ..
         } = &resource
         else {
-            return Err(self.error("fold construction requires a declared resource"));
+            return Err(self.error(format!(
+                "{tactic} construction requires a declared resource"
+            )));
         };
         let unnamed = name.is_none();
         let (name, identity) = if let Some(name) = name {
             if self.names.contains_any(NameKind::VALUES, &name)
                 || self.specification_binding_kind(&name).is_some()
             {
-                return Err(self.error("fold result conflicts with a C or pure binding"));
+                return Err(self.error(format!(
+                    "{tactic} result conflicts with a C or pure binding"
+                )));
             }
             self.bind_proof_name(&name, true)?;
             let identity =
                 if let Some((identity, previous)) = self.names.resource_bindings.get(&name) {
                     if previous != resource_name && !self.child_slot_identities.contains(identity) {
-                        return Err(self.error("fold result changes the named resource family"));
+                        return Err(self
+                            .error(format!("{tactic} result changes the named resource family")));
                     }
                     *identity
                 } else {
@@ -12063,9 +12079,9 @@ impl Parser {
             self.expect(Token::LBrace)?;
             let mut entries = BTreeSet::new();
             while self.peek() != Some(&Token::RBrace) {
-                let key = self.expect_ident("fold field or child slot")?;
+                let key = self.expect_ident("resource field or child slot")?;
                 if !entries.insert(key.clone()) {
-                    return Err(self.error(format!("duplicate fold entry `{key}`")));
+                    return Err(self.error(format!("duplicate {tactic} entry `{key}`")));
                 }
                 self.expect(Token::Colon)?;
                 let is_child = match self.declared_resource_child_slots.get(resource_name) {
@@ -12099,13 +12115,15 @@ impl Parser {
             }
             self.expect(Token::RBrace)?;
         } else if self.peek() != Some(&Token::RParen) {
-            return Err(self.error("expected a single fold input map or `)`"));
+            return Err(self.error(format!("expected a single {tactic} input map or `)`")));
         }
         let child_bindings =
             self.bind_resource_child_names(&resource, None, children, false, false)?;
         self.fill_hidden_fold_fields(&declared, &child_bindings, &mut fields);
         if self.peek() == Some(&Token::Comma) {
-            return Err(self.error("fold takes one map containing both fields and child slots"));
+            return Err(self.error(format!(
+                "{tactic} takes one map containing both fields and child slots"
+            )));
         }
         self.expect(Token::RParen)?;
         let binding = ResourceInstanceBinding {
@@ -12133,7 +12151,12 @@ impl Parser {
         }
         // Like any fold, a construction may prove the body facts it leaves
         // open with `by` or `requires` entries.
-        self.parse_step_proof(ProofTactic::FoldResource(ResourceClause::Named {
+        let operation = if create {
+            ProofTactic::CreateResource
+        } else {
+            ProofTactic::FoldResource
+        };
+        self.parse_step_proof(operation(ResourceClause::Named {
             binding: ResourceInstanceBinding {
                 fold_fields: Some(fields),
                 child_bindings: Some(child_bindings.into()),
@@ -13149,9 +13172,15 @@ impl Parser {
                     arguments,
                 }
             }
-            "fold" => {
+            "destroy" => {
                 self.expect(Token::LParen)?;
-                return self.parse_fold(None);
+                let resource = self.parse_grouped_argument(Self::parse_owned_resource_target)?;
+                self.expect(Token::RParen)?;
+                ProofTactic::DestroyResource(resource)
+            }
+            "fold" | "create" => {
+                self.expect(Token::LParen)?;
+                return self.parse_fold(None, name == "create");
             }
             "induct" => return Err(self.error("induction uses `let ih = induct(value);`; follow structural induction with `match value { ... }`")),
             _ if let Some(refusal) = removed_tactic_refusal(&name) => {
@@ -13362,6 +13391,7 @@ impl Parser {
     fn parse_step_proof(&mut self, step: ProofTactic) -> Result<ProofTactic, ClickError> {
         let tactic = match &step {
             ProofTactic::FoldResource(_) => "fold",
+            ProofTactic::CreateResource(_) => "create",
             ProofTactic::UserTactic(application) => application.callee(),
             _ => "step",
         };
@@ -20925,15 +20955,15 @@ mod authority_resource_parser_tests {
     }
 
     #[test]
-    fn unfold_authority_retains_protected_resource_type() {
-        let mut parser = Parser::new("unfold(authority(reference(p)));").unwrap();
-        let ProofTactic::UnfoldResource(ResourceClause::Declared {
+    fn destroy_authority_retains_protected_resource_type() {
+        let mut parser = Parser::new("destroy(authority(reference(p)));").unwrap();
+        let ProofTactic::DestroyResource(ResourceClause::Declared {
             name,
             resource_type_arguments,
             ..
         }) = parser.parse_proof_tactic_inner().unwrap()
         else {
-            panic!("authority unfold must be a resource tactic");
+            panic!("authority destruction must be a resource tactic");
         };
         assert_eq!(name, "authority");
         assert_eq!(resource_type_arguments.len(), 1);
@@ -21249,6 +21279,8 @@ mod tactic_classification_tests {
         ("reveal-function", "reveal(f(x));"),
         ("reveal-predicate", "reveal(predicate(x));"),
         ("unfold-resource", "unfold(reference(p));"),
+        ("create-resource", "create(reference(p));"),
+        ("destroy-resource", "destroy(reference(p));"),
         ("fold-resource", "fold(reference(p));"),
         ("release-view", "release_view(*p);"),
         ("unfold-slot", "unfold(reference(p)[0]);"),
@@ -21375,6 +21407,8 @@ mod tactic_classification_tests {
             ("observe(@);", "memory(*p)"),
             ("release_view(@);", "p[0..n]"),
             ("release_view(@);", "(p + i)[0..n]"),
+            ("create(@);", "reference(p)"),
+            ("destroy(@);", "reference(p)"),
             ("fold(@);", "reference(p)"),
             ("fold(@);", "reference(p)[i]"),
             ("fold(@);", "reference(p)[..]"),

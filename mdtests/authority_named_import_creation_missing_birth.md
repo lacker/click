@@ -25,13 +25,13 @@ void nested(int32* pool) {
 } by { let { member: member } = step(issue); }
 int32 run() { ensures result == 0; } by {
     step(); step();
-    fold(authority(ticket(&pool)));
-    let retained = fold(ticket(&pool), { serial: 3 });
+    create(authority(ticket(&pool)));
+    let retained = create(ticket(&pool), { serial: 3 });
     let { member: member } = step(nested);
     have count(ticket(&pool)) == 2 by close();
     have member.serial == 7 by close();
     have retained.serial == 3 by close();
-    unfold(member); unfold(retained); unfold(authority(ticket(&pool)));
+    destroy(member); destroy(retained); destroy(authority(ticket(&pool)));
 }
 ```
 

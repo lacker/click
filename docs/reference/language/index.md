@@ -2115,7 +2115,7 @@ The function-level clause `constructs open_fd(result);` authorizes creating
 one owned abstract token without consuming an input resource. At a normal
 return, Click can automatically construct a missing token directly owed by
 `produces open_fd(result);` when the two clauses denote the same token.
-Write `fold(open_fd(result));` to create an intermediate token, for
+Write `create(open_fd(result));` to create an intermediate token, for
 example before folding it into a composite resource.
 
 An abstract resource may declare fields, and nothing else:
@@ -2182,7 +2182,7 @@ decide whether a family can be counted: a family with fields has separately
 named members rather than quantities.
 
 Members are created and destroyed only under the authority.
-`fold(object_ref(obj))` creates one member and `unfold(object_ref(obj))`
+`create(object_ref(obj))` creates one member and `destroy(object_ref(obj))`
 destroys one, each while the authority is owned, typically inside
 `with(object_control(obj)) { ... }`. Closing the block proves the control's
 facts again, so a retain must update the stored count in the same scope:
@@ -2199,7 +2199,7 @@ struct object* object_retain(struct object* obj) {
 } by {
     with(object_control(obj)) {
         step();
-        fold(object_ref(obj));
+        create(object_ref(obj));
     }
 }
 ```
@@ -2209,8 +2209,8 @@ A contract's net transfer of members is checked against the same facts:
 a one-member release, so these clauses cannot mint or drop a member without
 the corresponding counter update.
 
-`fold(authority(object_ref(obj)))` establishes an empty population and
-`unfold(authority(object_ref(obj)))` retires one whose count is zero
+`create(authority(object_ref(obj)))` establishes an empty population and
+`destroy(authority(object_ref(obj)))` retires one whose count is zero
 (`mdtests/authority_count_after_cleanup.md`; the lifecycle of a heap
 reference count is `examples/refcount/`). A call inside a `with` block does
 not assume the control's facts on return: closing the block proves them from
@@ -3596,9 +3596,9 @@ and [`mdtests/publication_unpublished_branch_does_not_receive.md`](https://githu
 
 **Meaning:** `authority(reference(p))` is the exclusive control resource for
 one population of the declared resource type `reference(p)`. The empty
-population may be established with `fold(authority(reference(p)))` only in the
+population may be established with `create(authority(reference(p)))` only in the
 execution proof that created `p`'s storage. It may be retired with
-`unfold(authority(reference(p)))` only when its member count is zero. Its
+`destroy(authority(reference(p)))` only when its member count is zero. Its
 members may be field-free with private owned memory, observed by their current
 `count(...)` and moved by direct authority/member helper contracts. An
 ordinary field-free control can package counter memory, authorities, and facts
@@ -3608,8 +3608,8 @@ these controls, concrete members, and checked symbolic groups.
 Local families can also have C or integer proof fields. For example,
 `authority(ticket(p))` governs separately named `ticket(p)` instances; their
 identities and field values remain distinct even when their arguments agree.
-`let first = fold(ticket(p), { serial: 1 });` creates one member, and
-`unfold(first)` consumes that exact member. Both operations require the matching
+`let first = create(ticket(p), { serial: 1 });` creates one member, and
+`destroy(first)` consumes that exact member. Both operations require the matching
 owned authority. `count(ticket(p))` observes the population total, not field
 values or ownership of individual members. Retirement requires zero members.
 A wildcard authority such as `authority(ticket(pool, _))` governs all exact

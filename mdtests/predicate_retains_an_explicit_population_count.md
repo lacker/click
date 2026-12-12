@@ -20,13 +20,13 @@ void first_ticket(int32* owner) {
     requires count(ticket(owner)) == 0;
     produces 2 of ticket(owner);
 } by {
-    fold(ticket(owner));
+    create(ticket(owner));
     have count(ticket(owner)) == 1 by close();
     have one(count(ticket(owner))) by {
         reveal(one(count(ticket(owner))));
         close();
     }
-    fold(ticket(owner));
+    create(ticket(owner));
     have one(old(count(ticket(owner))) + 1) by close();
     have count(ticket(owner)) == 2 by close();
 }

@@ -43,8 +43,8 @@ int32 run(void* p, void* q, int32 n) {
     branch {
         true => {
             have to_integer(count(ticket(p))) == to_integer(n);
-            unfold(ticket(p));
-            unfold(ticket(p));
+            destroy(ticket(p));
+            destroy(ticket(p));
             step(); close();
         }
         false => {}
@@ -53,18 +53,18 @@ int32 run(void* p, void* q, int32 n) {
     branch {
         true => {
             step();
-            unfold(ticket(p));
-            unfold(ticket(p));
+            destroy(ticket(p));
+            destroy(ticket(p));
             have to_integer(count(ticket(q))) == 1;
             step(); close();
         }
         false => {}
     }
     step();
-    unfold(ticket(p));
+    destroy(ticket(p));
     have to_integer(count(ticket(p))) == to_integer(n - 1);
     step();
-    unfold(ticket(p));
+    destroy(ticket(p));
     have to_integer(count(ticket(p))) == to_integer(n - 2);
     have to_integer(count(ticket(q))) == 1;
     step(); close();

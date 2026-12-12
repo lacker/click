@@ -51,8 +51,8 @@ void pool_destroy(struct pool* pool) {
     have count(pool_object(pool, _)) == 0 by close();
     have pool->capacity == count(pool_slot(pool)) by close();
     step();
-    unfold(authority(pool_slot(pool)));
-    unfold(authority(pool_object(pool, _)));
+    destroy(authority(pool_slot(pool)));
+    destroy(authority(pool_object(pool, _)));
     step_until(function.exit); reveal(valid_pool(pool, count(pool_object(pool, _)), count(pool_slot(pool)))); close();
 }
 ```

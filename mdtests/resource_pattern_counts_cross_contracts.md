@@ -69,7 +69,7 @@ void pool_checkout(struct pool* pool, int32 object) {
     reveal(at(function.entry, valid_pool(pool, count(pool_object(pool, _)))));
     have pool->checked_out == count(pool_object(pool, _));
     step();
-    fold(pool_object(pool, object));
+    create(pool_object(pool, object));
     have count(pool_object(pool, _)) == old(count(pool_object(pool, _))) + 1;
     have valid_pool(pool, count(pool_object(pool, _))) by {
         reveal(valid_pool(pool, count(pool_object(pool, _))));
@@ -93,7 +93,7 @@ void pool_return(struct pool* pool, int32 object) {
         rewrite(pool->checked_out, count(pool_object(pool, _)));
         deduce(count(pool_object(pool, _)) >= 1);
     }
-    unfold(pool_object(pool, object));
+    destroy(pool_object(pool, object));
 }
 
 void pool_roundtrip(struct pool* pool, int32 object) {

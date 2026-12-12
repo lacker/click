@@ -32,12 +32,12 @@ int32 spent_count() {
     step();
     branch { true => { step(); close(); } false => {} }
     step();
-    fold(authority(reference(obj)));
+    create(authority(reference(obj)));
     fold(control(obj));
     unfold(control(obj));
-    unfold(authority(reference(obj)));
+    destroy(authority(reference(obj)));
     have count(reference(obj)) == 0 by close();
-    fold(reference(obj));
+    create(reference(obj));
 }
 ```
 

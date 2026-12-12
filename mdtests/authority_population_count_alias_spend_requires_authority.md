@@ -24,7 +24,7 @@ void spend(void* argument) {
     consumes ticket(argument);
     ensures count(ticket(argument)) == old(count(ticket(argument))) - 1;
 } by {
-    unfold(ticket(argument));
+    destroy(ticket(argument));
 }
 int32 run(void* p, void* q) {
     owns authority(ticket(p));

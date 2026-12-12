@@ -18,7 +18,7 @@ void wrap(int32* p, int32* other) {
     produces zero_cell(p, other);
 } by {
     reveal(is_zero(other));
-    fold(zero_cell(p, other));
+    create(zero_cell(p, other));
 }
 ```
 

@@ -81,7 +81,7 @@ void child_retain(struct child* obj) {
 } by {
     unfold(child_control(obj));
     step();
-    fold(child_ref(obj));
+    create(child_ref(obj));
     fold(child_control(obj));
 }
 
@@ -94,12 +94,12 @@ void child_release(struct child* obj) {
 } by {
     unfold(child_control(obj));
     if obj->refs == 1 {
-        unfold(child_ref(obj));
-        unfold(authority(child_ref(obj)));
+        destroy(child_ref(obj));
+        destroy(authority(child_ref(obj)));
         step_until(function.exit);
         close();
     } else {
-        unfold(child_ref(obj));
+        destroy(child_ref(obj));
         have 1 < obj->refs by {
             deduce(1 <= obj->refs, obj->refs != 1);
         }

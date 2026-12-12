@@ -91,14 +91,14 @@ fn authority_establishes_and_retires_empty_stack_population() {
             ensures result == 7;
         } by {
             step();
-            fold(authority(reference(&x)));
-            unfold(authority(reference(&x)));
+            create(authority(reference(&x)));
+            destroy(authority(reference(&x)));
             step_until(function.exit);
             close();
         }
     "#;
     parser::parse_file_items(click_source)
-        .expect("the source fold/unfold fixture must parse independently of mode gating");
+        .expect("the source create/destroy fixture must parse independently of mode gating");
     verify_c_project(
         &authority_stack_project(click_source),
         &[("authority_stack.c", c_source)],
@@ -123,13 +123,13 @@ fn authority_conserves_one_local_member() {
             ensures result == 7;
         } by {
             step();
-            fold(authority(reference(&x)));
+            create(authority(reference(&x)));
             have count(reference(&x)) == 0 by { close(); }
-            fold(reference(&x));
+            create(reference(&x));
             have count(reference(&x)) == 1 by { close(); }
-            unfold(reference(&x));
+            destroy(reference(&x));
             have count(reference(&x)) == 0 by { close(); }
-            unfold(authority(reference(&x)));
+            destroy(authority(reference(&x)));
             step_until(function.exit);
             close();
         }
@@ -158,9 +158,9 @@ fn authority_cannot_reestablish_after_retirement() {
             ensures result == 7;
         } by {
             step();
-            fold(authority(reference(&x)));
-            unfold(authority(reference(&x)));
-            fold(authority(reference(&x)));
+            create(authority(reference(&x)));
+            destroy(authority(reference(&x)));
+            create(authority(reference(&x)));
             step_until(function.exit);
             close();
         }
@@ -193,7 +193,7 @@ fn authority_rejects_automatic_storage_end_with_live_authority() {
             ensures result == 7;
         } by {
             step();
-            fold(authority(reference(&x)));
+            create(authority(reference(&x)));
             step_until(function.exit);
             close();
         }
@@ -222,7 +222,7 @@ fn authority_imported_pointer_without_live_storage_cannot_establish_population()
             owns p[0..1];
             ensures result == 7;
         } by {
-            fold(authority(reference(p)));
+            create(authority(reference(p)));
             step_until(function.exit);
             close();
         }
@@ -255,8 +255,8 @@ fn authority_cannot_create_untracked_member_before_establishment() {
             ensures result == 7;
         } by {
             step();
-            fold(reference(&x));
-            fold(authority(reference(&x)));
+            create(reference(&x));
+            create(authority(reference(&x)));
             step_until(function.exit);
             close();
         }
@@ -286,11 +286,11 @@ fn authority_rejects_double_member_consumption() {
             ensures result == 7;
         } by {
             step();
-            fold(authority(reference(&x)));
-            fold(reference(&x));
-            unfold(reference(&x));
-            unfold(reference(&x));
-            unfold(authority(reference(&x)));
+            create(authority(reference(&x)));
+            create(reference(&x));
+            destroy(reference(&x));
+            destroy(reference(&x));
+            destroy(authority(reference(&x)));
             step_until(function.exit);
             close();
         }
@@ -318,9 +318,9 @@ fn authority_cannot_retire_with_live_member() {
             ensures result == 7;
         } by {
             step();
-            fold(authority(reference(&x)));
-            fold(reference(&x));
-            unfold(authority(reference(&x)));
+            create(authority(reference(&x)));
+            create(reference(&x));
+            destroy(authority(reference(&x)));
             step_until(function.exit);
             close();
         }
@@ -465,13 +465,13 @@ fn authority_helper_returns_the_same_authority_and_member() {
             ensures result == 7;
         } by {
             step();
-            fold(authority(reference(&x)));
-            fold(reference(&x));
+            create(authority(reference(&x)));
+            create(reference(&x));
             step();
             step();
             step();
-            unfold(reference(&x));
-            unfold(authority(reference(&x)));
+            destroy(reference(&x));
+            destroy(authority(reference(&x)));
             step_until(function.exit);
             close();
         }
@@ -503,7 +503,7 @@ fn authority_helper_consumes_one_member_and_returns_authority() {
             consumes reference(p);
             ensures result == 7;
         } by {
-            unfold(reference(p));
+            destroy(reference(p));
             step_until(function.exit);
             close();
         }
@@ -512,13 +512,13 @@ fn authority_helper_consumes_one_member_and_returns_authority() {
             ensures result == 7;
         } by {
             step();
-            fold(authority(reference(&x)));
-            fold(reference(&x));
+            create(authority(reference(&x)));
+            create(reference(&x));
             step();
             step();
             step();
             have count(reference(&x)) == 0 by { close(); }
-            unfold(authority(reference(&x)));
+            destroy(authority(reference(&x)));
             step_until(function.exit);
             close();
         }
@@ -550,7 +550,7 @@ fn authority_helper_produces_one_member_and_returns_authority() {
             produces reference(p);
             ensures result == 7;
         } by {
-            fold(reference(p));
+            create(reference(p));
             step_until(function.exit);
             close();
         }
@@ -559,13 +559,13 @@ fn authority_helper_produces_one_member_and_returns_authority() {
             ensures result == 7;
         } by {
             step();
-            fold(authority(reference(&x)));
+            create(authority(reference(&x)));
             step();
             step();
             step();
             have count(reference(&x)) == 1 by { close(); }
-            unfold(reference(&x));
-            unfold(authority(reference(&x)));
+            destroy(reference(&x));
+            destroy(authority(reference(&x)));
             step_until(function.exit);
             close();
         }
@@ -579,7 +579,7 @@ fn authority_helper_produces_one_member_and_returns_authority() {
 
 #[test]
 #[cfg_attr(feature = "fast-gate", ignore = "covered by execution_batch_04")]
-fn authority_helper_cannot_claim_creation_without_folding_member() {
+fn authority_helper_cannot_claim_creation_without_creating_member() {
     let c_source = r#"int32 add_reference(int32* p) { return 7; }"#;
     let click_source = r#"
         authorized resource reference(p: int32*) {}
@@ -613,8 +613,8 @@ fn authority_helper_cannot_birth_imported_member_twice() {
             produces reference(p);
             ensures result == 7;
         } by {
-            fold(reference(p));
-            fold(reference(p));
+            create(reference(p));
+            create(reference(p));
             step_until(function.exit);
             close();
         }
@@ -645,7 +645,7 @@ fn authority_creating_helper_requires_caller_authority() {
             produces reference(p);
             ensures result == 7;
         } by {
-            fold(reference(p));
+            create(reference(p));
             step_until(function.exit);
             close();
         }
@@ -673,7 +673,7 @@ fn authority_helper_cannot_create_private_memory_from_opaque_authority() {
             produces reference(p);
             ensures result == 7;
         } by {
-            fold(reference(p));
+            create(reference(p));
             step_until(function.exit);
             close();
         }
@@ -722,8 +722,8 @@ fn authority_helper_cannot_spend_imported_member_twice() {
             consumes reference(p);
             ensures result == 7;
         } by {
-            unfold(reference(p));
-            unfold(reference(p));
+            destroy(reference(p));
+            destroy(reference(p));
             step_until(function.exit);
             close();
         }
@@ -754,7 +754,7 @@ fn authority_consuming_helper_requires_caller_member() {
             consumes reference(p);
             ensures result == 7;
         } by {
-            unfold(reference(p));
+            destroy(reference(p));
             step_until(function.exit);
             close();
         }
@@ -762,7 +762,7 @@ fn authority_consuming_helper_requires_caller_member() {
             ensures result == 7;
         } by {
             step();
-            fold(authority(reference(&x)));
+            create(authority(reference(&x)));
             step_until(function.exit);
             close();
         }
@@ -2723,7 +2723,7 @@ test_batches! {
     execution_batch_04: [
         authority_helper_consumes_one_member_and_returns_authority,
         authority_helper_produces_one_member_and_returns_authority,
-        authority_helper_cannot_claim_creation_without_folding_member,
+        authority_helper_cannot_claim_creation_without_creating_member,
         authority_helper_cannot_birth_imported_member_twice,
     ],
     execution_batch_05: [

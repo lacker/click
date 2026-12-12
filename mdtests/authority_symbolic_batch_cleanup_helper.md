@@ -28,10 +28,10 @@ void cleanup(struct pool* pool) {
     ensures to_integer(count(slot(pool))) == 0;
 } by {
     unfold(control(pool));
-    unfold(pool->capacity of slot(pool));
+    destroy(pool->capacity of slot(pool));
     have to_integer(count(slot(pool))) == 0;
     step();
-    unfold(authority(slot(pool)));
+    destroy(authority(slot(pool)));
 }
 void forward(struct pool* pool) {
     consumes control(pool);

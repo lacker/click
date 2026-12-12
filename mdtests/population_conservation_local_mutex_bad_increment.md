@@ -48,7 +48,7 @@ void contribute(struct counter* p) {
     have (3 - count(remaining(p))) + 1 == 3 - (count(remaining(p)) - 1) by {
         deduce(count(remaining(p)) > 1, count(remaining(p)) <= 3);
     }
-    unfold(remaining(p));
+    destroy(remaining(p));
     step();
     let state = fold(control(p), { value: p->value });
     step();

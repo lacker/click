@@ -32,14 +32,14 @@ int32 lifecycle() { ensures result == 0 or result == 2; } by {
     step(); step(); step(); step();
     branch { true => { } false => {} }
     step(); step();
-    fold(authority(slot(&pool, _)));
-    fold(slot(&pool, p));
-    fold(slot(&pool, p + 1));
+    create(authority(slot(&pool, _)));
+    create(slot(&pool, p));
+    create(slot(&pool, p + 1));
     step();
     have count(slot(&pool, _)) == 1 by close();
     with(slot(&pool, p + 1)) { step(); step(); }
-    unfold(slot(&pool, p + 1));
-    unfold(authority(slot(&pool, _)));
+    destroy(slot(&pool, p + 1));
+    destroy(authority(slot(&pool, _)));
 }
 ```
 

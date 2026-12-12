@@ -26,8 +26,8 @@ void release(struct object* obj) {
     ensures 0 == 0;
 } by {
     unfold(control(obj));
-    unfold(reference(obj));
-    unfold(authority(reference(obj)));
+    destroy(reference(obj));
+    destroy(authority(reference(obj)));
     step_until(function.exit);
     close();
 }

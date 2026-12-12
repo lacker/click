@@ -16368,7 +16368,51 @@ pub(crate) fn rewrite_resource_instance_selecting_children(
     })
 }
 
+/// Lifecycle operations exchange the private body just like opening or
+/// restoring it, but require the independent population ledger check.
+pub(super) fn exchange_member_instance(
+    state: &ExecutionState,
+    instance: &ResourceInstance,
+    definition: &CompositeResourceDefinition,
+    definitions: &[CompositeResourceDefinition],
+    assumptions: &PureFactContext,
+    destroy: bool,
+    selected_children: Option<&[(String, InstanceId)]>,
+) -> Result<ResourceInstanceRewriteResult, ResourceRewriteRefusal> {
+    if !definition.is_authorized() {
+        return Err("create and destroy require an authorized member".into());
+    }
+    if !state
+        .population_effects
+        .creation
+        .as_ref()
+        .is_some_and(|ledger| {
+            ledger.tracks_population(&ResourceDescription::from_instance(instance))
+        })
+    {
+        return Err(ResourceRewriteRefusal::OwnedMessage(format!(
+            "Requires owns authority({}(...))",
+            instance.name()
+        )));
+    }
+    rewrite_resource_instance_selecting_children_unspelled(
+        state,
+        instance,
+        definition,
+        definitions,
+        assumptions,
+        if destroy {
+            InstanceBodyOperation::Destroy
+        } else {
+            InstanceBodyOperation::Create
+        },
+        selected_children,
+    )
+}
+
 enum InstanceBodyOperation {
+    Create,
+    Destroy,
     Fold,
     Unfold,
     UnfoldNamingCells,
@@ -16423,7 +16467,10 @@ fn rewrite_resource_instance_selecting_children_unspelled(
     operation: InstanceBodyOperation,
     selected_children: Option<&[(String, InstanceId)]>,
 ) -> Result<ResourceInstanceRewriteResult, ResourceRewriteRefusal> {
-    let unfold = !matches!(operation, InstanceBodyOperation::Fold);
+    let unfold = !matches!(
+        operation,
+        InstanceBodyOperation::Fold | InstanceBodyOperation::Create
+    );
     let observe = matches!(operation, InstanceBodyOperation::Observe);
     if definition.name() != instance.name()
         || definition.instance_schema.as_ref() != Some(instance.schema())
@@ -17304,8 +17351,17 @@ fn rewrite_resource_instance_selecting_children_unspelled(
             witness_values,
         });
     }
-    next.record_instance_population_exchange(state, instance, !unfold, assumptions)
-        .map_err(ResourceRewriteRefusal::OwnedMessage)?;
+    if definition.is_authorized()
+        && !matches!(
+            operation,
+            InstanceBodyOperation::Create | InstanceBodyOperation::Destroy
+        )
+    {
+        next.access_member_instance(instance, unfold)?;
+    } else {
+        next.record_instance_population_exchange(state, instance, !unfold, assumptions)
+            .map_err(ResourceRewriteRefusal::OwnedMessage)?;
+    }
     // Publish instance consumption records only after the complete rewrite is checked. It names
     // the affected identities without retaining or scanning a proof history.
     if unfold {
@@ -17397,7 +17453,10 @@ fn rewrite_resource_instance_selecting_children_unspelled(
                 )
         });
     }
-    if matches!(operation, InstanceBodyOperation::UnfoldNamingCells) {
+    if matches!(
+        operation,
+        InstanceBodyOperation::UnfoldNamingCells | InstanceBodyOperation::Destroy
+    ) {
         let named = state.naming_resource_cells(evaluated.iter().filter_map(|checked| {
             let spec = &body_specs[checked.section_index.expect("evaluated body clause")];
             Some((spec.cell_layout.as_deref()?, checked.fact.memory_range()?))

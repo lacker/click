@@ -39,7 +39,7 @@ void forget_reference(struct child* obj) {
     consumes child_ref(obj);
 } by {
     unfold(child_control(obj));
-    unfold(child_ref(obj));
+    destroy(child_ref(obj));
     fold(child_control(obj));
 }
 ```

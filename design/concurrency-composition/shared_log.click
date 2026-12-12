@@ -1140,7 +1140,7 @@ void* producer(void* argument) {
     have count(credit(log)) >= 1;
     have slack == count(credit(log));
     have 1 <= slack;
-    unfold(credit(log));
+    destroy(credit(log));
     have to_integer(1) <= to_integer(slack) by apply(integer::int32_less_equal_to_integer(1, slack));
     have to_integer(cap) <= to_integer(536870909) by deduce(
         to_integer(cap) + to_integer(slack) <= 536870910,
@@ -1200,8 +1200,8 @@ int32 run_two_producers(struct shared_log* log) {
 } by {
     step();
     step();
-    fold(credit(log));
-    fold(credit(log));
+    create(credit(log));
+    create(credit(log));
     have to_integer(before.cap) <= to_integer(536870908) by apply(integer::int32_less_equal_to_integer(before.cap, 536870908));
     have to_integer(before.cap) + to_integer(2) <= 536870910 by deduce(
         to_integer(before.cap) <= to_integer(536870908),
@@ -1213,8 +1213,8 @@ int32 run_two_producers(struct shared_log* log) {
     branch {
         true => {
             let { cap: cap1, slack: slack1, items: after } = unfold(state);
-            unfold(credit(log));
-            unfold(credit(log));
+            destroy(credit(log));
+            destroy(credit(log));
             step();
             close();
         }
@@ -1225,8 +1225,8 @@ int32 run_two_producers(struct shared_log* log) {
         true => {
             step(pthread_mutex_destroy, { lifetime: lifetime });
             let { cap: cap2, slack: slack2, items: after } = unfold(state);
-            unfold(credit(log));
-            unfold(credit(log));
+            destroy(credit(log));
+            destroy(credit(log));
             step();
             close();
         }
@@ -1238,7 +1238,7 @@ int32 run_two_producers(struct shared_log* log) {
             step();
             step(pthread_mutex_destroy, { lifetime: lifetime });
             let { cap: cap3, slack: slack3, items: after } = unfold(state);
-            unfold(credit(log));
+            destroy(credit(log));
             step();
             close();
         }

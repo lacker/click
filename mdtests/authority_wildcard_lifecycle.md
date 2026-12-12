@@ -17,16 +17,16 @@ authorized resource slot(pool: int32*, member: int32*) {}
 verifying "wildcard_lifecycle.c";
 void lifecycle() { ensures 1 == 1; } by {
     step(); step(); step(); step(); step(); step();
-    fold(authority(slot(&pool, _)));
+    create(authority(slot(&pool, _)));
     have count(slot(&pool, _)) == 0;
-    fold(slot(&pool, &first));
-    fold(slot(&pool, &second));
+    create(slot(&pool, &first));
+    create(slot(&pool, &second));
     have count(slot(&pool, _)) == 2;
-    unfold(slot(&pool, &first));
+    destroy(slot(&pool, &first));
     have count(slot(&pool, _)) == 1;
-    unfold(slot(&pool, &second));
+    destroy(slot(&pool, &second));
     have count(slot(&pool, _)) == 0;
-    unfold(authority(slot(&pool, _)));
+    destroy(authority(slot(&pool, _)));
 }
 ```
 

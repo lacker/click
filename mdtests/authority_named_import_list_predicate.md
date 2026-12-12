@@ -22,16 +22,16 @@ void preserve(int32* pool) {
 }
 int32 run() { ensures result == 0; } by {
     step(); step();
-    fold(authority(ticket(&pool)));
-    let first = fold(ticket(&pool), { model: List<int32>::Cons(7, List<int32>::Nil) });
+    create(authority(ticket(&pool)));
+    let first = create(ticket(&pool), { model: List<int32>::Cons(7, List<int32>::Nil) });
     reveal(population(&pool));
     have count(ticket(&pool)) == 1;
     have population(&pool) == List<int32>::Cons(1, List<int32>::Nil);
     step(preserve, { member: first });
     have first.model == List<int32>::Cons(7, List<int32>::Nil);
     have count(ticket(&pool)) == 1;
-    unfold(first);
-    unfold(authority(ticket(&pool)));
+    destroy(first);
+    destroy(authority(ticket(&pool)));
 }
 ```
 

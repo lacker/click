@@ -32,8 +32,8 @@ void checkout(int32* pool, struct payload* p) {
     ensures count(capacity(pool)) == old(count(capacity(pool))) - 1;
     ensures count(item(pool, _)) == old(count(item(pool, _))) + 1;
 } by {
-    unfold(capacity(pool));
-    fold(item(pool, p));
+    destroy(capacity(pool));
+    create(item(pool, p));
 }
 void caller(int32* pool, struct payload* p) {
     owns authority(capacity(pool));

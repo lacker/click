@@ -3374,7 +3374,9 @@ mathematical product.
 | --- | --- | --- | --- | --- |
 | `reveal(P(args))` | simple | Core | Add one defining equivalence. | [Reference](#revealing-definitions) |
 | `unfold(resource(args))` | simple | Core | Open an owned resource instance. | [Reference](#unfolding-resources) |
-| `fold(resource)` | simple | Core | Assemble a composite or create an ordinary token at return. | [Reference](#folding-resources) |
+| `fold(resource)` | simple | Core | Assemble a composite or restore an opened member. | [Reference](#folding-resources) |
+| `create(resource)` | simple | Core | Establish authority, create a member, or construct an abstract token. | [Reference](#creating-and-destroying-resources) |
+| `destroy(resource)` | simple | Core | Consume a member or retire empty authority. | [Reference](#creating-and-destroying-resources) |
 | `release_view(range)` | simple | Specialized | Give up one directly held produced view. | [Reference](#releasing-a-view) |
 | `fold(...) by { ... }` | control | Expansion output | Supply a proof for one fold obligation. | [Reference](#folding-with-one-obligation) |
 | `fold(...) { requires P by ...; }` | control | Expansion output | Supply proofs for selected fold obligations. | [Reference](#folding-with-several-obligations) |
@@ -3405,9 +3407,9 @@ the reads.
 **Form:** `unfold(resource(args))`
 
 **Core.** Replace the exact held composite resource with one supported body
-layer. For an `authorized` family it destroys one member and requires that
-family's owned `authority(...)`; `unfold(authority(R(..)))` retires a population
-whose count is zero. In `let { label: name, ... } = unfold(resource)`, the
+layer. Opening an existing population member exposes its private body
+without changing membership or requiring authority. Restore the same member
+with `fold`, or use `with` to delimit the opening. In `let { label: name, ... } = unfold(resource)`, the
 resource definition determines what each label names. A child slot binds
 the opened child instance, a C-typed field binds its folded value, and a
 `let ... where` witness binds the value used to open the body. One pattern
@@ -3490,13 +3492,11 @@ This also applies to the closing fold of a `with` block.
 be held in folded form when the parent is restored. To supply a replacement,
 use the explicit construction map and name the replacement in its slot.
 Folding a definition whose body views memory makes
-the head hold that borrow open until the head is unfolded or consumed. At a
-function outcome, `fold` also [creates an ordinary abstract
-token](#folding-abstract-tokens) with a matching `constructs` clause.
+the head hold that borrow open until the head is unfolded or consumed. Folding an opened population member restores its body
+and leaves the count unchanged. To create a new member, use
+[`create`](#creating-and-destroying-resources).
 
-For an `authorized` family it creates one member and requires that family's
-owned `authority(...)`; `fold(authority(R(..)))` establishes an empty
-population. `let name = fold(resource, { field: value, slot: child })`
+`let name = fold(resource, { field: value, slot: child })`
 constructs an instance from one input map. The resource declaration tells Click
 which entries are field values and which name held child instances. Entries
 can be written in either order. Include every named child of the selected
@@ -3593,24 +3593,50 @@ and prints its body's checked steps.
 
 **Checked examples:** [`fold_requires_proves_each_open_body_fact.md`](https://github.com/clicklang/click/blob/master/mdtests/fold_requires_proves_each_open_body_fact.md)
 
-### Folding abstract tokens
+### Creating and destroying resources
 
-At a function outcome, `fold(token(args))` creates one owned token of an
+**Forms:** `create(resource)` and `destroy(resource)`
+
+These tactics change logical ownership without executing C or allocating or
+freeing memory. Expansion records the operation explicitly. Establish or
+retire authority and change field-free populations before function exit.
+A returned path can still exchange a named member with the matching authority.
+
+- `create(authority(slot(pool, _)))` establishes an empty population at an
+  eligible storage anchor. `destroy(authority(slot(pool, _)))` retires it at
+  count zero.
+- `create(slot(pool, p))` packages the required private body, checks its facts
+  and adds one member. `destroy(slot(pool, p))` consumes that member and
+  releases its body. Both require the matching exposed authority.
+- Use `let t = create(ticket(pool, p), { serial: 1 });` for a named member
+  and `destroy(t);` to consume it. Between these operations, `unfold(t);`
+  and `fold(t);` let its owner use and restore the private body. The scoped
+  form is `with(t) { ... }`. Opening a member needs no population authority
+  and leaves the count unchanged. Restore nested openings in reverse order
+  before completing the proof.
+- For a field-free family with an empty body, `create(3 of token(p));` and
+  `destroy(3 of token(p));` change the population by three.
+
+**Checked examples:** [Batch creation](https://github.com/clicklang/click/blob/master/mdtests/authority_local_numeric_batch.md) and [named members](https://github.com/clicklang/click/blob/master/mdtests/authority_named_field_private_helper.md).
+
+### Creating abstract tokens
+
+At a function outcome, `create(token(args))` creates one owned token of an
 ordinary `abstract resource` family. It consumes no input resource. The
 function must have a `constructs` clause that denotes the same token at
 that outcome, and the proof must not already hold an identical token.
 Arguments that evaluate to the same terms qualify. For example,
-`fold(tok(n))` matches `constructs tok(result);` on a path that returns `n`.
+`create(tok(n))` matches `constructs tok(result);` on a path that returns `n`.
 
 Proof closing supplies a missing token directly owed by an active
 `produces` clause at normal return. Expansion records the checked
-`fold(token(args))`. Write that step explicitly when another tactic needs
+`create(token(args))`. Write that step explicitly when another tactic needs
 the token, for example before folding a composite that owns it.
 
-A member of an `authorized` family uses its family's population authority
-before function exit. For an ordinary token, a missing or mismatched
+An `authorized` member requires population authority even when named at a
+returned outcome. For an ordinary token, a missing or mismatched
 `constructs` clause, duplicate token, or attempt before the outcome fails.
-An ordinary token fold has no body obligations.
+An ordinary token has no body obligations or direct `destroy` operation.
 
 **Checked examples:** [`contract_tests.rs`](https://github.com/clicklang/click/blob/master/src/surface/tests/contract_tests.rs), [`authority_ordinary_token_construction.md`](https://github.com/clicklang/click/blob/master/mdtests/authority_ordinary_token_construction.md), [`authority_authorized_token_construction_rejected.md`](https://github.com/clicklang/click/blob/master/mdtests/authority_authorized_token_construction_rejected.md)
 

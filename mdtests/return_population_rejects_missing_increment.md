@@ -24,7 +24,7 @@ struct object* retain(struct object* obj) {
     produces reference(obj);
     ensures result == obj;
 } by {
-    with(control(obj)) { fold(reference(obj)); }
+    with(control(obj)) { create(reference(obj)); }
     close();
 }
 ```

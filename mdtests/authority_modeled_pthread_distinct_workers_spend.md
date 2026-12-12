@@ -31,7 +31,7 @@ void* worker(void* argument) {
     owns authority(ticket(argument));
     consumes ticket(argument);
 } by {
-    unfold(ticket(argument));
+    destroy(ticket(argument));
 }
 int32 run(void* p, void* q) {
     owns authority(ticket(p));

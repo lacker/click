@@ -54,7 +54,7 @@ void contribute(struct counter* p) {
     let { lifetime: lifetime } = step(pthread_mutex_init, { state: state });
     step();
     unfold(state);
-    unfold(remaining(p));
+    destroy(remaining(p));
     step();
     have p->value == 3 - count(remaining(p));
     let state = fold(control(p), { value: p->value });
@@ -73,11 +73,11 @@ uint32 twice(struct counter* p) {
     ensures result == 2;
 } by {
     step();
-    fold(3 of remaining(p));
+    create(3 of remaining(p));
     have p->value == 3 - count(remaining(p));
     step();
     step();
-    unfold(remaining(p));
+    destroy(remaining(p));
     step();
     close();
 }

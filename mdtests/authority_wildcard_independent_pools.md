@@ -13,18 +13,18 @@ authorized resource slot(pool: int32*, member: int32*) {}
 verifying "independent_pools.c";
 void independent() { ensures 1 == 1; } by {
     step(); step(); step(); step(); step(); step();
-    fold(authority(slot(&left, _)));
-    fold(authority(slot(&right, _)));
-    fold(slot(&left, &member));
-    fold(slot(&right, &member));
+    create(authority(slot(&left, _)));
+    create(authority(slot(&right, _)));
+    create(slot(&left, &member));
+    create(slot(&right, &member));
     have count(slot(&left, _)) == 1;
     have count(slot(&right, _)) == 1;
-    unfold(slot(&left, &member));
+    destroy(slot(&left, &member));
     have count(slot(&left, _)) == 0;
     have count(slot(&right, _)) == 1;
-    unfold(authority(slot(&left, _)));
-    unfold(slot(&right, &member));
-    unfold(authority(slot(&right, _)));
+    destroy(authority(slot(&left, _)));
+    destroy(slot(&right, &member));
+    destroy(authority(slot(&right, _)));
 }
 ```
 

@@ -23,7 +23,7 @@ void release(struct object* obj) {
     owns reference(obj);
     consumes reference(obj);
 } by {
-    with(control(obj)) { unfold(reference(obj)); }
+    with(control(obj)) { destroy(reference(obj)); }
     close();
 }
 ```

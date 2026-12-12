@@ -11,7 +11,7 @@ void inspect(int32* pool, int32* p, int32* q) {
     owns authority(slot(pool, _));
     consumes slot(pool, p);
 } by {
-    unfold(slot(pool, p));
+    destroy(slot(pool, p));
     have count(slot(pool, q)) == 0 by close();
 }
 ```

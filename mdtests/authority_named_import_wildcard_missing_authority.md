@@ -17,14 +17,14 @@ void preserve(int32* pool) {
 }
 int32 run() { ensures result == 0; } by {
     step(); step();
-    fold(authority(ticket(&pool, _)));
-    let first = fold(ticket(&pool, 7), { serial: 1 });
+    create(authority(ticket(&pool, _)));
+    let first = create(ticket(&pool, 7), { serial: 1 });
     fold(control(&pool));
     step(preserve, { member: first });
     have first.serial == 1 by close();
     have count(ticket(&pool, _)) == 1 by close();
-    unfold(first);
-    unfold(authority(ticket(&pool, _)));
+    destroy(first);
+    destroy(authority(ticket(&pool, _)));
 }
 ```
 

@@ -7,7 +7,11 @@ use std::sync::{
     atomic::{AtomicU64, Ordering},
 };
 
-type Key = (String, ResourceArguments);
+#[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
+enum Key {
+    Family(String, ResourceArguments),
+    Instance(Arc<super::ResourceInstance>),
+}
 #[derive(Clone, Default)]
 pub(super) struct PopulationAccess(Option<Arc<Frame>>);
 struct Frame {
@@ -45,10 +49,9 @@ impl PopulationAccess {
         }))))
     }
     fn close(&self, key: &Key) -> Result<Self, &'static str> {
-        let frame = self
-            .0
-            .as_ref()
-            .ok_or("population has no open restoration scope")?;
+        let frame = self.0.as_ref().ok_or(
+            "population has no open restoration scope; use `create(...)` for a new member",
+        )?;
         if &frame.key != key {
             return Err("population restoration scopes must close in order");
         }
@@ -83,6 +86,20 @@ impl std::fmt::Debug for PopulationAccess {
 }
 impl PopulationAccess {
     pub(super) fn checks_rewrite(&self, after: &Self, key: &(String, ResourceArguments)) -> bool {
+        self.checks_key(after, &Key::Family(key.0.clone(), key.1.clone()))
+    }
+    pub(super) fn checks_instance_open(
+        &self,
+        after: &Self,
+        instance: &super::ResourceInstance,
+    ) -> bool {
+        after.0.as_ref().is_some_and(|frame| {
+            frame.parent == *self
+                && matches!(&frame.key, Key::Instance(held) if held.as_ref() == instance)
+                && !self.contains(&frame.key)
+        })
+    }
+    fn checks_key(&self, after: &Self, key: &Key) -> bool {
         self == after
             || after.0.as_ref().is_some_and(|frame| {
                 frame.parent == *self && &frame.key == key && !self.contains(key)
@@ -135,6 +152,25 @@ impl ExecutionState {
             .as_ref()?
             .entry_count_acquired_point(variable)
     }
+    pub(crate) fn has_open_resource_bodies(&self) -> bool {
+        self.population_access.0.is_some()
+    }
+
+    /// The restoration right belongs to this exact immutable member. Merely
+    /// supplying the same field values cannot create a new member.
+    pub(super) fn access_member_instance(
+        &mut self,
+        instance: &super::ResourceInstance,
+        opening: bool,
+    ) -> Result<(), &'static str> {
+        let key = Key::Instance(Arc::new(instance.clone()));
+        self.population_access = if opening {
+            self.population_access.open(key)?
+        } else {
+            self.population_access.close(&key)?
+        };
+        Ok(())
+    }
     pub(crate) fn population_body_is_open(
         &self,
         name: &str,
@@ -143,7 +179,7 @@ impl ExecutionState {
         if self.population_access.0.is_none() {
             return false;
         }
-        let key = (name.to_owned(), arguments.clone());
+        let key = Key::Family(name.to_owned(), arguments.clone());
         self.population_access.contains(&key)
     }
     pub(crate) fn open_population_body(
@@ -151,7 +187,7 @@ impl ExecutionState {
         name: String,
         arguments: ResourceArguments,
     ) -> Result<Self, &'static str> {
-        self.population_access = self.population_access.open((name, arguments))?;
+        self.population_access = self.population_access.open(Key::Family(name, arguments))?;
         Ok(self)
     }
     pub(crate) fn close_population_body(
@@ -159,7 +195,9 @@ impl ExecutionState {
         name: String,
         arguments: ResourceArguments,
     ) -> Result<Self, &'static str> {
-        self.population_access = self.population_access.close(&(name, arguments))?;
+        self.population_access = self
+            .population_access
+            .close(&Key::Family(name, arguments))?;
         Ok(self)
     }
 }
@@ -168,7 +206,7 @@ impl ExecutionState {
 mod tests {
     use super::*;
     fn key(index: usize) -> Key {
-        (
+        Key::Family(
             format!("population-{index:08}"),
             ResourceArguments::default(),
         )
@@ -184,11 +222,11 @@ mod tests {
         assert_eq!(outer.close(&key(1)).unwrap(), closed);
         let reopened = closed.open(key(1)).unwrap();
         assert_ne!(outer, reopened);
-        assert!(!outer.checks_rewrite(&reopened, &key(1)));
-        assert!(!closed.checks_rewrite(&inner, &key(2)));
-        assert!(!outer.checks_rewrite(&closed, &key(2)));
-        assert!(closed.checks_rewrite(&outer, &key(1)));
-        assert!(outer.checks_rewrite(&closed, &key(1)));
+        assert!(!outer.checks_key(&reopened, &key(1)));
+        assert!(!closed.checks_key(&inner, &key(2)));
+        assert!(!outer.checks_key(&closed, &key(2)));
+        assert!(closed.checks_key(&outer, &key(1)));
+        assert!(outer.checks_key(&closed, &key(1)));
     }
 
     #[cfg(test)]

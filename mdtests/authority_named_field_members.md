@@ -10,22 +10,22 @@ resource control(pool: int32*) { owns authority(ticket(pool)); }
 verifying "field_family.c";
 int32 run() { ensures result == 0; } by {
     step(); step();
-    fold(authority(ticket(&pool)));
+    create(authority(ticket(&pool)));
     have count(ticket(&pool)) == 0;
-    let first = fold(ticket(&pool), { serial: 1 });
-    let second = fold(ticket(&pool), { serial: 2 });
+    let first = create(ticket(&pool), { serial: 1 });
+    let second = create(ticket(&pool), { serial: 2 });
     have count(ticket(&pool)) == 2;
     have first.serial == 1;
     have second.serial == 2;
     fold(control(&pool));
     unfold(control(&pool));
     have count(ticket(&pool)) == 2;
-    unfold(first);
+    destroy(first);
     have count(ticket(&pool)) == 1;
     have second.serial == 2;
-    unfold(second);
+    destroy(second);
     have count(ticket(&pool)) == 0;
-    unfold(authority(ticket(&pool)));
+    destroy(authority(ticket(&pool)));
 }
 ```
 

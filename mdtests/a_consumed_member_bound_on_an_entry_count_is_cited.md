@@ -46,9 +46,9 @@ void pool_checkout(struct pool* pool, struct object* object) {
         have count(pool_slot(pool)) >= 1;
         have defined(count(pool_object(pool, _)) + 1);
         have defined(pool->checked_out + 1);
-        unfold(pool_slot(pool));
+        destroy(pool_slot(pool));
         step();
-        fold(pool_object(pool, object));
+        create(pool_object(pool, object));
         have defined(old(pool->checked_out) + 1);
         have to_integer(pool->checked_out) == to_integer(count(pool_object(pool, _)));
         have to_integer(pool->capacity)

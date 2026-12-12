@@ -19,10 +19,10 @@ void preserve(int32* pool) {
 }
 int32 run() { ensures result == 0; } by {
     step(); step();
-    fold(authority(ticket(&pool, _)));
-    let first = fold(ticket(&pool, 7), { serial: 1 });
-    let second = fold(ticket(&pool, 7), { serial: 2 });
-    let framed = fold(ticket(&pool, 8), { serial: 3 });
+    create(authority(ticket(&pool, _)));
+    let first = create(ticket(&pool, 7), { serial: 1 });
+    let second = create(ticket(&pool, 7), { serial: 2 });
+    let framed = create(ticket(&pool, 8), { serial: 3 });
     step(preserve, { left: first, right: first });
     have first.serial == 1 by close();
     have second.serial == 2 by close();
@@ -30,8 +30,8 @@ int32 run() { ensures result == 0; } by {
     have count(ticket(&pool, 7)) == 2 by close();
     have count(ticket(&pool, 8)) == 1 by close();
     have framed.serial == 3 by close();
-    unfold(first); unfold(second); unfold(framed);
-    unfold(authority(ticket(&pool, _)));
+    destroy(first); destroy(second); destroy(framed);
+    destroy(authority(ticket(&pool, _)));
 }
 ```
 

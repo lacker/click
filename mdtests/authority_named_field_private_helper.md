@@ -31,17 +31,21 @@ int32 run() { ensures result == 0 or result == 9; } by {
     step(); step(); step(); step();
     branch { true => { step_until(function.exit); close(); } false => {} }
     step(); step();
-    fold(authority(ticket(&pool, _)));
-    let first = fold(ticket(&pool, p), { serial: 1 });
-    let second = fold(ticket(&pool, p + 1), { serial: 2 });
+    create(authority(ticket(&pool, _)));
+    let first = create(ticket(&pool, p), { serial: 1 });
+    let second = create(ticket(&pool, p + 1), { serial: 2 });
     fold(control(&pool));
     step(bump, { member: first });
     have first.serial == 1;
     have second.serial == 2;
     unfold(control(&pool));
     have count(ticket(&pool, _)) == 2;
-    unfold(first); unfold(second);
-    unfold(authority(ticket(&pool, _)));
+    unfold(first);
+    have count(ticket(&pool, _)) == 2;
+    fold(first);
+    with(second) { have count(ticket(&pool, _)) == 2; }
+    destroy(first); destroy(second);
+    destroy(authority(ticket(&pool, _)));
 }
 ```
 

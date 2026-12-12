@@ -34,21 +34,21 @@ void move(int32* source, int32* destination, int32* p) {
     ensures count(slot(source, _)) == old(count(slot(source, _))) - 1;
     ensures count(slot(destination, _)) == old(count(slot(destination, _))) + 1;
 } by {
-    unfold(slot(source, p));
-    fold(slot(destination, p));
+    destroy(slot(source, p));
+    create(slot(destination, p));
     step_until(function.exit); close();
 }
 int32 lifecycle() { ensures result == 0 or result == 6; } by {
     step(); step(); step(); step(); step(); step();
     branch { true => { step_until(function.exit); close(); } false => {} }
     step(); step(); step();
-    fold(authority(slot(&source, _)));
-    fold(authority(slot(&destination, _)));
-    fold(slot(&source, p));
-    fold(slot(&source, p + 1));
-    fold(slot(&destination, p + 2));
+    create(authority(slot(&source, _)));
+    create(authority(slot(&destination, _)));
+    create(slot(&source, p));
+    create(slot(&source, p + 1));
+    create(slot(&destination, p + 2));
     step();
-    unfold(slot(&source, p));
+    destroy(slot(&source, p));
     have count(slot(&source, _)) == 1 by close();
     have count(slot(&destination, _)) == 2 by close();
     with(slot(&destination, p)) {
@@ -56,11 +56,11 @@ int32 lifecycle() { ensures result == 0 or result == 6; } by {
             with(slot(&destination, p + 2)) { step(); step(); }
         }
     }
-    unfold(slot(&destination, p));
-    unfold(slot(&source, p + 1));
-    unfold(slot(&destination, p + 2));
-    unfold(authority(slot(&source, _)));
-    unfold(authority(slot(&destination, _)));
+    destroy(slot(&destination, p));
+    destroy(slot(&source, p + 1));
+    destroy(slot(&destination, p + 2));
+    destroy(authority(slot(&source, _)));
+    destroy(authority(slot(&destination, _)));
     step_until(function.exit); close();
 }
 ```

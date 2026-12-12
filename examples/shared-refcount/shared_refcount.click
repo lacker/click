@@ -38,8 +38,8 @@ void object_retain(struct object *obj) {
         to_integer(slack - 1) == to_integer(slack) - to_integer(1),
         to_integer(refs) + to_integer(slack) == 3
     );
-    unfold(permit(obj));
-    fold(reference(obj));
+    destroy(permit(obj));
+    create(reference(obj));
     step();
     let restored = fold(control(obj), { refs: refs + 1, slack: slack - 1 });
     step(pthread_mutex_unlock, { access: access, guard: guard, state: restored });
@@ -68,8 +68,8 @@ void object_release(struct object *obj) {
         to_integer(slack + 1) == to_integer(slack) + to_integer(1),
         to_integer(refs) + to_integer(slack) == 3
     );
-    unfold(reference(obj));
-    fold(permit(obj));
+    destroy(reference(obj));
+    create(permit(obj));
     step();
     let restored = fold(control(obj), { refs: refs - 1, slack: slack + 1 });
     step(pthread_mutex_unlock, { access: access, guard: guard, state: restored });
@@ -96,11 +96,11 @@ int32 run() {
     step();
     branch { true => { step(); close(); } false => {} }
     step();
-    fold(authority(reference(obj)));
-    fold(authority(permit(obj)));
-    fold(reference(obj));
-    fold(permit(obj));
-    fold(permit(obj));
+    create(authority(reference(obj)));
+    create(authority(permit(obj)));
+    create(reference(obj));
+    create(permit(obj));
+    create(permit(obj));
     let control = fold(control(obj), { refs: 1, slack: 2 });
     let { lifetime: lifetime } = step(pthread_mutex_init, { state: control });
     step(object_retain, { access: lifetime });
@@ -111,11 +111,11 @@ int32 run() {
             step(object_release, { access: lifetime });
             step(pthread_mutex_destroy, { lifetime: lifetime });
             unfold(control);
-            unfold(permit(obj));
-            unfold(permit(obj));
-            unfold(permit(obj));
-            unfold(authority(reference(obj)));
-            unfold(authority(permit(obj)));
+            destroy(permit(obj));
+            destroy(permit(obj));
+            destroy(permit(obj));
+            destroy(authority(reference(obj)));
+            destroy(authority(permit(obj)));
             step();
             step();
             close();
@@ -131,11 +131,11 @@ int32 run() {
             step(object_release, { access: lifetime });
             step(pthread_mutex_destroy, { lifetime: lifetime });
             unfold(control);
-            unfold(permit(obj));
-            unfold(permit(obj));
-            unfold(permit(obj));
-            unfold(authority(reference(obj)));
-            unfold(authority(permit(obj)));
+            destroy(permit(obj));
+            destroy(permit(obj));
+            destroy(permit(obj));
+            destroy(authority(reference(obj)));
+            destroy(authority(permit(obj)));
             step();
             step();
             close();
@@ -147,11 +147,11 @@ int32 run() {
     step(object_release, { access: lifetime });
     step(pthread_mutex_destroy, { lifetime: lifetime });
     unfold(control);
-    unfold(permit(obj));
-    unfold(permit(obj));
-    unfold(permit(obj));
-    unfold(authority(reference(obj)));
-    unfold(authority(permit(obj)));
+    destroy(permit(obj));
+    destroy(permit(obj));
+    destroy(permit(obj));
+    destroy(authority(reference(obj)));
+    destroy(authority(permit(obj)));
     step();
     step();
     close();
@@ -166,11 +166,11 @@ int32 run_reverse_join() {
     step();
     branch { true => { step(); close(); } false => {} }
     step();
-    fold(authority(reference(obj)));
-    fold(authority(permit(obj)));
-    fold(reference(obj));
-    fold(permit(obj));
-    fold(permit(obj));
+    create(authority(reference(obj)));
+    create(authority(permit(obj)));
+    create(reference(obj));
+    create(permit(obj));
+    create(permit(obj));
     let control = fold(control(obj), { refs: 1, slack: 2 });
     let { lifetime: lifetime } = step(pthread_mutex_init, { state: control });
     step(object_retain, { access: lifetime });
@@ -181,11 +181,11 @@ int32 run_reverse_join() {
             step(object_release, { access: lifetime });
             step(pthread_mutex_destroy, { lifetime: lifetime });
             unfold(control);
-            unfold(permit(obj));
-            unfold(permit(obj));
-            unfold(permit(obj));
-            unfold(authority(reference(obj)));
-            unfold(authority(permit(obj)));
+            destroy(permit(obj));
+            destroy(permit(obj));
+            destroy(permit(obj));
+            destroy(authority(reference(obj)));
+            destroy(authority(permit(obj)));
             step();
             step();
             close();
@@ -201,11 +201,11 @@ int32 run_reverse_join() {
             step(object_release, { access: lifetime });
             step(pthread_mutex_destroy, { lifetime: lifetime });
             unfold(control);
-            unfold(permit(obj));
-            unfold(permit(obj));
-            unfold(permit(obj));
-            unfold(authority(reference(obj)));
-            unfold(authority(permit(obj)));
+            destroy(permit(obj));
+            destroy(permit(obj));
+            destroy(permit(obj));
+            destroy(authority(reference(obj)));
+            destroy(authority(permit(obj)));
             step();
             step();
             close();
@@ -217,11 +217,11 @@ int32 run_reverse_join() {
     step(object_release, { access: lifetime });
     step(pthread_mutex_destroy, { lifetime: lifetime });
     unfold(control);
-    unfold(permit(obj));
-    unfold(permit(obj));
-    unfold(permit(obj));
-    unfold(authority(reference(obj)));
-    unfold(authority(permit(obj)));
+    destroy(permit(obj));
+    destroy(permit(obj));
+    destroy(permit(obj));
+    destroy(authority(reference(obj)));
+    destroy(authority(permit(obj)));
     step();
     step();
     close();

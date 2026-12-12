@@ -34,9 +34,9 @@ uint32 contribute_early(struct counter* p) {
         have count(remaining(p)) - 2 <= 3 by {
             deduce(count(remaining(p)) > 1, count(remaining(p)) <= 3);
         }
-        unfold(remaining(p));
+        destroy(remaining(p));
         step();
-        unfold(remaining(p));
+        destroy(remaining(p));
         step();
     }
     with(control(p)) { step(); }

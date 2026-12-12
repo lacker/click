@@ -340,10 +340,16 @@ fn checked_balanced_return_match<'a>(
     for step in arms.iter().flat_map(|arm| arm.iter()) {
         match &step.tactic {
             PostExecutionTactic::Leaf(
-                ProofTactic::UnfoldResource(_) | ProofTactic::FoldResource(_),
+                ProofTactic::UnfoldResource(_)
+                | ProofTactic::DestroyResource(_)
+                | ProofTactic::FoldResource(_)
+                | ProofTactic::CreateResource(_),
             ) => changes_resources = true,
             PostExecutionTactic::ResourceStepProved(ProofTactic::StepProved { step, .. })
-                if matches!(step.as_ref(), ProofTactic::FoldResource(_)) =>
+                if matches!(
+                    step.as_ref(),
+                    ProofTactic::FoldResource(_) | ProofTactic::CreateResource(_)
+                ) =>
             {
                 changes_resources = true;
             }
@@ -2994,9 +3000,9 @@ fn prepare_produced_tokens<'a>(
             continue;
         }
 
-        // The token fold checks that this exact token is authorized.
+        // The creation step checks that this exact token is authorized.
         let before = current.checkpoint();
-        let step = ProofStep::FoldResource(resource.clone());
+        let step = ProofStep::CreateResource(resource.clone());
         let Ok(constructed) = current.driver().apply_step(step) else {
             check_verification_deadline()?;
             continue;
@@ -4787,9 +4793,11 @@ pub(super) fn finish_ordered_proof<'a>(
                                 | PostExecutionTactic::Leaf(
                                     ProofTactic::PointLet { .. }
                                         | ProofTactic::FoldResource(_)
+                                        | ProofTactic::CreateResource(_)
                                         | ProofTactic::ReleaseView(_)
                                         | ProofTactic::Iterated(_)
                                         | ProofTactic::UnfoldResource(_)
+                                        | ProofTactic::DestroyResource(_)
                                         | ProofTactic::UnfoldWitnesses { .. }
                                         | ProofTactic::ObserveResource(_)
                                         | ProofTactic::ObserveSubject(_)
@@ -5017,9 +5025,11 @@ pub(super) fn finish_ordered_proof<'a>(
                                 | PostExecutionTactic::CloseOpen { .. }
                                 | PostExecutionTactic::Leaf(
                                     ProofTactic::FoldResource(_)
+                                        | ProofTactic::CreateResource(_)
                                         | ProofTactic::ReleaseView(_)
                                         | ProofTactic::Iterated(_)
                                         | ProofTactic::UnfoldResource(_)
+                                        | ProofTactic::DestroyResource(_)
                                         | ProofTactic::UnfoldWitnesses { .. }
                                         | ProofTactic::ObserveResource(_)
                                         | ProofTactic::ObserveSubject(_)
@@ -6127,9 +6137,11 @@ pub(super) fn finish_ordered_proof<'a>(
                                 if matches!(
                                     tactic,
                                     ProofTactic::FoldResource(_)
+                                        | ProofTactic::CreateResource(_)
                                         | ProofTactic::ReleaseView(_)
                                         | ProofTactic::Iterated(_)
                                         | ProofTactic::UnfoldResource(_)
+                                        | ProofTactic::DestroyResource(_)
                                         | ProofTactic::UnfoldWitnesses { .. }
                                         | ProofTactic::ObserveResource(_)
                                         | ProofTactic::ObserveSubject(_)
@@ -6353,6 +6365,14 @@ pub(super) fn finish_ordered_proof<'a>(
                         ClosingProofMode::Implicit,
                     )? {}
 
+                    if let FunctionOutcome::Return { state, .. }
+                    | FunctionOutcome::Throw { state, .. } = &outcome
+                        && state.has_open_resource_bodies()
+                    {
+                        return Err(ClickError::new(
+                            "an opened resource body must be restored with fold before completing the proof",
+                        ).with_proof_refusal(crate::surface::ProofRefusal::IncompleteProof));
+                    }
                     // The checked execution producer owns the specification.
                     // Return-resource rewrites advance that same publication;
                     // ordinary claim goals publish through their retained binding.

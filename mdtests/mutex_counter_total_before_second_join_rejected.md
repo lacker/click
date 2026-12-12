@@ -112,8 +112,8 @@ void* increment_counter(void* argument) {
         to_integer(counter->value) == to_integer(done),
         to_integer(done + 1) == to_integer(done) + to_integer(1)
     );
-    unfold(credit(counter));
-    fold(contribution(counter));
+    destroy(credit(counter));
+    create(contribution(counter));
     step();
     let restored = fold(counter_control(counter), { done: done + 1, slack: slack - 1 });
     step(pthread_mutex_unlock, {
@@ -137,8 +137,8 @@ int32 increment_twice(struct mutex_counter* counter) {
     step();
     step();
     step();
-    fold(credit(counter));
-    fold(credit(counter));
+    create(credit(counter));
+    create(credit(counter));
     have to_integer(0) + to_integer(2) == 2;
     have to_integer(counter->value) == to_integer(0);
     let state = fold(counter_control(counter), { done: 0, slack: 2 });
@@ -146,8 +146,8 @@ int32 increment_twice(struct mutex_counter* counter) {
     branch {
         true => {
             unfold(state);
-            unfold(credit(counter));
-            unfold(credit(counter));
+            destroy(credit(counter));
+            destroy(credit(counter));
             step();
             close();
         }
@@ -158,8 +158,8 @@ int32 increment_twice(struct mutex_counter* counter) {
         true => {
             step(pthread_mutex_destroy, { lifetime: lifetime });
             unfold(state);
-            unfold(credit(counter));
-            unfold(credit(counter));
+            destroy(credit(counter));
+            destroy(credit(counter));
             step();
             close();
         }
@@ -171,8 +171,8 @@ int32 increment_twice(struct mutex_counter* counter) {
             step();
             step(pthread_mutex_destroy, { lifetime: lifetime });
             unfold(state);
-            unfold(contribution(counter));
-            unfold(credit(counter));
+            destroy(contribution(counter));
+            destroy(credit(counter));
             step();
             close();
         }
@@ -206,8 +206,8 @@ int32 increment_twice(struct mutex_counter* counter) {
         to_integer(2u32) == 2
     );
     have counter->value == 2u32;
-    unfold(contribution(counter));
-    unfold(contribution(counter));
+    destroy(contribution(counter));
+    destroy(contribution(counter));
     step();
     close();
 }

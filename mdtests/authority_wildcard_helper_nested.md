@@ -28,14 +28,14 @@ void forward(int32* pool, int32* member, int32 tag) {
 }
 void lifecycle() { ensures 1 == 1; } by {
     step(); step(); step(); step(); step(); step();
-    fold(authority(slot(&pool, _, _)));
-    fold(slot(&pool, &first, 10));
-    fold(slot(&pool, &second, 20));
+    create(authority(slot(&pool, _, _)));
+    create(slot(&pool, &first, 10));
+    create(slot(&pool, &second, 20));
     step();
     have count(slot(&pool, _, _)) == 2;
-    unfold(slot(&pool, &first, 10));
-    unfold(slot(&pool, &second, 20));
-    unfold(authority(slot(&pool, _, _)));
+    destroy(slot(&pool, &first, 10));
+    destroy(slot(&pool, &second, 20));
+    destroy(authority(slot(&pool, _, _)));
 }
 ```
 

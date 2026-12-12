@@ -13,7 +13,7 @@ void retire(int32* pool) {
     owns authority(ticket(pool));
     consumes member: ticket(pool);
     ensures to_integer(count(ticket(pool))) == to_integer(old(count(ticket(pool))) - 1);
-} by { unfold(member); }
+} by { destroy(member); }
 void nested(int32* pool) {
     owns authority(ticket(pool));
     consumes member: ticket(pool);
@@ -21,13 +21,13 @@ void nested(int32* pool) {
 } by { step(retire, { member: member }); }
 int32 run() { ensures result == 0; } by {
     step(); step();
-    fold(authority(ticket(&pool)));
-    let first = fold(ticket(&pool), { serial: 1 });
-    let second = fold(ticket(&pool), { serial: 2 });
+    create(authority(ticket(&pool)));
+    let first = create(ticket(&pool), { serial: 1 });
+    let second = create(ticket(&pool), { serial: 2 });
     step(nested, { member: first });
     have second.serial == 2;
     have to_integer(count(ticket(&pool))) == 1;
-    unfold(second); unfold(authority(ticket(&pool)));
+    destroy(second); destroy(authority(ticket(&pool)));
 }
 ```
 

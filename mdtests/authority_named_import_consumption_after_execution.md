@@ -15,7 +15,7 @@ void retire(int32* pool) {
     consumes left: ticket(pool);
     consumes right: ticket(pool);
     ensures to_integer(count(ticket(pool))) == to_integer(old(count(ticket(pool))) - 2);
-} by { step_until(function.exit); unfold(left); unfold(right); close(); }
+} by { step_until(function.exit); destroy(left); destroy(right); close(); }
 ```
 
 ```expect

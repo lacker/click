@@ -9289,8 +9289,8 @@ fn return_population_count_is_not_an_assumed_invariant() {
         "struct object { int32 refs; }; struct object* retain(struct object* obj) { return obj; }";
     for proof in [
         "step_until(function.exit); close();",
-        "unfold(reference(obj)); step_until(function.exit); close();",
-        "unfold(reference(obj)); step_until(function.exit); fold(reference(obj)); close();",
+        "destroy(reference(obj)); step_until(function.exit); close();",
+        "destroy(reference(obj)); step_until(function.exit); create(reference(obj)); close();",
         "with(reference(obj)) { step_until(function.exit); } close();",
     ] {
         let source = format!(
@@ -18664,7 +18664,7 @@ fn outcome_predicate_unfold_relowers_resource_counts_on_the_checked_proof() {
             produces capacity of pool_slot(pool);
             ensures valid_pool(pool, count(pool_object(pool)), count(pool_slot(pool)));
         } by {
-            fold(capacity of pool_slot(pool));
+            create(capacity of pool_slot(pool));
             step_until(function.exit);
             close();
         }
@@ -22537,7 +22537,7 @@ void object_retain_many(struct object* obj, int32 amount) {
 } by {
     with(control(obj)) {
         step();
-        fold(amount of reference(obj));
+        create(amount of reference(obj));
     }
     step_until(function.exit);
     close();

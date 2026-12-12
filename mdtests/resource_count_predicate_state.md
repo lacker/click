@@ -41,7 +41,7 @@ struct object* object_retain(struct object* obj) {
     with(control(obj)) {
         reveal(valid_refcount(obj, count(object_ref(obj))));
         step();
-        fold(object_ref(obj));
+        create(object_ref(obj));
         have valid_refcount(obj, count(object_ref(obj))) by {
             reveal(valid_refcount(obj, count(object_ref(obj))));
             close();

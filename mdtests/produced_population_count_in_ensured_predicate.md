@@ -48,7 +48,7 @@ void produce_population(struct owner* owner, int32 amount) {
 } by {
     step();
     if 0 < amount {
-        fold(amount of slot(owner));
+        create(amount of slot(owner));
         step_until(function.exit); close();
     } else {
         have amount == 0;

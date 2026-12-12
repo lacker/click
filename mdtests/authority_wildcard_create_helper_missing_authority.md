@@ -10,7 +10,7 @@ verifying "wildcard_create_missing_authority.c";
 void issue(int32* pool, int32* member) {
     produces slot(pool, member);
 } by {
-    fold(slot(pool, member));
+    create(slot(pool, member));
 }
 ```
 

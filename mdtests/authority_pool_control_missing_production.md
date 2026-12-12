@@ -34,7 +34,7 @@ void checkout(struct pool* pool, struct payload* p) {
     with(control(pool)) {
         have 1 <= count(slot(pool)) by close();
         have defined(pool->checked_out + 1);
-        unfold(slot(pool));
+        destroy(slot(pool));
         step();
         have pool->capacity == pool->checked_out + count(slot(pool));
     }

@@ -30,18 +30,18 @@ void release(int32* pool, int32* p) {
     ensures count(slot(pool, p)) == 0;
     ensures count(slot(pool, _)) == old(count(slot(pool, _))) - 1;
 } by {
-    unfold(slot(pool, p));
+    destroy(slot(pool, p));
 }
 int32 lifecycle() { ensures result == 0 or result == 2; } by {
     step(); step(); step(); step();
     branch { true => { step_until(function.exit); close(); } false => {} }
     step(); step();
-    fold(authority(slot(&pool, _)));
+    create(authority(slot(&pool, _)));
     have count(slot(&pool, p)) == 0;
-    fold(slot(&pool, p));
+    create(slot(&pool, p));
     have count(slot(&pool, p)) == 1;
     have count(slot(&pool, p + 1)) == 0;
-    fold(slot(&pool, p + 1));
+    create(slot(&pool, p + 1));
     have count(slot(&pool, p)) == 1;
     have count(slot(&pool, p + 1)) == 1;
     have count(slot(&pool, _)) == 2;
@@ -50,8 +50,8 @@ int32 lifecycle() { ensures result == 0 or result == 2; } by {
     have count(slot(&pool, p)) == 0;
     have count(slot(&pool, p + 1)) == 1;
     with(slot(&pool, p + 1)) { step(); step(); }
-    unfold(slot(&pool, p + 1));
-    unfold(authority(slot(&pool, _)));
+    destroy(slot(&pool, p + 1));
+    destroy(authority(slot(&pool, _)));
 }
 ```
 

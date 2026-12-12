@@ -53,7 +53,7 @@ void initialize(struct pool* pool, int32 amount) {
     unfold(storage(pool));
     step();
     step();
-    fold(amount of slot(pool));
+    create(amount of slot(pool));
     fold(control(pool));
     step();
 }
@@ -76,9 +76,9 @@ void checkout(struct pool* pool, struct payload* p) {
             deduce(at(function.entry, pool->checked_out) < at(function.entry, 2147483647));
         }
         apply(integer::int32_add_to_integer(pool->checked_out, 1));
-        unfold(slot(pool));
+        destroy(slot(pool));
         step();
-        fold(item(pool, p));
+        create(item(pool, p));
         have to_integer(pool->capacity) == (to_integer(pool->checked_out) + to_integer(count(slot(pool)))) by {
             have -2147483648 <= (to_integer(old(pool->checked_out)) + 1) by {
                 deduce(0 <= to_integer(old(pool->checked_out)));
@@ -191,7 +191,7 @@ void give_back(struct pool* pool, struct payload* p) {
             }
             close();
         }
-        unfold(item(pool, p));
+        destroy(item(pool, p));
         have separate(memory(p->value), memory(pool->checked_out));
         apply(integer::int32_subtract_to_integer(pool->checked_out, 1));
         step();
@@ -201,7 +201,7 @@ void give_back(struct pool* pool, struct payload* p) {
         have p->value == old(p->value) by {
             preserve(memory(p->value), statement(0));
         }
-        fold(slot(pool));
+        create(slot(pool));
         have 0 <= pool->checked_out by {
             deduce(at(function.entry, 1) <= at(function.entry, pool->checked_out));
         }

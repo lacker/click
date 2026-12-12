@@ -42,21 +42,21 @@ int32 run() {
     step();
     branch { true => { step(); close(); } false => {} }
     step();
-    fold(authority(reference(obj)));
+    create(authority(reference(obj)));
     let control = fold(control(obj), { refs: 0 });
     let { lifetime: lifetime } = step(pthread_mutex_init, { state: control });
     step();
     unfold(control);
     step();
-    fold(reference(obj));
+    create(reference(obj));
     have count(reference(obj)) == 1 by close();
     let control = fold(control(obj), { refs: 1 });
     step();
     have count(reference(obj)) == 1 by close();
     step(pthread_mutex_destroy, { lifetime: lifetime });
     unfold(control);
-    unfold(reference(obj));
-    unfold(authority(reference(obj)));
+    destroy(reference(obj));
+    destroy(authority(reference(obj)));
     step();
     step();
     close();

@@ -29,22 +29,22 @@ void issue(int32* pool, int32* p) {
     ensures count(slot(pool, _)) == old(count(slot(pool, _))) + 1;
 } by {
     step();
-    fold(slot(pool, p));
+    create(slot(pool, p));
 }
 int32 lifecycle() { ensures result == 0 or result == 9; } by {
     step(); step(); step(); step();
     branch { true => { } false => {} }
     step(); step();
-    fold(authority(slot(&pool, _)));
-    fold(slot(&pool, p + 1));
+    create(authority(slot(&pool, _)));
+    create(slot(&pool, p + 1));
     step();
     have count(slot(&pool, _)) == 2 by close();
     with(slot(&pool, p)) {
         with(slot(&pool, p + 1)) { step(); step(); }
     }
-    unfold(slot(&pool, p));
-    unfold(slot(&pool, p + 1));
-    unfold(authority(slot(&pool, _)));
+    destroy(slot(&pool, p));
+    destroy(slot(&pool, p + 1));
+    destroy(authority(slot(&pool, _)));
 }
 ```
 

@@ -44,34 +44,34 @@ void move(int32* source, int32* destination, int32* p) {
     ensures to_integer(count(slot(source))) == to_integer(old(count(slot(source))) + 1);
     ensures to_integer(count(slot(destination))) == to_integer(old(count(slot(destination))) - 1);
 } by {
-    unfold(item(source, p));
-    unfold(slot(destination));
-    fold(item(destination, p));
-    fold(slot(source));
+    destroy(item(source, p));
+    destroy(slot(destination));
+    create(item(destination, p));
+    create(slot(source));
     step_until(function.exit); close();
 }
 int32 lifecycle() { ensures result == 0 or result == 18; } by {
     step(); step(); step(); step(); step(); step();
     branch { true => { step_until(function.exit); close(); } false => {} }
     step(); step();
-    fold(authority(slot(&source)));
-    fold(authority(slot(&destination)));
-    fold(authority(item(&source, _)));
-    fold(authority(item(&destination, _)));
-    fold(slot(&destination)); fold(slot(&destination));
-    fold(item(&source, p)); fold(item(&source, p + 1));
+    create(authority(slot(&source)));
+    create(authority(slot(&destination)));
+    create(authority(item(&source, _)));
+    create(authority(item(&destination, _)));
+    create(slot(&destination)); create(slot(&destination));
+    create(item(&source, p)); create(item(&source, p + 1));
     step();
     have to_integer(count(item(&source, _))) == 1;
     have to_integer(count(item(&destination, _))) == 1;
     have to_integer(count(slot(&source))) == 1;
     have to_integer(count(slot(&destination))) == 1;
     with(item(&destination, p)) { with(item(&source, p + 1)) { step(); step(); } }
-    unfold(item(&destination, p)); unfold(item(&source, p + 1));
-    unfold(slot(&source)); unfold(slot(&destination));
-    unfold(authority(slot(&source)));
-    unfold(authority(slot(&destination)));
-    unfold(authority(item(&source, _)));
-    unfold(authority(item(&destination, _)));
+    destroy(item(&destination, p)); destroy(item(&source, p + 1));
+    destroy(slot(&source)); destroy(slot(&destination));
+    destroy(authority(slot(&source)));
+    destroy(authority(slot(&destination)));
+    destroy(authority(item(&source, _)));
+    destroy(authority(item(&destination, _)));
     step_until(function.exit); close();
 }
 ```

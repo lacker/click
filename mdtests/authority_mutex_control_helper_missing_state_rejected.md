@@ -67,18 +67,18 @@ int32 run() {
     step();
     branch { true => { step(); close(); } false => {} }
     step();
-    fold(authority(reference(obj)));
+    create(authority(reference(obj)));
     let control = fold(control(obj), { refs: 0 });
     let { lifetime: lifetime } = step(pthread_mutex_init, { state: control });
     let { guard: first, state: entered } = step(acquire, { access: lifetime });
     unfold(entered);
     step();
-    fold(reference(obj));
+    create(reference(obj));
     let retained = fold(control(obj), { refs: 1 });
     step(release, { access: lifetime, guard: first, state: retained });
     let { guard: second, state: reentered } = step(acquire, { access: lifetime });
     unfold(reentered);
-    unfold(reference(obj));
+    destroy(reference(obj));
     step();
     step(release, { access: lifetime, guard: second, state: reentered });
     step();

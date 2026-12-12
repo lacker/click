@@ -31,8 +31,8 @@ void retain(struct object* left, struct object* right) {
     with(control(right)) {
         with(control(left)) {
             step();
-            fold(reference(left));
-            fold(reference(right));
+            create(reference(left));
+            create(reference(right));
         }
     }
     close();

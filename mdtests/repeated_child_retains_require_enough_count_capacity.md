@@ -47,7 +47,7 @@ void child_retain(struct child* obj) {
 } by {
     unfold(child_control(obj));
     step();
-    fold(child_ref(obj));
+    create(child_ref(obj));
     fold(child_control(obj));
 }
 

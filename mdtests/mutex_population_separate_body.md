@@ -104,8 +104,8 @@ int32 increment_twice(struct mutex_counter* counter) {
     branch {
         true => {
             have to_integer(count(contribution(counter))) == 2;
-            unfold(contribution(counter));
-            unfold(contribution(counter));
+            destroy(contribution(counter));
+            destroy(contribution(counter));
             unfold(state);
             step();
             close();
@@ -116,8 +116,8 @@ int32 increment_twice(struct mutex_counter* counter) {
     branch {
         true => {
             have to_integer(count(contribution(counter))) == 2;
-            unfold(contribution(counter));
-            unfold(contribution(counter));
+            destroy(contribution(counter));
+            destroy(contribution(counter));
             step(pthread_mutex_destroy, { lifetime: lifetime });
             unfold(state);
             step();
@@ -129,8 +129,8 @@ int32 increment_twice(struct mutex_counter* counter) {
     branch {
         true => {
             step();
-            unfold(contribution(counter));
-            unfold(contribution(counter));
+            destroy(contribution(counter));
+            destroy(contribution(counter));
             have to_integer(count(contribution(counter))) == 0;
             step(pthread_mutex_destroy, { lifetime: lifetime });
             unfold(state);
@@ -140,10 +140,10 @@ int32 increment_twice(struct mutex_counter* counter) {
         false => {}
     }
     step();
-    unfold(contribution(counter));
+    destroy(contribution(counter));
     have to_integer(count(contribution(counter))) == 1;
     step();
-    unfold(contribution(counter));
+    destroy(contribution(counter));
     have to_integer(count(contribution(counter))) == 0;
     step(pthread_mutex_destroy, { lifetime: lifetime });
     unfold(state);

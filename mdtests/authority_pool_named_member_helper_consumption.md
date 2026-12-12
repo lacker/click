@@ -27,7 +27,7 @@ void remove_member(int32* pool, int32* cell) {
     ensures pool[0] == count(slot(pool, _));
     ensures count(slot(pool, _)) == old(count(slot(pool, _))) - 1;
 } by {
-    unfold(member);
+    destroy(member);
 }
 ```
 

@@ -66,7 +66,7 @@ void child_release_nonfinal(struct child* obj) {
     consumes child_ref(obj);
 } by {
     unfold(child_control(obj));
-    unfold(child_ref(obj));
+    destroy(child_ref(obj));
     have 1 < obj->refs;
     have to_integer(obj->refs - 1) >= 1;
     step();

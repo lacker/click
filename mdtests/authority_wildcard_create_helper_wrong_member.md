@@ -12,7 +12,7 @@ void issue(int32* pool, int32* member) {
     requires defined(count(slot(pool, _)) + 1);
     produces slot(pool, member);
 } by {
-    fold(slot(pool, pool));
+    create(slot(pool, pool));
 }
 ```
 

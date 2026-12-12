@@ -31,17 +31,17 @@ int32 run() { ensures result == 0 or result == 9; } by {
     step(); step(); step(); step();
     branch { true => { step_until(function.exit); close(); } false => {} }
     step(); step();
-    fold(authority(ticket(&pool, _)));
-    let first = fold(ticket(&pool, p), { model: 1 });
-    let second = fold(ticket(&pool, p + 1), { model: List<int32>::Cons(2, List<int32>::Nil) });
+    create(authority(ticket(&pool, _)));
+    let first = create(ticket(&pool, p), { model: 1 });
+    let second = create(ticket(&pool, p + 1), { model: List<int32>::Cons(2, List<int32>::Nil) });
     fold(control(&pool));
     step(bump, { member: first });
     have first.model == List<int32>::Cons(1, List<int32>::Nil) by close();
     have second.model == List<int32>::Cons(2, List<int32>::Nil) by close();
     unfold(control(&pool));
     have count(ticket(&pool, _)) == 2 by close();
-    unfold(first); unfold(second);
-    unfold(authority(ticket(&pool, _)));
+    destroy(first); destroy(second);
+    destroy(authority(ticket(&pool, _)));
     step_until(function.exit); close();
 }
 ```

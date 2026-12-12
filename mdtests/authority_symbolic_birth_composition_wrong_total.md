@@ -25,13 +25,13 @@ void mint_pair(int32* o, int32 n, int32 m) {
     produces (n + m) of tok(o);
     ensures count(tok(o)) == n;
 } by {
-    fold(n of tok(o));
+    create(n of tok(o));
     have count(tok(o)) == n by close();
     have defined(count(tok(o)) + m) by {
         rewrite(count(tok(o)), n);
         close();
     }
-    fold(m of tok(o));
+    create(m of tok(o));
     have count(tok(o)) == n by close();
 }
 void run(int32* o, int32 n, int32 m) {

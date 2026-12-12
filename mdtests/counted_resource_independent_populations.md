@@ -35,8 +35,8 @@ void object_finish_one(struct object* finished, struct object* kept) {
     owns object_ref(kept);
 } by {
     unfold(object_control(finished));
-    unfold(object_ref(finished));
-    unfold(authority(object_ref(finished)));
+    destroy(object_ref(finished));
+    destroy(authority(object_ref(finished)));
 }
 ```
 

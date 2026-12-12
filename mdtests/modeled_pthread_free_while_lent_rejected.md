@@ -38,12 +38,12 @@ int32 run() {
     step();
     step();
     branch { true => { step(); close(); } false => {} }
-    fold(authority(reference(obj)));
+    create(authority(reference(obj)));
     step();
     step();
     branch {
         true => {
-            unfold(authority(reference(obj)));
+            destroy(authority(reference(obj)));
             step();
             step();
             close();

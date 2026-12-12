@@ -87,6 +87,8 @@ pub enum ProofStep {
         names: Vec<(String, String)>,
     },
     FoldResource(ResourceClause),
+    CreateResource(ResourceClause),
+    DestroyResource(ResourceClause),
     ReleaseView(ResourceClause),
     Induct {
         parameter: String,
@@ -852,6 +854,8 @@ impl ProofStep {
                 names: names.clone(),
             },
             ProofTactic::FoldResource(resource) => Self::FoldResource(resource.clone()),
+            ProofTactic::DestroyResource(resource) => Self::DestroyResource(resource.clone()),
+            ProofTactic::CreateResource(resource) => Self::CreateResource(resource.clone()),
             ProofTactic::ReleaseView(resource) => Self::ReleaseView(resource.clone()),
             ProofTactic::Induct {
                 parameter,
@@ -1006,6 +1010,8 @@ impl ProofStep {
                 names: names.clone(),
             },
             Self::FoldResource(resource) => ProofTactic::FoldResource(resource.clone()),
+            Self::DestroyResource(resource) => ProofTactic::DestroyResource(resource.clone()),
+            Self::CreateResource(resource) => ProofTactic::CreateResource(resource.clone()),
             Self::ReleaseView(resource) => ProofTactic::ReleaseView(resource.clone()),
             Self::Induct {
                 parameter,
@@ -1327,6 +1333,8 @@ pub(super) fn certificate_step_class(step: &ProofStep) -> TacticClass {
             TacticClass::Simple(SimpleTactic::ObserveResource)
         }
         ProofStep::Iterated(_) => TacticClass::Simple(SimpleTactic::IteratedOwnership),
+        ProofStep::CreateResource(_) => TacticClass::Simple(SimpleTactic::CreateResource),
+        ProofStep::DestroyResource(_) => TacticClass::Simple(SimpleTactic::DestroyResource),
         ProofStep::FoldResource(_) => TacticClass::Simple(SimpleTactic::FoldResource),
         ProofStep::ReleaseView(_) => TacticClass::Simple(SimpleTactic::ReleaseView),
         ProofStep::Induct { .. } => TacticClass::Simple(SimpleTactic::Induct),

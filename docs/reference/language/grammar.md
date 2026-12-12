@@ -162,6 +162,7 @@ documentation inventory keep the following accepted words synchronized.
 | `using` | Retired premise-list keyword. |
 | `step`, `step_until` | Execution tactics. These [state tactics](../../concepts/smart-and-simple-tactics.md#state-tactics-and-logical-tactics) advance the program. |
 | `reveal` | Add the defining equality or equivalence for a pure application. |
+| `create`, `destroy` | Create or retire a logical resource. |
 | `unfold`, `fold`, `observe`, `with` | Resource tactics that change the resource context. |
 | `unfold` and `fold` with `[i]` or `[..]` | Expose or restore an iterated ownership slot, or form or dissolve the whole iterated fact. `forall` inside a resource body starts the iterated clause itself. |
 | `apply`, `have`, `if`, `cases`, `all`, `branch`, `finish`, `outcomes`, `loop` | Theorem application and structural proof tactics. |

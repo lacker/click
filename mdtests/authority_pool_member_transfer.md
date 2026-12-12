@@ -25,19 +25,19 @@ void move_slot() { ensures 1 == 1; } by {
     step();
     step();
     step();
-    fold(authority(slot(&source, _)));
-    fold(authority(slot(&destination, _)));
-    let original = fold(slot(&source, &cell), { label: 42 });
+    create(authority(slot(&source, _)));
+    create(authority(slot(&destination, _)));
+    let original = create(slot(&source, &cell), { label: 42 });
     have count(slot(&source, _)) == 1 by close();
     have count(slot(&destination, _)) == 0 by close();
-    let { label: saved } = unfold(original);
-    let moved = fold(slot(&destination, &cell), { label: saved });
+    destroy(original);
+    let moved = create(slot(&destination, &cell), { label: original.label });
     have moved.label == 42 by close();
     have count(slot(&source, _)) == 0 by close();
     have count(slot(&destination, _)) == 1 by close();
-    unfold(moved);
-    unfold(authority(slot(&source, _)));
-    unfold(authority(slot(&destination, _)));
+    destroy(moved);
+    destroy(authority(slot(&source, _)));
+    destroy(authority(slot(&destination, _)));
 }
 ```
 

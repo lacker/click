@@ -50,24 +50,79 @@ impl<'a> Proof<'a> {
         }
     }
 
-    fn is_authority_control_resource(&self, resource: &ResourceClause) -> bool {
+    fn member_body(&self, resource: &ResourceClause, opening: bool) -> Result<bool, ClickError> {
+        let change = if opening { "destroy" } else { "create" };
+        if matches!(resource, ResourceClause::Declared { name, .. } if name == "authority") {
+            return Err(self.step_error(format!(
+                "an authority has no body; use `{change}(authority(...))`"
+            )));
+        }
+        if self.names_unauthorized_family(resource) {
+            return Ok(false);
+        }
         let ResourceClause::Declared { name, .. } = resource else {
-            return false;
+            return Err(self.step_error(format!("use `{change}(...)` to change a member quantity")));
         };
-        let ProofContext::Execution(context) = self.context.as_ref() else {
-            return false;
+        let Some(context) = self.execution_context() else {
+            return Ok(false);
         };
-        context
-            .function
-            .composite_resource_definition(name)
-            .is_some_and(|definition| {
-                definition.contains().iter().any(|spec| {
-                    matches!(
-                        spec.term(),
-                        crate::kernel::ResourceTerm::PopulationAuthority { .. }
-                    )
-                })
-            })
+        let Some(definition) = context.resource_environment.get(name) else {
+            return Ok(false);
+        };
+        if definition
+            .composite_body()
+            .is_none_or(|body| body.contains.is_empty() && body.facts.is_empty())
+        {
+            return Err(self.step_error(format!(
+                "member `{name}` has no body to expose; use `{change}(...)` to change membership"
+            )));
+        }
+        Ok(true)
+    }
+
+    pub(super) fn apply_lifecycle(
+        &self,
+        resource: &ResourceClause,
+        source: &ResourceClause,
+        create: bool,
+    ) -> Result<CheckedFocusedTransition, ClickError> {
+        let Some(context) = self.execution_context() else {
+            return Err(
+                self.step_error("resource creation and destruction require an execution proof")
+            );
+        };
+        if let ResourceClause::Declared { name, .. } = resource {
+            if context
+                .function
+                .contract_interface()
+                .is_ordinary_abstract_family(name)
+            {
+                if !create {
+                    return Err(
+                        self.step_error("an ordinary abstract token has no destroy operation")
+                    );
+                }
+                return self.apply_outcome_resource_construction(resource);
+            }
+            if name == "authority" {
+                return self.apply_execution_population_authority_exchange(resource, create);
+            }
+        }
+        if let ResourceClause::Named { binding, .. } = resource {
+            if create != binding.fold_fields.is_some() {
+                return Err(self.step_error(
+                    "create supplies the member fields; destroy takes a held member name",
+                ));
+            }
+            return self.apply_instance_rewrite(binding, resource, !create, None, &[], true);
+        }
+        if self.focused_outcome_data().is_some() {
+            return Err(self.step_error("population changes must precede function exit"));
+        }
+        if self.names_unauthorized_family(resource) {
+            return Err(self.step_error("an ordinary resource uses fold and unfold; create and destroy require an authorized member"));
+        }
+        self.apply_execution_population_member_exchange(resource, source, create)
     }
 
     /// Ordinary wrappers transfer existing children; they do not create or
@@ -164,7 +219,7 @@ impl<'a> Proof<'a> {
             || !body.witnesses.is_empty()
         {
             return Err(self.step_error(format!(
-                "member fold/unfold of `{name}` requires a private body of owned memory or declared resources"
+                "member create/destroy of `{name}` requires a private body of owned memory or declared resources"
             )));
         }
         self.require_execution_frontier("population member change")?;
@@ -400,7 +455,7 @@ impl<'a> Proof<'a> {
         resource: &ResourceClause,
         establish: bool,
     ) -> Result<CheckedFocusedTransition, ClickError> {
-        let operation = if establish { "fold" } else { "unfold" };
+        let operation = if establish { "create" } else { "destroy" };
         let ProofContext::Execution(context) = self.context.as_ref() else {
             return Err(self.step_error(format!(
                 "population authority `{operation}` requires a C execution proof"
@@ -449,6 +504,7 @@ impl<'a> Proof<'a> {
         unfold: bool,
         saved_instance: Option<&crate::kernel::ResourceInstance>,
         witness_names: &[(String, String)],
+        lifecycle: bool,
     ) -> Result<CheckedFocusedTransition, ClickError> {
         if let ResourceClause::Named { resource, .. } = resource
             && let ResourceClause::Declared { name, .. } = resource.as_ref()
@@ -492,6 +548,15 @@ impl<'a> Proof<'a> {
         let before: &ExecutionState =
             outcome.map_or(&*execution.core.state, |goal| &*goal.data.core.state);
         let pre_state = context.old_reference_state(&execution.core.frontier, before);
+        if !lifecycle
+            && !unfold
+            && binding.fold_fields.is_some()
+            && let ResourceClause::Named { resource, .. } = resource
+            && !self.names_unauthorized_family(resource)
+        {
+            return Err(self
+                .step_error("use `create(...)` for a new member; fold restores an opened member"));
+        }
         let constructed;
         let instance = if let Some(instance) = saved_instance {
             instance
@@ -700,6 +765,7 @@ impl<'a> Proof<'a> {
                     unfold,
                     selected_children.clone(),
                     &assumptions,
+                    lifecycle,
                 )
                 .map_err(InstanceUnfoldError::Construction)
         } else if !unfold {
@@ -712,6 +778,7 @@ impl<'a> Proof<'a> {
                     instance,
                     selected_children.clone(),
                     &assumptions,
+                    lifecycle,
                 )
                 .map_err(InstanceUnfoldError::Construction)
         } else {
@@ -722,6 +789,7 @@ impl<'a> Proof<'a> {
                 instance,
                 selected_children.clone(),
                 execution.presentation.refuting_exit_match_arm,
+                lifecycle,
             )
         }
         .map_err(|error| {
@@ -1256,25 +1324,9 @@ impl<'a> Proof<'a> {
         resource: &ResourceClause,
         state: &ExecutionState,
     ) -> Result<(CheckedFocusedTransition, OpenResourceRestoration), ClickError> {
-        let ResourceClause::Named {
-            binding,
-            resource: definition,
-        } = resource
-        else {
+        let ResourceClause::Named { binding, .. } = resource else {
             return Err(self.step_error("`with` after function exit requires a named resource"));
         };
-        let ProofContext::Execution(context) = self.context.as_ref() else {
-            unreachable!("a named resource scope requires an execution proof");
-        };
-        if let ResourceClause::Declared { name, .. } = definition.as_ref()
-            && context
-                .resource_environment
-                .get(name)
-                .is_some_and(ResourceDefinition::is_authorized)
-        {
-            return Err(self
-                .step_error("`with` on a named instance requires an ordinary composite resource"));
-        }
         let instance = state
             .resource_instance_at_path(binding.instance()?, &binding.children)
             .ok_or_else(|| {
@@ -1284,7 +1336,7 @@ impl<'a> Proof<'a> {
                 ))
             })?;
         let transition =
-            self.apply_instance_rewrite(binding, resource, true, Some(instance), &[])?;
+            self.apply_instance_rewrite(binding, resource, true, Some(instance), &[], false)?;
         Ok((
             transition,
             OpenResourceRestoration::Named(Arc::new(instance.clone())),
@@ -1331,7 +1383,7 @@ impl<'a> Proof<'a> {
             unreachable!("a named scope retains its written resource binding")
         };
         let transition =
-            self.apply_instance_rewrite(binding, resource, false, Some(instance), &[])?;
+            self.apply_instance_rewrite(binding, resource, false, Some(instance), &[], false)?;
         Ok(Self {
             state: self.publish_checked_transition(transition)?,
             ..self.clone()
@@ -2864,7 +2916,7 @@ impl<'a> Proof<'a> {
             binding: binding.clone(),
             resource: Box::new(source_resource.clone()),
         };
-        self.apply_instance_rewrite(&binding, &named, true, Some(instance), witness_names)
+        self.apply_instance_rewrite(&binding, &named, true, Some(instance), witness_names, false)
             .map(Some)
     }
 
@@ -2874,30 +2926,12 @@ impl<'a> Proof<'a> {
         source_resource: &ResourceClause,
         names: &[(String, String)],
     ) -> Result<CheckedFocusedTransition, ClickError> {
-        if self.execution().is_some()
-            && !matches!(resource, ResourceClause::Named { .. })
-            && !matches!(resource, ResourceClause::Declared { name, .. } if name == "authority")
-            && !self.is_authority_control_resource(resource)
-            && !self.is_authority_transfer_wrapper(resource)
-            && !self.names_unauthorized_family(resource)
-        {
-            if !names.is_empty() {
-                return Err(self.step_error("a population member unfold exposes no witnesses"));
-            }
-            return self.apply_execution_population_member_exchange(
-                resource,
-                source_resource,
-                false,
-            );
-        }
         if let ResourceClause::Named { binding, .. } = resource {
-            return self.apply_instance_rewrite(binding, resource, true, None, names);
+            return self.apply_instance_rewrite(binding, resource, true, None, names, false);
         }
-        if matches!(resource, ResourceClause::Declared { name, .. } if name == "authority") {
-            if !names.is_empty() {
-                return Err(self.step_error("an authority unfold exposes no witnesses"));
-            }
-            return self.apply_execution_population_authority_exchange(resource, false);
+        let member = self.member_body(resource, true)?;
+        if member && !names.is_empty() {
+            return Err(self.step_error("a population member unfold exposes no witnesses"));
         }
         let ProofContext::Execution(context) = self.context.as_ref() else {
             return Err(self.step_error("resource `unfold` requires an execution-frontier proof"));
@@ -2915,21 +2949,37 @@ impl<'a> Proof<'a> {
         // An argument only the function's entry holds, `old(self.slot)`, is
         // its entry value: the unfold lowers its clause at the current state.
         let resource = &self.with_entry_arguments_resolved(resource, context, &execution)?;
-        let checked = unfold_composite_resource_for_proof(
-            context.resource_environment,
-            Some((context.function, execution.core.reached_state())),
-            resource,
-            source_resource,
-            context.parameter_binding(),
-            (*execution.core.state).clone(),
-            self.facts().clone(),
-            &mut execution.presentation.surface_propositions,
-            context.spec_definitions,
-            context.claim_label.printed(),
-            context.tactic_index,
-            names,
-            true,
-        )?;
+        let checked = if member {
+            open_composite_resource_for_proof(
+                context.resource_environment,
+                Some((context.function, execution.core.reached_state())),
+                resource,
+                source_resource,
+                context.parameter_binding(),
+                (*execution.core.state).clone(),
+                self.facts().clone(),
+                &mut execution.presentation.surface_propositions,
+                context.spec_definitions,
+                context.claim_label.printed(),
+                context.tactic_index,
+            )
+        } else {
+            unfold_composite_resource_for_proof(
+                context.resource_environment,
+                Some((context.function, execution.core.reached_state())),
+                resource,
+                source_resource,
+                context.parameter_binding(),
+                (*execution.core.state).clone(),
+                self.facts().clone(),
+                &mut execution.presentation.surface_propositions,
+                context.spec_definitions,
+                context.claim_label.printed(),
+                context.tactic_index,
+                names,
+                true,
+            )
+        }?;
         let mut locals = self.state().locals().clone();
         self.bind_composite_unfold_projections(
             &mut locals,
@@ -3045,6 +3095,7 @@ impl<'a> Proof<'a> {
     /// Construct the fold successor; the driver owns its obligation proofs.
     pub(super) fn apply_primitive_fold(
         &self,
+        step: &ProofStep,
         resource: &ResourceClause,
     ) -> Result<Self, ClickError> {
         let _timing = crate::instrumentation::OperationTiming::new(
@@ -3052,18 +3103,21 @@ impl<'a> Proof<'a> {
             "resource fold",
             "resource fold: apply selected fold",
         );
-        let step = ProofStep::FoldResource(resource.clone());
         let at_outcome = self.focused_outcome_data().is_some();
-        let transition = if at_outcome
-            && let ResourceClause::Declared { name, .. } = resource
-            && let ProofContext::Execution(context) = self.context.as_ref()
-            && context
-                .function
-                .contract_interface()
-                .is_ordinary_abstract_family(name)
-        {
-            self.apply_outcome_resource_construction(resource)?
+        let transition = if matches!(step, ProofStep::CreateResource(_)) {
+            let resolved = self.resolve_proof_resource_arguments(resource)?;
+            self.apply_lifecycle(&resolved, resource, true)?
         } else {
+            if let ResourceClause::Declared { name, .. } = resource
+                && self.execution_context().is_some_and(|context| {
+                    context
+                        .function
+                        .contract_interface()
+                        .is_ordinary_abstract_family(name)
+                })
+            {
+                return Err(self.step_error("an abstract token has no body; use `create(...)` at an outcome with a matching `constructs` clause"));
+            }
             // Resolve proof bindings before either the execution or
             // outcome path interprets ordinary resource arguments.
             let source_resource = resource;
@@ -3101,7 +3155,11 @@ impl<'a> Proof<'a> {
             site: self.site.clone(),
             context: self.context.clone(),
             state,
-            node: ProofNode::step_child(&self.node, self.focused_branch_id(), Arc::new(step)),
+            node: ProofNode::step_child(
+                &self.node,
+                self.focused_branch_id(),
+                Arc::new(step.clone()),
+            ),
         })
     }
 
@@ -3110,25 +3168,10 @@ impl<'a> Proof<'a> {
         resource: &ResourceClause,
         source_resource: &ResourceClause,
     ) -> Result<CheckedFocusedTransition, ClickError> {
-        if self.execution().is_some()
-            && !matches!(resource, ResourceClause::Named { .. })
-            && !matches!(resource, ResourceClause::Declared { name, .. } if name == "authority")
-            && !self.is_authority_control_resource(resource)
-            && !self.is_authority_transfer_wrapper(resource)
-            && !self.names_unauthorized_family(resource)
-        {
-            return self.apply_execution_population_member_exchange(
-                resource,
-                source_resource,
-                true,
-            );
-        }
         if let ResourceClause::Named { binding, .. } = resource {
-            return self.apply_instance_rewrite(binding, resource, false, None, &[]);
+            return self.apply_instance_rewrite(binding, resource, false, None, &[], false);
         }
-        if matches!(resource, ResourceClause::Declared { name, .. } if name == "authority") {
-            return self.apply_execution_population_authority_exchange(resource, true);
-        }
+        let member = self.member_body(resource, false)?;
         let ProofContext::Execution(context) = self.context.as_ref() else {
             return Err(self.step_error("resource `fold` requires an execution-frontier proof"));
         };
@@ -3147,19 +3190,34 @@ impl<'a> Proof<'a> {
             .old_reference_state(&execution.core.frontier, &execution.core.state)
             .clone();
         let family_reaches_population = self.family_reaches_population(resource);
-        let checked = fold_composite_resource_for_proof(
-            context.resource_environment,
-            resource,
-            source_resource,
-            context.claim_label.printed(),
-            context.tactic_index,
-            self.facts().clone(),
-            context.parameter_binding(),
-            &pre_state,
-            (*execution.core.state).clone(),
-            context.spec_definitions,
-            family_reaches_population,
-        )?;
+        let checked = if member {
+            close_open_resource_for_proof(
+                context.resource_environment,
+                resource,
+                context.claim_label.printed(),
+                context.tactic_index,
+                self.facts().clone(),
+                context.parameter_binding(),
+                &pre_state,
+                (*execution.core.state).clone(),
+                context.spec_definitions,
+                false,
+            )
+        } else {
+            fold_composite_resource_for_proof(
+                context.resource_environment,
+                resource,
+                source_resource,
+                context.claim_label.printed(),
+                context.tactic_index,
+                self.facts().clone(),
+                context.parameter_binding(),
+                &pre_state,
+                (*execution.core.state).clone(),
+                context.spec_definitions,
+                family_reaches_population,
+            )
+        }?;
         let selected = &checked.selected;
         execution
             .core
@@ -3205,26 +3263,19 @@ impl<'a> Proof<'a> {
         source_resource: &ResourceClause,
         names: &[(String, String)],
     ) -> Result<CheckedFocusedTransition, ClickError> {
-        if self.execution().is_some()
-            && !self.is_authority_transfer_wrapper(resource)
-            && !matches!(resource, ResourceClause::Named { .. })
-            && !self.names_unauthorized_family(resource)
-        {
-            return Err(self.step_error("resource unfold after function outcome is unavailable"));
-        }
-        if matches!(resource, ResourceClause::Declared { name, .. } if name == "authority") {
-            return Err(self.step_error(
-                "population authority `unfold` must run before the function reaches its outcome",
-            ));
-        }
         if let ResourceClause::Named { binding, .. } = resource {
-            return self.apply_instance_rewrite(binding, resource, true, None, names);
+            return self.apply_instance_rewrite(binding, resource, true, None, names, false);
         }
+        let member = self.member_body(resource, true)?;
         self.open_outcome_composite(
             resource,
             source_resource,
             names,
-            ResourceBodyAccess::Finalize,
+            if member {
+                ResourceBodyAccess::Open
+            } else {
+                ResourceBodyAccess::Finalize
+            },
         )
         .map(|(transition, _)| transition)
     }
@@ -3333,24 +3384,19 @@ impl<'a> Proof<'a> {
         &self,
         resource: &ResourceClause,
     ) -> Result<CheckedFocusedTransition, ClickError> {
-        if self.execution().is_some()
-            && !self.is_authority_transfer_wrapper(resource)
-            && !matches!(resource, ResourceClause::Named { .. })
-            && !self.names_unauthorized_family(resource)
-        {
-            return Err(self.step_error("resource fold after function outcome is unavailable"));
-        }
         if let ResourceClause::Named { binding, .. } = resource {
-            return self.apply_instance_rewrite(binding, resource, false, None, &[]);
+            return self.apply_instance_rewrite(binding, resource, false, None, &[], false);
         }
-        if matches!(resource, ResourceClause::Declared { name, .. } if name == "authority") {
-            return Err(self.step_error(
-                "population authority `fold` must run before the function reaches its outcome",
-            ));
-        }
+        let member = self.member_body(resource, false)?;
         self.apply_outcome_resource_fold_with_closure(
             resource,
-            ResourceBodyClosure::Initialize,
+            if member {
+                ResourceBodyClosure::CloseOpen {
+                    preserve_exposed_body: false,
+                }
+            } else {
+                ResourceBodyClosure::Initialize
+            },
             true,
             false,
         )
@@ -3540,16 +3586,16 @@ impl<'a> Proof<'a> {
         resource: &ResourceClause,
     ) -> Result<CheckedFocusedTransition, ClickError> {
         let ProofContext::Execution(context) = self.context.as_ref() else {
-            return Err(self.step_error("abstract token `fold` requires an execution proof"));
+            return Err(self.step_error("abstract token `create` requires an execution proof"));
         };
         let Some(Obligation::FunctionOutcome(goal)) = self.focused_obligation() else {
-            return Err(self.step_error("abstract token `fold` requires a focused outcome goal"));
+            return Err(self.step_error("abstract token `create` requires a focused outcome goal"));
         };
         let branch_state = &self.focused_branch().expect("focused branch exists").state;
         let execution = branch_state
             .execution
             .as_deref()
-            .ok_or_else(|| self.step_error("abstract token `fold` lost its execution state"))?;
+            .ok_or_else(|| self.step_error("abstract token `create` lost its execution state"))?;
         let value = &goal.data.core.result;
         let state = (*goal.data.core.state).clone();
         let fact = lower_resource_clause_at_state_with_result(
@@ -3569,7 +3615,7 @@ impl<'a> Proof<'a> {
         )
         .map_err(|message| {
             self.step_error(format!(
-                "kernel rejected checked resource `fold`: {message}"
+                "kernel rejected checked resource `create`: {message}"
             ))
         })?;
         let mut data = (*goal.data).clone();

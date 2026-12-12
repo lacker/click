@@ -33,7 +33,7 @@ void issue(int32* pool, int32* p) {
     requires defined(count(slot(pool, _)) + 1);
     produces slot(pool, p);
     ensures to_integer(count(slot(pool, _))) == to_integer(old(count(slot(pool, _))) + 1);
-} by { fold(slot(pool, p)); step_until(function.exit); close(); }
+} by { create(slot(pool, p)); step_until(function.exit); close(); }
 void update(int32* pool, int32* p) {
     owns slot(pool, p);
     ensures p[0] == 7;
@@ -44,16 +44,16 @@ void release(int32* pool, int32* p) {
     produces cell(pool, p);
     ensures p[0] == old(p[0]);
     ensures to_integer(count(slot(pool, _))) == to_integer(old(count(slot(pool, _))) - 1);
-} by { unfold(slot(pool, p)); step_until(function.exit); close(); }
+} by { destroy(slot(pool, p)); step_until(function.exit); close(); }
 int32 lifecycle() { ensures result == 0 or result == 9; } by {
     step(); step(); step(); step();
     branch { true => { step_until(function.exit); close(); } false => {} }
     step(); step();
-    fold(authority(cell(&pool, _)));
-    fold(cell(&pool, p));
-    fold(cell(&pool, p + 1));
-    fold(authority(slot(&pool, _)));
-    fold(slot(&pool, p + 1));
+    create(authority(cell(&pool, _)));
+    create(cell(&pool, p));
+    create(cell(&pool, p + 1));
+    create(authority(slot(&pool, _)));
+    create(slot(&pool, p + 1));
     step(); step(); step();
     have to_integer(count(slot(&pool, _))) == 1;
     have to_integer(count(cell(&pool, _))) == 2;
@@ -62,11 +62,11 @@ int32 lifecycle() { ensures result == 0 or result == 9; } by {
             with(cell(&pool, p + 1)) { step(); step(); }
         }
     }
-    unfold(slot(&pool, p + 1));
-    unfold(authority(slot(&pool, _)));
-    unfold(cell(&pool, p));
-    unfold(cell(&pool, p + 1));
-    unfold(authority(cell(&pool, _)));
+    destroy(slot(&pool, p + 1));
+    destroy(authority(slot(&pool, _)));
+    destroy(cell(&pool, p));
+    destroy(cell(&pool, p + 1));
+    destroy(authority(cell(&pool, _)));
     step_until(function.exit); close();
 }
 ```

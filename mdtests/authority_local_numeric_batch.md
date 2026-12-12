@@ -9,16 +9,16 @@ authorized resource token(pool: int32*) {}
 verifying "local_batch.c";
 int32 run() { ensures result == 0; } by {
     step(); step();
-    fold(authority(token(&pool)));
-    fold(0 of token(&pool));
-    unfold(0 of token(&pool));
-    fold(3 of token(&pool));
+    create(authority(token(&pool)));
+    create(0 of token(&pool));
+    destroy(0 of token(&pool));
+    create(3 of token(&pool));
     have count(token(&pool)) == 3;
-    unfold(token(&pool));
+    destroy(token(&pool));
     have count(token(&pool)) == 2;
-    unfold(2 of token(&pool));
+    destroy(2 of token(&pool));
     have count(token(&pool)) == 0;
-    unfold(authority(token(&pool)));
+    destroy(authority(token(&pool)));
 }
 ```
 

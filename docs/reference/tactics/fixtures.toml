@@ -241,3 +241,13 @@ needle = "check_termination_component("
 id = "check-termination-callbacks"
 path = "mdtests/termination_ordinary_proof_steps.md"
 needle = "check_termination_callbacks("
+
+[[form]]
+id = "create-resource"
+path = "mdtests/authority_local_numeric_batch.md"
+needle = "create(3 of token(&pool));"
+
+[[form]]
+id = "destroy-resource"
+path = "mdtests/authority_local_numeric_batch.md"
+needle = "destroy(2 of token(&pool));"

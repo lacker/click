@@ -32,7 +32,7 @@ void take_two(struct child* obj) {
     consumes k of child_ref(obj);
 } by {
     with(control(obj)) {
-        unfold(2 of child_ref(obj));
+        destroy(2 of child_ref(obj));
         step();
     }
 }

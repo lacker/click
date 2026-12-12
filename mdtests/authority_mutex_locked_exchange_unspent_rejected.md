@@ -67,7 +67,7 @@ void object_retain(struct object *obj) {
         to_integer(refs) + to_integer(slack) == 3
     );
     have obj->refs == refs by close();
-    fold(reference(obj));
+    create(reference(obj));
     have obj->refs <= 2 by close();
     step();
     let restored = fold(control(obj), { refs: refs + 1, slack: slack - 1 });

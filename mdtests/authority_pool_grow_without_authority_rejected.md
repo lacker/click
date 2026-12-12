@@ -33,7 +33,7 @@ void pool_grow(struct pool* pool, int32 amount) {
     produces amount of pool_slot(pool);
 } by {
     step();
-    fold(amount of pool_slot(pool));
+    create(amount of pool_slot(pool));
 }
 void caller(struct pool* pool, int32 amount) {
     owns *pool;

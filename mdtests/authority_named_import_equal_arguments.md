@@ -18,15 +18,15 @@ void preserve(int32* pool) {
 }
 int32 run() { ensures result == 0; } by {
     step(); step();
-    fold(authority(ticket(&pool)));
-    let first = fold(ticket(&pool), { serial: 1 });
-    let second = fold(ticket(&pool), { serial: 2 });
+    create(authority(ticket(&pool)));
+    let first = create(ticket(&pool), { serial: 1 });
+    let second = create(ticket(&pool), { serial: 2 });
     step(preserve, { left: first, right: second });
     have first.serial == 1;
     have second.serial == 2;
     have count(ticket(&pool)) == 2;
-    unfold(first); unfold(second);
-    unfold(authority(ticket(&pool)));
+    destroy(first); destroy(second);
+    destroy(authority(ticket(&pool)));
 }
 ```
 

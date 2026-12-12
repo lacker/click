@@ -394,9 +394,9 @@ Abstract resources currently have exact-match behavior only. They do not split,
 rejoin, imply other resources, authorize C statements, or define custom algebra
 rules. Resource arguments currently support current-state C expressions such as
 parameters, constants, arithmetic, pointer expressions, and indexes. Arguments
-are checked against the types declared in the resource definition. They have no
-local `fold` or construction rule: a contract may assume, transfer, return, or
-consume an abstract unit, but verified code cannot establish its first unit.
+are checked against the types declared in the resource definition. A matching `constructs` clause authorizes
+`create(open_fd(result))` at the function outcome. See
+[Creating abstract tokens](../reference/tactics/index.md#creating-abstract-tokens).
 
 An abstract resource may also declare fields, `abstract resource obj(p:
 int32*) { field size: int32; }`. Each instance is then named, as a declared
@@ -452,8 +452,8 @@ clause, and a held authority raises back to this form
 (`mdtests/authority_proof_subject.md`).
 
 Locally created concrete batches can be consumed in pieces: after
-`fold(3 of token(p))`, `unfold(token(p))` leaves two members, and
-`unfold(2 of token(p))` leaves none. Each change requires the matching authority;
+`create(3 of token(p))`, `destroy(token(p))` leaves two members, and
+`destroy(2 of token(p))` leaves none. Each change requires the matching authority;
 zero quantities also require authority and leave the population unchanged.
 Retirement still requires all members to have been consumed. The
 [local numeric batch fixture](https://github.com/clicklang/click/blob/master/mdtests/authority_local_numeric_batch.md)
@@ -475,7 +475,7 @@ population by the same amount lets the proof restore the control invariant.
 Authority must be consumed at count zero before its storage is freed. This
 checked operation preserves the fact that the exact family is empty:
 `count(object_ref(obj))` can still equal zero in a final postcondition after
-`unfold(authority(object_ref(obj)))` and after `free(obj)`. It grants no
+`destroy(authority(object_ref(obj)))` and after `free(obj)`. It grants no
 ownership, field access, or permission to create or consume members. Merely
 knowing that a pointer was freed does not establish an unrelated family’s
 count. The [cleanup fixture](https://github.com/clicklang/click/blob/master/mdtests/authority_count_after_cleanup.md)
@@ -578,10 +578,10 @@ members sharing a concrete storage anchor:
 authorized resource slot(pool: int32*, member: int32*) {}
 ```
 
-`fold(authority(slot(&pool, _)))` establishes the empty population in the
-environment that created `pool`. Folding `slot(&pool, &first)` or
+`create(authority(slot(&pool, _)))` establishes the empty population in the
+environment that created `pool`. Creating `slot(&pool, &first)` or
 `slot(&pool, &second)` requires that authority and increases
-`count(slot(&pool, _))`. Unfolding requires the particular owned member and
+`count(slot(&pool, _))`. Destruction requires the particular owned member and
 the authority, and decreases the total. Retirement requires zero members.
 Another pool has a separate authority. With more arguments, every argument
 after the anchor is a wildcard, as in `authority(slot(pool, _, _))`.
@@ -639,7 +639,7 @@ void issue(int32* pool, int32* member) {
 }
 ```
 
-The proof folds the promised member. This is a checked population birth, not
+The proof creates the promised member. This is a checked population birth, not
 authority establishment: entry supplies an existing population with an arbitrary
 total, which may include members held elsewhere. The count bound is required
 before the birth. The returned member keeps its concrete arguments, and the
@@ -664,7 +664,7 @@ void issue(int32* pool, int32* p) {
 }
 ```
 
-The C body can update the supplied memory before `fold(slot(pool, p))`
+The C body can update the supplied memory before `create(slot(pool, p))`
 packages it into the new member. The caller recovers authority and that
 member, including through nested helpers, while retaining its other members.
 The helper cannot return independent ownership of the packaged memory as
@@ -683,7 +683,7 @@ void release(int32* pool, int32* member) {
 }
 ```
 
-Its proof uses `unfold(slot(pool, member))` to consume that exact member, or
+Its proof uses `destroy(slot(pool, member))` to consume that exact member, or
 delegates consumption to a checked nested helper. Holding the input member
 establishes that the arbitrary entry total is at least one, so decrementing
 needs no additional bound. Return checks the member's checked consumption;
@@ -708,7 +708,7 @@ void release(int32* pool, int32* p) {
 }
 ```
 
-Here `unfold(slot(pool, p))` consumes the member and exposes its memory for
+Here `destroy(slot(pool, p))` consumes the member and exposes its memory for
 the C body to update. `produces p[0..1]` returns that memory to the caller;
 it does not recreate membership. The caller retains its other member and
 recovers authority with the decremented count, including through nested
@@ -727,7 +727,7 @@ authorized resource slot(pool: int32*, p: int32*) {
 }
 ```
 
-Folding must establish the fact at the current memory state. Opening exposes
+Creation and refolding must establish the fact at the current memory state. Opening exposes
 it, and closing must restore it after any C writes; the fact at an earlier point
 cannot justify closing after an invalidating write. Consuming the exact
 member exposes its memory and invariant together. A helper may open and close
@@ -783,7 +783,7 @@ void move(int32* source, int32* destination, int32* p) {
 }
 ```
 
-Its proof unfolds the source member, then folds the destination member using
+Its proof destroys the source member, then creates the destination member using
 that same private memory, or calls a checked nested helper. Both authorities
 are borrowed and returned. The destination entry total is arbitrary; owning
 its authority gives no ownership of its existing members. Each population's
@@ -816,7 +816,7 @@ Both authorities are borrowed and returned. A direct unary authority exposes
 an arbitrary entry count, just like a wildcard authority: the one capacity
 unit supplied to this helper proves a lower bound, not the entire total.
 The proof consumes that unit and creates the item through the ordinary
-`unfold` and `fold` operations. Each family's ledger checks its own change;
+`destroy` and `create` operations. Each family's ledger checks its own change;
 ordinary resource ownership separately checks the item's private body.
 Nested helpers follow the same rule, and caller-retained members stay owned.
 This initial exchange supports one unit consumption and one unit production
