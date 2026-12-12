@@ -780,13 +780,11 @@ impl OldMachineTerm {
 mod folded_roots;
 
 /// The bits of a 32-bit literal root, either spelling.
-#[cfg_attr(not(test), allow(dead_code))] // First root-operand caller removes this.
 fn word32(root: &KernelTerm) -> Option<u32> {
     MachineOperandView::Shared(root).written_word32()
 }
 
 /// The operands of `root` when it is the operator `op` at the 32-bit `format`.
-#[cfg_attr(not(test), allow(dead_code))] // First root-operand caller removes this.
 fn operator32(
     root: &KernelTerm,
     format: MachineIntegerType,
@@ -803,7 +801,6 @@ fn operator32(
 }
 
 /// The written-operand identity the old operator folds compare by.
-#[cfg_attr(not(test), allow(dead_code))] // First root-operand caller removes this.
 fn same_operand(left: &KernelTerm, right: &KernelTerm) -> bool {
     left == right
         || crate::kernel::execution_value::storage_keys::ScalarStorageKey::written_arithmetic_child(
@@ -864,7 +861,6 @@ impl KernelTerm {
     /// folds of `OldMachineTerm::subtract_at`: constants, `x - 0`, `x - x`,
     /// and the cancellation of a shared addend of two sums or of a sum and
     /// one of its addends, matching operators of `format` only.
-    #[cfg_attr(not(test), allow(dead_code))] // First root-operand caller removes this.
     pub(in crate::kernel) fn machine_subtract_folded32(
         format: MachineIntegerType,
         operands: [MachineOperandView<'_>; 2],
@@ -873,7 +869,6 @@ impl KernelTerm {
         Self::subtract_folded32_roots(format, left, right)
     }
 
-    #[cfg_attr(not(test), allow(dead_code))] // First root-operand caller removes this.
     fn subtract_folded32_roots(format: MachineIntegerType, left: Self, right: Self) -> Self {
         let zero = || Self::machine_word(format, 0);
         if let (Some(a), Some(b)) = (word32(&left), word32(&right)) {

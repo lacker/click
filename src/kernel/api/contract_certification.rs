@@ -1900,14 +1900,28 @@ fn program_function_contract_entry_facts(
             Proposition::memory_loadable(
                 entry_state.memory(),
                 entry_state.memory_point(),
-                range
-                    .base()
-                    .offset_by_elements(range.start().clone(), width),
-                OldMachineTerm::multiply(
-                    OldMachineTerm::subtract(range.end().clone(), range.start().clone()),
-                    OldMachineTerm::constant(width),
-                )
-                .into(),
+                crate::kernel::range_element_address(
+                    range.base(),
+                    range.start_operand(),
+                    width,
+                    RangeIndexKind::Int32,
+                ),
+                // `(end - start) * width` with the written constructors'
+                // folds, built from the retained bounds.
+                StoredMachineTerm::from_root(KernelTerm::machine_multiply_folded32(
+                    MachineIntegerType::Int32,
+                    [
+                        MachineOperandView::Shared(&KernelTerm::machine_subtract_folded32(
+                            MachineIntegerType::Int32,
+                            [range.end_operand(), range.start_operand()],
+                        )),
+                        MachineOperandView::Shared(&KernelTerm::machine_word(
+                            MachineIntegerType::Int32,
+                            u128::from(width),
+                        )),
+                    ],
+                ))
+                .expect("int32 byte count"),
                 false,
             ),
         );
