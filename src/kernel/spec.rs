@@ -4487,21 +4487,16 @@ fn evaluate_spec_algebraic_value_at_state_in(
             })
             .collect())
         }
-        SpecAlgebraicValue::Algebraic(expression) => {
-            Ok(evaluate_spec_algebraic_at_state_with_bindings_in(
-                scope,
-                expression,
-                assumptions,
-                budget,
-            )?
-            .into_iter()
-            .map(|path| SpecAlgebraicValuePath {
-                value: AlgebraicFieldResult::from_algebraic(path.value),
-                facts: path.facts,
-                obligations: path.obligations,
-            })
-            .collect())
-        }
+        SpecAlgebraicValue::Algebraic(expression) => Ok(
+            evaluate_spec_algebraic_comparison_operand_in(scope, expression, assumptions, budget)?
+                .into_iter()
+                .map(|path| SpecAlgebraicValuePath {
+                    value: AlgebraicFieldResult::from_algebraic(path.value),
+                    facts: path.facts,
+                    obligations: path.obligations,
+                })
+                .collect(),
+        ),
     }
 }
 
@@ -9186,7 +9181,7 @@ fn evaluate_spec_algebraic_argument_paths_in(
     budget: &mut SpecEvaluation<'_>,
 ) -> ExecutionResult<Vec<SpecPureFunctionArgumentPath>> {
     Ok(
-        evaluate_spec_algebraic_at_state_with_bindings_in(scope, expression, assumptions, budget)?
+        evaluate_spec_algebraic_comparison_operand_in(scope, expression, assumptions, budget)?
             .into_iter()
             .map(|path| SpecPureFunctionArgumentPath {
                 value: match path.value {
@@ -10664,22 +10659,35 @@ fn simple_integer_if_arm(expression: &SpecIntegerExpression) -> bool {
     )
 }
 
-/// Constructor trees with literal or bound fields require no evaluation
-/// domain. Partial operations and calls still use the selected-arm evaluator.
+/// A constructor or an opaque application can retain its place in a
+/// conditional when its arguments are simple values. As for model argument
+/// guards, exclude the partial conversion to_nat and descend into arguments
+/// so loads and partial arithmetic still use the selected-arm evaluator.
 fn simple_algebraic_if_arm(expression: &SpecAlgebraicExpression) -> bool {
     use walk::{SpecNode, Visit, spec_tree_all};
     spec_tree_all(SpecNode::Algebraic(expression), |node| {
         crate::instrumentation::record_deterministic_work(1);
         match node {
-            SpecNode::Algebraic(value) => match value.node {
+            SpecNode::Algebraic(value) => match &value.node {
                 SpecAlgebraicExpressionNode::Variable(_)
                 | SpecAlgebraicExpressionNode::Binding(_) => Visit::Skip,
                 SpecAlgebraicExpressionNode::Constructor { .. } => Visit::Descend,
+                SpecAlgebraicExpressionNode::PureFunctionApplication { name, .. }
+                    if name != "to_nat" =>
+                {
+                    Visit::Descend
+                }
                 _ => Visit::Stop(()),
             },
-            SpecNode::AlgebraicValue(_) => Visit::Descend,
+            SpecNode::AlgebraicValue(_) | SpecNode::Argument(_) => Visit::Descend,
             SpecNode::Integer(value) if simple_integer_if_arm(value) => Visit::Skip,
-            SpecNode::Expression(SpecExpression::Value(_)) => Visit::Skip,
+            SpecNode::Expression(
+                SpecExpression::Value(_)
+                | SpecExpression::ProgramExpression(ProgramExpression::Variable(_)),
+            ) => Visit::Skip,
+            SpecNode::Expression(
+                SpecExpression::Cast(_, _) | SpecExpression::PointerCoercion(_, _),
+            ) => Visit::Descend,
             _ => Visit::Stop(()),
         }
     })

@@ -117,7 +117,9 @@ void* increment_counter(void* argument) {
     fold(contribution(counter));
     step();
     let restored = fold(counter_control(counter), { done: done + 1, slack: slack - 1 }) {
-        requires to_integer(counter->value) == to_integer(done + 1) by close();
+        requires to_integer(counter->value) == to_integer(done + 1) by deduce(
+            to_integer(old(counter->value) + 1u32) == to_integer(done + 1)
+        );
     }
     step(pthread_mutex_unlock, {
         access: access, guard: guard, state: restored

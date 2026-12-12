@@ -8416,6 +8416,12 @@ fn raise_kernel_term_dispatch(
                     ) {
                         synthesize_uint32_operand(expression)?
                     } else {
+                        // Sign-extend the low word directly. Casting through
+                        // uint32 first inserts a separate signedness change.
+                        spell_signed_low_word_operand(
+                            MachineOperandView::Shared(operand),
+                            &mut expression,
+                        );
                         synthesize_int32_operand(expression)?
                     };
                 }

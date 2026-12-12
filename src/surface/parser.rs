@@ -10609,6 +10609,9 @@ impl Parser {
         }
 
         if matches!(self.peek(), Some(Token::Ident(_)))
+            // In `match (if ... { ... } else { ... }) { ... } == ...`
+            // the parentheses enclose the scrutinee of a term.
+            && self.peek_ident() != Some("match")
             && self.peek_ident() != Some("old")
             && self.peek_ident() != Some("exact")
             && self.peek_ident() != Some("at")

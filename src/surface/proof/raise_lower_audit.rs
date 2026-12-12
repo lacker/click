@@ -3830,6 +3830,44 @@ pass
         assert!(records.iter().all(|row| row[0] == "same"), "{records:#?}");
     }
 
+    #[cfg(not(feature = "fast-gate"))]
+    #[ignore = "nightly: audit the intermediate goals of three variadic call proofs"]
+    #[test]
+    fn rewritten_format_fields_and_output_lengths_round_trip() {
+        for (name, source, marker) in [
+            (
+                "an_integer_stated_body_fact_assembles_a_c_string_view.md",
+                include_str!(
+                    "../../../mdtests/an_integer_stated_body_fact_assembles_a_c_string_view.md"
+                ),
+                "buffer_fields(",
+            ),
+            (
+                "snprintf_with_a_literal_format_states_each_character.md",
+                include_str!(
+                    "../../../mdtests/snprintf_with_a_literal_format_states_each_character.md"
+                ),
+                "output_byte(",
+            ),
+            (
+                "snprintf_call_map_names_a_local_c_string.md",
+                include_str!("../../../mdtests/snprintf_call_map_names_a_local_c_string.md"),
+                "output_size(",
+            ),
+        ] {
+            let records = round_trip_records(name, source);
+            assert!(
+                records
+                    .iter()
+                    .any(|row| row[4] == "rewrite" && row[6].contains(marker)),
+                "{name} did not exercise {marker}"
+            );
+            for row in records {
+                assert_eq!(row[0], "same", "{name}: {row:#?}");
+            }
+        }
+    }
+
     #[test]
     fn a_defined_byte_read_keeps_its_computed_index() {
         let records = round_trip_records(

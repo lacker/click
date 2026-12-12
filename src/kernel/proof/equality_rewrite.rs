@@ -90,7 +90,15 @@ fn rewrite_pointer_index<'a>(
     to: impl Into<MachineOperandView<'a>>,
 ) -> SharedMachineIntegerTerm {
     let (from, to) = (from.into(), to.into());
-    let rewrite_leaf = written_leaf_rewrite(from, to);
+    rewrite_machine_argument(value, from, to, written_leaf_rewrite(from, to))
+}
+
+fn rewrite_machine_argument<'a>(
+    value: &SharedMachineIntegerTerm,
+    from: MachineOperandView<'a>,
+    to: MachineOperandView<'a>,
+    rewrite_leaf: impl Fn(&OldMachineTerm) -> OldMachineTerm,
+) -> SharedMachineIntegerTerm {
     if let Some(root) = value.shared_operand() {
         shared::rewrite(root, from, to, &rewrite_leaf)
             .and_then(|root| SharedMachineIntegerTerm::from_shared(value.ty(), root))
@@ -3396,12 +3404,17 @@ fn rewrite_atomic_proposition_by_exact_equality(
         },
         Proposition::Equal(Term::Algebraic(goal_left), Term::Algebraic(goal_right)) => {
             let [left, right] = written_pair();
-            let rewrite_term = |term: &OldMachineTerm| rewrite_term(term, left, right);
+            // A folded literal in a constructor field or call argument can
+            // recover a widening just as in a word equality. Keep the cited
+            // word's format so a signed replacement is converted before
+            // zero extension, including inside retained machine arguments.
+            let rewrite_term =
+                |term: &OldMachineTerm| rewrite_term_as(term, left, right, Some(format));
             let rewrite_pointer = |pointer: &Address| {
                 pointer.with_offset(rewrite_offset_term(&pointer.offset, operands))
             };
             let rewrite_shared = |value: &SharedMachineIntegerTerm| {
-                rewrite_pointer_index(value, operands[0], operands[1])
+                rewrite_machine_argument(value, operands[0], operands[1], rewrite_term)
             };
             Proposition::Equal(
                 Term::Algebraic(

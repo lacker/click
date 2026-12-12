@@ -412,6 +412,21 @@ impl SpecValue {
         };
         let left_operand = self.machine();
         let right_operand = right.machine();
+        // Equality reads the same 64 bits at either signedness. A match
+        // already at that width need not be converted to a native word
+        // (its arms can contain retained calls with no native spelling).
+        if relation == CompareRelation::Equal
+            && let (Some((left_format, left)), Some((right_format, right))) = (left_operand, right_operand)
+            && left_format != right_format
+            && left_format.format().bits() == 64
+            && right_format.format().bits() == 64
+            && [left, right].iter().any(|operand| matches!(operand, MachineOperandView::Shared(root) if matches!(root.node(), KernelTermNode::Match(_))))
+        {
+            let condition = crate::kernel::machine_integer::comparison::stored_logical_comparison(
+                MachineIntegerType::Int64, relation, [left, right], conditional_guard,
+            );
+            return Ok(Some(Proposition::condition_is(condition, op != ComparisonOperator::NotEqual)));
+        }
         let promoted_left = promoted_to_uint64(right, left_operand);
         let promoted_right = promoted_to_uint64(self, right_operand);
         let left_operand = promoted_left

@@ -454,8 +454,8 @@ impl Elaborator<'_> {
             // and a contextual one (an unsuffixed numeral, or a term of only
             // numerals such as a fold from `0`), which takes its type, as in
             // arithmetic above. Validation has refused an Integer branch
-            // beside a C one. Any other conditional keeps its C lowering, so
-            // it is not typed here.
+            // beside a C one. A match also needs the algebraic type shared
+            // by its scrutinee's arms. Leave C conversions to C lowering.
             SyntaxTerm::If {
                 then_branch,
                 else_branch,
@@ -471,6 +471,9 @@ impl Elaborator<'_> {
                     typing,
                     lexical_bindings,
                 );
+                if matches!(then_type, Some(ClickType::Algebraic(_))) && then_type == else_type {
+                    return then_type;
+                }
                 let integer_or_contextual = |branch_type: &Option<ClickType>| {
                     matches!(branch_type, None | Some(ClickType::Integer))
                 };
