@@ -1,18 +1,14 @@
 # Proof-language rulings
 
-The 2026-10 design review of Click's surface language closed these
-questions. Each is a decision with its reason, kept so it is not reopened
-without one. Rust function contracts use Rust signatures and `impl` blocks;
-the parser refuses C-shaped function contracts and `->` field access for Rust
-sources. The hash-pinned migration fixtures stay unchanged and are adapted
-only by the tests that read them.
+Use the [tactic reference](../docs/reference/tactics/index.md) for accepted
+forms. These decisions explain how contracts and proofs express their intent.
 
-- `unfold` keeps all of its meanings: one equation of a function call, a
-  predicate made transparent for the rest of the branch, and one layer of a
-  resource, which for an `authorized` member also accounts for the
-  population. Each opens a definition one level; a word per target kind
-  would add vocabulary without removing a choice.
-- The other words with several uses stay (closed 2026-10-14). Each use sits
+- Rust function contracts use Rust signatures, `impl` blocks and field
+  access through `.`. This keeps names and places aligned with the source.
+- `reveal` introduces a pure definition fact. `unfold` opens one layer of
+  an owned resource, accounting for the population of an authorized member.
+  Opening a resource changes the available authority.
+- Some words have several uses. Each use sits
   in a position no other use can occupy: `count(r(args))` is the
   population operator only when its single argument is a resource call,
   and the prelude `count` takes four arguments; `fold` is a range method
@@ -21,17 +17,10 @@ only by the tests that read them.
   proof; `as` names what a structural form binds, and in a Rust sidecar it
   is Rust's cast. Arithmetic search now expands to ordinary tactics and
   library laws; its former public certificate syntax has been removed.
-- No certificate cache (closed 2026-10-15, launch review W4 and W5). The
-  review proposed keeping `by auto` in sidecars and caching each claim's
-  reconstructed certificate beside them, so verification would not search.
-  Expansion already does this: `click expand` turns a slow smart site into
-  the simple steps it found, which check without search, and the expansion
-  is committed. A cache would be a second, hidden copy of the same proof.
-- Expansion output stays as it is (closed 2026-10-17, launch review W4).
-  `click expand` writes the ordinary steps selected by smart search,
-  drops unused derivations, and shortens groups that `normalize();` proves.
-  Marks name program points. Arithmetic derivations use `have` and library
-  applications, with no separate numbered arithmetic-certificate language.
+- Commit expanded proof steps when eliminating search matters. A separate
+  certificate cache would duplicate the proof and hide its dependencies.
+  Expansion uses ordinary tactics and library laws. Recorded program points
+  name the state in which a fact holds.
 - A recorded non-void call has a source name, `R.result`, even when the
   program discards its result. The name selects the value retained at
   that call's exit. See the [call-result reference](../docs/reference/language/index.md#at)
@@ -61,8 +50,8 @@ only by the tests that read them.
   head, from the definition or under the invariants, and at a fold of a
   resource with fields, as views of the cells the fold consumed.
 - A C++ reference local reads in a proof as a reference parameter does:
-  `r` is the referent and `&r` its address. A struct reference local waits
-  on the importer admitting one.
+  `r` is the referent and `&r` its address. For a record reference,
+  `r.field` names the referent's field. See [reference locals](place-based-resource-clauses.md#reference-locals).
 - A resource without fields holds a child that has them by a hidden
   record, which remembers the child's values across a fold. A rule under
   which each unfold yields fresh values was considered and dropped: the
@@ -74,42 +63,13 @@ only by the tests that read them.
   binding is possible, and never chooses between two.
 - `diverges` stays on the signature and `decreases` stays a clause: one is a
   property of the function, the other a measure with an expression.
-- Frames for owned cells stay explicit: a contract that owns a cell may
-  change it unless an `ensures` says otherwise. Closed 2026-10-14 after
-  three measured prototypes of a default frame (an owned cell unchanged
-  unless an `ensures` or `produces` names it or a `writes` clause lists
-  it), each proved by the callee like a written `ensures`. Over all owned
-  cells about 215 gate mdtests and 9 example sidecars failed, mostly small
-  tests that write an owned range; over struct fields only, about 84
-  contracts needed `writes`; over fields held through a resource, about 40
-  needed `writes` while 7 restated frames in the examples became
-  removable. The default also hid itself from proofs whose claims each
-  carry their own `by`. A frame is short to write and says what the
-  caller may rely on; a default that writers must opt out of cost more
-  than it saved. `owns X` replaced `consumes X; produces X;` and `owns *s`
-  covers a whole struct; a cell a contract only views needs no frame.
-- Program points stay named by source position (`region(N)`, `read(N)`,
-  `loop(N)`). Closed 2026-10-14: neither source-named points nor a
-  `click migrate` renumbering tool is planned; the implicit tail and `step()`
-  avoid positions in most proofs.
-- The repository root keeps `design/`, `roadmap/` and `bugs/` beside the
-  product. Closed 2026-10-14: the maintainer judged the mix not a real
-  problem.
-- Read permission stays `views` (a call-scoped shared loan) and `owns`;
-  fractional or counted read permissions are deferred until a program needs
-  a reader-writer pattern (design review M3, split 2026-10-14). Closed
-  2026-10-16: the library `memcpy` and `memcmp` contracts read under
-  `views`, as every external load needs a covering viewed or owned
-  resource. `viewable` stays a bounds fact with no read authority.
-
-## Strengths the launch review credited
-
-The 2026-10-12 launch design review, whose items are all closed, credited
-these strengths. They are recorded so later fixes do not trade them away:
-verification of unchanged source with pinned hashes; deterministic verdicts
-from work budgets; smart search never trusted, expansion and audit
-re-checked; documentation tied to passing fixtures; precise statements of
-what is proved (termination, undefined behavior, `diverges`); readable
-resource verbs with the write footprint equal to ownership; allocation
-lifetime separate from access; candid scoping such as Adler-32's "remains
-unproved".
+- Frames for owned cells stay explicit. A callee may change an owned cell
+  unless an `ensures` states otherwise. A default frame would force writers
+  to list exceptions and obscure what each claim proves. A view already
+  promises stability during its lifetime.
+- Name program points by source positions such as `region(N)`, `read(N)`
+  and `loop(N)`. Prefer the implicit tail or `step()` when no position
+  needs to be named.
+- A read needs a covering view or ownership. `viewable` establishes bounds
+  and grants no read authority. The [string contracts](borrowed-c-strings.md)
+  show how callers lend read access.

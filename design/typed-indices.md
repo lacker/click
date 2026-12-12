@@ -1,7 +1,6 @@
 # An index keeps its type until it is an offset
 
-This record preserves the typed-index decisions implemented in October 2026.
-The staged migration is complete; heap-block sizes followed in
+For heap-block extents, see
 [Allocation sizes](heap-allocation-sizes.md). Current public behavior is specified in the
 [C reference](../docs/reference/language/c.md) and
 [Rust reference](../docs/reference/rust.md).
@@ -48,15 +47,7 @@ all inequalities sharing a bound. Existing deterministic regressions live in
 
 ## Rulings
 
-The October 16 rejection of format-carrying machine nodes and a common
-comparison family was superseded by the accepted
-[machine-integer design](machine-integers.md). It must not guide new work.
-Variable width still comes from its context; the debug width audit rejects
-inconsistent uses. The current representation is described in
-[Kernel](../docs/internals/kernel.md).
-
-The [original migration record](https://github.com/clicklang/click/blob/2175760b9/design/typed-indices.md)
-contains the staged experiments and historical site counts. The
-[retired Rust-signature proposal](https://github.com/clicklang/click/blob/2175760b9/design/rust-sidecar-signatures.md)
-is historical too: Rust signatures, reference fields and full-width slice
-indices are implemented, as the current reference records.
+Use the [machine-integer design](machine-integers.md) for the shared
+comparison family and format-carrying terms. Variable width comes from its
+context. The debug width audit rejects inconsistent uses. See the
+[kernel reference](../docs/internals/kernel.md).

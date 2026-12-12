@@ -92,8 +92,9 @@ Miri and an unsafe-reference model were not exercised.
 
 ## Charon composition and extraction probes
 
-The [Charon assessment](../rust-charon-assessment.md) records the pinned
-extractor/compiler, build commands, measured results, and adoption conditions.
+The [Charon assessment](../rust-charon-assessment.md) explains how the compiler
+and proof engine divide responsibility. See the [fixture guide](../charon-trial/README.md)
+for the pinned profile and reproduction commands.
 `charon-composition.rs` combines owned cleanup with conversions, arrays,
 borrowed loops, and resolved operators. `charon-borrow-rejected.rs` and
 `charon-move-rejected.rs` must fail compiler checking without an artifact.
