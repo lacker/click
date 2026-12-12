@@ -10041,7 +10041,7 @@ impl ExecutionState {
             ),
             (
                 "the borrow view bindings",
-                self.borrow_bindings != other.borrow_bindings,
+                self.borrow_bindings() != other.borrow_bindings(),
             ),
             (
                 "the thread ledger",
@@ -10149,7 +10149,6 @@ impl ExecutionState {
             && same_or_empty_resources(&self.resources, &other.resources)
             && self.borrow_ledger == other.borrow_ledger
             && self.borrow_participant == other.borrow_participant
-            && self.borrow_bindings == other.borrow_bindings
             && self.thread_ledger == other.thread_ledger
             && self.mutex_ledger == other.mutex_ledger
             && self.preserves_mutex_protocols == other.preserves_mutex_protocols
@@ -10179,7 +10178,7 @@ impl ExecutionState {
     /// and the rest of the execution state.
     pub(crate) fn restores_outcome_resource_state(&self, entry: &Self) -> bool {
         self.memory().same_storage_roots(entry.memory())
-            && self.borrow_bindings == entry.borrow_bindings
+            && self.borrow_bindings() == entry.borrow_bindings()
             && self
                 .resources
                 .same_exchange_from(&entry.resources, &entry.resources)
@@ -11905,7 +11904,7 @@ impl ExecutionState {
                 _ => false,
             }
             && self.borrow_participant == other.borrow_participant
-            && self.borrow_bindings == other.borrow_bindings
+            && self.borrow_bindings() == other.borrow_bindings()
             && self
                 .observed_population_families
                 .shares_storage_with(&other.observed_population_families)
@@ -12209,9 +12208,6 @@ impl ExecutionState {
             .clone()
             .invalidate_memory_support(before, &memory)
             .invalidate_iterated_facts(before, &memory, stores_checked);
-        self.borrow_bindings = crate::kernel::borrows::BorrowBindings::from_state(
-            self.resources.borrow_dependency_state(),
-        );
         self.install_memory(memory);
     }
 
@@ -12481,11 +12477,6 @@ impl ExecutionState {
     }
 
     pub fn with_resource_context(mut self, resources: ResourceContext) -> Self {
-        // ResourceContext owns the canonical persistent dependency root. The
-        // ExecutionState field is only a shared mirror, so replacing a context does
-        // not scan unrelated resources or active borrows.
-        self.borrow_bindings =
-            crate::kernel::borrows::BorrowBindings::from_state(resources.borrow_dependency_state());
         self.resources = resources;
         self
     }
@@ -12506,13 +12497,8 @@ impl ExecutionState {
     ) -> Self {
         self = self.with_resource_context(resources);
         for (occurrence, binding) in dependencies {
-            self.resources = self
-                .resources
-                .with_borrow_dependency(occurrence, binding.clone());
+            self.resources = self.resources.with_borrow_dependency(occurrence, binding);
         }
-        self.borrow_bindings = crate::kernel::borrows::BorrowBindings::from_state(
-            self.resources.borrow_dependency_state(),
-        );
         self
     }
     pub(crate) fn borrow_ledger(&self) -> Option<&crate::kernel::borrows::BorrowLedger> {
@@ -12538,29 +12524,17 @@ impl ExecutionState {
         self
     }
 
-    pub(crate) fn borrow_bindings(&self) -> &crate::kernel::borrows::BorrowBindings {
-        &self.borrow_bindings
-    }
-
-    /// The resource-context sidecar is canonical.  The legacy ledger map is
-    /// kept as a mechanically synchronized mirror for call planning and must
-    /// agree in both directions before a checked resource transition runs.
-    pub(crate) fn borrow_bindings_are_consistent(&self) -> bool {
-        let resources_state = self.resources.borrow_dependency_state();
-        let mirror_state = self.borrow_bindings.state();
-        (resources_state.map.is_empty() && mirror_state.map.is_empty())
-            || std::sync::Arc::ptr_eq(&resources_state, &mirror_state)
+    pub(crate) fn borrow_bindings(&self) -> crate::kernel::borrows::BorrowBindings {
+        crate::kernel::borrows::BorrowBindings::from_state(self.resources.borrow_dependency_state())
     }
 
     pub(crate) fn with_borrow_bindings(
         mut self,
         bindings: crate::kernel::borrows::BorrowBindings,
     ) -> Self {
-        self.borrow_bindings = bindings;
         self.resources = self
             .resources
-            .clone()
-            .with_borrow_dependency_state(self.borrow_bindings.state());
+            .with_borrow_dependency_state(bindings.state());
         self
     }
 

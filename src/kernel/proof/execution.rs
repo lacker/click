@@ -1024,7 +1024,7 @@ fn checks_population_member_exchange(
         || before.memory().diagnostic_identity() != after.memory().diagnostic_identity()
         || before.borrow_ledger != after.borrow_ledger
         || before.borrow_participant != after.borrow_participant
-        || before.borrow_bindings != after.borrow_bindings
+        || before.borrow_bindings() != after.borrow_bindings()
         || before.thread_ledger != after.thread_ledger
         || before.mutex_ledger != after.mutex_ledger
         || before.preserves_mutex_protocols != after.preserves_mutex_protocols
@@ -1413,11 +1413,6 @@ impl CheckedResourceRewrite {
             return Err("authority control requires one whole owned composite".into());
         }
         let assumptions = before_facts.assumptions();
-        if !before_state.borrow_bindings_are_consistent()
-            || !after_state.borrow_bindings_are_consistent()
-        {
-            return Err("authority control changed borrow bindings".into());
-        }
         let before_folded = before_state
             .resources()
             .satisfies_fact(selected, assumptions);
@@ -1574,7 +1569,9 @@ impl CheckedResourceRewrite {
         unchanged.keep_memory_of(before_state);
         unchanged.resources = before_state.resources.clone();
         unchanged.population_access = before_state.population_access.clone();
-        if unchanged != *before_state {
+        if unchanged != *before_state
+            || after_state.borrow_bindings() != before_state.borrow_bindings()
+        {
             return Err(format!(
                 "authority control changed {} outside its body",
                 describe_changed_state_field(&unchanged, before_state),
@@ -1761,11 +1758,9 @@ impl CheckedResourceRewrite {
                     format!("transfer wrapper duplicates its folded resource: {error}")
                 })?
         };
-        if !before_state.borrow_bindings_are_consistent()
-            || !after_state.borrow_bindings_are_consistent()
-            || !after_state
-                .resources()
-                .same_exchange_from(&expected, before_state.resources())
+        if !after_state
+            .resources()
+            .same_exchange_from(&expected, before_state.resources())
             || !Arc::ptr_eq(
                 &after_state.resources.borrow_dependencies,
                 &expected.borrow_dependencies,
@@ -1804,7 +1799,7 @@ impl CheckedResourceRewrite {
             )
             || before_state.borrow_ledger != after_state.borrow_ledger
             || before_state.borrow_participant != after_state.borrow_participant
-            || before_state.borrow_bindings != after_state.borrow_bindings
+            || before_state.borrow_bindings() != after_state.borrow_bindings()
             || before_state.thread_ledger != after_state.thread_ledger
             || before_state.mutex_ledger != after_state.mutex_ledger
             || before_state.preserves_mutex_protocols != after_state.preserves_mutex_protocols
@@ -2102,11 +2097,6 @@ impl CheckedResourceRewrite {
                     "member body access requires a private body of owned memory or declared resources".into(),
                 );
                 }
-                if !before_state.borrow_bindings_are_consistent()
-                    || !after_state.borrow_bindings_are_consistent()
-                {
-                    return Err("member body access changed borrow bindings".into());
-                }
                 if !before_state
                     .resources()
                     .satisfies_fact(selected, before_facts.assumptions())
@@ -2322,7 +2312,7 @@ impl CheckedResourceRewrite {
                     )
                     || before_state.borrow_ledger != after_state.borrow_ledger
                     || before_state.borrow_participant != after_state.borrow_participant
-                    || before_state.borrow_bindings != after_state.borrow_bindings
+                    || before_state.borrow_bindings() != after_state.borrow_bindings()
                     || before_state.thread_ledger != after_state.thread_ledger
                     || before_state.mutex_ledger != after_state.mutex_ledger
                     || before_state.preserves_mutex_protocols
@@ -2359,13 +2349,6 @@ impl CheckedResourceRewrite {
                     return_observation: None,
                 });
             }
-        }
-        if !before_state.borrow_bindings_are_consistent()
-            || !after_state.borrow_bindings_are_consistent()
-        {
-            return Err(
-                "resource rewrite carries mismatched borrow dependency sidecar".to_string(),
-            );
         }
         let load_equality_capture =
             crate::kernel::CheckedLoadEqualityCapture::start_with_call_events(call_events);
@@ -2880,9 +2863,6 @@ impl CheckedResourceObservation {
                 allowed: vec![bound, nonnegative],
                 body: None,
             });
-        }
-        if !before_state.borrow_bindings_are_consistent() {
-            return Err("resource observation carries mismatched borrow dependency sidecar");
         }
         let load_equality_capture =
             crate::kernel::CheckedLoadEqualityCapture::start_with_call_events(call_events);

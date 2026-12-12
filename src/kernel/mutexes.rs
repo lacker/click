@@ -1207,7 +1207,7 @@ impl MutexContext {
             .borrow_ledger
             .as_ref()
             .is_some_and(|ledger| ledger.has_active_memory_borrows())
-            || self.state.borrow_bindings.iter().next().is_some()
+            || self.state.borrow_bindings().iter().next().is_some()
         {
             return Err("mutex publication with a borrow ledger is not supported");
         }
@@ -1868,7 +1868,7 @@ impl MutexContext {
                 .borrow_ledger
                 .as_ref()
                 .is_some_and(|ledger| ledger.has_active_memory_borrows())
-                || self.state.borrow_bindings.iter().next().is_some())
+                || self.state.borrow_bindings().iter().next().is_some())
         {
             return Err("mutex release with a borrow ledger is not supported".into());
         }

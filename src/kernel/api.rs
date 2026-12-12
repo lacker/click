@@ -1904,7 +1904,7 @@ fn abstract_execution_state_for_join_across_with_policy(
     }
     if sibling_states
         .iter()
-        .any(|sibling| sibling.borrow_bindings != state.borrow_bindings)
+        .any(|sibling| sibling.borrow_bindings() != state.borrow_bindings())
     {
         return Err("stable-view occurrence bindings differ across branch join".to_string());
     }
@@ -4228,7 +4228,6 @@ pub(crate) fn execution_state_with_borrowed_contract_inputs(
     if state.borrow_ledger().is_some()
         || state.borrow_participant().is_some()
         || state.borrow_bindings().iter().next().is_some()
-        || !state.borrow_bindings_are_consistent()
     {
         return Err(BorrowRefusal::InvalidEvidence
             .diagnostic(BorrowRefusalOperation::Entry)
@@ -6294,8 +6293,6 @@ fn borrow_authority_states_match(left: &ExecutionState, right: &ExecutionState) 
     left.borrow_ledger() == right.borrow_ledger()
         && left.borrow_participant() == right.borrow_participant()
         && left.borrow_bindings() == right.borrow_bindings()
-        && left.borrow_bindings_are_consistent()
-        && right.borrow_bindings_are_consistent()
 }
 
 pub(in crate::kernel) fn proof_evidence_initial_state<'e>(
