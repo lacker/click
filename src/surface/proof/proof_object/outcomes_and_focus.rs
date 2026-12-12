@@ -672,17 +672,9 @@ impl<'a> Proof<'a> {
         let Some(Obligation::FunctionOutcome(goal)) = self.focused_obligation() else {
             return Err(self.step_error("outcome resource projection requires an outcome goal"));
         };
-        let execution = self
-            .execution()
-            .ok_or_else(|| self.step_error("outcome lost its execution"))?;
-        let pre_state = execution
-            .core
-            .frontier
-            .execution_start_state(&execution.core.state);
         let facts = project_outcome_resource_facts(
             context.resource_environment,
             context.parameter_binding(),
-            pre_state,
             &self.focused_outcome_state()?,
             self.facts().clone(),
             context.spec_definitions,
