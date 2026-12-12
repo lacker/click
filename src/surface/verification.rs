@@ -2373,8 +2373,9 @@ fn verify_program_in_context(
         let modeled_mutex_definitions: BTreeMap<_, _> = if selected_thread_runtime
             == crate::languages::c::thread_runtime::CThreadRuntime::ModeledPthread
         {
-            composite_resource_definitions(&resource_environment, spec_definitions)?
-                .into_iter()
+            compiled_composite_resource_definitions(&resource_environment, spec_definitions)?
+                .iter()
+                .cloned()
                 .map(|definition| (definition.name().to_string(), definition))
                 .collect()
         } else {
@@ -2492,7 +2493,9 @@ fn verify_program_in_context(
     // composite still needs its `observe(...)` chain before a user's
     // `separate(...)` goal can cite it.
     let _frame_composite_definitions = crate::kernel::arm_frame_composite_definitions(
-        composite_resource_definitions(&resource_environment, spec_definitions).unwrap_or_default(),
+        compiled_composite_resource_definitions(&resource_environment, spec_definitions)
+            .map(<[_]>::to_vec)
+            .unwrap_or_default(),
     );
     check_verification_deadline()?;
     let mut verified = Vec::new();
@@ -5777,10 +5780,12 @@ pub(in crate::surface) fn build_function_environment(
                     .with_resource_summary(resource_requires, resource_ensures)
                     .with_fresh_result_allocation(function_block.allocates_result())
                     .with_resource_constructors(resource_constructors)
-                    .with_composite_resource_definitions(composite_resource_definitions(
-                        resource_environment,
-                        spec_definitions,
-                    )?)
+                    .with_prepared_composite_resource_definitions(
+                        prepared_composite_resource_definitions(
+                            resource_environment,
+                            spec_definitions,
+                        )?,
+                    )
                     .with_ordinary_abstract_families(ordinary_abstract_families(
                         resource_environment,
                     ))
@@ -6716,10 +6721,21 @@ pub(in crate::surface) fn ordinary_abstract_families(
         .collect()
 }
 
+#[cfg(test)]
+thread_local! {
+    /// How many times this thread has compiled a file's resource definitions,
+    /// so a scaling test can tell one compile per file from one per function
+    /// or per step.
+    pub(in crate::surface) static COMPILED_RESOURCE_DEFINITIONS: std::cell::Cell<usize> =
+        const { std::cell::Cell::new(0) };
+}
+
 pub(in crate::surface) fn composite_resource_definitions(
     resource_environment: &ResourceEnvironment,
     spec_definitions: SpecDefinitions<'_>,
 ) -> Result<Vec<CompositeResourceDefinition>, ClickError> {
+    #[cfg(test)]
+    COMPILED_RESOURCE_DEFINITIONS.with(|compiled| compiled.set(compiled.get() + 1));
     let mut definitions = Vec::new();
     let mut fold_sources = resource_environment
         .fold_sources
@@ -7045,6 +7061,22 @@ pub(in crate::surface) fn compiled_composite_resource_definitions<'e>(
     Ok(resource_environment
         .compiled_definitions
         .get_or_init(|| definitions))
+}
+
+/// The file's definitions prepared for its functions: compiled once, then
+/// sorted and propagated once, and shared by every function.
+pub(in crate::surface) fn prepared_composite_resource_definitions<'e>(
+    resource_environment: &'e ResourceEnvironment,
+    spec_definitions: SpecDefinitions<'_>,
+) -> Result<&'e crate::kernel::PreparedCompositeResourceDefinitions, ClickError> {
+    if let Some(prepared) = resource_environment.prepared_definitions.get() {
+        return Ok(prepared);
+    }
+    let definitions =
+        compiled_composite_resource_definitions(resource_environment, spec_definitions)?.to_vec();
+    Ok(resource_environment
+        .prepared_definitions
+        .get_or_init(|| crate::kernel::PreparedCompositeResourceDefinitions::new(definitions)))
 }
 
 pub(in crate::surface) fn append_entry_resource_specs(

@@ -10929,6 +10929,9 @@ pub(super) struct ResourceEnvironment {
     /// parameters, as the kernel instantiates it at a held fact.
     compiled_definitions:
         std::sync::Arc<std::sync::OnceLock<Vec<crate::kernel::CompositeResourceDefinition>>>,
+    /// The same definitions prepared once for every function of the file.
+    prepared_definitions:
+        std::sync::Arc<std::sync::OnceLock<crate::kernel::PreparedCompositeResourceDefinitions>>,
     /// C layouts are file-local, but resource bodies are shared by every
     /// function in that file. Retain them so struct-pointer arithmetic in a
     /// composite body keeps its physical element width.
@@ -10960,6 +10963,7 @@ impl ResourceEnvironment {
         Self {
             fold_sources: Default::default(),
             compiled_definitions: Default::default(),
+            prepared_definitions: Default::default(),
             iterated_projections: std::sync::Arc::new(
                 definitions
                     .iter()

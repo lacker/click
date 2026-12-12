@@ -1981,52 +1981,52 @@ pub(super) fn initial_claim_context_with_caller_owner(
     claim_label: &str,
     caller_owner: Option<&CallerSourceOwnerId>,
 ) -> Result<InitialClaimContext, ClickError> {
-    let (mut state, arguments, entry_assumptions) = if let Some(startup) =
-        &parsed_function.program_entry_state
-    {
-        let state = crate::kernel::initialize_program_function_globals(
-            &startup.as_ref().clone().with_population_creation_tracking(),
-            &parsed_function.to_kernel_function(),
-        );
-        // Program startup is where this proof's memory history begins.
-        (
-            bind_hosted_startup(state, function_block, parsed_function)?
-                .begin_function_entry_memory(),
-            vec![],
-            PureFactContext::new(),
-        )
-    } else {
-        let authority_definitions = crate::surface::verification::composite_resource_definitions(
-            resource_environment,
-            spec_definitions,
-        )?;
-        let (requires, _, ensures, exceptional, mutable, claims, supported, _, _) =
-            function_contract_summary(
-                function_block,
-                parsed_function,
-                spec_definitions,
-                resource_environment,
-            )?;
-        let declared = parsed_function
-            .to_kernel_function()
-            .with_contract(requires, ensures, mutable, claims, supported)
-            .with_exceptional_ensures(exceptional);
-        crate::instrumentation::measure_operation(
-            parsed_function.name(),
-            claim_label,
-            "function entry setup",
-            || {
-                initial_call_state(
-                    function_block.requires(),
-                    parsed_function.parameters(),
-                    &parsed_function.global_declarations(),
-                    &declared,
-                    &authority_definitions,
+    let (mut state, arguments, entry_assumptions) =
+        if let Some(startup) = &parsed_function.program_entry_state {
+            let state = crate::kernel::initialize_program_function_globals(
+                &startup.as_ref().clone().with_population_creation_tracking(),
+                &parsed_function.to_kernel_function(),
+            );
+            // Program startup is where this proof's memory history begins.
+            (
+                bind_hosted_startup(state, function_block, parsed_function)?
+                    .begin_function_entry_memory(),
+                vec![],
+                PureFactContext::new(),
+            )
+        } else {
+            let authority_definitions =
+                crate::surface::verification::compiled_composite_resource_definitions(
+                    resource_environment,
                     spec_definitions,
-                )
-            },
-        )?
-    };
+                )?;
+            let (requires, _, ensures, exceptional, mutable, claims, supported, _, _) =
+                function_contract_summary(
+                    function_block,
+                    parsed_function,
+                    spec_definitions,
+                    resource_environment,
+                )?;
+            let declared = parsed_function
+                .to_kernel_function()
+                .with_contract(requires, ensures, mutable, claims, supported)
+                .with_exceptional_ensures(exceptional);
+            crate::instrumentation::measure_operation(
+                parsed_function.name(),
+                claim_label,
+                "function entry setup",
+                || {
+                    initial_call_state(
+                        function_block.requires(),
+                        parsed_function.parameters(),
+                        &parsed_function.global_declarations(),
+                        &declared,
+                        &authority_definitions,
+                        spec_definitions,
+                    )
+                },
+            )?
+        };
     // The entry lowers its requirements one at a time; the index lets each
     // read only the parameters it names.
     let parameter_index = crate::surface::ParameterIndex::new(parsed_function.parameters());
@@ -2485,10 +2485,11 @@ pub(super) fn initial_claim_context_with_caller_owner(
     // finished entry state, so the same entry state reaches the checked
     // execution and the contract's certification; an earlier publication would
     // feed the resource projection and the two would no longer agree.
-    let composite_definitions = crate::surface::verification::composite_resource_definitions(
-        resource_environment,
-        spec_definitions,
-    )?;
+    let composite_definitions =
+        crate::surface::verification::compiled_composite_resource_definitions(
+            resource_environment,
+            spec_definitions,
+        )?;
     let publication = crate::kernel::publish_instance_arms(
         state.resources(),
         &composite_definitions,
@@ -2854,7 +2855,7 @@ fn evaluate_entry_resource_context(
             evaluation_state = evaluation_state.with_local(parameter.binding_name(), value.clone());
         }
     }
-    let definitions = crate::surface::verification::composite_resource_definitions(
+    let definitions = crate::surface::verification::compiled_composite_resource_definitions(
         resource_environment,
         spec_definitions,
     )?;

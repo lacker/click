@@ -211,6 +211,7 @@ impl KernelProposition {
 mod allocation_size_tests;
 mod bool_sort;
 mod contracts;
+pub use contracts::PreparedCompositeResourceDefinitions;
 pub(crate) use contracts::{
     InterfaceDifference, InterfacePart, MarkedEnsure, PopulationEnsureMarks,
 };

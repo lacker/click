@@ -1969,6 +1969,9 @@ fn walk_pure_function_argument<S: VariableSubstitution + ?Sized>(
                 crate::kernel::proof::equality_rewrite::rebuild_normalized_machine_node,
                 |_| true,
                 |root| {
+                    if matches!(root.node(), KernelTermNode::Variable(_)) {
+                        return Ok(None);
+                    }
                     if matches!(root.node(), KernelTermNode::MemoryLoad { .. }) {
                         let word = StoredMachineTerm::from_root(root.clone()).ok_or(())?;
                         return Ok(s.stored_word(&word).root().cloned());
@@ -6876,6 +6879,9 @@ pub(in crate::kernel) fn substitute_bitvector_variable_in_common_condition<'a>(
             crate::kernel::proof::equality_rewrite::rebuild_normalized_machine_node,
             |_| true,
             |root| {
+                if matches!(root.node(), KernelTermNode::Variable(_)) {
+                    return Ok(shared_variable_replacement(root, from, replacement));
+                }
                 if matches!(root.node(), KernelTermNode::MemoryLoad { .. }) {
                     return Ok(Some(substitute_shared_read(root, from, replacement)));
                 }
@@ -7442,6 +7448,28 @@ fn substitute_bitvector_variable_in_pointer_offset_cow<'a>(
     }
 }
 
+/// The matched variable leaf takes a shared replacement's root directly, as
+/// `stored_word` does for a whole stored word. Other leaves, and a written
+/// replacement, keep the written-leaf path.
+fn shared_variable_replacement(
+    leaf: &KernelTerm,
+    from: Variable,
+    to: MachineOperandView<'_>,
+) -> Option<KernelTerm> {
+    let (KernelTermNode::Variable(variable), MachineOperandView::Shared(replacement)) =
+        (leaf.node(), to)
+    else {
+        return None;
+    };
+    let crate::kernel::KernelType::Program(ty) = leaf.ty() else {
+        return None;
+    };
+    if *variable != from {
+        return None;
+    }
+    Some(replacement.with_machine_observation_type(MachineIntegerType::from_program_type(*ty)?))
+}
+
 fn substitute_in_scaled_pointer_index(
     value: &SharedMachineIntegerTerm,
     byte_width: i64,
@@ -7456,6 +7484,9 @@ fn substitute_in_scaled_pointer_index(
         crate::kernel::proof::equality_rewrite::rebuild_normalized_machine_node,
         |_| true,
         |root| {
+            if matches!(root.node(), KernelTermNode::Variable(_)) {
+                return Ok(shared_variable_replacement(root, from, to));
+            }
             if matches!(root.node(), KernelTermNode::MemoryLoad { .. }) {
                 return Ok(Some(substitute_shared_read(root, from, to)));
             }

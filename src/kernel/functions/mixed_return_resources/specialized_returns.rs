@@ -38,7 +38,7 @@ pub(super) fn classify(
     support: &ResourceFact,
     definitions: &[CompositeResourceDefinition],
 ) -> Option<Family> {
-    if support.owned_quantity_term() != Some(&OldMachineTerm::constant(1)) {
+    if !support.owned_quantity_is_unit() {
         return None;
     }
     let name = match support.resource() {

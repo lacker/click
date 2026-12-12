@@ -225,7 +225,7 @@ impl RegionFootprint {
                 if let Some(contents) = memory.blocks.get(block) {
                     // Zero-sized entries include execution bookkeeping markers;
                     // they name no program storage affected by the transition.
-                    if contents.size().as_const() == Some(0) {
+                    if contents.allocation_size().byte_operand().word32_constant() == Some(0) {
                         continue;
                     }
                     extra_effect = true;

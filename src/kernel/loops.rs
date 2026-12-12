@@ -7535,6 +7535,30 @@ fn evaluate_loop_effect_segment_value_capturing(
     .map(|(value, facts)| (value.into_native(), facts)))
 }
 
+/// A loop-effect segment's pointer, or `None` when it refuses or is not a
+/// pointer. A retained pointer handle is borrowed as its written pointer
+/// ([`ExecutionValue::pointer`]); any other value is exported as before.
+pub(super) fn evaluate_loop_effect_segment_pointer(
+    state: &ExecutionState,
+    expression: &ProgramExpression,
+    assumptions: &PureFactContext,
+    label: &str,
+    budget: &mut ExecutionBudget,
+) -> ExecutionResult<Option<Pointer>> {
+    let Ok(value) =
+        evaluate_loop_effect_segment_value_retained(state, expression, assumptions, label, budget)?
+    else {
+        return Ok(None);
+    };
+    if let Some(pointer) = value.pointer() {
+        return Ok(Some(pointer.clone()));
+    }
+    Ok(match value.into_native() {
+        ProgramValue::Pointer(pointer) => Some(pointer),
+        _ => None,
+    })
+}
+
 pub(super) fn evaluate_loop_effect_segment_value_retained(
     state: &ExecutionState,
     expression: &ProgramExpression,

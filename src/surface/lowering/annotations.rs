@@ -2484,10 +2484,12 @@ fn annotate_function(
         .with_resource_summary(resource_requires, resource_ensures)
         .with_fresh_result_allocation(function_block.allocates_result())
         .with_resource_constructors(resource_constructors)
-        .with_composite_resource_definitions(composite_resource_definitions(
-            resource_environment,
-            spec_definitions,
-        )?)
+        .with_prepared_composite_resource_definitions(
+            crate::surface::verification::prepared_composite_resource_definitions(
+                resource_environment,
+                spec_definitions,
+            )?,
+        )
         .with_ordinary_abstract_families(ordinary_abstract_families(resource_environment))
         .with_predicate_unfoldings(predicate_unfoldings)
         .with_contract(

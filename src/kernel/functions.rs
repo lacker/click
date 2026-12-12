@@ -1771,12 +1771,24 @@ fn canonical_memory_range(range: MemoryRange) -> MemoryRange {
         .with_offset(crate::kernel::eval::canonical_offset_term(
             &range.base().offset,
         ));
-    let (start, end) = range.bound_terms();
-    range.with_bounds(
-        base,
-        crate::kernel::eval::canonical_term(start),
-        crate::kernel::eval::canonical_term(end),
-    )
+    // A literal bound selects no read and is already canonical; keep its
+    // stored form rather than canonicalizing its written word.
+    let format = range.bound_format();
+    let canonical = |bound: &StoredMachineTerm| {
+        if bound
+            .root()
+            .is_some_and(|root| matches!(root.node(), KernelTermNode::MachineLiteral(_)))
+        {
+            bound.clone()
+        } else {
+            StoredMachineTerm::new(
+                format,
+                crate::kernel::eval::canonical_term(bound.old_form()),
+            )
+        }
+    };
+    let (start, end) = range.retained_bounds();
+    range.with_stored_bounds(base, canonical(start), canonical(end))
 }
 
 fn function_needs_outcome_resource_transfer(function: &ProgramFunction) -> bool {
@@ -15194,7 +15206,7 @@ fn evaluate_contract_return_resources(
         // reading rather than an escaping borrow.
         let is_population = match support.resource() {
             Resource::Composite { name, .. } => {
-                support.owned_quantity_term() != Some(&OldMachineTerm::constant(1))
+                !support.owned_quantity_is_unit()
                     || post_state.observes_population_family(name)
                     || entry_state.observes_population_family(name)
             }
@@ -15353,7 +15365,7 @@ fn requirement_is_population_quantity(requirement: &CheckedResourceFact) -> bool
         requirement.fact.resource(),
         Resource::Composite { .. } | Resource::Token { .. }
     ) && requirement.fact.is_own()
-        && requirement.fact.owned_quantity_term() != Some(&OldMachineTerm::constant(1))
+        && !requirement.fact.owned_quantity_is_unit()
 }
 
 fn resource_fact_composite_head(fact: &ResourceFact) -> Option<(bool, &str)> {
@@ -21278,14 +21290,14 @@ fn evaluate_function_resource_spec_with_entry_and_selected_loads(
                 ResourceStateSource::Entry => entry_state,
                 _ => state,
             };
-            let value = evaluate_loop_effect_segment_value(
+            let Some(pointer) = super::loops::evaluate_loop_effect_segment_pointer(
                 selected,
                 mutex,
                 assumptions,
                 "mutex guard pointer",
                 budget,
-            )?;
-            let Ok(ProgramValue::Pointer(pointer)) = value else {
+            )?
+            else {
                 return Ok(Err(RuntimeError::FunctionContract(
                     "mutex_guard expects a mutex pointer".into(),
                 )));
@@ -21317,14 +21329,14 @@ fn evaluate_function_resource_spec_with_entry_and_selected_loads(
                 ResourceStateSource::Entry => entry_state,
                 _ => state,
             };
-            let value = evaluate_loop_effect_segment_value(
+            let Some(pointer) = super::loops::evaluate_loop_effect_segment_pointer(
                 selected,
                 mutex,
                 assumptions,
                 "mutex lifetime pointer",
                 budget,
-            )?;
-            let Ok(ProgramValue::Pointer(pointer)) = value else {
+            )?
+            else {
                 return Ok(Err(RuntimeError::FunctionContract(
                     "mutex_live expects a mutex pointer".into(),
                 )));
@@ -21357,14 +21369,14 @@ fn evaluate_function_resource_spec_with_entry_and_selected_loads(
                 ResourceStateSource::Entry => entry_state,
                 _ => state,
             };
-            let value = evaluate_loop_effect_segment_value(
+            let Some(pointer) = super::loops::evaluate_loop_effect_segment_pointer(
                 selected,
                 mutex,
                 assumptions,
                 "mutex lifetime pointer",
                 budget,
-            )?;
-            let Ok(ProgramValue::Pointer(pointer)) = value else {
+            )?
+            else {
                 return Ok(Err(RuntimeError::FunctionContract(
                     "mutex_use expects a mutex pointer".into(),
                 )));
@@ -21408,14 +21420,14 @@ fn evaluate_function_resource_spec_with_entry_and_selected_loads(
                 ResourceStateSource::Entry => entry_state,
                 _ => state,
             };
-            let value = evaluate_loop_effect_segment_value(
+            let Some(pointer) = super::loops::evaluate_loop_effect_segment_pointer(
                 selected,
                 flag,
                 assumptions,
                 "publication flag pointer",
                 budget,
-            )?;
-            let Ok(ProgramValue::Pointer(pointer)) = value else {
+            )?
+            else {
                 return Ok(Err(RuntimeError::FunctionContract(format!(
                     "{} expects an atomic flag pointer",
                     side.keyword()
@@ -22034,16 +22046,14 @@ fn evaluate_function_declared_resource_spec(
             ..
         } = argument
         {
-            match evaluate_loop_effect_segment_value(
+            match super::loops::evaluate_loop_effect_segment_pointer(
                 argument_state,
                 pointer,
                 assumptions,
                 "selected resource field address",
                 budget,
             )? {
-                Ok(ProgramValue::Pointer(address))
-                    if !argument_state.memory().has_known_cell_at(address.address()) =>
-                {
+                Some(address) if !argument_state.memory().has_known_cell_at(address.address()) => {
                     selected_load_values.get(&(address.address().clone(), *value_type))
                 }
                 _ => None,

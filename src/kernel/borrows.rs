@@ -1202,8 +1202,7 @@ fn update_automatic_storage_borrows(
     borrow: BorrowId,
     insert: bool,
 ) {
-    let (start, end) = range.bound_terms();
-    if start == end || memory_range_is_empty(range) {
+    if range.has_identical_bound_terms() || memory_range_is_empty(range) {
         return;
     }
     for block in automatic_borrow_blocks(range) {
@@ -3170,12 +3169,11 @@ pub(crate) fn plan_stable_view_transfer_with_protocol_effect(
         .iter()
         .filter(|requirement| requirement.fact.is_own())
     {
-        let clause = match requirement.fact.owned_quantity_term() {
-            Some(literal_word) if let Some(quantity) = &literal_word.written_word32_bits() => {
-                Some(constant_u32(*quantity))
-            }
-            _ => None,
-        };
+        let clause = requirement
+            .fact
+            .owned_quantity_stored()
+            .and_then(|quantity| quantity.operand_view().written_word32_bits())
+            .map(constant_u32);
         let total = demanded_own_quantities
             .entry(requirement.fact.resource().clone())
             .or_insert(Some(0));
@@ -3189,11 +3187,12 @@ pub(crate) fn plan_stable_view_transfer_with_protocol_effect(
             .get(fact.resource())
             .copied()
             .flatten();
-        match (demanded, fact.owned_quantity_term()) {
-            (Some(demanded), Some(literal_word))
-                if let Some(clause) = &literal_word.written_word32_bits()
-                    && demanded > constant_u32(*clause) =>
-            {
+        match (
+            demanded,
+            fact.owned_quantity_stored()
+                .and_then(|quantity| quantity.operand_view().written_word32_bits()),
+        ) {
+            (Some(demanded), Some(clause)) if demanded > constant_u32(clause) => {
                 StableViewPlanError::MissingResource(ResourceFact::Own(
                     fact.resource().clone(),
                     Box::new(OldMachineTerm::constant(demanded).into()),

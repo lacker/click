@@ -13439,3 +13439,51 @@ fn typed_loop_head_bindings_scale_with_live_declarations() {
         }
     }
 }
+
+/// `count` resource definitions and `count` functions, each unfolding and
+/// refolding its own resource. A file's resource definitions compile once;
+/// a function's entry, its unfold and its fold reuse that compile instead of
+/// compiling every definition again, which would cost functions × definitions.
+fn functions_over_their_own_resources(count: usize) -> (String, String) {
+    let mut c_source = String::new();
+    let mut click_source = String::new();
+    for index in 0..count {
+        click_source.push_str(&format!(
+            "resource cell{index}(q: int32*) {{\n    field v: int32;\n    owns *q;\n    fact *q == v;\n}}\n\n"
+        ));
+    }
+    click_source.push_str("verifying \"cells.c\";\n");
+    for index in 0..count {
+        c_source.push_str(&format!("void touch{index}(int32 *p) {{\n}}\n\n"));
+        click_source.push_str(&format!(
+            "\nvoid touch{index}(int32* p) {{\n\
+             \x20   consumes before: cell{index}(p);\n\
+             \x20   produces after: cell{index}(p);\n\
+             \x20   ensures after.v == old(before.v);\n\
+             }} by {{\n\
+             \x20   let {{}} = unfold(before);\n\
+             \x20   step_until(function.exit);\n\
+             \x20   let after = fold(cell{index}(p), {{ v: old(before.v) }});\n\
+             }}\n"
+        ));
+    }
+    (c_source, click_source)
+}
+
+#[test]
+fn resource_definitions_compile_once_per_file_not_per_function_or_step() {
+    use crate::surface::verification::COMPILED_RESOURCE_DEFINITIONS;
+    let mut compiles = Vec::new();
+    for count in [2, 8, 32] {
+        let (c_source, click_source) = functions_over_their_own_resources(count);
+        let sources = [("cells.c", c_source.as_str())];
+        COMPILED_RESOURCE_DEFINITIONS.with(|compiled| compiled.set(0));
+        verify_c_sources(&click_source, &sources)
+            .unwrap_or_else(|error| panic!("{count} resources: {}", error.message()));
+        compiles.push(COMPILED_RESOURCE_DEFINITIONS.with(std::cell::Cell::get));
+    }
+    assert!(
+        compiles.iter().all(|compiled| *compiled == compiles[0]),
+        "definition compiles grew with the number of functions: {compiles:?}"
+    );
+}

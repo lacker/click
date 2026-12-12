@@ -1916,22 +1916,23 @@ impl ProgramFunction {
     }
 
     pub fn with_composite_resource_definitions(
-        mut self,
-        mut definitions: Vec<CompositeResourceDefinition>,
+        self,
+        definitions: Vec<CompositeResourceDefinition>,
     ) -> Self {
-        definitions.sort_by(|left, right| left.name().cmp(right.name()));
-        super::super::thread_confinement::propagate_thread_confinement(&mut definitions);
-        super::super::owned_footprint_reach::propagate_owned_footprint_reach(&mut definitions);
+        self.with_prepared_composite_resource_definitions(
+            &PreparedCompositeResourceDefinitions::new(definitions),
+        )
+    }
+
+    /// Install one file's definitions, prepared once and shared by every
+    /// function of that file.
+    pub fn with_prepared_composite_resource_definitions(
+        mut self,
+        prepared: &PreparedCompositeResourceDefinitions,
+    ) -> Self {
         let interface = Arc::make_mut(&mut self.contract_interface);
-        interface.composite_definitions_need_entry_cases = definitions.iter().any(|definition| {
-            definition.is_recursive()
-                || definition.condition().is_some()
-                || definition
-                    .contains()
-                    .iter()
-                    .any(|clause| clause.guard().is_some())
-        });
-        interface.composite_resource_definitions = definitions.into();
+        interface.composite_definitions_need_entry_cases = prepared.need_entry_cases;
+        interface.composite_resource_definitions = Arc::clone(&prepared.definitions);
         let rule =
             super::super::functions::SummaryResourceTransferRule::compile(&self.contract_interface);
         Arc::make_mut(&mut self.contract_interface).resource_transfer_rule = Arc::new(rule);
@@ -6108,5 +6109,34 @@ impl PopulationEnsureMarks {
                 ensure,
                 identity: identity(index),
             })
+    }
+}
+
+/// A file's composite resource definitions, sorted by name with their
+/// thread-confinement and owned-footprint reach propagated. Every function of
+/// the file shares one preparation instead of repeating it.
+#[derive(Clone, Debug)]
+pub struct PreparedCompositeResourceDefinitions {
+    definitions: Arc<[CompositeResourceDefinition]>,
+    need_entry_cases: bool,
+}
+
+impl PreparedCompositeResourceDefinitions {
+    pub fn new(mut definitions: Vec<CompositeResourceDefinition>) -> Self {
+        definitions.sort_by(|left, right| left.name().cmp(right.name()));
+        super::super::thread_confinement::propagate_thread_confinement(&mut definitions);
+        super::super::owned_footprint_reach::propagate_owned_footprint_reach(&mut definitions);
+        let need_entry_cases = definitions.iter().any(|definition| {
+            definition.is_recursive()
+                || definition.condition().is_some()
+                || definition
+                    .contains()
+                    .iter()
+                    .any(|clause| clause.guard().is_some())
+        });
+        Self {
+            definitions: definitions.into(),
+            need_entry_cases,
+        }
     }
 }

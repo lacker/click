@@ -14643,6 +14643,14 @@ impl ResourceFact {
         }
     }
 
+    /// Whether this owns a quantity written as the signed literal `1`,
+    /// read from the stored operand without building its old word.
+    pub(crate) fn owned_quantity_is_unit(&self) -> bool {
+        self.owned_quantity_stored().is_some_and(|quantity| {
+            quantity.operand_view().written_literal_bits() == Some((MachineIntegerType::Int32, 1))
+        })
+    }
+
     pub fn owned_quantity_term(&self) -> Option<&OldMachineTerm> {
         match self {
             Self::Own(_, quantity) => Some(quantity.old_form()),

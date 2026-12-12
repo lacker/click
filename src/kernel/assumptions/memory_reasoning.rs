@@ -2675,9 +2675,9 @@ impl PureFactContext {
         let contains = |pointer: &Address| {
             structural_element_index(pointer, range.base(), width, self).is_some_and(|index| {
                 if let (Some(start), Some(at), Some(end)) = (
-                    MachineOperandView::from(range.start()).written_word32(),
+                    range.start_operand().written_word32(),
                     index.operand_view().written_word32(),
-                    MachineOperandView::from(range.end()).written_word32(),
+                    range.end_operand().written_word32(),
                 ) {
                     let at = at as i32;
                     return start as i32 <= at && at < end as i32;

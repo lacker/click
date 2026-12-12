@@ -239,7 +239,9 @@ pub(in crate::kernel) fn map_index_with_selected_roots(
 }
 
 /// Reuse work across roots in one substitution scope. Callers own the memo;
-/// neither states nor substitutions may change while it is reused.
+/// neither states nor substitutions may change while it is reused. A
+/// variable leaf reaches `map_root` first, so a substitution can retain its
+/// replacement root; `None` keeps the written-leaf path.
 pub(in crate::kernel) fn map_index_with_selected_roots_and_cache(
     value: &SharedMachineIntegerTerm,
     map_leaf: impl Fn(&OldMachineTerm) -> Option<OldMachineTerm>,
@@ -256,7 +258,8 @@ pub(in crate::kernel) fn map_index_with_selected_roots_and_cache(
         |node| match node.node() {
             KernelTermNode::Fold(_)
             | KernelTermNode::Match(_)
-            | KernelTermNode::MemoryLoad { .. } => map_root(node),
+            | KernelTermNode::MemoryLoad { .. }
+            | KernelTermNode::Variable(_) => map_root(node),
             _ => Ok(None),
         },
         |condition| map_written_guard(condition, &map_leaf),

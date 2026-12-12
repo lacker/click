@@ -2890,16 +2890,14 @@ fn resource_value_substitutions_with_witnesses(
     if body.witnesses().is_empty() {
         return Ok(substitutions);
     }
-    let owned_definitions;
     let definitions = if let Some(definitions) = compiled_definitions {
         definitions
     } else {
-        owned_definitions = crate::surface::verification::composite_resource_definitions(
+        crate::surface::verification::compiled_composite_resource_definitions(
             resource_environment,
             spec_definitions,
         )
-        .map_err(|error| error.raw_summary().to_string())?;
-        &owned_definitions
+        .map_err(|error| error.raw_summary().to_string())?
     };
     let fact = ResourceFact::own(Resource::Composite {
         name: definition.name().to_string(),
@@ -3273,7 +3271,7 @@ fn unfold_composite_resource_with_facts<F: ResourcePureFacts>(
         None
     };
     let authority_projection = if authority_control_body {
-        let definitions = crate::surface::verification::composite_resource_definitions(
+        let definitions = crate::surface::verification::compiled_composite_resource_definitions(
             resource_environment,
             spec_definitions,
         )?;
@@ -3782,7 +3780,7 @@ fn unfold_composite_resource_with_facts<F: ResourcePureFacts>(
                 )));
             }
         }
-        let definitions = crate::surface::verification::composite_resource_definitions(
+        let definitions = crate::surface::verification::compiled_composite_resource_definitions(
             resource_environment,
             spec_definitions,
         )?;
@@ -3791,7 +3789,7 @@ fn unfold_composite_resource_with_facts<F: ResourcePureFacts>(
             &binding,
             dependencies.iter().map(|(_, child)| child.viewed.clone()),
             available_pure_facts.assumptions(),
-            &definitions,
+            definitions,
             &format!("`{claim_label}` tactic {tactic_index}: `unfold`"),
         )?;
         let resources = state.resources().clone();
@@ -4040,10 +4038,11 @@ fn fold_composite_resources_on_outcome_with_facts(
                 }
             }
             if authority_control_body {
-                let definitions = crate::surface::verification::composite_resource_definitions(
-                    resource_environment,
-                    spec_definitions,
-                )?;
+                let definitions =
+                    crate::surface::verification::compiled_composite_resource_definitions(
+                        resource_environment,
+                        spec_definitions,
+                    )?;
                 let definition = definitions
                     .iter()
                     .find(|definition| definition.name() == name)
@@ -4114,10 +4113,11 @@ fn fold_composite_resources_on_outcome_with_facts(
                 }
             };
             if authority_control_body {
-                let definitions = crate::surface::verification::composite_resource_definitions(
-                    resource_environment,
-                    spec_definitions,
-                )?;
+                let definitions =
+                    crate::surface::verification::compiled_composite_resource_definitions(
+                        resource_environment,
+                        spec_definitions,
+                    )?;
                 let definition = definitions
                     .iter()
                     .find(|definition| definition.name() == name)
@@ -5197,15 +5197,13 @@ fn extend_substitutions_with_witnesses(
         result,
         assumptions,
     )?;
-    let owned_definitions;
     let definitions = if let Some(definitions) = compiled_definitions {
         definitions
     } else {
-        owned_definitions = crate::surface::verification::composite_resource_definitions(
+        crate::surface::verification::compiled_composite_resource_definitions(
             resource_environment,
             spec_definitions,
-        )?;
-        &owned_definitions
+        )?
     };
     let values =
         crate::kernel::composite_resource_witness_values(&fact, definitions, state, assumptions)
