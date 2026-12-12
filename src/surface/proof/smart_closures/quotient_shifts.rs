@@ -123,7 +123,7 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
                 else {
                     continue;
                 };
-                let Some(value) = value.as_const() else {
+                let Some(value) = value.as_constant() else {
                     continue;
                 };
                 if !value.is_positive() {

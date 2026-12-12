@@ -79,37 +79,48 @@ impl SharedIntegerTerm {
     }
 
     /// Whether the two terms are equal as their native `IntegerTerm`
-    /// nodes are: the same node kind with equal payloads and children of
-    /// equal identity. Two roots that observe the same machine value can
-    /// differ in identity while their observations are equal.
+    /// nodes are: the same machine observation, or the same root node,
+    /// whose children compare by identity. Shallow: one node match and
+    /// identity compares, never a walk; nothing is built.
+    ///
+    // TODO(M5): one machine observation can have two Integer roots. The
+    // observation identity (`observation_identity.rs`) normalizes a written
+    // `MemoryLoad` to `written_point: false`, so interning
+    // `IntegerTerm::Machine(m)` builds a root over the normalized load,
+    // while lowering a written read keeps `written_point: true` (cpp-stack,
+    // `to_integer(old(this->count))`). Once an observation has one Integer
+    // root, this is identity equality and should be removed.
     pub(crate) fn same_node(&self, other: &SharedIntegerTerm) -> bool {
         if self == other {
             return true;
         }
-        match (self.node(), other.node()) {
-            (IntegerNode::Constant(a), IntegerNode::Constant(b)) => a == b,
-            (IntegerNode::Variable(a), IntegerNode::Variable(b)) => a == b,
-            (IntegerNode::Machine(a), IntegerNode::Machine(b)) => a == b,
-            (IntegerNode::Negate(a), IntegerNode::Negate(b)) => a == b,
-            (IntegerNode::Binary(o, a, b), IntegerNode::Binary(p, c, d)) => {
-                o == p && a == c && b == d
-            }
-            (IntegerNode::Application(a), IntegerNode::Application(b)) => a == b,
-            (
-                IntegerNode::If {
-                    guard: g,
-                    then_term: t,
-                    else_term: e,
-                },
-                IntegerNode::If {
-                    guard: h,
-                    then_term: u,
-                    else_term: f,
-                },
-            ) => g == h && t == u && e == f,
-            (IntegerNode::Fold(a), IntegerNode::Fold(b)) => a == b,
-            (IntegerNode::Match(a), IntegerNode::Match(b)) => a == b,
+        match (self.machine(), other.machine()) {
+            (Some(a), Some(b)) => a == b,
+            (None, None) => self.root().node() == other.root().node(),
             _ => false,
+        }
+    }
+
+    /// The product of two shared terms, folded as [`IntegerTerm::multiply`]
+    /// folds it: literal operands multiply, a zero operand gives zero and a
+    /// one operand gives the other operand.
+    pub(crate) fn multiply(
+        left: &SharedIntegerTerm,
+        right: &SharedIntegerTerm,
+    ) -> SharedIntegerTerm {
+        use num_traits::{One, Zero};
+        match (left.as_constant(), right.as_constant()) {
+            (Some(a), Some(b)) => IntegerTerm::multiply(
+                IntegerTerm::Constant(a.clone()),
+                IntegerTerm::Constant(b.clone()),
+            )
+            .into(),
+            (Some(zero), _) | (_, Some(zero)) if zero.is_zero() => {
+                IntegerTerm::Constant(BigInt::zero()).into()
+            }
+            (Some(one), _) if one.is_one() => right.clone(),
+            (_, Some(one)) if one.is_one() => left.clone(),
+            _ => IntegerTerm::Multiply(left.clone(), right.clone()).into(),
         }
     }
 
@@ -165,5 +176,24 @@ impl KernelMatch {
             unreachable!("an Integer match exports an algebraic match");
         };
         Ok((scrutinee, arms))
+    }
+}
+
+impl IntegerComparisonOperator {
+    /// [`IntegerComparisonOperator::condition`] over shared operands: two
+    /// literals fold to the comparison's truth, anything else is the
+    /// written comparison.
+    pub(crate) fn shared_condition(
+        self,
+        left: SharedIntegerTerm,
+        right: SharedIntegerTerm,
+    ) -> StoredConditionTerm {
+        match (left.as_constant(), right.as_constant()) {
+            (Some(a), Some(b)) => self.condition(
+                IntegerTerm::Constant(a.clone()),
+                IntegerTerm::Constant(b.clone()),
+            ),
+            _ => self.written(left, right),
+        }
     }
 }

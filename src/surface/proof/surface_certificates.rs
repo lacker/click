@@ -2298,7 +2298,7 @@ fn observed_int32_nonstrict_parts(
     proposition: &Proposition,
     read: impl FnOnce(WrittenOperand<'_>, WrittenOperand<'_>) -> bool,
 ) -> bool {
-    use crate::kernel::{IntegerComparisonOperator as Op, IntegerTerm};
+    use crate::kernel::IntegerComparisonOperator as Op;
     let Some((operator, [first, second], true)) = proposition.written_integer_comparison() else {
         return false;
     };
@@ -2307,8 +2307,7 @@ fn observed_int32_nonstrict_parts(
         Op::GreaterEqual => (second, first),
         _ => return false,
     };
-    let (IntegerTerm::Machine(left), IntegerTerm::Machine(right)) = (left.as_ref(), right.as_ref())
-    else {
+    let (Some(left), Some(right)) = (left.machine(), right.machine()) else {
         return false;
     };
     if left.ty() != MachineIntegerType::Int32 || right.ty() != MachineIntegerType::Int32 {
