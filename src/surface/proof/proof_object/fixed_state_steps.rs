@@ -2884,7 +2884,7 @@ impl<'a> Proof<'a> {
                         .unwrap_or(lowered)
                     })
                     .and_then(|reading| match reading.written_integer_comparison() {
-                        Some((crate::kernel::IntegerComparisonOperator::LessEqual, [left, right], true)) => Some(Proposition::condition_is(crate::kernel::IntegerComparisonOperator::Equal.condition(left.as_ref().clone(), right.as_ref().clone()), true)),
+                        Some((crate::kernel::IntegerComparisonOperator::LessEqual, [left, right], true)) => Some(Proposition::condition_is(crate::kernel::IntegerComparisonOperator::Equal.shared_condition(left, right), true)),
                         _ => None,
                     })
                     .and_then(|reading| {

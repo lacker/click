@@ -9,14 +9,17 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
     ) -> Result<Option<Proof<'a>>, ClickError> {
         #[cfg(test)]
         crate::kernel::search::record_discovery("try_multiply_order_using");
-        use crate::kernel::IntegerTerm as I;
+        use crate::kernel::{IntegerNode, KernelIntegerOperator as IntOp, SharedIntegerTerm};
+        let is_product = |term: &SharedIntegerTerm| {
+            matches!(term.node(), IntegerNode::Binary(IntOp::Multiply, ..))
+        };
         let Some((Op::LessEqual | Op::GreaterEqual, [gl, gr], _)) = input
             .goal()
             .and_then(Proposition::written_integer_comparison)
         else {
             return Ok(None);
         };
-        if !matches!(gl.as_ref(), I::Multiply(..)) && !matches!(gr.as_ref(), I::Multiply(..)) {
+        if !is_product(&gl) && !is_product(&gr) {
             return Ok(None);
         }
         let Some(surface) = input
@@ -35,7 +38,7 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
         else {
             return Ok(None);
         };
-        if !matches!(left.as_ref(), I::Multiply(..)) && !matches!(right.as_ref(), I::Multiply(..)) {
+        if !is_product(left) && !is_product(right) {
             return Ok(None);
         }
         let mut orders = Vec::new();
@@ -64,9 +67,9 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
             }
         }
         for (sign, sa, sb, x, y) in &orders {
-            let (factor, written, negative) = if x.as_const().is_some_and(Zero::is_zero) {
+            let (factor, written, negative) = if x.as_constant().is_some_and(Zero::is_zero) {
                 (y, sb, false)
-            } else if y.as_const().is_some_and(Zero::is_zero) {
+            } else if y.as_constant().is_some_and(Zero::is_zero) {
                 (x, sa, true)
             } else {
                 continue;
@@ -74,11 +77,7 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
             for (order, a, b, ka, kb) in &orders {
                 check_verification_deadline()?;
                 let (first, second) = if negative { (kb, ka) } else { (ka, kb) };
-                let product = |a: &crate::kernel::SharedIntegerTerm,
-                               b: &crate::kernel::SharedIntegerTerm|
-                 -> crate::kernel::SharedIntegerTerm {
-                    I::multiply(a.as_ref().clone(), b.as_ref().clone()).into()
-                };
+                let product = SharedIntegerTerm::multiply;
                 let l = product(first, factor);
                 let r = product(second, factor);
                 if (left != &l && left != &product(factor, first))

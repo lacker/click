@@ -1,7 +1,7 @@
 //! Bounded algebra discovery whose output contains only named laws and local checks.
 //! Products are expanded here, never by a simple checker. Calls and reads are atoms.
 use super::*;
-use crate::kernel::SharedIntegerTerm;
+use crate::kernel::{IntegerNode, KernelIntegerOperator as IntOp, SharedIntegerTerm};
 type Expr = SyntaxTerm;
 /// A polynomial over the normalization's atoms, each monomial keyed by its
 /// atoms' first-appearance indices. Interner ids never order output: an id
@@ -51,7 +51,6 @@ fn symbolic_shape(
     depth: usize,
     memo: &mut std::collections::HashMap<u64, Shape>,
 ) -> Option<Shape> {
-    use crate::kernel::IntegerTerm;
     if depth >= 256 || crate::instrumentation::deadline_exceeded_with_work(1) {
         return None;
     }
@@ -61,34 +60,33 @@ fn symbolic_shape(
         }
         return Some(shape.clone());
     }
-    let mut shape = if let Some(value) = term.as_const() {
+    let mut shape = if let Some(value) = term.as_constant() {
         BTreeMap::from([(vec![], value.clone())])
     } else {
-        match term.as_ref() {
-            IntegerTerm::Add(a, b) | IntegerTerm::Subtract(a, b) => {
-                let mut left = symbolic_shape(a, depth + 1, memo)?;
-                for (keys, value) in symbolic_shape(b, depth + 1, memo)? {
+        match term.node() {
+            IntegerNode::Binary(operator @ (IntOp::Add | IntOp::Subtract), a, b) => {
+                let mut left = symbolic_shape(&a, depth + 1, memo)?;
+                for (keys, value) in symbolic_shape(&b, depth + 1, memo)? {
                     if crate::instrumentation::deadline_exceeded_with_work(
                         value.bits() as usize + 1,
                     ) {
                         return None;
                     }
-                    *left.entry(keys).or_default() +=
-                        if matches!(term.as_ref(), IntegerTerm::Subtract(..)) {
-                            -value
-                        } else {
-                            value
-                        };
+                    *left.entry(keys).or_default() += if operator == IntOp::Subtract {
+                        -value
+                    } else {
+                        value
+                    };
                 }
                 left
             }
-            IntegerTerm::Negate(value) => symbolic_shape(value, depth + 1, memo)?
+            IntegerNode::Negate(value) => symbolic_shape(&value, depth + 1, memo)?
                 .into_iter()
                 .map(|(keys, value)| (keys, -value))
                 .collect(),
-            IntegerTerm::Multiply(a, b) => {
-                let left = symbolic_shape(a, depth + 1, memo)?;
-                let right = symbolic_shape(b, depth + 1, memo)?;
+            IntegerNode::Binary(IntOp::Multiply, a, b) => {
+                let left = symbolic_shape(&a, depth + 1, memo)?;
+                let right = symbolic_shape(&b, depth + 1, memo)?;
                 let mut result = Shape::new();
                 for (x, a) in left {
                     for (y, b) in &right {
@@ -108,10 +106,7 @@ fn symbolic_shape(
                 }
                 result
             }
-            _ => BTreeMap::from([(
-                vec![SharedIntegerTerm::from(term.value_read().clone()).id()],
-                BigInt::one(),
-            )]),
+            _ => BTreeMap::from([(vec![term.value_reading_or_self().id()], BigInt::one())]),
         }
     };
     shape.retain(|_, value| !value.is_zero());
@@ -823,7 +818,7 @@ impl<'p, 'a> Algebra<'p, 'a> {
                 // ordinary known equation below retains the explicit bridge
                 // between this source expression and the chosen atom spelling.
                 let term = SharedIntegerTerm::from(captured.value_read().clone());
-                let (key, c) = if let Some(c) = term.as_const() {
+                let (key, c) = if let Some(c) = term.as_constant() {
                     (vec![], c.clone())
                 } else {
                     let next = self.atoms.len();
@@ -908,17 +903,17 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
             if !seen.insert(term.id()) {
                 continue;
             }
-            match term.as_ref() {
-                crate::kernel::IntegerTerm::Multiply(..) => {
+            match term.node() {
+                IntegerNode::Binary(IntOp::Multiply, ..) => {
                     requires_expansion = true;
                     break;
                 }
-                crate::kernel::IntegerTerm::Add(a, b)
-                | crate::kernel::IntegerTerm::Subtract(a, b) => {
-                    pending.extend([a.clone(), b.clone()])
-                }
-                crate::kernel::IntegerTerm::Negate(a) => pending.push(a.clone()),
-                _ if term.value_read() != term.as_ref() => {
+                IntegerNode::Binary(IntOp::Add | IntOp::Subtract, a, b) => pending.extend([a, b]),
+                IntegerNode::Negate(a) => pending.push(a),
+                _ if term
+                    .observation_value_reading()
+                    .is_some_and(|read| !read.same_node(&term)) =>
+                {
                     requires_expansion = true;
                     break;
                 }

@@ -1,7 +1,7 @@
 //! Retained Integer quotient/remainder proofs from selected scalar bounds.
 use super::*;
 use crate::kernel::IntegerComparisonOperator as Op;
-use crate::kernel::{IntegerTerm as I, SharedIntegerTerm};
+use crate::kernel::{IntegerNode, KernelIntegerOperator as IntOp, SharedIntegerTerm};
 
 fn c(n: &BigInt) -> SyntaxTerm {
     surface_signed_integer_literal(n)
@@ -327,8 +327,11 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
                 {
                     [a, b].iter().any(|x| {
                         matches!(
-                            x.as_ref(),
-                            I::TruncatingQuotient(..) | I::TruncatingRemainder(..)
+                            x.node(),
+                            IntegerNode::Binary(
+                                IntOp::TruncatingQuotient | IntOp::TruncatingRemainder,
+                                ..
+                            )
                         )
                     })
                 }
@@ -355,9 +358,9 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
         else {
             return Ok(None);
         };
-        let get = |x: &SharedIntegerTerm| match x.as_ref() {
-            I::TruncatingQuotient(n, d) => Some((n.clone(), d.clone(), false)),
-            I::TruncatingRemainder(n, d) => Some((n.clone(), d.clone(), true)),
+        let get = |x: &SharedIntegerTerm| match x.node() {
+            IntegerNode::Binary(IntOp::TruncatingQuotient, n, d) => Some((n, d, false)),
+            IntegerNode::Binary(IntOp::TruncatingRemainder, n, d) => Some((n, d, true)),
             _ => None,
         };
         let (n, d, rem, target, lower, written_target) = if let Some((n, d, r)) = get(left) {
@@ -393,11 +396,10 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
         // The two-premise positive-divisor rule also supports symbolic bounds.
         if !rem {
             for (positive, _, wd, a, b) in &sources {
-                if a.as_const().is_none_or(|v| !v.is_one()) || b != &d {
+                if a.as_constant().is_none_or(|v| !v.is_one()) || b != &d {
                     continue;
                 }
-                let product: SharedIntegerTerm =
-                    I::multiply(target.as_ref().clone(), d.as_ref().clone()).into();
+                let product = SharedIntegerTerm::multiply(target, &d);
                 for (scaled, wa, wb, x, y) in &sources {
                     if if lower {
                         x != &product || y != &n
@@ -428,17 +430,20 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
                 }
             }
         }
-        let Some(target) = target.as_const() else {
+        let Some(target) = target.as_constant() else {
             return Ok(None);
         };
         let mut selected: [Option<Endpoint>; 4] = std::array::from_fn(|_| None);
         for (source, wa, wb, a, b) in &sources {
             for (i, operand) in [&n, &d].iter().enumerate() {
                 for (upper, bounded, endpoint, written) in [(false, b, a, wb), (true, a, b, wa)] {
-                    if bounded.value_read() != operand.value_read() {
+                    if !bounded
+                        .value_reading_or_self()
+                        .same_node(&operand.value_reading_or_self())
+                    {
                         continue;
                     }
-                    let Some(value) = endpoint.as_const() else {
+                    let Some(value) = endpoint.as_constant() else {
                         continue;
                     };
                     let j = i * 2 + usize::from(upper);
