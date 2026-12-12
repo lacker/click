@@ -9884,11 +9884,18 @@ pub(super) fn synthesize_surface_resource_subject(
             end: None,
         });
     }
+    // A struct pointer can share its first field's address and scalar
+    // kernel type, but its written range counts whole structs. Keep the
+    // carrier and let the cast below specify the field stride.
+    let struct_pointer = matches!(
+        &surface_base,
+        SyntaxTerm::ProgramExpression(ProgramExpression::Variable(name))
+            if name.struct_name().is_some()
+    );
     let surface_base =
         if let Some(saved_result) = synthesize_saved_result_range_base(&surface_base, range) {
             saved_result
-        } else if member_base.as_ref() == Some(&surface_base) {
-            // The local already has the range's carrier and element type.
+        } else if member_base.as_ref() == Some(&surface_base) && !struct_pointer {
             surface_base
         } else {
             // A range counts its retained element width, which need not be the

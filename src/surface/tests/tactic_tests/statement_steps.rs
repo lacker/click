@@ -275,8 +275,16 @@ fn clone_field_stores_with_observed_source_resource_verify() {
         }
     "#;
 
-    verify_c_sources(click_source, &[("clone_cursor.c", c_source)])
-        .expect("clone field stores should verify");
+    let inputs = [("clone_cursor.c", c_source)];
+    let verified =
+        verify_c_sources(click_source, &inputs).expect("clone field stores should verify");
+    // The first store writes target->pos. A range on bare target would
+    // count whole cursors when the separation proof is parsed again.
+    let expanded =
+        expand_checked_function_claim(click_source, &inputs, &verified, "observe(cursor(source));")
+            .unwrap();
+    crate::surface::proof::without_implicit_solve(|| verify_c_sources(&expanded, &inputs))
+        .expect("the expanded field stores should replay without search");
 }
 
 #[test]
