@@ -35,10 +35,9 @@ Replace the following:
 A sidecar target verifies every proof owned by that sidecar. Its imports
 resolve within its project: the nearest directory at or above the sidecar
 holding a `click.project.json`, or the sidecar's own directory when none does
-([imports](../../concepts/sidecars.md#local-specification-imports)). A directory target
-verifies every sidecar under it, at any depth, grouped by the project each
-belongs to; hidden directories and `target` are skipped, and a project's
-declaration modules are not entries. A `PATH:LINE:COLUMN` target verifies only the proof
+([imports](../../concepts/sidecars.md#local-specification-imports)).
+
+A `PATH:LINE:COLUMN` target verifies only the proof
 unit containing that location. Imported declarations are available, but importing does not select
 their proof bodies; similarly, an unselected called C function contributes its
 well-formed contract without recursively selecting its implementation proof.
@@ -54,10 +53,10 @@ consult the ```` ```expect ```` block, so an mdtest that expects a failure
 exits nonzero; the mdtest gate is what compares an outcome with its
 expectation. `--changed-since` does not take an mdtest.
 
-For a directory, Click first treats the directory itself as a project when it
-contains sidecars. Otherwise, it discovers projects in immediate
-subdirectories. It prints one progress line per verified sidecar and a final
-sidecar and project count.
+For a directory target, Click recursively finds sidecars and groups them by
+project. It skips hidden directories, `target` directories, and symbolic links.
+It prints one progress line per verified sidecar and a final count of
+sidecars and projects.
 
 A project's entries are its `.click` files except its declaration modules. A
 declaration module declares only imports, specification types, predicates,

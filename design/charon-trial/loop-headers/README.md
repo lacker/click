@@ -1,11 +1,8 @@
 # Split while headers
 
-`loops.rs` and `sum.rs` are byte-for-byte copies of the `rust-loops` and
-`rust-byte-sum` sources; `loops.click` and `sum.click` archive their original
-sidecars, respelled once in today's syntax (`../README.md`, Complete canonical proof-port adoption). Both now import through Charon. The frozen
-sidecars retain their numeric-frontier failures: respectively “requires the
-execution frontier to be at a loop” and “local `i` has no value at this frontier”.
-They remain proof gaps in the parity inventory.
+`loops.rs` and `sum.rs` preserve the `rust-loops` and `rust-byte-sum` sources.
+`loops.click` and `sum.click` are frozen compatibility checks in the
+[parity inventory](../parity.json). Use the following proofs for current coverage.
 
 `loops-proof.click` changes only three entry selectors to `loop(0)`. Its three
 contracts verify the unchanged count, accumulate, and byte-walk bodies.
@@ -54,9 +51,7 @@ Both syntax and typed-kernel layouts index these targets once, with immutable
 sharing and deterministic scaling at 8, 128, and 1024 store pairs. Live Charon
 re-extraction verifies the same proof after inserting an unrelated compiler
 local in an isolated probe. Verification, profiling, auditing, and expanded
-certificates agree. Frozen sources are unchanged and the original sidecars keep their contracts and proofs; parity at that checkpoint was 10/16 and imports 14/16. The
-[completed backend migration](../README.md#migration-completion) supersedes
-those rollout gates.
+certificates agree.
 
 ## Byte-sum proof frontiers
 
@@ -68,12 +63,3 @@ execute the remaining real header cleanup before returning to the backedge.
 No compiler temporary name or generated processed count appears in the proof.
 Verification, profiling, auditing, expansion and expanded rechecking cover
 this complete proof, including a false result claim.
-
-The parity inventory separately records migrated proof sidecars. Together with
-the ten frozen successes, these prove the original sources and contracts of
-12/16 fixtures (75%). AST comparisons protect the original contracts and pure
-specification functions; the live gate checks both migrated sidecars after
-fresh extraction. Frozen-sidecar parity remains 10/16 (62.5%), and import
-coverage remains 14/16 (87.5%). These are historical compatibility measures, not current language
-coverage or outstanding backend-switch requirements; see the
-[completed migration](../README.md#migration-completion).

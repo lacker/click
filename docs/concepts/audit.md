@@ -28,7 +28,7 @@ The stages protect different invariants:
 - discovery must identify the intended smart proof sites deterministically;
 - expansion must extract and render the checked operations attributed to the
   selected site;
-- ordinary verification must accept the complete rewritten source;
+- ordinary verification must accept the rewritten proof unit;
 - a complete rewrite must replay cold with implicit solving disabled and
   without entering monitored discovery;
 - the explicit proof must stay within deterministic verification and checking

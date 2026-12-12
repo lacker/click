@@ -14,10 +14,6 @@ delete the increment. Preserve the mutation's intended refusal, rather than
 accept a new source-position error. Slow mutation checks belong in nightly.
 This rule is also in [Examples](../examples/README.md).
 
-Completed: 22 superseded color-repair sidecars were deleted, removing roughly
-29,000 lines. Their 39 distinct C mutations remained covered by the general
-proof. Those historical counts measure the consolidation, not today's corpus.
-
 ## R2. One general contract per function
 
 Prefer one general contract with proof-case arms, so the common C prefix is
@@ -28,10 +24,8 @@ The leaf wrapper remains because the augmented proof consumes its distinct
 hole/context interface. Generalization is not grounds to discard a distinct
 claim or regression.
 
-The prototype reduced the selected files from 4,815 to 2,793 lines and the
-sum of single release runs from 37.7 to 21.1 seconds. These are historical
-measurements, not current performance guarantees. Contract intersection was
-not needed; it would re-execute the common prefix for each case.
+One general contract avoids executing the common prefix separately for
+each case.
 
 ## R3. Recursive specification functions
 
@@ -61,11 +55,3 @@ left/right arms shared about 71% of their text after renaming, but differing
 constructor-field order, child slots and actual C accesses prevented direct
 script reuse. A direction-generic model and C-field abstraction would be
 separate design changes. Checked mirroring of the Linux C was rejected.
-
-## History
-
-The [original review](https://github.com/clicklang/click/blob/2175760b9/design/proof-reuse.md)
-preserves comparisons, measurements and rejected proposals. Its projected
-savings and old `auto`/`execute` snippets are not current instructions.
-The [historical solver plan](https://github.com/clicklang/click/blob/2175760b9/design/smt-auto-stage1.md)
-is likewise superseded by the current solver and proof/search references.

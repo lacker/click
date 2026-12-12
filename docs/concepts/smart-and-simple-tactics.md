@@ -151,7 +151,7 @@ Smart search remains outside the trust boundary:
   operations;
 - a reported success must be a completed checked proof state;
 - expansion must extract an equivalent sequence of surface-level simple
-  tactics and verify the rewritten source;
+  tactics and verify the rewritten proof unit;
 - a missed or exhausted budget must produce a bounded, actionable failure.
 
 Expansion is therefore both an audit boundary and a performance operation. It

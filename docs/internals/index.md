@@ -42,10 +42,11 @@ of them are fast and which search, and what each may cost.
 ## Project direction
 
 - [Rbtree launch roadmap](roadmap.md)
-- [Supporting more languages: C++ first, Rust next](https://github.com/clicklang/click/blob/master/design/supporting-more-languages.md)
-- [Concurrency contracts and diagnostics (proposal)](concurrency-contracts-and-diagnostics.md)
+- [Design index](https://github.com/clicklang/click/blob/master/design/README.md)
+- [Supporting C, C++ and Rust](https://github.com/clicklang/click/blob/master/design/supporting-more-languages.md)
+- [Concurrency contracts and diagnostics](concurrency-contracts-and-diagnostics.md)
 - [Resource arguments and mutex associations (design)](resource-parameters.md)
-- [Mutex operations as resource contracts (proposal)](mutex-resource-contracts.md)
+- [Mutex operations as resource contracts](mutex-resource-contracts.md)
 - [User-defined tactics (design)](user-defined-tactics.md)
 
 The roadmap tracks active work, including verification of rbtree for the

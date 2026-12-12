@@ -191,6 +191,25 @@ impl StoredConditionTerm {
         Self::written_word_comparison(MachineIntegerType::Int64, relation, &left, &right)
     }
 
+    /// [`Self::signed_word64_order`] over operand views: a written pair takes
+    /// the written constructor; otherwise the same width fold reads the views
+    /// and a remaining comparison keeps both roots.
+    pub(in crate::kernel) fn signed_word64_order_views(
+        relation: CompareRelation,
+        left: MachineOperandView<'_>,
+        right: MachineOperandView<'_>,
+    ) -> Self {
+        if let (MachineOperandView::Old(left), MachineOperandView::Old(right)) = (left, right) {
+            return Self::signed_word64_order(relation, left.clone(), right.clone());
+        }
+        if let Some(value) =
+            int64_signed_order_by_width_views(left, right, |a, b| relation.holds(a, b))
+        {
+            return Self::constant(value);
+        }
+        Self::written_machine_comparison(MachineIntegerType::Int64, relation, [left, right])
+    }
+
     pub(crate) fn int64_signed_less_than(left: OldMachineTerm, right: OldMachineTerm) -> Self {
         Self::signed_word64_order(CompareRelation::LessThan, left, right)
     }
@@ -761,13 +780,11 @@ impl OldMachineTerm {
 mod folded_roots;
 
 /// The bits of a 32-bit literal root, either spelling.
-#[cfg_attr(not(test), allow(dead_code))] // First root-operand caller removes this.
 fn word32(root: &KernelTerm) -> Option<u32> {
     MachineOperandView::Shared(root).written_word32()
 }
 
 /// The operands of `root` when it is the operator `op` at the 32-bit `format`.
-#[cfg_attr(not(test), allow(dead_code))] // First root-operand caller removes this.
 fn operator32(
     root: &KernelTerm,
     format: MachineIntegerType,
@@ -784,7 +801,6 @@ fn operator32(
 }
 
 /// The written-operand identity the old operator folds compare by.
-#[cfg_attr(not(test), allow(dead_code))] // First root-operand caller removes this.
 fn same_operand(left: &KernelTerm, right: &KernelTerm) -> bool {
     left == right
         || crate::kernel::execution_value::storage_keys::ScalarStorageKey::written_arithmetic_child(
@@ -845,7 +861,6 @@ impl KernelTerm {
     /// folds of `OldMachineTerm::subtract_at`: constants, `x - 0`, `x - x`,
     /// and the cancellation of a shared addend of two sums or of a sum and
     /// one of its addends, matching operators of `format` only.
-    #[cfg_attr(not(test), allow(dead_code))] // First root-operand caller removes this.
     pub(in crate::kernel) fn machine_subtract_folded32(
         format: MachineIntegerType,
         operands: [MachineOperandView<'_>; 2],
@@ -854,7 +869,6 @@ impl KernelTerm {
         Self::subtract_folded32_roots(format, left, right)
     }
 
-    #[cfg_attr(not(test), allow(dead_code))] // First root-operand caller removes this.
     fn subtract_folded32_roots(format: MachineIntegerType, left: Self, right: Self) -> Self {
         let zero = || Self::machine_word(format, 0);
         if let (Some(a), Some(b)) = (word32(&left), word32(&right)) {
@@ -3576,6 +3590,45 @@ impl StoredConditionTerm {
             MachineIntegerType::Int64,
             CompareRelation::Equal,
             [word, zero],
+        )
+    }
+
+    /// [`Self::int64_equal`] over operand views: a written pair takes the
+    /// written constructor; otherwise the same null, constant and alignment
+    /// folds read the views, and a remaining equality keeps both roots.
+    pub(in crate::kernel) fn word64_equal_views(operands: [MachineOperandView<'_>; 2]) -> Self {
+        if let [
+            MachineOperandView::Old(left),
+            MachineOperandView::Old(right),
+        ] = operands
+        {
+            return Self::int64_equal(left.clone(), right.clone());
+        }
+        let [left, right] = operands;
+        for (pointer, other) in [(left, right), (right, left)] {
+            if let Some(address) = pointer
+                .integer_address()
+                .and_then(|address| address.written().ok())
+                && other.uint64_constant() == Some(0)
+            {
+                return Self::address_equal(address, &Address::null());
+            }
+        }
+        let bits = |word: MachineOperandView<'_>| {
+            word.uint64_constant()
+                .or_else(|| word.int64_constant().map(|value| value as u64))
+        };
+        if let (Some(a), Some(b)) = (bits(left), bits(right)) {
+            return Self::constant(a == b);
+        }
+        if let Some((address, alignment)) = word64_alignment(operands) {
+            return Self::from_root(KernelTerm::word64_pointer_alignment(address, alignment))
+                .expect("alignment is Boolean");
+        }
+        Self::written_machine_comparison(
+            MachineIntegerType::Int64,
+            CompareRelation::Equal,
+            operands,
         )
     }
 

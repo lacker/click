@@ -41,7 +41,8 @@ releases, and resolve `latest`, from that GitHub repository instead of
 
 `click capture` reads `CLICK_CHARON=PATH` when it prepares a Rust unit of a
 project ([Project units](capture.md#project-units)): the pinned `charon`
-executable, with `charon-driver` beside it. Verification never reads it.
+executable, with `charon-driver` beside it. `click verify` also honors this
+override when refreshing Rust captures. `click verify --locked` skips extraction.
 
 ### `CLICK_CPP_EXPORTER`
 
@@ -54,7 +55,11 @@ the exporter installed for its own version,
 expected. On a host releases ship no C++ front end for (any but Linux
 x86-64 and macOS arm64), it reports that instead and says to build the exporter from a
 checkout. A path that is not a file is refused. The test harnesses read it
-too. Verification never reads it.
+too.
+
+`click verify` uses the same exporter lookup when refreshing C++ captures
+or preparing a C++ mdtest without a checked-in import. With `--locked`, it
+requires current captures or a checked-in mdtest import and skips the exporter.
 
 ## Diagnostic variables
 

@@ -142,7 +142,7 @@ for a repeated reference in a handwritten proof. See
   certificate, proof lineage, or an evolving proof object a kernel
   derivation.
 - **Expansion** replaces smart proof source with an extracted explicit proof
-  and verifies the complete rewritten source through ordinary verification.
+  and verifies the rewritten proof unit through ordinary verification.
 - Use **round-trip validation** for checking generated proof text through the
   ordinary verifier. Don't present it as a separate phase of ordinary
   verification.

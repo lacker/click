@@ -5,7 +5,7 @@
 The launch covers C, C++, and Rust, with Linux rbtree as the main
 demonstration. Reproduced false acceptances block launch.
 
-- [Verify the pinned Linux rbtree implementation](rbtree-example.md)
+- [Verify the core sequential operations on pinned Linux rbtree source](rbtree-example.md)
 - [Ship Rust on both launch hosts and support crates with dependencies](rust-support.md)
 - [Deliver a Rust language baseline that ordinary small crates meet](rust-language-baseline.md)
 - [Finish the smart-tactic checking and search boundaries](smart-tactics.md)

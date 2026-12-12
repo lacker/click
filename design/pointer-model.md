@@ -1,7 +1,6 @@
 # Pointer model: the language's abstract-machine pointer
 
-Status: approved, with decisions 1-5 (2026-11-21). Not implemented. Supersedes
-`design/pointer-values.md`.
+Status: approved, with decisions 1-5 (2026-11-21). Not implemented.
 
 ## Principles
 
@@ -254,7 +253,6 @@ validity still apply when raw memory is read.
 
 | Document | Change |
 |---|---|
-| `design/pointer-values.md` | superseded by this design |
 | `design/exact-reads.md`, "The pointer provenance rule" | superseded: provenance is derived from the read |
 | `design/pointer-subobject-bounds.md` | recast as C provenance's array object |
 | `design/pointer-integer-representations.md` | revise with decision 5 |

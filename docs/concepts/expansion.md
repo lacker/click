@@ -10,9 +10,9 @@ The workflow is:
    selected smart proof site.
 2. Extract the surface-expressible explicit operations from that lineage.
 3. Render the operations as Surface Click.
-4. Replace the selected proof site in output or in place.
-5. Verify the complete rewritten source through the ordinary verification
-   entry point.
+4. Replace the selected proof site in memory.
+5. Verify the rewritten proof unit through the ordinary targeted verifier.
+6. Emit the rewritten file or replace the original in place.
 
 Rewritten-source verification is the boundary. Click must not emit an
 expansion merely because search reported success: extraction, rendering,
