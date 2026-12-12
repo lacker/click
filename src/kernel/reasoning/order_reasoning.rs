@@ -2,6 +2,7 @@ use super::*;
 use crate::kernel::assumptions::checked_scalar_facts::ScalarOperandKey;
 use crate::kernel::binary_term;
 use crate::kernel::constant_u32;
+use crate::kernel::{IntegerFoldNode, IntegerNode};
 
 #[cfg(test)]
 pub(in crate::kernel) fn condition_as_order_fact<'a>(
@@ -987,32 +988,36 @@ pub(in crate::kernel) fn integer_range_fold_terms_alpha_equivalent(
     right: &SharedIntegerTerm,
     assumptions: &PureFactContext,
 ) -> bool {
+    let (IntegerNode::Fold(left_fold), IntegerNode::Fold(right_fold)) = (left.node(), right.node())
+    else {
+        return false;
+    };
     let (
-        IntegerTerm::RangeFold {
+        Ok(IntegerFoldNode {
             index: left_index,
             initial: left_initial,
             accumulator: left_accumulator,
             item: left_item,
             body: left_body,
-        },
-        IntegerTerm::RangeFold {
+        }),
+        Ok(IntegerFoldNode {
             index: right_index, ..
-        },
-    ) = (left.as_ref(), right.as_ref())
+        }),
+    ) = (left_fold.integer_parts(), right_fold.integer_parts())
     else {
         return false;
     };
 
-    if !integer_range_fold_indices_proven_equal(left_index, right_index, assumptions) {
+    if !integer_range_fold_indices_proven_equal(&left_index, &right_index, assumptions) {
         return false;
     }
 
     let reindexed = SharedIntegerTerm::intern(IntegerTerm::RangeFold {
-        index: right_index.clone(),
-        initial: left_initial.clone(),
-        accumulator: *left_accumulator,
-        item: *left_item,
-        body: left_body.clone(),
+        index: right_index,
+        initial: left_initial,
+        accumulator: left_accumulator,
+        item: left_item,
+        body: left_body,
     });
     crate::kernel::proof::fact_keys::integer_terms_alpha_equivalent(&reindexed, right) == Some(true)
 }

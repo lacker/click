@@ -60,6 +60,7 @@
 pub(in crate::kernel) mod cell_source;
 pub(in crate::kernel) mod step_effect;
 
+use crate::kernel::IntegerNode;
 use crate::kernel::memory_history::with_extended_dag_bridging;
 pub(crate) use crate::kernel::primitives::ProgramPoint;
 #[cfg(test)]
@@ -1307,7 +1308,7 @@ fn collect_value_reads(value: &ProgramValue, reads: &mut Vec<ResourceRead>) {
 }
 
 fn collect_integer_reads(term: &SharedIntegerTerm, reads: &mut Vec<ResourceRead>) {
-    collect_integer_term_reads(term.as_ref(), reads);
+    collect_shared_integer_reads(term, reads, &mut std::collections::BTreeSet::new());
 }
 
 fn collect_integer_term_reads(term: &IntegerTerm, reads: &mut Vec<ResourceRead>) {
@@ -1319,8 +1320,46 @@ fn collect_shared_integer_reads(
     reads: &mut Vec<ResourceRead>,
     seen: &mut std::collections::BTreeSet<u64>,
 ) {
-    if seen.insert(term.id()) {
-        collect_integer_node_reads(term.as_ref(), reads, seen);
+    if !seen.insert(term.id()) {
+        return;
+    }
+    crate::instrumentation::record_deterministic_work(1);
+    match term.node() {
+        IntegerNode::Machine(machine) => collect_operand_reads(machine.operand_view(), reads),
+        IntegerNode::Negate(inner) => collect_shared_integer_reads(&inner, reads, seen),
+        IntegerNode::Binary(_, left, right) => {
+            collect_shared_integer_reads(&left, reads, seen);
+            collect_shared_integer_reads(&right, reads, seen);
+        }
+        IntegerNode::Application(application) => {
+            for argument in application.arguments() {
+                match argument {
+                    PureFunctionArgument::Integer(term) => {
+                        collect_shared_integer_reads(term, reads, seen)
+                    }
+                    _ => collect_argument_reads(argument, reads),
+                }
+            }
+        }
+        IntegerNode::Fold(fold) => {
+            if let Ok(parts) = fold.integer_parts() {
+                collect_shared_integer_reads(&parts.initial, reads, seen);
+                collect_shared_integer_reads(&parts.body, reads, seen);
+            }
+        }
+        IntegerNode::If {
+            guard,
+            then_term,
+            else_term,
+        } => {
+            collect_condition_operand_reads(
+                crate::kernel::BooleanOperandView::Shared(guard),
+                reads,
+            );
+            collect_shared_integer_reads(&then_term, reads, seen);
+            collect_shared_integer_reads(&else_term, reads, seen);
+        }
+        IntegerNode::Constant(_) | IntegerNode::Variable(_) | IntegerNode::Match(_) => {}
     }
 }
 
