@@ -8,8 +8,9 @@ For explanations that connect several features, use the
 ## Language
 
 The [language reference](language/index.md) covers every user-visible Surface
-Click construct and supported C. It distinguishes Surface Click,
-Kernel Click, and C fragments, and records unsupported neighboring forms.
+Click construct and distinguishes Surface Click, Kernel Click and C fragments.
+For source language support and limitations, see [C](language/c.md),
+[C++](language/cpp.md) and [Rust](rust.md).
 
 ## Tactics
 
