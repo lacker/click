@@ -9820,7 +9820,7 @@ pub(super) fn synthesize_surface_resource_subject(
             });
         }
     }
-    let member_base = synthesize_named_member_range_base(range, state);
+    let member_base = synthesize_named_member_range_base(range, parameter_binding, state);
     let mut base_names_object = true;
     let surface_base = if let Some(object) = prepared_parameter_object(range.base()) {
         object
@@ -9888,7 +9888,7 @@ pub(super) fn synthesize_surface_resource_subject(
         if let Some(saved_result) = synthesize_saved_result_range_base(&surface_base, range) {
             saved_result
         } else if member_base.as_ref() == Some(&surface_base) {
-            // The local already has the range's carrier and element type.
+            // The member spelling already preserves the carrier and stride.
             surface_base
         } else {
             // A range counts its retained element width, which need not be the
@@ -10046,6 +10046,31 @@ pub(super) fn synthesize_surface_resource_subject(
     }))
 }
 
+fn with_named_pointee_layout<T>(
+    name: &crate::kernel::BindingName,
+    parameter_binding: ParameterBinding<'_>,
+    project: impl Fn(&crate::languages::interface::RecordLayout) -> T,
+) -> Option<T> {
+    SYNTHESIS_STRUCT_OWNERS
+        .with(|slot| {
+            let slot = slot.borrow();
+            let owners = slot.as_ref()?;
+            name.struct_name()
+                .and_then(|tag| owners.structs.get(tag))
+                .or_else(|| owners.locals.get(name))
+                .map(&project)
+        })
+        .or_else(|| {
+            let parameter = parameter_binding
+                .parameters
+                .get(parameter_binding.index?.position(name.source_name())?)?;
+            if !parameter.matches_binding(name) {
+                return None;
+            }
+            parameter.pointee_struct_layout().map(project)
+        })
+}
+
 /// Spells a field slot that includes padding before the next member in the
 /// coordinates of its struct. A byte view can select another carrier.
 fn synthesize_record_field_slot(
@@ -10077,24 +10102,7 @@ fn synthesize_record_field_slot(
                 {
                     return None;
                 }
-                let layout = SYNTHESIS_STRUCT_OWNERS
-                    .with(|slot| {
-                        let slot = slot.borrow();
-                        let owners = slot.as_ref()?;
-                        name.struct_name()
-                            .and_then(|tag| owners.structs.get(tag))
-                            .or_else(|| owners.locals.get(name))
-                            .cloned()
-                    })
-                    .or_else(|| {
-                        let parameter = parameter_binding
-                            .parameters
-                            .get(parameter_binding.index?.position(name.source_name())?)?;
-                        if !parameter.matches_binding(name) {
-                            return None;
-                        }
-                        parameter.pointee_struct_layout().cloned()
-                    })?;
+                let layout = with_named_pointee_layout(name, parameter_binding, Clone::clone)?;
                 layout.size().bytes()?;
                 Some((
                     ProgramExpression::Variable(surface_local_name(name)),
@@ -10146,6 +10154,7 @@ fn synthesize_record_field_slot(
 /// A local whose complete pointer names the member range's carrier.
 fn synthesize_named_member_range_base(
     range: &crate::kernel::MemoryRange,
+    parameter_binding: ParameterBinding<'_>,
     state: &ExecutionState,
 ) -> Option<SyntaxTerm> {
     if range.has_wide_bounds() {
@@ -10173,8 +10182,19 @@ fn synthesize_named_member_range_base(
                 end.clone(),
                 range.element_width(),
             );
-            (&named == range)
-                .then(|| program_operand(ProgramExpression::Variable(surface_local_name(name))))
+            (&named == range).then_some(())?;
+            let base = program_operand(ProgramExpression::Variable(surface_local_name(name)));
+            // A struct pointer also has the kernel type Int32Pointer. A bare
+            // range on its name parses in records, even when the joined
+            // member slots count four-byte cells. Keep the exact pointer
+            // and make those units explicit.
+            if range.element_width() == 4
+                && with_named_pointee_layout(name, parameter_binding, |_| ()).is_some()
+            {
+                synthesize_observation_operand(base, ProgramType::Int32Pointer)
+            } else {
+                Some(base)
+            }
         })
 }
 
