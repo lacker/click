@@ -12030,7 +12030,7 @@ pub(super) fn program_value_comparison_proposition(
     // it fits (`x == 0` on a `uint8` is `x == 0u8`); a written conversion
     // (`x as int32 == 7`) is an `int32` operand and stays promoted. Only a
     // C expression promotes narrow operands (`apply_program_comparison`).
-    if let Some((format, a, b)) = native_narrow_comparison_operands(left, right) {
+    if let Some((format, [a, b])) = native_narrow_comparison_operands(left, right) {
         let (relation, value) = match operator {
             ComparisonOperator::Equal => (CompareRelation::Equal, true),
             ComparisonOperator::NotEqual => (CompareRelation::Equal, false),
@@ -12040,7 +12040,7 @@ pub(super) fn program_value_comparison_proposition(
             ComparisonOperator::GreaterEqual => (CompareRelation::GreaterEqual, true),
         };
         return Some(Proposition::condition_is(
-            StoredConditionTerm::machine_compare(format, relation, a, b),
+            StoredConditionTerm::machine_compare_views(format, relation, [a.view(), b.view()]),
             value,
         ));
     }
@@ -12102,32 +12102,47 @@ pub(super) fn program_value_comparison_proposition(
     Some(Proposition::condition_is(condition, value))
 }
 
+/// An operand of a native narrow specification comparison: a value's own
+/// operand root, or the narrow literal an `int32` literal becomes.
+enum NarrowComparisonOperand<'a> {
+    Value(MachineOperandView<'a>),
+    Literal(OldMachineTerm),
+}
+
+impl NarrowComparisonOperand<'_> {
+    fn view(&self) -> MachineOperandView<'_> {
+        match self {
+            Self::Value(view) => *view,
+            Self::Literal(word) => MachineOperandView::Old(word),
+        }
+    }
+}
+
 /// The format and operands of a specification comparison made natively at
 /// 8 or 16 bits: two values of one narrow format, or a narrow value and an
 /// `int32` literal its format holds, which becomes that format's constant.
-/// One match on each side.
-fn native_narrow_comparison_operands(
-    left: &ProgramValue,
-    right: &ProgramValue,
-) -> Option<(MachineIntegerType, OldMachineTerm, OldMachineTerm)> {
-    let narrow = |value: &ProgramValue| {
+/// One match on each side. A value stays its operand root.
+fn native_narrow_comparison_operands<'a>(
+    left: &'a ProgramValue,
+    right: &'a ProgramValue,
+) -> Option<(MachineIntegerType, [NarrowComparisonOperand<'a>; 2])> {
+    let narrow = |value: &'a ProgramValue| {
         let (format, operand) = value.written_integer_operand()?;
-        (format.format().bits() < 32)
-            .then(|| (format, operand.written_predicate_operand().into_owned()))
+        (format.format().bits() < 32).then_some((format, NarrowComparisonOperand::Value(operand)))
     };
     let literal = |format: MachineIntegerType, value: &ProgramValue| match value {
         ProgramValue::Int32(literal_word)
             if let Some((crate::kernel::MachineIntegerType::Int32, bits)) =
                 &MachineOperandView::Shared(literal_word.operand_root()).written_literal_bits() =>
         {
-            narrow_comparison_literal(format, *bits)
+            narrow_comparison_literal(format, *bits).map(NarrowComparisonOperand::Literal)
         }
         _ => None,
     };
     match (narrow(left), narrow(right)) {
-        (Some((format, a)), Some((other, b))) => (format == other).then_some((format, a, b)),
-        (Some((format, a)), None) => Some((format, a, literal(format, right)?)),
-        (None, Some((format, b))) => Some((format, literal(format, left)?, b)),
+        (Some((format, a)), Some((other, b))) => (format == other).then_some((format, [a, b])),
+        (Some((format, a)), None) => Some((format, [a, literal(format, right)?])),
+        (None, Some((format, b))) => Some((format, [literal(format, left)?, b])),
         (None, None) => None,
     }
 }

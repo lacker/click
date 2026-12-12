@@ -1443,6 +1443,85 @@ mod condition_output_tests {
         assert!(!root.has_cached_native_argument());
     }
 
+    /// A native 8- or 16-bit specification comparison builds its condition
+    /// from the operands' roots, converting nothing, and the condition is the
+    /// one the written operands build.
+    #[test]
+    fn narrow_specification_comparisons_build_from_operand_roots() {
+        let _session = crate::kernel::VerificationSession::enter();
+        let x = OldMachineTerm::var(Variable(1_099_421));
+        let y = OldMachineTerm::var(Variable(1_099_422));
+        let pairs = [
+            (
+                MachineIntegerType::UInt8,
+                ProgramValue::UInt8(crate::kernel::RetainedUInt8::from_written_word(x.clone())),
+                ProgramValue::UInt8(crate::kernel::RetainedUInt8::from_written_word(y.clone())),
+                y.clone(),
+            ),
+            (
+                MachineIntegerType::Int16,
+                ProgramValue::Int16(crate::kernel::RetainedInt16::from_written_word(x.clone())),
+                ProgramValue::Int32(crate::kernel::RetainedInt32::from_written_word(
+                    OldMachineTerm::constant(7),
+                )),
+                OldMachineTerm::narrow_constant(MachineIntegerType::Int16, 7),
+            ),
+        ];
+        let three = OldMachineTerm::narrow_constant(MachineIntegerType::UInt8, 3);
+        let literals = (
+            MachineIntegerType::UInt8,
+            ProgramValue::UInt8(crate::kernel::RetainedUInt8::from_written_word(
+                three.clone(),
+            )),
+            ProgramValue::Int32(crate::kernel::RetainedInt32::from_written_word(
+                OldMachineTerm::constant(7),
+            )),
+            OldMachineTerm::narrow_constant(MachineIntegerType::UInt8, 7),
+        );
+        for (index, (format, left, right, written_right)) in
+            pairs.iter().chain([&literals]).enumerate()
+        {
+            let written_left = if index == 2 { three.clone() } else { x.clone() };
+            for (op, relation, value) in [
+                (
+                    ComparisonOperator::LessThan,
+                    CompareRelation::LessThan,
+                    true,
+                ),
+                (ComparisonOperator::NotEqual, CompareRelation::Equal, false),
+                (
+                    ComparisonOperator::GreaterEqual,
+                    CompareRelation::GreaterEqual,
+                    true,
+                ),
+            ] {
+                let before = crate::omt_census::conversion_count();
+                let proposition = program_value_comparison_proposition(left, op, right);
+                assert_eq!(crate::omt_census::conversion_count(), before);
+                let expected = Proposition::condition_is(
+                    StoredConditionTerm::machine_compare(
+                        *format,
+                        relation,
+                        written_left.clone(),
+                        written_right.clone(),
+                    ),
+                    value,
+                );
+                if index == 2 {
+                    // Two literals fold to the relation's truth value.
+                    assert_eq!(
+                        expected,
+                        Proposition::condition_is(
+                            StoredConditionTerm::constant(relation.holds(3u32, 7u32)),
+                            value,
+                        )
+                    );
+                }
+                assert_eq!(proposition, Some(expected), "{format:?} {op:?}");
+            }
+        }
+    }
+
     #[test]
     fn evaluated_machine_comparisons_retain_roots_and_exact_native_outputs() {
         let _session = crate::kernel::VerificationSession::enter();
