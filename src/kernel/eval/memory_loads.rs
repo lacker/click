@@ -2010,7 +2010,7 @@ fn evaluate_retained_memory_load_case(
 
     // History-sensitive lowering asks for the load identity even when this
     // state has already materialized the cell's concrete value. Checking
-    // `known_value` first would collapse `at(mark, field == 11)` to `true` and
+    // `known_value` first would collapse `at(point, field == 11)` to `true` and
     // erase the address needed for later frame transport.
     // An abstract value has no frame history to transport: a stored one is
     // the value, found by the lookups below.

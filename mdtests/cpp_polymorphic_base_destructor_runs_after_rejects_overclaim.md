@@ -43,7 +43,7 @@ Square::Square(int32& out, int32 s) {
 } by {
     step();
     have this->base.log == &out by close();
-    mark before_side;
+    let before_side = region(1).entry;
     step();
     have separate(region(1).footprint, memory(this->base.log)) by close();
     have this->base.log == at(before_side, this->base.log) by {

@@ -202,7 +202,7 @@ fn selected_scalar_reads_raise_at_each_recorded_point_with_cold_leaves() {
             .begin_function_entry_memory();
         let first = local_read_test_store(&entry, &cell, format.program_type(), 7);
         let current = local_read_test_store(&first, &cell, format.program_type(), 9);
-        let selector = ProgramPointSelector::Mark("before_store".into());
+        let selector = ProgramPointSelector::test_entry("before_store".into());
         let mut points = RecordedStates::new();
         points.insert(selector.clone(), first.clone());
         let _points = SynthesisRecordedPointsScope::enter(&points);
@@ -353,7 +353,7 @@ fn recorded_scalar_read_keeps_its_store_point_and_access_kind() {
         canonical_read_at(&before.program_point(), &cell, LoadKind::Int32),
     );
 
-    let mark = ProgramPointSelector::Mark("before_overwrite".into());
+    let mark = ProgramPointSelector::test_entry("before_overwrite".into());
     let mut recorded = RecordedStates::new();
     recorded.insert(mark.clone(), before.clone());
     let _recorded = SynthesisRecordedPointsScope::enter(&recorded);
@@ -395,7 +395,7 @@ fn a_viewable_range_keeps_its_pointer_reads_selected_exit() {
             .place_read_version(&cell, ProgramType::Int32Pointer),
         Some(selected),
     );
-    let selector = ProgramPointSelector::Mark("before_store".into());
+    let selector = ProgramPointSelector::test_entry("before_store".into());
     let mut recorded = RecordedStates::new();
     recorded.insert(selector, before.clone());
     let _recorded = SynthesisRecordedPointsScope::enter(&recorded);
@@ -416,10 +416,10 @@ fn a_viewable_range_keeps_its_pointer_reads_selected_exit() {
                 &raised,
                 SyntaxProposition::ResourceViewable {
                     resource: ResourceSubject::SavedMemory {
-                        base: SyntaxTerm::At { selector: ProgramPointSelector::Mark(name), .. },
+                        base: SyntaxTerm::At { selector: name, .. },
                         ..
                     },
-                } if name == "before_store"
+                } if name == &ProgramPointSelector::test_entry("before_store".into())
             ),
             "{text}"
         );
@@ -1136,7 +1136,7 @@ fn definedness_round_trips_at_distinct_points_after_unfold_names_a_cell() {
         historical.observation_point_id(),
         current.observation_point_id()
     );
-    let selector = ProgramPointSelector::Mark("observed".into());
+    let selector = ProgramPointSelector::test_entry("observed".into());
     let mut points = RecordedStates::new();
     points.insert(selector.clone(), historical);
     let _points = SynthesisRecordedPointsScope::enter(&points);
@@ -2228,7 +2228,7 @@ fn saved_footprint_index_raises_the_selected_read_without_export() {
     let current = local_read_test_store(&before, &cell, ProgramType::Int32, 9);
     let mut points = RecordedStates::new();
     points.insert(
-        ProgramPointSelector::Mark("before_write".into()),
+        ProgramPointSelector::test_entry("before_write".into()),
         before.clone(),
     );
     let _points = SynthesisRecordedPointsScope::enter(&points);
@@ -2458,7 +2458,7 @@ fn quantified_loadability_uses_saved_state() {
             .clone()
             .with_block("later-unrelated-write", 1),
     );
-    let selector = ProgramPointSelector::Mark("quantified_viewability_head".into());
+    let selector = ProgramPointSelector::test_entry("quantified_viewability_head".into());
     let spelled = synthesize_surface_proposition_at_entry_post_and_state(
         &requirement,
         ParameterBinding::new(&parameters, &arguments),
@@ -3242,7 +3242,7 @@ fn load_defining_equation_uses_saved_state() {
     };
     let root = condition.operand_view().root();
     assert!(!root.has_cached_machine_leaf());
-    let selector = ProgramPointSelector::Mark("saved_load_epoch".into());
+    let selector = ProgramPointSelector::test_entry("saved_load_epoch".into());
     let spelled = synthesize_surface_proposition_at_entry_post_and_state(
         &requirement,
         ParameterBinding::default(),
@@ -4228,7 +4228,7 @@ fn pure_sequence_equality_round_trips_empty_and_nested_concatenation() {
 
 #[test]
 fn synthesized_uint32_cast_preserves_its_state() {
-    let selector = ProgramPointSelector::Mark("before".into());
+    let selector = ProgramPointSelector::test_entry("before".into());
     let expression = synthesize_uint32_operand(SyntaxTerm::At {
         selector: selector.clone(),
         expression: Box::new(SyntaxTerm::ProgramExpression(ProgramExpression::Variable(
@@ -5802,7 +5802,7 @@ fn exact_read_raises_at_its_own_point_when_another_point_has_equal_memory() {
     assert_eq!(point.read_version_id(), first.program_point_id());
     assert_ne!(exact, relower_written_proposition(&claim, &second).unwrap());
 
-    let selector = ProgramPointSelector::Mark("first".into());
+    let selector = ProgramPointSelector::test_entry("first".into());
     let mut points = RecordedStates::new();
     points.insert(selector.clone(), first);
     let _points = SynthesisRecordedPointsScope::enter(&points);
@@ -5884,8 +5884,8 @@ fn check_local_read_versions(value_type: ProgramType, disjoint_type: ProgramType
 
     let claim = local_read_test_claim(value_type);
     let selectors = [
-        ProgramPointSelector::Mark("left_write".into()),
-        ProgramPointSelector::Mark("right_write".into()),
+        ProgramPointSelector::test_entry("left_write".into()),
+        ProgramPointSelector::test_entry("right_write".into()),
     ];
     let mut points = RecordedStates::new();
     points.insert(selectors[0].clone(), left_write.clone());
@@ -6026,7 +6026,7 @@ fn whole_static_read_selects_and_replays_its_recorded_store() {
         relower_written_proposition(&claim, &replaced).unwrap(),
         expected
     );
-    let selector = ProgramPointSelector::Mark("written".into());
+    let selector = ProgramPointSelector::test_entry("written".into());
     let mut points = RecordedStates::new();
     points.insert(selector.clone(), written.clone());
     let _points = SynthesisRecordedPointsScope::enter(&points);
@@ -6080,7 +6080,7 @@ fn ordinary_fixed_offset_read_keeps_its_version_across_sibling_stores() {
             ProgramValue::typed_pointer(right.clone(), ProgramType::Int32Pointer),
         );
     let written = local_read_test_store(&entry, &right, ty, 7);
-    let selector = ProgramPointSelector::Mark("written".into());
+    let selector = ProgramPointSelector::test_entry("written".into());
     let mut points = RecordedStates::new();
     points.insert(selector.clone(), written.clone());
     let _points = SynthesisRecordedPointsScope::enter(&points);
@@ -10589,7 +10589,7 @@ fn pthread_handle_words_use_c_names_and_retained_states() {
     let current =
         raise_kernel_term(&root, ParameterBinding::default(), &saved, &BTreeMap::new()).unwrap();
     assert_eq!(diagnostics::describe_contract_expression(&current), "h");
-    let selector = ProgramPointSelector::Mark("created".into());
+    let selector = ProgramPointSelector::test_entry("created".into());
     let mut points = RecordedStates::new();
     points.insert(selector.clone(), saved);
     let _points = SynthesisRecordedPointsScope::enter(&points);
@@ -10597,7 +10597,7 @@ fn pthread_handle_words_use_c_names_and_retained_states() {
         raise_kernel_term(&root, ParameterBinding::default(), &now, &BTreeMap::new()).unwrap();
     assert!(matches!(&retained, SyntaxTerm::At { selector: actual, .. } if *actual == selector));
     let text = diagnostics::describe_contract_expression(&retained);
-    assert_eq!(text, "at(created, h)");
+    assert_eq!(text, "at(created.entry, h)");
     let parsed = parser::parse(&format!(
         "theorem probe() {{ requires {text} == 0; ensures true; }}"
     ))
@@ -11918,15 +11918,15 @@ fn call_capture_names_the_selected_result_at_its_declared_type() {
             &BTreeMap::new(),
         )
     };
-    let before = ProgramPointSelector::Mark("before".into());
+    let before = ProgramPointSelector::test_entry("before".into());
     points.insert(before.clone(), ExecutionState::new());
     points.record_call_result(0, Some(value.clone()));
     assert_eq!(raise(&points, &term, &state), Some(expected.clone()));
-    let saved = ProgramPointSelector::Mark("saved".into());
+    let saved = ProgramPointSelector::test_entry("saved".into());
     points.insert(saved.clone(), state.clone());
 
     // The same static call runs again and its capture is assigned a new
-    // symbolic value. The earlier value is still named at the proof mark.
+    // symbolic value. The earlier value is still named at the recorded point.
     let newer = OldMachineTerm::var(Variable(977_922));
     let newer_value = crate::kernel::int32(newer.clone());
     let current = state.clone().with_local(&capture, newer_value.clone());
@@ -11965,7 +11965,7 @@ fn call_capture_names_the_selected_result_at_its_declared_type() {
         selector: before,
         expression: Box::new(expected.clone()),
     };
-    assert!(lower(&missing).unwrap_err().contains("at `before`"));
+    assert!(lower(&missing).unwrap_err().contains("at `before.entry`"));
 
     points.record_call_result(
         0,
@@ -12920,7 +12920,7 @@ fn an_abstract_local_read_raises_at_its_defining_point() {
     assert_eq!(raise(&earlier), Some(variable.clone()));
     assert_eq!(raise(&current), None);
 
-    let selector = ProgramPointSelector::Mark("before_write".into());
+    let selector = ProgramPointSelector::test_entry("before_write".into());
     let mut points = RecordedStates::new();
     points.insert(selector.clone(), earlier);
     let _points = SynthesisRecordedPointsScope::enter(&points);
@@ -13069,7 +13069,7 @@ fn declared_predicate_array_raises_at_its_write_point() {
     let Requirement::Proposition(written) = &file.theorem_definitions()[0].requires()[0] else {
         panic!("predicate premise");
     };
-    let selector = ProgramPointSelector::Mark("first".into());
+    let selector = ProgramPointSelector::test_entry("first".into());
     let mut points = RecordedStates::new();
     points.insert(selector.clone(), first.clone());
     let predicates = PredicateEnvironment::new(file.predicate_definitions());
@@ -13193,7 +13193,7 @@ fn fixed_width_opaque_field_observation_round_trips_its_store_point() {
         Term::Algebraic((*first_read).into()),
         Term::Algebraic((*second_read).into()),
     );
-    let selector = ProgramPointSelector::Mark("before".into());
+    let selector = ProgramPointSelector::test_entry("before".into());
     let mut points = RecordedStates::new();
     points.insert(selector.clone(), first);
     let _points = SynthesisRecordedPointsScope::enter(&points);
@@ -13843,7 +13843,7 @@ fn store_index_disequality_raises_the_selected_read_with_its_word_cast() {
             .begin_function_entry_memory();
         let first = local_read_test_store(&entry, &cell, format.program_type(), 7);
         let current = local_read_test_store(&first, &cell, format.program_type(), 9);
-        let mark = ProgramPointSelector::Mark("before_write".into());
+        let mark = ProgramPointSelector::test_entry("before_write".into());
         let mut points = RecordedStates::new();
         points.insert(mark, first.clone());
         let _points = SynthesisRecordedPointsScope::enter(&points);
@@ -15133,7 +15133,7 @@ mod variable_provenance {
     fn recorded_holding(variable: Variable) -> RecordedStates {
         let mut recorded = RecordedStates::new();
         recorded.insert(
-            ProgramPointSelector::Mark("held".into()),
+            ProgramPointSelector::test_entry("held".into()),
             ExecutionState::new()
                 .with_local("saved", crate::kernel::int32(OldMachineTerm::var(variable))),
         );

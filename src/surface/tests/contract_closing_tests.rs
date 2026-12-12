@@ -210,29 +210,17 @@ fn footprint_refusal_names_the_goal_and_the_closing_operation() {
 fn source_only_clauses(grouped: bool, last_value: i32) -> String {
     let clauses = format!(
         r#"
-        ensures result == at(first, x) + 1{};
-        ensures at(first, x) == {last_value}{};
+        ensures result == at(statement(0).exit, x) + 1{};
+        ensures at(statement(0).exit, x) == {last_value}{};
     "#,
-        if grouped {
-            ""
-        } else {
-            " by { step(); mark first; }"
-        },
-        if grouped {
-            ""
-        } else {
-            " by { step(); mark first; }"
-        }
+        if grouped { "" } else { " by { step(); }" },
+        if grouped { "" } else { " by { step(); }" }
     );
     format!(
         r#"verifying "source_cells.c";
         int32 set_twice(int32 x) {{ {clauses} }} {}
     "#,
-        if grouped {
-            "by { step(); mark first; }"
-        } else {
-            ""
-        }
+        if grouped { "by { step(); }" } else { "" }
     )
 }
 

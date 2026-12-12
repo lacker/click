@@ -45,7 +45,7 @@ fn cover(bytes: &[u8]) -> usize {
         invariant 0 <= ((((bytes.len() - bytes.len() % 4u64) as uint32) as int32) - chunks_remaining) and ((((bytes.len() - bytes.len() % 4u64) as uint32) as int32) - chunks_remaining) <= 1000;
         maintain by {
             have 4 <= chunks_remaining by { close(); }
-            mark iteration;
+            let iteration = loop(0).head;
             have ((((bytes.len() - bytes.len() % 4u64) as uint32) as int32) - chunks_remaining) + 4 <= ((bytes.len() as uint32) as int32) by {
                 deduce(
                     4 <= chunks_remaining,

@@ -63,12 +63,12 @@ fn branch_interface_reuses_saved_states_beside_growing_locals_and_marks() {
         region: CodeRegionRef::Region(1),
         kind: ProgramPointKind::Exit,
     };
-    let mark = ProgramPointSelector::Mark("here".into());
+    let mark = ProgramPointSelector::test_entry("here".into());
     let private_point = ProgramPointRef {
         region: CodeRegionRef::Region(3),
         kind: ProgramPointKind::Entry,
     };
-    let private_mark = ProgramPointSelector::Mark("only_in_one_arm".into());
+    let private_mark = ProgramPointSelector::test_entry("only_in_one_arm".into());
 
     for count in [16, 64, 256] {
         let state = (0..count).fold(ExecutionState::new(), |state, index| {
@@ -84,7 +84,7 @@ fn branch_interface_reuses_saved_states_beside_growing_locals_and_marks() {
         root.set_call_result_snapshot(&mark, Some(results));
         for index in 0..count {
             root.insert(
-                ProgramPointSelector::Mark(format!("mark_{index}")),
+                ProgramPointSelector::test_entry(format!("mark_{index}")),
                 state.clone(),
             );
         }
@@ -2534,7 +2534,7 @@ fn observing_saved_memory_ignores_aliases_states_and_unrelated_owners() {
                 .map(|i| format!("requires alias{i} == selected; owns spare{i}[0..1];"))
                 .collect::<String>();
             let marks = (0..count)
-                .map(|i| format!("mark unrelated{i};"))
+                .map(|i| format!("let unrelated{i} = region(0).entry;"))
                 .collect::<String>();
             let owner = if owned {
                 "owns selected[index..index + 1];"
@@ -2549,7 +2549,7 @@ fn observing_saved_memory_ignores_aliases_states_and_unrelated_owners() {
                 verifying "observe.c";
                 void check(int32* selected, int32 index{parameters}) {{ requires 0 <= index; requires index < 64; {owner} {requirements} }} by {{
                     {marks}
-                    mark before;
+                    let before = region(0).entry;
                     step(); step();
                     observe(at(before, selected)[index..index + 1]);
                     observe(at(before, selected)[index..index + 1]);

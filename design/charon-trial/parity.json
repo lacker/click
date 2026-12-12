@@ -39,7 +39,7 @@
     "diagnostic": "`deduce` could not prove the current goal from only its listed premises",
     "migrated_sidecar": "design/charon-trial/chunk-proof/chunks.click",
     "frozen_sidecar": "design/charon-trial/chunk-proof/frozen.click",
-    "frozen_sha256": "b8f62637a948ed69ba7e176a42e469816d8fe30dff505583f4264256e3cb8cb3",
+    "frozen_sha256": "75c34298c6662201e329e29075dcdc0b90ebdc9986a3a41130a7ea368ba703ea",
     "original_sha256": "204ae1f5cd7ef4f0ceb5ed697674a9c0510300728d6964c85be45f51cbaa448c"
   },
   {

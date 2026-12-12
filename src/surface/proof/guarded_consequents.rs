@@ -426,16 +426,8 @@ impl GuardedTermRaiser<'_, '_> {
         None
     }
 
-    /// Named marks first: they are the author's own stable Surface form.
     fn preferred_states(&self) -> impl Iterator<Item = &(&ProgramPointSelector, &ExecutionState)> {
-        self.retained_states
-            .iter()
-            .filter(|(selector, _)| matches!(selector, ProgramPointSelector::Mark(_)))
-            .chain(
-                self.retained_states
-                    .iter()
-                    .filter(|(selector, _)| !matches!(selector, ProgramPointSelector::Mark(_))),
-            )
+        self.retained_states.iter()
     }
 }
 

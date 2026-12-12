@@ -36,7 +36,7 @@ void roundtrip(struct node* p, struct node* q) {
         Tree::Empty => { close(); },
         Tree::Node(id, lm, rm) => {
             let { left: l, right: r } = unfold(t);
-            mark m;
+            let m = region(0).entry;
             step();
             have id->right == at(m, id->right);
             let t = fold(tree(p), { model: Tree::Node(id, lm, rm), left: l, right: r });
@@ -46,5 +46,5 @@ void roundtrip(struct node* p, struct node* q) {
 ```
 
 ```expect
-fail: could not establish `id->right == at(m, id->right)`
+fail: could not establish `id->right == at(statement(0).entry, id->right)`
 ```

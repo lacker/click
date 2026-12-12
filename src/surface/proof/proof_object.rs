@@ -590,7 +590,7 @@ pub(in crate::surface::proof) struct ExecutionProofPresentation {
     pub(in crate::surface::proof) call_exit: Option<MaintenanceCallExit>,
     maintenance_scope: Option<Arc<MaintenanceResourceScope>>,
     pub(in crate::surface::proof) loop_return_proofs: PersistentMap<usize, PlannedLoopReturns>,
-    /// The immutable states recorded under program points or proof marks,
+    /// The immutable states recorded at program points,
     /// which `at(selector, ...)` premises resolve against.
     pub(in crate::surface::proof) recorded_states: RecordedStates,
     /// The surface spellings this path has lowered, paired with their
@@ -1901,30 +1901,19 @@ fn register_call_result_name(
 }
 
 /// The most recent recorded states an `at(...)` can cite, oldest first,
-/// then the proof's older marks, with the point each one is spelled by.
-/// Each part is bounded by `NAMED_STATE_LIMIT`; each state shares its
+/// with the point each one is spelled by.
+/// Bounded by `NAMED_STATE_LIMIT`; each state shares its
 /// persistent storage.
 fn citable_states(
     retained_states: &crate::surface::RecordedStates,
 ) -> Vec<(crate::surface::ProgramPointSelector, ExecutionState)> {
     use crate::surface::{CodeRegionRef, ProgramPointRef, ProgramPointSelector};
     let recent = retained_states.recent(NAMED_STATE_LIMIT);
-    // The proof's own marks stay citable however many statements ran since:
-    // a long loop body pushes `mark iteration` out of the recent window, and
-    // the iteration-entry values only it names would print as `<unnamed>`.
-    // They come last, so a name the recent window gives still wins.
-    let marks = retained_states
-        .marks(NAMED_STATE_LIMIT)
-        .into_iter()
-        .filter(|(selector, _)| !recent.iter().any(|(known, _)| known == selector))
-        .collect::<Vec<_>>();
     recent
         .into_iter()
         .rev()
-        .chain(marks)
         // Only points `at(...)` resolves from recorded states.
         .filter(|(selector, _)| match selector {
-            ProgramPointSelector::Mark(_) => true,
             ProgramPointSelector::ProgramPoint(ProgramPointRef { region, .. }) => matches!(
                 region,
                 CodeRegionRef::Region(_) | CodeRegionRef::Loop(_) | CodeRegionRef::Label(_)
@@ -4481,7 +4470,6 @@ fn proof_step_source_name(step: &ProofStep) -> &'static str {
         ProofStep::Iterated(tactic) => tactic.name(),
         ProofStep::CloseInvariantsBy(_) => "close_invariants() by",
         ProofStep::Finish => "finish",
-        ProofStep::Mark(_) => "mark",
         ProofStep::PointLet { .. } => "let",
     }
 }

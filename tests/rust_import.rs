@@ -7389,7 +7389,7 @@ fn shadow(bytes: &[u8]) -> usize {
 } by {
     step_until(assignment(first, 0).entry);
     have slice.len() == 1u64;
-    mark first_slice;
+    let first_slice = statement(0).exit;
     step_until(assignment(second, 0).entry);
     have slice.len() == 2u64;
     have at(first_slice, slice.len()) == 1u64;
@@ -7426,7 +7426,7 @@ fn shadow(bytes: &[u8]) -> usize {
     step_until(assignment(first, 0).entry);
     have bytes.len() == 1u64;
     have program::bytes.len() == 1u64;
-    mark first_slice;
+    let first_slice = statement(0).exit;
     step_until(assignment(second, 0).entry);
     have bytes.len() == 2u64;
     have program::bytes.len() == 2u64;
@@ -7893,7 +7893,7 @@ fn chunks_exact_is_proved_from_its_fields() {
                     have to_integer(bytes.len() - bytes.len() % 4u64 - iter.v.len()) < to_integer(bytes.len());
                     have to_integer(bytes.len() - bytes.len() % 4u64 - iter.v.len()) + 4 <= 18446744073709551615;
                     have (bytes.as_ptr() + (bytes.len() - bytes.len() % 4u64 - iter.v.len())) + 4u64 == bytes.as_ptr() + ((bytes.len() - bytes.len() % 4u64 - iter.v.len()) + 4u64);
-                    mark taken;
+                    let taken = loop(0).head;
                     step_until(loop(0).back_edge);
                     have to_integer(iter.v.len()) == to_integer(at(taken, iter.v.len())) - 4;
                     have (bytes.len() - bytes.len() % 4u64 - at(taken, iter.v.len())) + 4u64 == bytes.len() - bytes.len() % 4u64 - iter.v.len();

@@ -84,7 +84,7 @@ int32 caller(struct node* p) {
     step();
     have p->value == 0 by close();
     let s = fold(slot_at(p), { model: Slot::Full(3), rest: r });
-    mark before;
+    let before = region(1).entry;
     step(overwrite, { s: s });
     let { rest: r2 } = unfold(s);
     have p->value == at(before, p->value) by {

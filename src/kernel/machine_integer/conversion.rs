@@ -427,10 +427,33 @@ pub(crate) fn cast_operands(observed: &IntegerTerm) -> Vec<IntegerTerm> {
 /// The Integer operand `z` and format `T` of an observation
 /// `to_integer(to_T(z))` read at `T` itself. One match on the observation's
 /// root preserves the written Integer operand for the bound checks.
+// TODO(M5): remove once callers use `integer_conversion_shared`.
 pub(crate) fn integer_conversion(
     observed: &IntegerTerm,
 ) -> Option<(crate::kernel::SharedIntegerTerm, MachineIntegerType)> {
     let IntegerTerm::Machine(machine) = observed else {
+        return None;
+    };
+    let view = match machine.shared_operand() {
+        Some(root) => crate::kernel::MachineOperandView::Shared(root),
+        None => machine.operand_view(),
+    };
+    let (destination, operand) = view.integer_conversion()?;
+    (destination == machine.ty()).then(|| {
+        (
+            crate::kernel::SharedIntegerTerm::from_root(operand.clone()),
+            destination,
+        )
+    })
+}
+
+/// [`integer_conversion`] for a shared observation, read from its root.
+// Its first callers are the surface interval closers (U's next PR).
+#[allow(dead_code)]
+pub(crate) fn integer_conversion_shared(
+    observed: &crate::kernel::SharedIntegerTerm,
+) -> Option<(crate::kernel::SharedIntegerTerm, MachineIntegerType)> {
+    let crate::kernel::IntegerNode::Machine(machine) = observed.node() else {
         return None;
     };
     let view = match machine.shared_operand() {

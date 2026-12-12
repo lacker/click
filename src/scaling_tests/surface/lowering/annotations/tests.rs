@@ -57,7 +57,7 @@ fn proposition_state_selection_matches_full_context_without_unrelated_bindings()
     };
     let proposition = SyntaxProposition::And(
         Box::new(atom(SyntaxTerm::At {
-            selector: ProgramPointSelector::Mark("before".into()),
+            selector: ProgramPointSelector::test_entry("before".into()),
             expression: Box::new(SyntaxTerm::Binding("used".into())),
         })),
         Box::new(atom(SyntaxTerm::Old(Box::new(SyntaxTerm::Binding(
@@ -76,7 +76,7 @@ fn proposition_state_selection_matches_full_context_without_unrelated_bindings()
             state = state.with_local(format!("unused{index}"), int32(index));
         }
         let mut retained_states = RecordedStates::new();
-        retained_states.insert(ProgramPointSelector::Mark("before".into()), state);
+        retained_states.insert(ProgramPointSelector::test_entry("before".into()), state);
         let (mut lowerer, context) = fixed_state_elaboration(
             BTreeMap::new(),
             BTreeMap::new(),
@@ -102,7 +102,7 @@ fn proposition_state_selection_matches_full_context_without_unrelated_bindings()
                     .click_proposition_to_spec_proposition(&proposition, &context)
                     .unwrap();
                 let projected = lowerer
-                    .point_environment(&ProgramPointSelector::Mark("before".into()), &context)
+                    .point_environment(&ProgramPointSelector::test_entry("before".into()), &context)
                     .unwrap()
                     .unwrap();
                 (selected, projected)

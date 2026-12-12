@@ -76,7 +76,7 @@ void inspect(struct node* parent, int32 side) {
                     have side == direction(Parent::Left(pid, sm)) by { rewrite(Parent::Left(pid, sm), tree_context.model); close(); }
                     have side == 1 by { reveal(direction(Parent::Left(pid, sm))); close(); }
                     let { c: c } = unfold(tree_context);
-                    mark tag_inputs;
+                    let tag_inputs = region(4).entry;
             match c.model {
                 Pair::At(model) => {
                     have Pair::At(model) == sm;
@@ -84,7 +84,7 @@ void inspect(struct node* parent, int32 side) {
                     step(); step(); step();
                     have sibling == model;
                     have parent->tag == at(tag_inputs, parent->tag);
-                    mark rotation;
+                    let rotation = region(8).entry;
                     step(copy_tag);
                     step(); step();
                     have sibling->tag == at(rotation, parent->tag);
@@ -103,7 +103,7 @@ void inspect(struct node* parent, int32 side) {
                     have side == direction(Parent::Right(pid, sm)) by { rewrite(Parent::Right(pid, sm), tree_context.model); close(); }
                     have side == 0 by { reveal(direction(Parent::Right(pid, sm))); close(); }
                     let { c: c } = unfold(tree_context);
-                    mark tag_inputs;
+                    let tag_inputs = region(4).entry;
             match c.model {
                 Pair::At(model) => {
                     have Pair::At(model) == sm;
@@ -112,7 +112,7 @@ void inspect(struct node* parent, int32 side) {
                     have sibling == model;
                     have parent->tag == at(tag_inputs, parent->tag);
                     step(); // Finish the selected if continuation.
-                    mark rotation;
+                    let rotation = region(8).entry;
                     step(copy_tag);
                     step(); step();
                     have sibling->tag == at(rotation, parent->tag);
@@ -132,5 +132,5 @@ void inspect(struct node* parent, int32 side) {
 ```
 
 ```expect
-fail: could not establish `sibling->tag == at(rotation, parent->tag)`
+fail: could not establish `sibling->tag == at(statement(2).statement(2).entry, parent->tag)`
 ```

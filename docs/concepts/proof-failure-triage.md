@@ -54,7 +54,7 @@ prerequisites; see [exact float bit literals](../reference/language/grammar.md#e
 
 A read names the memory it reads. A read of the state being reported is the
 bare place (`a[m]`), a read of the function's entry memory is `old(a[m])`, and
-a read at a recorded mark or other point is `at(point, a[m])`. A read whose
+a read at a recorded point is `at(point, a[m])`. A read whose
 version point is not currently a recorded, nameable point is `at(<state A>,
 a[m])`, and a `where` list after the report says which program event produced
 each such state, for example

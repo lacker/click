@@ -4789,7 +4789,7 @@ fn collect_condition_view_bound_variables(
         ConditionInput::Variable(_) => {}
         ConditionInput::IntegerOperands(operands) => {
             for operand in operands {
-                collect_integer_bound_variables(operand, variables);
+                collect_shared_integer_bound_variables(operand, variables);
             }
         }
         ConditionInput::MachineOperands(operands) => {
@@ -4982,7 +4982,7 @@ fn collect_integer_bound_variables_seen(
                 if let PureFunctionArgument::Integer(value) = argument
                     && seen.insert(value.id())
                 {
-                    collect_integer_bound_variables_seen(value, variables, seen);
+                    collect_shared_integer_bound_variables_seen(value, variables, seen);
                 }
             }
         }
@@ -4991,15 +4991,15 @@ fn collect_integer_bound_variables_seen(
         }
         IntegerTerm::Negate(value) => {
             if seen.insert(value.id()) {
-                collect_integer_bound_variables_seen(value, variables, seen);
+                collect_shared_integer_bound_variables_seen(value, variables, seen);
             }
         }
         crate::kernel::binary_integer_term!(left, right) => {
             if seen.insert(left.id()) {
-                collect_integer_bound_variables_seen(left, variables, seen);
+                collect_shared_integer_bound_variables_seen(left, variables, seen);
             }
             if seen.insert(right.id()) {
-                collect_integer_bound_variables_seen(right, variables, seen);
+                collect_shared_integer_bound_variables_seen(right, variables, seen);
             }
         }
         IntegerTerm::AlgebraicMatch { .. } => {
@@ -5015,10 +5015,10 @@ fn collect_integer_bound_variables_seen(
         } => {
             collect_condition_view_bound_variables(condition.variable_collection_view(), variables);
             if seen.insert(then_term.id()) {
-                collect_integer_bound_variables_seen(then_term, variables, seen);
+                collect_shared_integer_bound_variables_seen(then_term, variables, seen);
             }
             if seen.insert(else_term.id()) {
-                collect_integer_bound_variables_seen(else_term, variables, seen);
+                collect_shared_integer_bound_variables_seen(else_term, variables, seen);
             }
         }
         IntegerTerm::RangeFold {
@@ -5035,16 +5035,114 @@ fn collect_integer_bound_variables_seen(
                     collect_machine_bitvector_variables(end.machine_operand(), variables);
                 }
                 crate::kernel::IntegerRangeFoldIndex::Integer { start, end } => {
-                    collect_integer_bound_variables_seen(start, variables, seen);
-                    collect_integer_bound_variables_seen(end, variables, seen);
+                    collect_shared_integer_bound_variables_seen(start, variables, seen);
+                    collect_shared_integer_bound_variables_seen(end, variables, seen);
                 }
             }
-            collect_integer_bound_variables_seen(initial, variables, seen);
+            collect_shared_integer_bound_variables_seen(initial, variables, seen);
             let mut body_variables = BTreeSet::new();
-            collect_integer_bound_variables_seen(body, &mut body_variables, &mut BTreeSet::new());
+            collect_shared_integer_bound_variables_seen(
+                body,
+                &mut body_variables,
+                &mut BTreeSet::new(),
+            );
             body_variables.remove(accumulator);
             body_variables.remove(item);
             variables.extend(body_variables);
+        }
+    }
+}
+
+/// [`collect_integer_bound_variables`] of a shared Integer term, read from
+/// its root nodes ([`SharedIntegerTerm::node`]) without building the native
+/// term. Each node is visited once.
+fn collect_shared_integer_bound_variables(
+    term: &SharedIntegerTerm,
+    variables: &mut BTreeSet<Variable>,
+) {
+    let mut seen = BTreeSet::from([term.id()]);
+    collect_shared_integer_bound_variables_seen(term, variables, &mut seen);
+}
+
+fn collect_shared_integer_bound_variables_seen(
+    term: &SharedIntegerTerm,
+    variables: &mut BTreeSet<Variable>,
+    seen: &mut BTreeSet<u64>,
+) {
+    use crate::kernel::IntegerNode as N;
+    match term.node() {
+        N::Constant(_) | N::Machine(_) => {}
+        N::Variable(variable) => {
+            variables.insert(variable);
+        }
+        N::Application(application) => {
+            for argument in application.arguments() {
+                if let PureFunctionArgument::Integer(value) = argument
+                    && seen.insert(value.id())
+                {
+                    collect_shared_integer_bound_variables_seen(value, variables, seen);
+                }
+            }
+        }
+        N::Negate(value) => {
+            if seen.insert(value.id()) {
+                collect_shared_integer_bound_variables_seen(&value, variables, seen);
+            }
+        }
+        N::Binary(_, left, right) => {
+            for child in [left, right] {
+                if seen.insert(child.id()) {
+                    collect_shared_integer_bound_variables_seen(&child, variables, seen);
+                }
+            }
+        }
+        N::If {
+            guard,
+            then_term,
+            else_term,
+        } => {
+            let condition = crate::kernel::StoredConditionTerm::from_root(guard.clone())
+                .expect("Integer conditional guard");
+            collect_condition_view_bound_variables(condition.variable_collection_view(), variables);
+            for child in [then_term, else_term] {
+                if seen.insert(child.id()) {
+                    collect_shared_integer_bound_variables_seen(&child, variables, seen);
+                }
+            }
+        }
+        N::Fold(fold) => {
+            let parts = fold.integer_parts().expect("Integer fold parts");
+            match &parts.index {
+                crate::kernel::IntegerRangeFoldIndex::Int32 { start, end }
+                | crate::kernel::IntegerRangeFoldIndex::UInt64 { start, end } => {
+                    collect_machine_bitvector_variables(start.machine_operand(), variables);
+                    collect_machine_bitvector_variables(end.machine_operand(), variables);
+                }
+                crate::kernel::IntegerRangeFoldIndex::Integer { start, end } => {
+                    collect_shared_integer_bound_variables_seen(start, variables, seen);
+                    collect_shared_integer_bound_variables_seen(end, variables, seen);
+                }
+            }
+            collect_shared_integer_bound_variables_seen(&parts.initial, variables, seen);
+            let mut body_variables = BTreeSet::new();
+            collect_shared_integer_bound_variables_seen(
+                &parts.body,
+                &mut body_variables,
+                &mut BTreeSet::new(),
+            );
+            body_variables.remove(&parts.accumulator);
+            body_variables.remove(&parts.item);
+            variables.extend(body_variables);
+        }
+        N::Match(matched) => {
+            // The algebraic scrutinee and arm declarations can carry C or
+            // Integer expressions: the carrier-aware walker reads this one
+            // node's exported parts.
+            let (scrutinee, arms) = matched.integer_parts().expect("Integer match parts");
+            crate::kernel::prelude::collect_integer_variables(
+                &IntegerTerm::AlgebraicMatch { scrutinee, arms },
+                variables,
+            );
         }
     }
 }
@@ -10023,6 +10121,41 @@ mod integer_function_traversal_tests {
 #[cfg(test)]
 mod integer_match_substitution_scope_tests {
     use super::*;
+
+    #[test]
+    fn shared_integer_operands_collect_bound_variables_from_their_roots() {
+        let _session = crate::kernel::VerificationSession::enter();
+        let x = IntegerTerm::Variable(Variable(996_491));
+        let y = IntegerTerm::Variable(Variable(996_492));
+        let fold = IntegerTerm::RangeFold {
+            index: crate::kernel::IntegerRangeFoldIndex::Integer {
+                start: IntegerTerm::Constant(0.into()).into(),
+                end: y.clone().into(),
+            },
+            initial: x.clone().into(),
+            accumulator: Variable(996_493),
+            item: Variable(996_494),
+            body: IntegerTerm::Add(
+                IntegerTerm::Variable(Variable(996_493)).into(),
+                IntegerTerm::Variable(Variable(996_495)).into(),
+            )
+            .into(),
+        };
+        let native = IntegerTerm::Add(
+            IntegerTerm::Negate(x.into()).into(),
+            IntegerTerm::Multiply(fold.into(), y.into()).into(),
+        );
+        let mut expected = BTreeSet::new();
+        collect_integer_bound_variables(&native, &mut expected);
+        assert_eq!(
+            expected,
+            BTreeSet::from([Variable(996_491), Variable(996_492), Variable(996_495)])
+        );
+        let shared = SharedIntegerTerm::from(native);
+        let mut actual = BTreeSet::new();
+        collect_shared_integer_bound_variables(&shared, &mut actual);
+        assert_eq!(actual, expected);
+    }
 
     #[test]
     fn algebraic_call_arguments_collect_bound_variables_without_algebraic_export() {

@@ -11,12 +11,12 @@ dropped the cached `buf[0]`.
 In that case the load reads the cell as it was before the store, and the
 proof says why: `separation::separate_elements` places `buf[u]` off
 `buf[0]` when `u != 0`, `deduce` carries that to the store's footprint, and
-`preserve` equates `buf[0]` with its value at the mark before the store,
+`preserve` equates `buf[0]` with its value at the store’s entry,
 which is the `3`. Checking does not search memory history for an older
 store. The heap store also records the bytes it initialized; its footprint
 is still separate from `buf[0]`. A `calloc` buffer reads the same `3`, not
 the zero it was allocated with: the store `buf[0] = 3` replaced that zero
-before the mark.
+before the store.
 
 ```c filename=a_read_back_across_a_store_that_misses_its_cell_is_the_earlier_store.c
 int32 g[4];

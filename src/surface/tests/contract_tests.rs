@@ -70,7 +70,7 @@ fn historical_wide_view_bound_reads_the_marked_counter() {
                 views p[0u64..{span}u64];
                 ensures result == 0u64;
             }} by {{
-                mark before;
+                let before = region(0).entry;
                 step();
                 have to_integer(at(before, 16u64 * n as uint64)) == to_integer(32u64) by close();
                 have at(before, viewable(p[0u64..16u64 * n as uint64])) by close();
@@ -2977,7 +2977,7 @@ uint64 nested(uint64 total) {
   maintain by {
    have 16u64 <= remaining by close();
    have to_integer(remaining - 16u64) == to_integer(remaining) - 16;
-   mark before_subtract;
+   let before_subtract = loop(0).head;
    step(); step_until(loop(1).entry);
    loop {
     decreases to_integer(n);
@@ -2998,7 +2998,7 @@ uint64 nested(uint64 total) {
      have remaining <= total - 16u64 by close();
      have 1u32 <= n by deduce(n > 0u32, n <= 2u32);
      have to_integer(n - 1u32) == to_integer(n) - 1;
-     mark before_inner;
+     let before_inner = loop(1).head;
      step();
      have to_integer(n) == at(before_inner, to_integer(n)) - 1 by deduce(
       n == at(before_inner, n) - 1u32,

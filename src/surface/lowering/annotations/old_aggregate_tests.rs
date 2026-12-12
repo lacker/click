@@ -79,7 +79,7 @@ fn lower_recorded_input(state: &ExecutionState) -> (SpecExpression, usize) {
     let predicates = PredicateEnvironment::new(&[]);
     let functions = ClickFunctionEnvironment::new(&[]);
     let mut retained_states = RecordedStates::new();
-    let point = ProgramPointSelector::Mark("inside".into());
+    let point = ProgramPointSelector::test_entry("inside".into());
     retained_states.insert(point.clone(), state.clone());
     let caller_image = ProgramValue::typed_pointer(
         crate::kernel::Address::symbolic(Variable(71_001)),

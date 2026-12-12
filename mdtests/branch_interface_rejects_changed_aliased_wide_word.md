@@ -94,7 +94,7 @@ void inspect(struct node* parent) {
                 Pair::At(model, far_identity, lm) => {
                     let { l: l } = unfold(c);
                     step();
-                    mark split;
+                    let split = region(6).exit;
                     match f.model ensuring {
                         owns nf: focus_at(pid->right);
                         fact nf.model == at(split, f.model);
@@ -117,7 +117,7 @@ void inspect(struct node* parent) {
                     have far == far_identity;
                     have far->tag == (address(sibling) | 1);
                     have far_identity->tag == (address(model) | 1) by { deduce(far->tag == (address(sibling) | 1), far == far_identity, sibling == model); }
-                    mark before_update;
+                    let before_update = region(12).entry;
                     match lm ensuring {
                         owns after: leaf_at(child);
                         fact after.model == lm;

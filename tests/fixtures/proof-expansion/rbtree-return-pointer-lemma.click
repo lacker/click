@@ -246,7 +246,7 @@ executes sized_rotate(struct rb_node* rb_old, struct rb_node* rb_new) {
                                         apply(click::integer::int32_add_defined_by_integer_bounds(1, l.value));
                                         apply(size_sum_as_integer(l.value, r.value));
                                         have ((rb_old->__rb_parent_color & ~3) as (struct rb_node *)) == parent by { rewrite(rb_old, rb_new->rb_left); close(); }
-                                        mark before_rotate;
+                                        let before_rotate = call(0).entry;
                                         have separate(at(before_rotate, metadata), memory(rb_old->__rb_parent_color)) by { close(); }
                                         have separate(at(before_rotate, promoted_metadata), memory(rb_old->__rb_parent_color)) by { close(); }
                                         have separate(at(before_rotate, l), memory(rb_old->__rb_parent_color)) by { close(); }
@@ -432,7 +432,7 @@ executes sized_rotate(struct rb_node* rb_old, struct rb_node* rb_new) {
                                         child_size_separation(rb_new as (uint8 *) as (struct sized_node *), (rb_old as (uint8 *) as (struct sized_node *))->rb.rb_right, { metadata: r });
                                         have ((rb_old->__rb_parent_color & ~3) as (struct rb_node *)) == parent by { rewrite(rb_old, rb_new->rb_left); close(); }
                                         rotation_size_color_frame(rb_old, rb_new, old(rb_old->rb_left), rid, rid, { source: metadata, target: promoted_metadata, left: l, right: r });
-                                        mark before_rotate;
+                                        let before_rotate = call(0).entry;
                                         have separate(at(before_rotate, metadata), memory(rb_old->__rb_parent_color)) by { close(); }
                                         have separate(at(before_rotate, promoted_metadata), memory(rb_old->__rb_parent_color)) by { close(); }
                                         have separate(at(before_rotate, l), memory(rb_old->__rb_parent_color)) by { close(); }
@@ -648,7 +648,7 @@ executes sized_rotate(struct rb_node* rb_old, struct rb_node* rb_new) {
                                         child_size_separation(rb_new as (uint8 *) as (struct sized_node *), (rb_old as (uint8 *) as (struct sized_node *))->rb.rb_left, { metadata: l });
                                         have ((rb_old->__rb_parent_color & ~3) as (struct rb_node *)) == parent by { rewrite(rb_old, rb_new->rb_left); close(); }
                                         rotation_size_color_frame(rb_old, rb_new, lid, old(rb_old->rb_right), lid, { source: metadata, target: promoted_metadata, left: l, right: r });
-                                        mark before_rotate;
+                                        let before_rotate = call(0).entry;
                                         have separate(at(before_rotate, metadata), memory(rb_old->__rb_parent_color)) by { close(); }
                                         have separate(at(before_rotate, promoted_metadata), memory(rb_old->__rb_parent_color)) by { close(); }
                                         have separate(at(before_rotate, l), memory(rb_old->__rb_parent_color)) by { close(); }
@@ -858,7 +858,7 @@ executes sized_rotate(struct rb_node* rb_old, struct rb_node* rb_new) {
                                         child_size_separation(rb_new as (uint8 *) as (struct sized_node *), (rb_old as (uint8 *) as (struct sized_node *))->rb.rb_right, { metadata: r });
                                         have ((rb_old->__rb_parent_color & ~3) as (struct rb_node *)) == parent by { rewrite(rb_old, rb_new->rb_left); close(); }
                                         rotation_size_color_frames(rb_old, rb_new, lid, rid, lid, rid, { source: metadata, target: promoted_metadata, left: l, right: r });
-                                        mark before_rotate;
+                                        let before_rotate = call(0).entry;
                                         have separate(at(before_rotate, metadata), memory(rb_old->__rb_parent_color)) by { close(); }
                                         have separate(at(before_rotate, promoted_metadata), memory(rb_old->__rb_parent_color)) by { close(); }
                                         have separate(at(before_rotate, l), memory(rb_old->__rb_parent_color)) by { close(); }

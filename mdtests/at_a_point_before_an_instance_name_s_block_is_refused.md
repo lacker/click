@@ -31,7 +31,7 @@ void f(int32* q, int32* r, int32* s) {
     requires d.v == 3;
     ensures q[0] == 4;
 } by {
-    mark before;
+    let before = region(0).entry;
     with(b) {
         let { k: kk } = unfold(d);
         let d = fold(box(s), { v: 3, k: kk });
@@ -43,5 +43,5 @@ void f(int32* q, int32* r, int32* s) {
 ```
 
 ```expect
-fail: the resource instance `kk` is not in scope at `before`
+fail: the resource instance `kk` is not in scope at `statement(0).entry`
 ```

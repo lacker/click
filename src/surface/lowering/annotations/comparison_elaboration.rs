@@ -2399,6 +2399,9 @@ impl AnnotationLowerer<'_> {
                 Box::new(self.lower_surface_resource(left, environment)?),
                 Box::new(self.lower_surface_resource(right, environment)?),
             )),
+            R::Shadowed { depth, name } => Ok(SpecResource::Value(Resource::Instance(
+                self.shadowed_resource(*depth, name)?.clone(),
+            ))),
             R::Instance { name, identity, at } => {
                 self.lower_resource_instance(name, *identity, at.as_ref(), environment)
             }
@@ -5579,6 +5582,10 @@ impl Elaborator<'_> {
                 Box::new(self.surface_resource(right, typing)?),
             ),
             ResourceSubject::Emp => R::Emp,
+            ResourceSubject::Shadowed { depth, name } => R::Shadowed {
+                depth: *depth,
+                name: name.clone(),
+            },
             ResourceSubject::Instance { name, identity, at } => R::Instance {
                 name: name.clone(),
                 identity: *identity,

@@ -339,7 +339,6 @@ the one execution transition that fails.
 
 | Form | Class | Audience | Purpose | Details |
 | --- | --- | --- | --- | --- |
-| `mark name;` | simple | Specialized | Name the current execution state. | [Reference](#proof-marks) |
 | `let name = <point>;` | simple | Specialized | Name a program point for `at(name, ...)`. | [Reference](#point-names) |
 | `step()` | simple | Core | Execute one checked statement transition. | [Reference](#single-statements) |
 | `let { result: name } = step()` | simple | Specialized | Bind a checked assignment, call, or scalar step result. | [Reference](#binding-a-statement-result) |
@@ -360,46 +359,9 @@ and `loop` unpack the corresponding C control flow at the current frontier,
 what a script leaves to function exit. A branch continuation executes once
 after its arm states have joined.
 
-Marks are local to one proof and their names cannot be rebound. They remember
-an already-reached state; they are not source labels, execution targets, or
-saved states that can be restored. In particular, `step_until(name.entry)` does
-not target a proof mark.
-
 Expansion of execution automation emits one `step();` line per executed
 statement, followed by the outcome closers. Expansion recurses through `loop`
 and materializes omitted phase proofs at the loop keyword.
-
-### Proof marks
-
-**Form:** `mark name;`
-
-**Specialized.** Save the current proof state for a later `at(name, ...)`
-without advancing C. To name a source location, prefer a point alias such as
-`let before_write = statement(0).entry;`.
-
-**Accepts** a name not yet marked on the current path in a C function's
-execution script, including branch arms, loop `maintain` proofs, and the
-continuation after function exit. At function exit it records the current
-state of that path's checked outcome.
-
-- From then on `at(name, e)` reads `e` in the recorded state. It can appear in
-  a `have`, a `branch ensuring` interface, or the `ensures` clause the script
-  proves (`ensures result == at(after_first_write, x) + 1 by { ... }`).
-- The name stays visible after later steps and after a `branch` join, and
-  inside nested loop `maintain` proofs.
-- The two arms of one `branch` or proof `if` may each mark the same name.
-
-**Outside it**, with what to write instead:
-
-- A name already marked on this path fails with `duplicate proof mark`. Choose
-  another name.
-- A name that is not yet marked, used in `at(name, ...)` before its `mark` or
-  never marked, fails with `unknown proof mark`. Put the `mark` where the proof
-  reaches that state.
-- A mark made inside a `maintain` proof, read outside that proof, also fails
-  with `unknown proof mark`. Loop invariants use `at(loop(n).entry, e)`.
-- Inside a `have ... by { ... }` body or a pure theorem, `mark` is refused.
-  Write the mark in the execution script.
 
 ### Point names
 
@@ -427,17 +389,13 @@ supports the resolved point.
   Write the `let` in the enclosing block, or write the point.
 - A name that spells a C parameter or object fails with `names a C variable
   here`. Choose another name.
-- In a pure theorem it is refused, as `mark` is.
-- A mark names a point the path has already reached, not a point in the C
-  region tree that execution can be sent to. `step_until(name.entry)` does not target
-  a mark; use `step_until(statement(i).entry)`.
+- A pure theorem has no program points to name.
 
 **Failure, checking, and tools:**
 
-Click records the exact state at the marked point. Expansion leaves the simple tactic
-unchanged, and profiling attributes only its bounded checking work.
+The alias creates no snapshot. The use of a point requires that its state be available on the path.
 
-**Checked examples:** [`proof_mark_current_frontier.md`](https://github.com/clicklang/click/blob/master/mdtests/proof_mark_current_frontier.md), [`proof_mark_function_exit.md`](https://github.com/clicklang/click/blob/master/mdtests/proof_mark_function_exit.md), [`proof_mark_duplicate.md`](https://github.com/clicklang/click/blob/master/mdtests/proof_mark_duplicate.md), [`proof_mark_unknown.md`](https://github.com/clicklang/click/blob/master/mdtests/proof_mark_unknown.md), [`proof_mark_survives_branch_join.md`](https://github.com/clicklang/click/blob/master/mdtests/proof_mark_survives_branch_join.md), [`nested_loop_enclosing_mark.md`](https://github.com/clicklang/click/blob/master/mdtests/nested_loop_enclosing_mark.md), [`nested_loop_inner_mark_stays_local.md`](https://github.com/clicklang/click/blob/master/mdtests/nested_loop_inner_mark_stays_local.md)
+**Checked examples:** [`a_point_alias_after_a_store.md`](https://github.com/clicklang/click/blob/master/mdtests/a_point_alias_after_a_store.md), [`a_statement_exit_names_the_returned_state.md`](https://github.com/clicklang/click/blob/master/mdtests/a_statement_exit_names_the_returned_state.md), [`a_point_alias_can_shadow_an_earlier_alias.md`](https://github.com/clicklang/click/blob/master/mdtests/a_point_alias_can_shadow_an_earlier_alias.md), [`an_unknown_point_alias_is_refused.md`](https://github.com/clicklang/click/blob/master/mdtests/an_unknown_point_alias_is_refused.md), [`a_point_before_a_branch_survives_the_join.md`](https://github.com/clicklang/click/blob/master/mdtests/a_point_before_a_branch_survives_the_join.md), [`nested_loop_enclosing_alias.md`](https://github.com/clicklang/click/blob/master/mdtests/nested_loop_enclosing_alias.md), [`nested_loop_inner_alias_stays_local.md`](https://github.com/clicklang/click/blob/master/mdtests/nested_loop_inner_alias_stays_local.md)
 
 ### Single statements
 
@@ -813,7 +771,7 @@ join (`mdtests/an_arm_whose_nested_split_all_finishes_needs_no_finish_of_its_own
 A block writes `finish();` at most once; a repeated one is refused
 (`mdtests/a_repeated_finish_in_one_block_is_refused.md`).
 
-A comparison with `at(mark, ...)` freezes only that marked expression; the
+A comparison with `at(point, ...)` freezes only that expression; the
 current side is checked in both arms and the joined state.
 
 An interface fact holds in an arm exactly when a `have` of the same text
@@ -835,7 +793,7 @@ into smart descendants, and profiling classifies those descendants. Exported
 facts retain outer proof-binding names for later `at(...)` rewrites, and reads
 through local pointers keep their declared element types.
 
-**Checked examples:** [`frontier_branch.md`](https://github.com/clicklang/click/blob/master/mdtests/frontier_branch.md), [`branch_interface_mixes_current_read_and_mark.md`](https://github.com/clicklang/click/blob/master/mdtests/branch_interface_mixes_current_read_and_mark.md), [`branch_interface_keeps_model_pointer_names.md`](https://github.com/clicklang/click/blob/master/mdtests/branch_interface_keeps_model_pointer_names.md), [`branch_interface_loaded_wide_pointer.md`](https://github.com/clicklang/click/blob/master/mdtests/branch_interface_loaded_wide_pointer.md)
+**Checked examples:** [`frontier_branch.md`](https://github.com/clicklang/click/blob/master/mdtests/frontier_branch.md), [`branch_interface_mixes_current_and_past_reads.md`](https://github.com/clicklang/click/blob/master/mdtests/branch_interface_mixes_current_and_past_reads.md), [`branch_interface_keeps_model_pointer_names.md`](https://github.com/clicklang/click/blob/master/mdtests/branch_interface_keeps_model_pointer_names.md), [`branch_interface_loaded_wide_pointer.md`](https://github.com/clicklang/click/blob/master/mdtests/branch_interface_loaded_wide_pointer.md)
 
 ### Source switch branches
 
@@ -1603,7 +1561,7 @@ use a frame proof. Search follows the read back across the writes since the
 store, one write at a time: each step looks up the region whose recorded
 footprint ends at the current memory, separates its footprint from the read,
 and preserves the read across it. The chain's length is bounded by the
-tactic's work budget and deadline, not by how many points, such as marks,
+tactic's work budget and deadline, not by how many points, such as statement entries,
 were recorded since, so a whole-struct `*dst == *src` after a field-by-field
 copy closes at any width. When search finds ordinary separation and
 preservation steps, expansion writes them into the proof
@@ -2215,9 +2173,9 @@ A simple tactic for read equality, read definedness, or range viewability.
 Select the resource and the recorded region across which to preserve it. Use
 `have` to establish the exact fact `separate(region.footprint, resource)` in
 either order. For evidence at a saved snapshot, write
-`preserve(at(mark, resource), region)`. Here `at(mark, resource)` is an ordinary
+`preserve(at(point, resource), region)`. Here `at(point, resource)` is an ordinary
 resource descriptor evaluated at the saved snapshot, just as in `separate` or
-`contains`. Parentheses only group: `(at(mark, resource))` has the same meaning.
+`contains`. Parentheses only group: `(at(point, resource))` has the same meaning.
 The tactic applies one primitive using the recorded region endpoints and exact
 facts. For equality goals, it proves that the selected read or named resource
 field has the same value at entry and exit. Either endpoint may appear on
@@ -2276,8 +2234,8 @@ without unfolding their bodies. Borrowed and consumed inputs both count: the
 call writes only memory they hand it, and a resource it produces is made from
 them, so a produced output does not cancel the bound. After the call a
 consumed instance is no longer held; name it as it was before the call with
-`at(mark, name)`
-(`mdtests/a_consumed_field_bearing_instance_bounds_the_call_footprint_at_a_mark.md`).
+`at(point, name)`
+(`mdtests/a_consumed_field_bearing_instance_bounds_the_call_footprint_at_call_entry.md`).
 Non-unit quantities, construction, extra runtime effects such as allocation or
 release, or additional unaccounted changes do not receive this bound. A one-transition
 source selector names the same descriptor that the step published.
@@ -3145,8 +3103,8 @@ At a returned or thrown outcome, `if ... ensuring` can join arms written with
 `have`, `apply`, and `close()` over the same resource state. Each arm proves the
 interface facts and the shared state supplies any listed resources. Click
 continues once on that outcome, retaining facts shared by the arms.
-The arms can use nested logical splits and local marks. See
-`mdtests/return_join_with_nested_splits_and_mark.md` and
+The arms can use nested logical splits and point aliases. See
+`mdtests/return_join_with_nested_splits_and_alias.md` and
 [the checked return example](https://github.com/clicklang/click/blob/master/mdtests/if_ensuring_after_return.md).
 
 After execution, arms that establish facts over the same outcome state can

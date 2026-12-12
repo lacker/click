@@ -307,10 +307,10 @@ fn nested_state_propositions_lower_with_small_frames_and_linear_visits() {
             let predicates = PredicateEnvironment::new(&[]);
             let functions = ClickFunctionEnvironment::new(&[]);
             let mut retained_states = RecordedStates::default();
-            retained_states.insert(ProgramPointSelector::Mark("before".into()), state.clone());
+            retained_states.insert(ProgramPointSelector::test_entry("before".into()), state.clone());
             let atom = || SyntaxProposition::Comparison {
                 left: SyntaxTerm::At {
-                    selector: ProgramPointSelector::Mark("before".into()),
+                    selector: ProgramPointSelector::test_entry("before".into()),
                     expression: Box::new(SyntaxTerm::ProgramExpression(
                         ProgramExpression::Variable("x".into()),
                     )),

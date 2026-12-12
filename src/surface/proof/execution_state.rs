@@ -2325,11 +2325,17 @@ mod proof_fact_store_tests {
                 let mut steps = tree(count).into_steps();
                 let suffixes = (0..count)
                     .map(|index| {
-                        vec![ProofTactic::Mark(if common {
-                            "shared".into()
-                        } else {
-                            index.to_string()
-                        })]
+                        vec![ProofTactic::PointLet {
+                            name: if common {
+                                "shared".into()
+                            } else {
+                                index.to_string()
+                            },
+                            point: crate::surface::ProgramPointRef {
+                                region: crate::surface::CodeRegionRef::Region(0),
+                                kind: crate::surface::ProgramPointKind::Entry,
+                            },
+                        }]
                     })
                     .collect::<Vec<_>>();
                 SURFACE_LEAF_VISITS.with(|visits| visits.set(0));
@@ -2357,7 +2363,7 @@ mod proof_fact_store_tests {
                             }
                         }
                     } else {
-                        let [ProofStep::Mark(value)] = steps else {
+                        let [ProofStep::PointLet { name: value, .. }] = steps else {
                             panic!("live leaf lost its closer");
                         };
                         assert_eq!(

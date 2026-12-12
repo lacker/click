@@ -57,7 +57,7 @@ void mark_run(int32* occupied, int32 capacity, int32 start, int32 end) {
     have occupied[start] == 0 by close();
     step();
     let w = fold(window(occupied, capacity, start, end), { next: start });
-    mark pre;
+    let pre = region(3).entry;
     have at(pre, occupied[start]) == 0 by { close(); }
     loop {
         owns w: window(occupied, capacity, start, end);
@@ -75,7 +75,7 @@ void mark_run(int32* occupied, int32 capacity, int32 start, int32 end) {
                 close();
             }
             have i < capacity;
-            mark opened;
+            let opened = region(4).entry;
             step();
             step();
             have forall (k: int32) {

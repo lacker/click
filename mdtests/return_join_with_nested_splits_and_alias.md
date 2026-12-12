@@ -1,4 +1,4 @@
-# Nested proof splits and local marks work in a returned join
+# Nested proof splits and local point aliases work in a returned join
 
 ```c filename=nested_return_join.c
 int same(int x) { return x; }
@@ -17,7 +17,7 @@ int same(int x) {
     if x < 0 ensuring { fact good(); } then {
         have good() by { reveal(good()); close(); }
     } else {
-        mark returned;
+        let returned = region(0).exit;
         if x == 0 {
             have at(returned, x) == x by close();
             have good() by { reveal(good()); close(); }

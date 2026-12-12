@@ -28,7 +28,7 @@ void fill(uint8* bytes, uint64 length, uint8 value) {
         invariant i <= length;
         invariant forall (k: uint64) { k < i implies bytes[k] == value };
         maintain by {
-            mark before;
+            let before = region(3).entry;
             step();
             step();
             have i <= length;

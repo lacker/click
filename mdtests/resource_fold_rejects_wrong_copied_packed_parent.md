@@ -77,7 +77,7 @@ void inspect(struct node* parent) {
                     let { c: c } = unfold(tree_context);
                     have parent->tag == address(pid) + (parent->tag & 1);
                     have (parent->tag & 1) == 1;
-                    mark tag_inputs;
+                    let tag_inputs = region(4).entry;
             match c.model {
                 Pair::At(model) => {
                     unfold(c);
@@ -86,7 +86,7 @@ void inspect(struct node* parent) {
                     have parent->tag == at(tag_inputs, parent->tag);
                     have parent->tag == address(pid) + (parent->tag & 1) by { rewrite(parent->tag, at(tag_inputs, parent->tag)); close(); }
                     have (parent->tag & 1) == 1 by { rewrite(parent->tag, at(tag_inputs, parent->tag)); close(); }
-                    mark rotation;
+                    let rotation = region(5).entry;
                     step(copy_tag);
                     have sibling->tag == at(rotation, parent->tag);
                     have model->tag == sibling->tag by { deduce(sibling == model); }

@@ -1171,7 +1171,7 @@ pub(in crate::surface::proof) fn plan_automatic_loop_preservation_body(
         ..ExecutionFrontier::default()
     };
     // A preservation proof is nested in the enclosing execution proof.
-    // Its marks still name fixed states; share their persistent map prefix.
+    // Its points still name fixed states; share their persistent map prefix.
     let mut recorded_states = enclosing_states.clone();
     let constants = ExecutionProofConstants {
         proof_site: environment.frontier_loop_source.proof_site.clone(),
@@ -1487,7 +1487,7 @@ pub(in crate::surface::proof) fn verify_one_loop_preservation_proof(
         next_statement_index: loop_body_statement_index,
         ..ExecutionFrontier::default()
     };
-    // Inner marks remain local to this proof's persistent-map version.
+    // Inner points remain local to this proof's persistent-map version.
     let mut recorded_states = enclosing_states.clone();
     let nested_tactic_capture = expansion_capture
         .as_deref()

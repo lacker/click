@@ -13,7 +13,7 @@ void SpanReader::read(std::span<std::byte> dst) throws std::ios_base::failure {
     exceptional ensures std_span_data(this->m_data) == old(std_span_data(this->m_data));
     exceptional ensures std_span_size(this->m_data) == old(std_span_size(this->m_data));
 } by {
-    mark inputs;
+    let inputs = region(0).entry;
     // The pinned span descriptor has two adjacent eight-byte fields.
     have separate(memory((this as (uint8 *))[0..8]), memory(old(std_span_data(this->m_data))[0u64..old(std_span_size(this->m_data))])) by { close(); }
     have separate(memory((this as (uint8 *))[8..16]), memory(old(std_span_data(this->m_data))[0u64..old(std_span_size(this->m_data))])) by { close(); }
@@ -51,7 +51,7 @@ void SpanReader::read(std::span<std::byte> dst) throws std::ios_base::failure {
     step();
     branch { true => { step_until(function.exit); } false => {} }
     let { result: output_pointer } = step();
-    mark output_pointer_returned;
+    let output_pointer_returned = call(3).exit;
     let { result: input_pointer } = step();
     let { result: copy_size } = step();
     have copy_size == call(1).result by { close(); }
@@ -78,7 +78,7 @@ void SpanReader::read(std::span<std::byte> dst) throws std::ios_base::failure {
             close();
         }
     }
-    mark copied;
+    let copied = call(memcpy, 0).exit;
     // Keep the guarded initialization fact at the copy's return point.
     have forall (k: uint64) { 0u64 <= k and k < copy_size implies defined(output_pointer[k]) } by {
         intro() {

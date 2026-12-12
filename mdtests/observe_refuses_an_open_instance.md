@@ -15,7 +15,7 @@ resource cell(p: int32*) {
 int32 read_cell(int32* p) {
     owns c: cell(p);
 } by {
-    mark saved;
+    let saved = region(0).entry;
     unfold(c);
     observe(at(saved, c));
     step_until(function.exit);

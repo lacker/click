@@ -29,12 +29,12 @@ void caller(struct node* child, int32* slot) {
     produces c: box(child);
 } by {
     have separate(b, memory(*slot)) by { close(); }
-    mark before_call;
+    let before_call = region(0).entry;
     let { c: c } = step(touch, { b: b });
     have contains(at(before_call, b), statement(0).footprint) by { close(); }
 }
 ```
 
 ```expect
-fail: could not establish `contains(at(before_call, b), statement(0).footprint)`
+fail: could not establish `contains(at(statement(0).entry, b), statement(0).footprint)`
 ```

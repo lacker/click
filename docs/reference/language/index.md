@@ -1845,7 +1845,7 @@ element type: four bytes for `int32[]`, one byte for `uint8[]`. This `..`
 syntax is Click contract syntax, not C fragment syntax.
 
 A memory descriptor also accepts a saved pointer base:
-`memory(old(p)[i..j])`, `memory(at(mark, p)[i..j])`, or the single-cell form
+`memory(old(p)[i..j])`, `memory(at(point, p)[i..j])`, or the single-cell form
 `memory(old(p)[i])`. Only the base selects the saved state; the indices are
 evaluated in the surrounding state. This differs from
 `old(memory(p[i..j]))`, which selects the earlier state for the whole descriptor.
@@ -3989,7 +3989,7 @@ is a proposition about whether evaluating its argument is defined.
 | `old(e)` | point selector | term | [`old(...)`](#old) |
 | `at(point, e)` | point selector | term, proposition or resource | [`at(...)`](#at) |
 | `exact(place)` | point selector | term | [`exact(...)`](#exact) |
-| `shadowed(k, name).field` | binder history | term, in a proof | [`shadowed(...)`](#shadowed) |
+| `shadowed(k, name)`, `shadowed(k, name).field` | binder history | term, in a proof | [`shadowed(...)`](#shadowed) |
 | `defined(e)` | definedness | proposition | [requirements](#requirements) |
 
 See [special forms](../glossary.md#special-forms) in the glossary for what
@@ -4245,8 +4245,10 @@ read at a point relates to its version point are in
 
 ## `shadowed(...)`
 
-`shadowed(k, name).field` reads a field of the value the resource instance
-name `name` named just before its `k`-th latest binding, counting from 1. A
+`shadowed(k, name)` names the resource descriptor that `name` held just
+before its `k`-th latest binding, counting from 1. Use the descriptor in
+`contains`, `separate`, or a theorem argument. It gives no ownership or view.
+`shadowed(k, name).field` reads a field of that same instance. A
 binding is a call step or tactic or lemma application that hands `name` a
 new instance value through `owns` or `produces`, including
 `let { a: name } = t();`. An `unfold`, a consuming call, or the end of a

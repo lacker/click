@@ -1,7 +1,7 @@
-# A consumed resource instance is named at a mark
+# A consumed resource instance is named at call entry
 
 After a call consumes a resource instance, the current state no longer holds
-it. `at(mark, name)` names the instance as it was held at that mark, so a
+it. `at(statement(0).entry, name)` names the instance as it was held on entry, so a
 separation stated there can be written and selected after the call.
 
 ```c filename=named.c

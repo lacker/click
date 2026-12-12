@@ -2934,7 +2934,7 @@ void f(struct node* p) {
         Tree::Empty => { close(); },
         Tree::Node(id, link, lm, rm) => {
             let { left: l, right: r } = unfold(t);
-            mark before_store;
+            let before_store = region(0).entry;
             have p->right == link by { close(); }
             step();
             let t = fold(tree(id), { model: Tree::Node(id, link, lm, rm), left: l, right: r });
@@ -3951,7 +3951,7 @@ fn failed_final_known_preserves_its_checked_trace_context() {
 fn known_have_trace_retains_its_written_source_occurrence() {
     let source = r#"verifying "f.c";
         void f(int32 *p) { owns p[0]; requires p[0] == 7; ensures true; } by {
-            step(); mark saved;
+            step(); let saved = statement(0).exit;
             have p[0] == 7 by { close(); }
             step_until(function.exit); close();
         }
@@ -3993,7 +3993,7 @@ fn known_have_trace_retains_its_written_source_occurrence() {
 fn a_trace_marks_searched_steps_and_their_chosen_arguments() {
     let source = r#"verifying "f.c";
         void f(int32 *p) { owns p[0]; requires p[0] == 7; ensures true; } by {
-            step(); mark saved;
+            step(); let saved = statement(0).exit;
             have p[0] == 7 by { close(); }
             step_until(function.exit); close();
         }
@@ -4049,7 +4049,7 @@ fn rejected_historical_fact_retains_store_prefix() {
     let source = format!(
         r#"verifying "f.c";
         void f(int32 *p) {{ owns p[0..10]; requires p[0] == 7; ensures true; }} by {{
-            {steps} mark stored; step();
+            {steps} let stored = function.entry; step();
             have p[0] == 7 by {{ close(); }}
             step_until(function.exit); close();
         }}
@@ -4108,7 +4108,7 @@ fn rejected_wide_historical_fact_retains_store_prefix() {
         void f(uint64 *p) {
             owns p[0]; requires p[0] == 7u64; ensures true;
         } by {
-            mark before_write; step();
+            let before_write = region(0).entry; step();
             have p[0] == 7u64 by { close(); }
             step_until(function.exit); close();
         }
@@ -4222,7 +4222,7 @@ fn budget_stopped_close_retains_its_checked_loop_prefix() {
                 decreases 0;
                 initialize by { close(); }
                 maintain by {
-                    mark before;
+                    let before = loop(0).head;
                     step();
                     have p[0] == 7 by { close(); }
                     step();

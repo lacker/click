@@ -1,4 +1,4 @@
-# A proof mark can name the returned state
+# A statement exit can name the returned state
 
 The named state sees the final write through the caller's pointer.
 

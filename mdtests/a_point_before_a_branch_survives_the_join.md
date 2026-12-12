@@ -1,9 +1,6 @@
-# Proof marks survive branch joins
+# A point recorded before a split survives the join
 
-A mark made before a C branch remains available after a checked branch join,
-including when an `ensuring` interface abstracts arm-local state.
-
-```c filename=proof_mark_survives_branch_join.c
+```c filename=a_point_before_a_branch_survives_the_join.c
 int32 choose(int32 x, int32 flag) {
     if (flag) {
         x = 1;
@@ -15,11 +12,11 @@ int32 choose(int32 x, int32 flag) {
 ```
 
 ```click
-verifying "proof_mark_survives_branch_join.c";
+verifying "a_point_before_a_branch_survives_the_join.c";
 
 int32 choose(int32 x, int32 flag) {
-    ensures at(function_start, x) == old(x) by {
-        mark function_start;
+    ensures at(region(0).entry, x) == old(x) by {
+        let function_start = region(0).entry;
         branch ensuring {
             fact at(function_start, x) == old(x);
         } {

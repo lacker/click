@@ -81,8 +81,7 @@ void inspect(struct node* parent) {
                     let { l: l } = unfold(c);
                     have parent->left == model by { close(); }
                     have defined(parent->right) by { rewrite(parent, pid); close(); }
-                    mark before_sibling;
-                    have defined(at(before_sibling, pid->right)) by { close(); }
+                    let before_sibling = region(5).entry;
                     step();
                     have separate(loop(0).statement(0).footprint, memory(parent->right)) by { close(); }
                     have defined(parent->right) by {
@@ -100,7 +99,7 @@ void inspect(struct node* parent) {
                         preserve(memory(parent->left->left), loop(0).statement(0));
                     }
                     have sibling == model by { close(); }
-                    mark split;
+                    let split = region(5).exit;
                     match f.model ensuring {
                         owns f: focus_at(parent->right);
                         fact f.model == at(split, f.model);
@@ -115,7 +114,7 @@ void inspect(struct node* parent) {
                         },
                     }
                     have sibling->left == at(before_sibling, parent->left->left) by { close(); }
-                    mark before_child;
+                    let before_child = region(6).entry;
                     step();
                     have child == at(before_child, sibling->left) by { close(); }
                     match lm {

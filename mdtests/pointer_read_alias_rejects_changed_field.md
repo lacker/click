@@ -47,7 +47,7 @@ void inspect(struct node *p) {
    unfold(c);
    step();
    have q == identity;
-   mark rotation;
+   let rotation = region(5).entry;
    step(copy_tag);
    have q->tag == at(rotation,p->tag);
    have identity->tag == q->tag by { deduce(q == identity); }

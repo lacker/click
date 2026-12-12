@@ -1,16 +1,15 @@
-# A false marked-state assertion after execution is refused
+# A false historical assertion between execution steps is refused
 
-The entry value of `a[m]` stays unknown at function exit, so `close()` cannot
-prove that it was 5.
+The entry value of `a[m]` is unknown, so `close()` cannot prove that it was 5.
 
-```c filename=a_false_marked_state_assertion_after_execution_is_refused.c
+```c filename=a_false_historical_assertion_between_execution_steps_is_refused.c
 void mark_one(int32 a[], int32 n, int32 i, int32 m) {
     a[i] = 1;
 }
 ```
 
 ```click
-verifying "a_false_marked_state_assertion_after_execution_is_refused.c";
+verifying "a_false_historical_assertion_between_execution_steps_is_refused.c";
 
 void mark_one(int32 a[], int32 n, int32 i, int32 m) {
     requires 0 <= i;
@@ -22,12 +21,10 @@ void mark_one(int32 a[], int32 n, int32 i, int32 m) {
     owns a[0..n];
     ensures a[m] == old(a[m]);
 } by {
-    mark entry;
+    let entry = region(0).entry;
     step();
-    step_until(function.exit);
     have at(entry, a[m]) == at(entry, a[m]) by close();
     have at(entry, a[m]) == 5 by { close(); }
-    close();
 }
 ```
 

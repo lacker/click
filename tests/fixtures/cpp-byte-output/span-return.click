@@ -5,7 +5,7 @@ std::span<std::byte> probe(std::span<int> span) {
 } by {
     step_until(call(0).entry);
     step();
-    mark before_return;
+    let before_return = call(0).exit;
     have std_span_data(call(0).parameter(__sp)) == old(std_span_data(span)) by { close(); }
     have std_span_size(call(0).parameter(__sp)) == old(std_span_size(span)) by { close(); }
     have std_span_size(call(0).result) == std_span_size(call(0).parameter(__sp)) * 4u64 by { close(); }

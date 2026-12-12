@@ -426,7 +426,7 @@ ensures opened_contains: bytes::contains(p, 0, n as uint64, 'x') by {
 Use `have` to prove an intermediate proposition at the current execution
 frontier. Loop proofs likewise operate where the frontier encounters a loop:
 
-<!-- verified-example: mdtests/frontier_have_execute_until_and_mark.md -->
+<!-- verified-example: mdtests/frontier_have_execute_until_and_point_alias.md -->
 ```click
 by {
     step();
@@ -457,7 +457,7 @@ repeated loop iterations reuse the same static occurrence. The selector does
 not execute an unreachable arm or move backward. A frontend may evaluate a
 right-hand side in earlier helper statements: selecting the final local store
 does not move the frontier before those helpers. Use `loop(N)` to stop before
-a loop's header/body work and `mark` to name a reached point. This unchained
+a loop's header/body work and `let` to name a point. This unchained
 selector serves `step_until`, not `at(...)`; the chained
 `statement(i).assignment(x, j)` names a point
 ([regions and selectors](../reference/program-points.md#regions-and-selectors)).
@@ -478,7 +478,7 @@ it serves execution targets rather than `at(...)` expressions; the chained
 preorder ([regions and selectors](../reference/program-points.md#regions-and-selectors)),
 for execution targets and `at(...)` points:
 
-<!-- verified-example: mdtests/frontier_have_execute_until_and_mark.md -->
+<!-- verified-example: mdtests/frontier_have_execute_until_and_point_alias.md -->
 ```click
 step_until(region(4).entry);
 have y >= 0 by {
@@ -494,8 +494,8 @@ have at(region(4).entry, y) >= 0 by {
 the current frontier; the name is not a selector and never moves the frontier.
 
 A code region is a static source construct with extent, such as a function,
-loop, statement, or block. A point is a node in the code's region tree, such as `loop_name.entry`, or a
-proof-local mark; it is only an identity and holds no data. A proof path
+loop, statement, or block. A point is a node in the code's region tree,
+such as `loop_name.entry`. It holds no data. A proof path
 reaches each point at most once, so `at(x, e)` means `e` when the path was at
 `x`:
 
@@ -511,15 +511,15 @@ at(region(0).entry, viewable(p[0..n]))
 When a proof needs to remember the state it has already reached, prefer a
 semantic proof-local name over repeating a numeric statement coordinate:
 
-<!-- verified-example: mdtests/frontier_have_execute_until_and_mark.md -->
+<!-- verified-example: mdtests/frontier_have_execute_until_and_point_alias.md -->
 ```click
 let before_write = statement(0).entry;
 step();
 have p[0] == at(before_write, p[0]) + 1 by close();
 ```
 
-The alias names the entry to the store. Use `mark` when you need to save
-a proof state between two tactics at the same program point.
+The alias names the entry to the store. For a resource value replaced
+between two tactics, use [`shadowed`](../reference/language/index.md#shadowed).
 
 `loop_name.entry` is available in invariants on that loop and in its explicit
 `maintain` proof. Once the loop tactic succeeds, `loop_name.exit` is available

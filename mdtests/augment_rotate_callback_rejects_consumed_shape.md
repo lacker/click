@@ -139,7 +139,7 @@ struct node* rotate_left(
     have separate(memory(pivot->right), memory(node->right)) by { close(); }
     have node->augmented == old(node->augmented) by close();
     have separate(memory(node->augmented), memory(node->right)) by close();
-    mark before_right;
+    let before_right = region(4).entry;
     step_until(statement(3).entry);
     have separate(statement(2).footprint, memory(node->left)) by {
         deduce(at(before_right, separate(memory(node->left), memory(node->right))));
@@ -167,7 +167,7 @@ struct node* rotate_left(
         close();
     }
     have separate(memory(node->augmented), memory(pivot->left)) by close();
-    mark before_left;
+    let before_left = region(5).entry;
     step_until(statement(4).entry);
     have separate(statement(3).footprint, memory(node->left)) by {
         deduce(at(before_left, separate(memory(node->left), memory(pivot->left))));

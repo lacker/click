@@ -16,8 +16,8 @@ proof fails with two terms that print alike.
   cell, a memory block as a pure function reads it through an array argument,
   and one model field of a resource instance. A byte
   range, a struct object and a local are the kinds that come next.
-- **program point** — a node a proof path reached, named by the location or
-  proof mark passed to `at`. The kernel represents it with `ProgramPoint`,
+- **program point** — a node a proof path reached, named by the selector
+  passed to `at`. The kernel represents it with `ProgramPoint`,
   for now identified by the interned memory state there. `RecordedStates`
   associates a named point with a symbolic execution state on this path.
 - **version point** — the point a read is lowered to. The assumption-free
@@ -71,7 +71,7 @@ A model field's version is the **value stored in the instance**. It is not a
 point on the memory history: a `fold` changes resources and not memory, and a call that
 returns ownership keeps the instance's identity while replacing its field
 vector. So its points are whole saved states — `StatePoint`, a *handle* to a
-state the kernel already keeps (`entry`, a `mark` out of `RecordedStates`, a
+state the kernel already keeps (`entry`, a point from `RecordedStates`, a
 loop's iteration state, the live one), never a copy.
 
 ```rust

@@ -5540,7 +5540,7 @@ mod native_observation_tests {
     #[test]
     fn an_observation_read_at_a_state_is_native_at_that_state() {
         let at = SyntaxTerm::At {
-            selector: ProgramPointSelector::Mark("entry".into()),
+            selector: ProgramPointSelector::test_entry("entry".into()),
             expression: Box::new(observed()),
         };
         assert!(observed_integer(&at));

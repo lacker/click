@@ -32,7 +32,7 @@ void zap(int32 *v, int32 n) {
     step();
     have 0 <= to_integer(n - 1) by { deduce(0 < n); }
     have to_integer(n - 1) <= 1000 by { deduce(0 < n, n <= 1000); }
-    mark before_call;
+    let before_call = region(4).entry;
     step();
     have forall (k: int32) { 0 <= k and to_integer(k) < to_integer(n - 1) implies v[k] == at(before_call, v[k]) } by {
         intro() {

@@ -2341,7 +2341,7 @@ fn step_result_binding_names_checked_values_and_survives_overwrite() {
 int32 f(const uint8* p) {views p[0..1]; ensures result==0;} by {
     step_until(read(0).entry);
     let { result: value } = step();
-    mark loaded;
+    let loaded = statement(1).exit;
     have 0<=value as int32 and 255>=value as int32 by {close();}
     have value==load<uint8>(p) by {close();}
     step();

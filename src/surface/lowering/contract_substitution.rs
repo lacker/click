@@ -1039,7 +1039,8 @@ fn rewrite_resource_subject_exact(
             let (b, y) = rewrite_resource_subject_exact(right, source, target, preserve_states);
             (ResourceSubject::Star(Box::new(a), Box::new(b)), x || y)
         }
-        ResourceSubject::Instance { .. }
+        ResourceSubject::Shadowed { .. }
+        | ResourceSubject::Instance { .. }
         | ResourceSubject::Footprint(_)
         | ResourceSubject::ParameterObject { .. }
         | ResourceSubject::Parameter { .. }
@@ -1752,7 +1753,8 @@ fn substitute_resource_subject(
             Box::new(substitute_resource_subject(left, substitutions)?),
             Box::new(substitute_resource_subject(right, substitutions)?),
         )),
-        ResourceSubject::Instance { .. }
+        ResourceSubject::Shadowed { .. }
+        | ResourceSubject::Instance { .. }
         | ResourceSubject::Footprint(_)
         | ResourceSubject::ParameterObject { .. } => Ok(resource.clone()),
         ResourceSubject::Parameter { name, .. } => match substitutions.values.get(name) {
@@ -1985,7 +1987,8 @@ fn apply_contract_lets_to_resource_subject(
             Box::new(apply_contract_lets_to_resource_subject(*left, bindings)?),
             Box::new(apply_contract_lets_to_resource_subject(*right, bindings)?),
         )),
-        ResourceSubject::Instance { .. }
+        ResourceSubject::Shadowed { .. }
+        | ResourceSubject::Instance { .. }
         | ResourceSubject::Footprint(_)
         | ResourceSubject::ParameterObject { .. }
         | ResourceSubject::Parameter { .. }
@@ -2882,7 +2885,8 @@ fn collect_resource_subject_referenced_bindings<N: ReferencedBinding>(
         ResourceSubject::Parameter { name, .. } => {
             names.insert(N::from(name.clone()));
         }
-        ResourceSubject::Instance { .. }
+        ResourceSubject::Shadowed { .. }
+        | ResourceSubject::Instance { .. }
         | ResourceSubject::Footprint(_)
         | ResourceSubject::ParameterObject { .. }
         | ResourceSubject::Captured { .. } => {}
@@ -5449,7 +5453,7 @@ mod tests {
                     Box::new(SyntaxProposition::Implies(
                         Box::new(atom(free.clone())),
                         Box::new(SyntaxProposition::At {
-                            selector: ProgramPointSelector::Mark("entry".into()),
+                            selector: ProgramPointSelector::test_entry("entry".into()),
                             proposition: Box::new(SyntaxProposition::And(
                                 Box::new(atom(free)),
                                 Box::new(SyntaxProposition::ForAll {
@@ -5480,7 +5484,7 @@ mod tests {
         let y = SyntaxTerm::ProgramExpression(ProgramExpression::Variable("y".into()));
         let old = |value| SyntaxTerm::Old(Box::new(value));
         let at = |label: &str, value| SyntaxTerm::At {
-            selector: ProgramPointSelector::Mark(label.into()),
+            selector: ProgramPointSelector::test_entry(label.into()),
             expression: Box::new(value),
         };
         let pair = |left, right| SyntaxTerm::Add(Box::new(left), Box::new(right));

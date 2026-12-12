@@ -169,7 +169,6 @@ the current parameter values; `apply(ih(...))` is what turns it into one.
 
 An execution proof carries a C frontier. The execution vocabulary is:
 
-- `mark name;` to name the current state for later `at(name, ...)` expressions;
 - `let name = <point>;` to name a program point, such as `statement(1).entry`,
   for later `at(name, ...)` expressions; each use reads that point exactly as
   if it were written there, and the name ends with its block like any proof
@@ -184,9 +183,7 @@ An execution proof carries a C frontier. The execution vocabulary is:
 
 Proof-level `if` splits reasoning; it does not execute a C `if`. Frontier-local
 `branch` temporarily proves both C arms and then restores one current state.
-A mark remembers a state the proof has already reached; it does not move the
-frontier and is not a `step_until` target. The implicit tail runs what the
-script leaves.
+The implicit tail runs what the script leaves.
 
 Sequential early returns can be proved one case after another: in each
 proof `if` the returning arm reaches function exit, and the tactics after the

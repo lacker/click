@@ -60,7 +60,6 @@ pub enum ProofStep {
         left_proof: Box<ProofCertificate>,
         right_proof: Box<ProofCertificate>,
     },
-    Mark(String),
     /// `let name = <point>;`; it changes no state.
     PointLet {
         name: String,
@@ -837,7 +836,6 @@ impl ProofStep {
     pub(crate) fn from_leaf_tactic(tactic: &ProofTactic) -> Option<Self> {
         Some(match tactic {
             ProofTactic::Finish => Self::Finish,
-            ProofTactic::Mark(name) => Self::Mark(name.clone()),
             ProofTactic::PointLet { name, point } => Self::PointLet {
                 name: name.clone(),
                 point: point.clone(),
@@ -974,7 +972,6 @@ impl ProofStep {
                 }
             }
             Self::Finish => ProofTactic::Finish,
-            Self::Mark(name) => ProofTactic::Mark(name.clone()),
             Self::PointLet { name, point } => ProofTactic::PointLet {
                 name: name.clone(),
                 point: point.clone(),
@@ -1316,7 +1313,6 @@ pub(super) fn smart_site_spelling(site: SmartSite) -> &'static str {
 pub(super) fn certificate_step_class(step: &ProofStep) -> TacticClass {
     match step {
         ProofStep::Finish => TacticClass::Control(ControlTactic::Finish),
-        ProofStep::Mark(_) => TacticClass::Simple(SimpleTactic::Mark),
         ProofStep::PointLet { .. } => TacticClass::Simple(SimpleTactic::PointLet),
         ProofStep::Step
         | ProofStep::StepBind(_)

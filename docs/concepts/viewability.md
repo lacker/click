@@ -14,7 +14,7 @@ Use `defined(p[k])` to claim that the typed read is valid at that point.
 This checks bounds, lifetime, and initialization. A value equality does not
 prove validity: even `p[k] == 7` cannot initialize fresh heap memory. An
 explicit validity claim under an existential belongs to that same witness.
-`at(mark, defined(p[k]))` concerns the marked point and does not by itself
+`at(point, defined(p[k]))` concerns the named point and does not by itself
 establish validity after a free or a memory change.
 
 C execution still checks every actual read, including call arguments. For

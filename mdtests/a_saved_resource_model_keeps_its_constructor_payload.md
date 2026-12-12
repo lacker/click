@@ -1,12 +1,12 @@
 # A saved resource model keeps its constructor payload
 
-The mark records the model of the refolded instance. After the instance is
-unfolded, reading the model at that mark still returns its constructor and
+The first statement exit records the model of the refolded instance. After the instance is
+unfolded, reading the model at that exit still returns its constructor and
 the original pointer payload.
 
 ```c filename=saved_resource_model.c
 struct node { int word; };
-void stamp(struct node *p) { p->word = 7; }
+void stamp(struct node *p) { int x; p->word = 7; }
 ```
 
 ```click
@@ -32,7 +32,8 @@ void stamp(struct node* p) {
         Model::At(first) => {
             unfold(c);
             let c = fold(cell(p), { model: Model::At(first) });
-            mark packed;
+            step();
+            let packed = region(0).exit;
             have (match c.model { Model::At(original) => original }) == first by close();
             match c.model {
                 Model::At(second) => {

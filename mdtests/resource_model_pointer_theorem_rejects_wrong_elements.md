@@ -34,7 +34,7 @@ void keep(const uint32* p, int32 i) {
    have (q + i) + 4 == q + (i + 4) by { apply(bounded_pointer_association(q, i)); }
    have ((q + 1) + i) + 4 == (q + 1) + (i + 4) by { apply(bounded_pointer_association(q + 1, i)); }
    have (old(q) + i) + 4 == old(q) + (i + 4) by { apply(bounded_pointer_association(old(q), i)); }
-   mark model_ready;
+   let model_ready = region(0).entry;
    have (at(model_ready, q) + i) + 4 == at(model_ready, q) + (i + 4) by { apply(bounded_pointer_association(at(model_ready, q), i)); }
    let h = fold(Cell(p, i), { model: Link::Node(q) });
   },

@@ -1242,6 +1242,17 @@ impl ComparisonOperand<'_> {
         }
     }
 
+    /// The operand's written word, owned. A literal's word is its own leaf,
+    /// built from its root without exporting the stored value.
+    pub(crate) fn written_word(&self) -> OldMachineTerm {
+        if let Self::Literal(value) = self
+            && let Some(literal) = value.operand_view().literal()
+        {
+            return literal;
+        }
+        self.boxed_value().clone()
+    }
+
     pub(crate) fn boxed_value(&self) -> &OldMachineTerm {
         match self {
             Self::Observation(machine) => machine
@@ -1760,7 +1771,7 @@ fn ordered_machine_spelling(
         {
             return root.retained_machine_leaf().expect("machine variable");
         }
-        operand.boxed_value().clone()
+        operand.written_word()
     });
     let (native, truth) =
         representation::comparison(view.format, view.relation, left_word, right_word)?;
@@ -2036,12 +2047,9 @@ pub(crate) fn comparison_view_through_integer_operations(
             if !operation(side) {
                 return Some(side.clone());
             }
-            // TODO((B)): read the operation through the observation-only
-            // identity form once `machine_integer/identity.rs` has one.
-            let (observed, needed) =
-                identity::machine_operation_of_integer_value(side.as_ref(), ty)?;
+            let (observed, needed) = identity::machine_operation_of_integer_value_shared(side, ty)?;
             bounds.extend(needed);
-            Some(observed.into())
+            Some(observed)
         };
         let (left, right) = (read(left)?, read(right)?);
         Some((

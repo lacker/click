@@ -26,7 +26,7 @@ void fill(uint8* dst, uint64 i) {
     step();
     step();
     step();
-    mark filled;
+    let filled = region(3).entry;
     step();
     have (0u64..4u64).all(|k| { defined(dst[k]) and dst[k] == 7 }) by { close(); }
 }

@@ -22,6 +22,7 @@ use num_bigint::BigInt;
 /// its exact value spelled over the operands' own observations in that
 /// format. `to_integer(observed) == value` is the in-range identity once
 /// `value` is bounded inside the format.
+// TODO(M5): remove once callers use `mathematical_shared`.
 pub(crate) fn mathematical(observed: &IntegerTerm) -> Option<(MachineIntegerType, IntegerTerm)> {
     mathematical_operation(observed).map(|(_, ty, exact)| (ty, exact))
 }
@@ -48,6 +49,38 @@ fn mathematical_operation(
     let IntegerTerm::Machine(machine) = observed.value_read() else {
         return None;
     };
+    mathematical_operation_of(machine)
+}
+
+/// The machine observation a shared Integer term reads through its value
+/// relation (rule W), as [`IntegerTerm::value_read`] reads a native term:
+/// an observation's value reading when it has one, else the observation.
+/// `None` for any other root, or a reading that is not an observation.
+pub(crate) fn observed_machine_shared(
+    observed: &crate::kernel::SharedIntegerTerm,
+) -> Option<SharedMachineIntegerTerm> {
+    let crate::kernel::IntegerNode::Machine(machine) = observed.node() else {
+        return None;
+    };
+    match machine.value_reading() {
+        None => Some(machine),
+        Some(IntegerTerm::Machine(reading)) => Some(reading.clone()),
+        Some(_) => None,
+    }
+}
+
+/// [`mathematical`] for a shared observation, read from its root.
+// Its first callers are the surface identity planners (U's next PR).
+#[allow(dead_code)]
+pub(crate) fn mathematical_shared(
+    observed: &crate::kernel::SharedIntegerTerm,
+) -> Option<(MachineIntegerType, IntegerTerm)> {
+    mathematical_operation_of(&observed_machine_shared(observed)?).map(|(_, ty, exact)| (ty, exact))
+}
+
+fn mathematical_operation_of(
+    machine: &SharedMachineIntegerTerm,
+) -> Option<(Operation, MachineIntegerType, IntegerTerm)> {
     let ty = machine.ty();
     // An explicit operation's identity refers to its actual operands. Only
     // an observation of a stored read needs the read-over-write adapter;
@@ -88,6 +121,7 @@ fn mathematical_operation(
 /// (rule W): the same operation over operands with one value reading each,
 /// `to_integer(tag) + to_integer(p0 as uint32)` for the observation of
 /// `tag + p0` at `uint32`. O(1): one root match and two readings per side.
+// TODO(M5): remove once its callers use `same_exact_value_shared`.
 pub(crate) fn same_exact_value(value: &IntegerTerm, stated: &IntegerTerm) -> bool {
     if value == stated {
         return true;
@@ -97,6 +131,30 @@ pub(crate) fn same_exact_value(value: &IntegerTerm, stated: &IntegerTerm) -> boo
             operation == stated_operation
                 && left.value_read() == stated_left.value_read()
                 && right.value_read() == stated_right.value_read()
+        }
+        _ => false,
+    }
+}
+
+/// [`same_exact_value`] over shared terms: the same node, or the same
+/// operation over operands with one value reading each. O(1): one root
+/// match and two readings per side.
+pub(crate) fn same_exact_value_shared(
+    value: &crate::kernel::SharedIntegerTerm,
+    stated: &crate::kernel::SharedIntegerTerm,
+) -> bool {
+    if value.same_node(stated) {
+        return true;
+    }
+    match (Operation::of_shared(value), Operation::of_shared(stated)) {
+        (Some((operation, left, right)), Some((stated_operation, stated_left, stated_right))) => {
+            operation == stated_operation
+                && left
+                    .value_reading_or_self()
+                    .same_node(&stated_left.value_reading_or_self())
+                && right
+                    .value_reading_or_self()
+                    .same_node(&stated_right.value_reading_or_self())
         }
         _ => false,
     }
@@ -185,6 +243,9 @@ impl IntegerOperationRangeBound {
 /// already imply is not listed: `4294967295 - to_integer(b)` for `uint32`
 /// `b` lies in `uint32` and needs none. The candidate is recomputed through
 /// the forward map, so only an exact reading is returned.
+// TODO(M5): remove once the differential tests use
+// `machine_operation_of_integer_value_shared`; no production caller remains.
+#[cfg(test)]
 pub(crate) fn machine_operation_of_integer_value(
     exact: &IntegerTerm,
     ty: MachineIntegerType,
@@ -262,6 +323,91 @@ pub(crate) fn machine_operation_of_integer_value(
         });
     }
     Some((observed, bounds))
+}
+
+/// [`machine_operation_of_integer_value`] for a shared exact value, read
+/// from its root: the operation and its operands are root nodes, and each
+/// operand's observation is read through its value relation
+/// ([`observed_machine_shared`]). The candidate is recomputed through the
+/// forward map, so only an exact reading is returned.
+pub(crate) fn machine_operation_of_integer_value_shared(
+    exact: &crate::kernel::SharedIntegerTerm,
+    ty: MachineIntegerType,
+) -> Option<(
+    crate::kernel::SharedIntegerTerm,
+    Vec<IntegerOperationRangeBound>,
+)> {
+    use crate::kernel::{IntegerNode, SharedIntegerTerm};
+    let (operation, left, right) = match Operation::of_shared(exact)? {
+        found @ (Operation::Add | Operation::Subtract, _, _) => found,
+        (Operation::Multiply, _, _) => return None,
+    };
+    let operand = |side: &SharedIntegerTerm| -> Option<(SharedMachineIntegerTerm, BigInt, BigInt)> {
+        if let IntegerNode::Constant(value) = side.node() {
+            return Some((
+                SharedMachineIntegerTerm::intern(ty, range::constant_word(ty, value)?),
+                value.clone(),
+                value.clone(),
+            ));
+        }
+        let machine = observed_machine_shared(side)?;
+        if machine.ty() == ty {
+            let (low, high) = range::range(ty);
+            return Some((machine, low, high));
+        }
+        let (low, high) = range::range(machine.ty());
+        let reading = IntegerTerm::Machine(machine.clone());
+        if machine.ty().format().bits() == ty.format().bits()
+            && machine
+                .operand_view_preserving_casts()
+                .observe(ty)
+                .is_some_and(|observed| *observed.value_read() == reading)
+        {
+            return Some((
+                machine.operand_view_preserving_casts().retain(ty),
+                low,
+                high,
+            ));
+        }
+        let widened = machine.cast_operand(ty);
+        widened
+            .operand_view_preserving_casts()
+            .observe(ty)
+            .filter(|observed| *observed.value_read() == reading)?;
+        Some((widened, low, high))
+    };
+    let (left_word, left_low, left_high) = operand(&left)?;
+    let (right_word, right_low, right_high) = operand(&right)?;
+    let observed = representation::operation_observation(ty, operation, &left_word, &right_word)?;
+    let (read_ty, value) = mathematical(&observed)?;
+    // TODO((B) SharedIntegerTerm Deref removal): compare through
+    // `same_exact_value_shared` once it lands; the bounds keep the native
+    // exact value until `IntegerOperationRangeBound` holds a shared one.
+    if read_ty != ty || !same_exact_value(&value, exact.as_ref()) {
+        return None;
+    }
+    let (low, high) = if operation == Operation::Subtract {
+        (left_low - right_high, left_high - right_low)
+    } else {
+        (left_low + right_low, left_high + right_high)
+    };
+    let (minimum, maximum) = range::range(ty);
+    let mut bounds = Vec::new();
+    if low < minimum {
+        bounds.push(IntegerOperationRangeBound {
+            exact: exact.as_ref().clone(),
+            bound: minimum,
+            lower: true,
+        });
+    }
+    if high > maximum {
+        bounds.push(IntegerOperationRangeBound {
+            exact: exact.as_ref().clone(),
+            bound: maximum,
+            lower: false,
+        });
+    }
+    Some((observed.into(), bounds))
 }
 
 #[test]
@@ -418,6 +564,12 @@ fn inverse_operation_mapping_matches_boxed_conversion_routes() {
                         old.is_some(),
                         "{source:?} -> {target:?}: {exact:?}"
                     );
+                    let shared = machine_operation_of_integer_value_shared(
+                        &crate::kernel::SharedIntegerTerm::intern(exact.clone()),
+                        target,
+                    )
+                    .map(|(observed, bounds)| (observed.as_ref().clone(), bounds));
+                    assert_eq!(shared, new, "{source:?} -> {target:?}: {exact:?}");
                     if let (Some((new, bounds)), Some((old, old_bounds))) = (new, old) {
                         assert_eq!(bounds, old_bounds);
                         let IntegerTerm::Machine(new) = new else {

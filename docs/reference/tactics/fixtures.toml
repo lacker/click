@@ -13,11 +13,6 @@ path = "mdtests/proof_both_and.md"
 needle = "x <= x => { close(); }"
 
 [[form]]
-id = "mark"
-path = "mdtests/proof_mark_current_frontier.md"
-needle = "mark after_first_write;"
-
-[[form]]
 id = "point-let"
 path = "mdtests/a_point_let_names_a_program_point_for_at.md"
 needle = "let before_writes = statement(0).entry;"

@@ -74,7 +74,7 @@ the kernel's direct evidence. Logical `cases` at an execution frontier uses the 
 sharing the unchanged execution core between both fact-local siblings. For a
 proof-level execution `if`, the language prepares each arm's opaque Surface
 record, while the kernel validates polarity and attaches those records to its
-own clones of the unchanged semantic core. Presentation-only proof marks use a
+own clones of the unchanged semantic core. Presentation updates use a
 kernel operation that cannot replace the execution core, while loop invariant
 closure is a named semantic-core update checked by the kernel.
 Fresh language proof contexts supply an unproved root obligation to the kernel
@@ -832,7 +832,7 @@ guard excludes. Nothing under an existential binder is reachable before a
 proof reaches a guard conjunct with `all`.
 
 `RecordedStates` is a persistent map from `ProgramPointSelector` to `ExecutionState`.
-A selector is either a static C `ProgramPointRef` or a proof-local mark. A
+A selector names a static `ProgramPointRef`. Parsing resolves aliases to that same point. A
 recorded `ExecutionState` is logically complete, but its memory, facts, and resources
 are immutable shared roots: recording or branching a state copies only
 small roots and changed map paths rather than materializing the whole state.

@@ -94,7 +94,7 @@ void probe(struct node* g, struct node* n) {
                     let { word: w } = unfold(state);
                     step(); step(); step(); step(); step(); step();
 
-                    mark before_call;
+                    let before_call = region(7).entry;
                     let { after: after } =
                         step(set_word, { w: w });
                     step();

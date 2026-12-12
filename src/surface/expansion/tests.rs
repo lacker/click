@@ -105,7 +105,7 @@ void check_span(uint8 *p, uint64 len) {
         initialize by { close(); }
         maintain by {
             have 16u64 <= len by close();
-            mark start;
+            let start = loop(0).head;
             step();
             step_until(loop(1).entry);
             loop {
@@ -3023,7 +3023,7 @@ fn wide_arithmetic_reads_listed_bounds_at_their_named_state() {
     requires 4 <= n;
     requires n <= 16;
     ensures result <= 12 by {{
-        mark before;
+        let before = region(0).entry;
         step_until(function.exit);
         have to_integer(result) == to_integer(at(before, n)) - 4 by {{
             deduce(

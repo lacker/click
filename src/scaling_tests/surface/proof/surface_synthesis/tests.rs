@@ -101,7 +101,7 @@ fn read_origin_raising_ignores_other_points_with_equal_memory() {
     let indexed = point
         .ordinary_typed_version(&slot, ProgramType::Int32)
         .expect("the read selects its function-entry point");
-    let mark = ProgramPointSelector::Mark("original_read".into());
+    let mark = ProgramPointSelector::test_entry("original_read".into());
     let current = ExecutionState::new().begin_function_entry_memory();
     let operand = SyntaxTerm::IntegerLiteral("7".into());
     let named = SyntaxTerm::At {
@@ -114,7 +114,10 @@ fn read_origin_raising_ignores_other_points_with_equal_memory() {
         for index in 0..count {
             let other = ExecutionState::new().begin_function_entry_memory();
             assert_eq!(other.memory(), source.memory());
-            points.insert(ProgramPointSelector::Mark(format!("other_{index}")), other);
+            points.insert(
+                ProgramPointSelector::test_entry(format!("other_{index}")),
+                other,
+            );
         }
         let ((), work) = crate::instrumentation::measure_deterministic_work(|| {
             assert_eq!(points.point_naming_read(&point).unwrap().0, &mark);
@@ -1101,19 +1104,22 @@ fn pthread_handle_names_ignore_unrelated_live_and_recorded_handles() {
                 )),
             );
             points.insert(
-                ProgramPointSelector::Mark(format!("other_{id}")),
+                ProgramPointSelector::test_entry(format!("other_{id}")),
                 state.clone(),
             );
         }
         let root = KernelTerm::thread_handle(ThreadHandleId(999002));
         state = state.with_retained_local("h", root.clone().into());
-        points.insert(ProgramPointSelector::Mark("created".into()), state.clone());
+        points.insert(
+            ProgramPointSelector::test_entry("created".into()),
+            state.clone(),
+        );
         let now = state
             .clone()
             .with_local("h", ProgramValue::uint64_literal(0));
         let _points = SynthesisRecordedPointsScope::enter(&points);
         let (_, work) = crate::instrumentation::measure_deterministic_work(|| {
-            for (selected, expected) in [(&state, "h"), (&now, "at(created, h)")] {
+            for (selected, expected) in [(&state, "h"), (&now, "at(created.entry, h)")] {
                 let surface = raise_kernel_term(
                     &root,
                     ParameterBinding::default(),
@@ -1280,7 +1286,7 @@ fn a_footprint_instance_is_spelled_at_its_region_entry_in_one_lookup() {
         )
     };
     let before = Resource::Instance(cell(932_002));
-    let entry = ProgramPointSelector::Mark("before".into());
+    let entry = ProgramPointSelector::test_entry("before".into());
     // The binder now names the value the region left.
     let state = holding(cell(932_003));
     let work = [4u64, 64, 1024].map(|count| {
@@ -1292,7 +1298,7 @@ fn a_footprint_instance_is_spelled_at_its_region_entry_in_one_lookup() {
                 "cell",
             );
             points.insert(
-                ProgramPointSelector::Mark(format!("other_{index}")),
+                ProgramPointSelector::test_entry(format!("other_{index}")),
                 ExecutionState::new(),
             );
         }

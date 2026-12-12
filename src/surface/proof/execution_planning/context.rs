@@ -1361,7 +1361,13 @@ mod tests {
                 let mut tactics = Vec::new();
                 while high - low > 1 {
                     let middle = (low + high) / 2;
-                    tactics.push(ProofTactic::Mark(format!("prefix-{low}-{high}")));
+                    tactics.push(ProofTactic::PointLet {
+                        name: format!("prefix-{low}-{high}"),
+                        point: crate::surface::ProgramPointRef {
+                            region: crate::surface::CodeRegionRef::Region(0),
+                            kind: crate::surface::ProgramPointKind::Entry,
+                        },
+                    });
                     offsets.push(tactics.len());
                     case_path.push(ProofCaseChoice {
                         loop_guard: None,
@@ -1381,7 +1387,13 @@ mod tests {
                     }
                 }
                 for index in 0..tail {
-                    tactics.push(ProofTactic::Mark(format!("leaf-{leaf}-{index}")));
+                    tactics.push(ProofTactic::PointLet {
+                        name: format!("leaf-{leaf}-{index}"),
+                        point: crate::surface::ProgramPointRef {
+                            region: crate::surface::CodeRegionRef::Region(0),
+                            kind: crate::surface::ProgramPointKind::Entry,
+                        },
+                    });
                 }
                 PathCertificate {
                     case_path,
@@ -1405,7 +1417,13 @@ mod tests {
         let mut conflicting = paths.clone();
         let mut changed = paths[0].clone();
         let mut tactics = changed.certificate.to_proof_tactics();
-        *tactics.last_mut().unwrap() = ProofTactic::Mark("different-leaf".into());
+        *tactics.last_mut().unwrap() = ProofTactic::PointLet {
+            name: "different-leaf".into(),
+            point: crate::surface::ProgramPointRef {
+                region: crate::surface::CodeRegionRef::Region(0),
+                kind: crate::surface::ProgramPointKind::Entry,
+            },
+        };
         changed.certificate = ProofCertificate::from_proof_tactics(&tactics).unwrap();
         conflicting.push(changed);
         let error = merge_path_aligned_certificates("duplicates", conflicting).unwrap_err();

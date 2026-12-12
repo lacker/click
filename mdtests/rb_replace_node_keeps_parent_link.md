@@ -187,7 +187,7 @@ void rb_replace_node(struct rb_node* victim, struct rb_node* new,
     have separate(memory(root->rb_node), memory(new->__rb_parent_color)) by close();
     have separate(memory(root->rb_node), memory(new->rb_left)) by close();
     have separate(memory(root->rb_node), memory(new->rb_right)) by close();
-    mark copied;
+    let copied = region(6).entry;
     step_until(function.exit);
     // The splice stores only `root->rb_node`: carry each copied field over it.
     have separate(statement(4).footprint, memory(new->rb_left)) by {

@@ -40,7 +40,7 @@ void probe(struct node *p, struct node *q) {
         Tag::At(id, cm) => {
             let {kid: kid} = unfold(a);
             have p == id by close();
-            step(); mark before; step(); step();
+            step(); let before = region(1).entry; step(); step();
             have p->other == q by close();
             have p->other == at(before, p->other) by close();
         },
@@ -49,5 +49,5 @@ void probe(struct node *p, struct node *q) {
 ```
 
 ```expect
-fail: `have` failed for `p->other == at(before, p->other)`
+fail: `have` failed for `p->other == at(statement(1).entry, p->other)`
 ```

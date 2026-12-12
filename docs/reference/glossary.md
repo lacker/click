@@ -749,7 +749,7 @@ is the meaning of those memory resources, not a separate proof-state store.
 
 Also *program point*. A node in the code's region tree: `function.entry`,
 `function.exit`, `region(N).entry` and `.exit`, statement entry and exit,
-labels, and `mark` names. Every point has a written name, even one with no
+and labels. Every point has a written name, even one with no
 token range such as `function.exit`. A point is only an identity; it holds no
 data. What is known about memory at a point is facts about reads there, not a
 memory object a proof can name.
@@ -758,8 +758,7 @@ On a proof path, `at(x, e)` means `e` when the path was at point `x`. This is
 unambiguous because a proof path reaches each point at most once: a loop is
 checked once against its invariant, as one abstract iteration, and where the C
 branches, paths either split, each arm continuing on its own path, or rejoin.
-`step_until(x)` steps until the path reaches point `x`, a point named by C
-syntax rather than a mark. An execution frontier
+`step_until(x)` steps until the path reaches point `x`. An execution frontier
 also carries state and continuations; a point does not. Contrast with a
 [location](#location).
 
@@ -819,13 +818,6 @@ narrower internal index over the proposition facts in that context. The Rust
 type currently named `ProofContext` is narrower still: it is a language-layer
 checking environment attached outside the kernel proof state, not this entire
 logical context.
-
-### Proof mark
-
-A proof-local name that `mark` gives to the point the path is at now. Later
-`at(name, ...)` expressions read at that point. Unlike a point named by C
-syntax, a proof mark is not a `step_until` target, and it is not a
-[location](#location) in C or Click source.
 
 ### Proof object
 
@@ -1236,7 +1228,7 @@ reference.
 ### `at`
 
 `at(x, e)` is `e` when the proof path was at point `x`, such as
-`region(2).entry` or a proof mark, rather than at the current point. A path reaches each point at
+`region(2).entry`, instead of the current point. A path reaches each point at
 most once, so the form has one meaning. In a proposition position,
 `at(x, P)` states the whole proposition `P` at `x`. See
 [`at(...)`](program-points.md).

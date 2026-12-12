@@ -1,4 +1,4 @@
-# Loop invariants explain the supported entry state
+# Nested preservation proofs retain enclosing point aliases
 
 ```c filename=r.c
 int count(void) {
@@ -17,22 +17,21 @@ int count(void) {
 ```click
 verifying "r.c";
 int32 count() {
-    ensures result == result;
+    ensures result == 3;
 } by {
     step_until(loop(0).entry);
     loop {
         decreases 3 - i;
-        invariant i <= 3;
+        invariant i >= 0 and i <= 3;
         maintain by {
-            mark outer_head;
-            have at(outer_head, i) < 3 by { close(); }
+            have at(statement(1).statement(0).entry, i) < 3 by { close(); }
             step_until(loop(1).entry);
             loop {
                 decreases 2 - j;
-                invariant j <= 2;
-                invariant at(outer_head, i) < 3;
+                invariant j >= 0 and j <= 2;
+                invariant i >= 0 and i <= 3;
                 maintain by {
-                    have at(outer_head, i) < 3 by { close(); }
+                    have at(statement(1).statement(0).entry, i) < 3 by { close(); }
                     step_until(loop.back_edge);
                 }
             }
@@ -43,5 +42,5 @@ int32 count() {
 ```
 
 ```expect
-fail: use `at(loop(1).entry, ...)`
+pass
 ```

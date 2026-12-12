@@ -63,7 +63,7 @@ int32 bubble_pass3(int32 p[3]) {
                 fact all_le_range(p, 0, j, p[j + 1]);
             } {
                 true => {
-                    mark before_swap;
+                    let before_swap = region(5).entry;
                     step();
                     step();
                     step();

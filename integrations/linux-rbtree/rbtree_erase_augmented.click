@@ -277,16 +277,15 @@ tactic graft_erase_spine(focus: struct rb_node*, anchor: struct rb_node*, root: 
                 rewrite(erase_spine_depth(EraseSpine::Left(identity, grandparent, color, sibling_model, up_model)), ((erase_spine_depth(up_model) + 1) : Integer)); close();
             }
             have erase_spine_depth(path_tail.model) < erase_spine_depth(old(c.model));
-            mark grafting_tail;
             let { context: above } = graft_erase_spine(identity, anchor, root, { c: path_tail, base: base });
-            have above.model == ctx_concat(erase_context(at(grafting_tail, path_tail.model)),
-                erase_anchor_context(anchor, at(grafting_tail, base.model))) by { close(); }
+            have above.model == ctx_concat(erase_context(path_tail.model),
+                erase_anchor_context(anchor, base.model)) by { close(); }
             have erase_anchor_context(anchor, EraseAnchorFrame::At(ap, ac, ar, au)) == Context::Left(anchor, ap, ac, ar, au);
             have above.model == ctx_concat(erase_context(up_model),
                 Context::Left(anchor, ap, ac, ar, au)) by {
-                rewrite(up_model, at(grafting_tail, path_tail.model));
+                rewrite(up_model, path_tail.model);
                 rewrite(Context::Left(anchor, ap, ac, ar, au), erase_anchor_context(anchor, EraseAnchorFrame::At(ap, ac, ar, au)));
-                rewrite(EraseAnchorFrame::At(ap, ac, ar, au), at(grafting_tail, base.model)); close();
+                rewrite(EraseAnchorFrame::At(ap, ac, ar, au), base.model); close();
             }
             apply(erase_spine_context_parent(up_model, anchor, ap, ac, ar, au));
             let context = fold(ctx_at(focus, root), {
@@ -765,9 +764,8 @@ struct rb_node* __rb_erase_augmented(struct rb_node* node, struct rb_root* root,
                                                                 rewrite(erase_spine_parent(mu, rid), mp); close();
                                                             }
                                                             have path.model == mu;
-                                                            mark opened_spine;
                                                             let { frame: link_frame } = open_erase_spine_link(successor, parent, child, { c: path });
-                                                            have link_frame.model == at(opened_spine, path.model) by close();
+                                                            have link_frame.model == path.model by close();
                                                             let saved_color = fold(erase_saved_color(child), { color: rc });
                                                             step(); // Read the successor’s right child.
                                                             let before_detaching_successor = statement(4).statement(5).statement(7).statement(5).entry;
@@ -1146,16 +1144,15 @@ struct rb_node* __rb_erase_augmented(struct rb_node* node, struct rb_root* root,
                                                             have aligned(successor, 8);
                                                             have child == rid;
 
-                                                            mark transplant;
+                                                            let transplant = region(67).entry;
                                                             have ctx_node_is(up.model, tmp) == 1;
                                                             let { links: incoming, frame: outer_frame } = detach_erase_links(node, tmp, root, { before: up });
                                                             observe(erase_callbacks(augment));
-                                                            mark incoming_link_state;
                                                             let { sibling_ptr: sibling_ptr, root_count: root_count, parent_count: parent_count, tag: parent_tag, above: above } = unfold(incoming);
                                                             have separate(memory(root[0..root_count]), memory(*augment)) by close();
                                                             have separate(memory(tmp[0..parent_count]), memory(*augment)) by close();
                                                             let incoming = fold(erase_change_links(node, tmp, root), {
-                                                                model: at(incoming_link_state, incoming.model), sibling_ptr: sibling_ptr,
+                                                                model: incoming.model, sibling_ptr: sibling_ptr,
                                                                 root_count: root_count, parent_count: parent_count, tag: parent_tag, above: above
                                                             });
                                                             let { updated: linked } = step(__rb_change_child, { links: incoming });
@@ -1220,9 +1217,8 @@ struct rb_node* __rb_erase_augmented(struct rb_node* node, struct rb_root* root,
                                                             }
                                                             have parent->rb_left == at(after_linking_left_child, parent->rb_left) by close();
                                                             have parent->rb_left == 0 by close();
-                                                            have root_context.model == at(transplant, up.model) by close();
+                                                            have root_context.model == up.model by close();
                                                             have root_context.model == old(up.model);
-                                                            mark parent_link_changed;
                                                             step();
                                                             unfold(successor_color);
                                                             have (mid->__rb_parent_color & 1) == color_bit(mc) by close();
@@ -1297,11 +1293,10 @@ struct rb_node* __rb_erase_augmented(struct rb_node* node, struct rb_root* root,
                                                             have erase_spine_links(path2.model, child) == 1 by {
                                                                 rewrite(path2.model, mu); rewrite(child, rid); close();
                                                             }
-                                                            mark grafting;
                                                             let { context: deficit } = graft_erase_spine(0, child, root, { c: path2, base: anchor_frame });
-                                                            have deficit.model == ctx_concat(erase_context(at(grafting, path2.model)),
+                                                            have deficit.model == ctx_concat(erase_context(path2.model),
                                                                 erase_anchor_context(child, EraseAnchorFrame::At(mid, rc, rr, Context::Right(mid, parent_model, color, rb_reparent(left_model, mid), old(up.model))))) by { close(); }
-                                                            have at(grafting, path2.model) == mu by close();
+                                                            have path2.model == mu by close();
                                                             have erase_anchor_context(child, EraseAnchorFrame::At(mid, rc, rr,
                                                                 Context::Right(mid, parent_model, color, rb_reparent(left_model, mid), old(up.model))))
                                                                 == Context::Left(rid, mid, rc, rr, Context::Right(mid, parent_model, color, rb_reparent(left_model, mid), old(up.model))) by {
@@ -1313,7 +1308,7 @@ struct rb_node* __rb_erase_augmented(struct rb_node* node, struct rb_root* root,
                                                             }
                                                             have deficit.model == ctx_concat(erase_context(mu),
                                                                 Context::Left(rid, mid, rc, rr, Context::Right(mid, parent_model, color, rb_reparent(left_model, mid), old(up.model)))) by {
-                                                                rewrite(mu, at(grafting, path2.model));
+                                                                rewrite(mu, path2.model);
                                                                 rewrite(Context::Left(rid, mid, rc, rr, Context::Right(mid, parent_model, color, rb_reparent(left_model, mid), old(up.model))), erase_anchor_context(child, EraseAnchorFrame::At(mid, rc, rr,
                                                                         Context::Right(mid, parent_model, color, rb_reparent(left_model, mid), old(up.model)))));
                                                                 close();
@@ -1691,9 +1686,8 @@ struct rb_node* __rb_erase_augmented(struct rb_node* node, struct rb_root* root,
                                                                 rewrite(erase_spine_parent(mu, rid), mp); close();
                                                             }
                                                             have path.model == mu;
-                                                            mark opened_spine;
                                                             let { frame: link_frame } = open_erase_spine_link(successor, parent, child, { c: path });
-                                                            have link_frame.model == at(opened_spine, path.model) by close();
+                                                            have link_frame.model == path.model by close();
                                                             let saved_color = fold(erase_saved_color(child), { color: rc });
                                                             step(); // Read the successor’s right child.
                                                             let before_detaching_successor = statement(4).statement(5).statement(7).statement(5).entry;
@@ -2070,16 +2064,15 @@ struct rb_node* __rb_erase_augmented(struct rb_node* node, struct rb_root* root,
                                                             have aligned(successor, 8);
                                                             have child == rid;
 
-                                                            mark transplant;
+                                                            let transplant = region(67).entry;
                                                             have ctx_node_is(up.model, tmp) == 1;
                                                             let { links: incoming, frame: outer_frame } = detach_erase_links(node, tmp, root, { before: up });
                                                             observe(erase_callbacks(augment));
-                                                            mark incoming_link_state;
                                                             let { sibling_ptr: sibling_ptr, root_count: root_count, parent_count: parent_count, tag: parent_tag, above: above } = unfold(incoming);
                                                             have separate(memory(root[0..root_count]), memory(*augment)) by close();
                                                             have separate(memory(tmp[0..parent_count]), memory(*augment)) by close();
                                                             let incoming = fold(erase_change_links(node, tmp, root), {
-                                                                model: at(incoming_link_state, incoming.model), sibling_ptr: sibling_ptr,
+                                                                model: incoming.model, sibling_ptr: sibling_ptr,
                                                                 root_count: root_count, parent_count: parent_count, tag: parent_tag, above: above
                                                             });
                                                             let { updated: linked } = step(__rb_change_child, { links: incoming });
@@ -2139,7 +2132,7 @@ struct rb_node* __rb_erase_augmented(struct rb_node* node, struct rb_root* root,
                                                             }
                                                             have parent->rb_left == at(after_linking_left_child, parent->rb_left) by close();
                                                             have parent->rb_left == child2 by close();
-                                                            have context.model == at(transplant, up.model) by close();
+                                                            have context.model == up.model by close();
                                                             have context.model == old(up.model);
                                                             unfold(successor_color);
                                                             have (mid->__rb_parent_color & 1) == color_bit(mc) by close();
@@ -2164,7 +2157,6 @@ struct rb_node* __rb_erase_augmented(struct rb_node* node, struct rb_root* root,
                                                             }
                                                             apply(separation::separate_restrict(memory((node as (uint64*))[0..3]), memory(*augment),
                                                                 memory((node as (uint8*))[0..8]), memory(*augment)));
-                                                            mark parent_link_changed;
                                                             // Join the replacement link and the successor fields needed
                                                             // by the shared descent-spine and outer-context rebuild.
                                                             match min_right.model ensuring {
@@ -2274,11 +2266,10 @@ struct rb_node* __rb_erase_augmented(struct rb_node* node, struct rb_root* root,
                                                                 rewrite(plug(erase_context(mu), rb_reparent(rb_recolor(mr, Color::Black), mp)), rb_remove_min_blackened(rl));
                                                                 rewrite(child, rid); close();
                                                             }
-                                                            mark rebuilding_spine;
                                                             let { whole: spine_left } = refold_erase_spine(parent->rb_left, child, { c: path2, t: moved_child });
-                                                            have at(rebuilding_spine, path2.model) == mu by close();
-                                                            have spine_left.model == plug(erase_context(at(rebuilding_spine, path2.model)), at(rebuilding_spine, moved_child.model)) by close();
-                                                            have at(rebuilding_spine, moved_child.model) == rb_reparent(rb_recolor(mr, Color::Black), mp) by close();
+                                                            have path2.model == mu by close();
+                                                            have spine_left.model == plug(erase_context(path2.model), moved_child.model) by close();
+                                                            have moved_child.model == rb_reparent(rb_recolor(mr, Color::Black), mp) by close();
                                                             let { tree: rebuilt_left } = unfold(spine_left);
                                                             apply(erase_parent_consistent_parent_is(rb_remove_min_blackened(rl), rid));
                                                             have child->rb_left == rid->rb_left;
@@ -2337,16 +2328,15 @@ struct rb_node* __rb_erase_augmented(struct rb_node* node, struct rb_root* root,
                                                             have rb_inorder(erase_child_deep_model(old(tree.model))) == list::append(rb_inorder(rb_left(old(tree.model))), rb_inorder(rb_right(old(tree.model)))) by {
                                                                 rewrite(erase_child_deep_model(old(tree.model)), subtree.model); close();
                                                             }
-                                                            mark closing_root;
                                                             let { whole: deep_whole } = refold_to_root(mid, root, { c: context, t: subtree });
                                                             have deep_whole.model == plug(old(up.model), erase_child_deep_model(old(tree.model))) by {
-                                                                rewrite(deep_whole.model, plug(at(closing_root, context.model),
+                                                                rewrite(deep_whole.model, plug(context.model,
                                                                     RbTree::Node(mid, parent_model, color, RbTree::Node(lid, mid, lc, ll, lr),
                                                                         RbTree::Node(rid, mid, rc, rb_remove_min_blackened(rl), rr))));
                                                                 close();
                                                             }
                                                             have is_rb_root(deep_whole.model) == 1 by {
-                                                                rewrite(deep_whole.model, plug(at(closing_root, context.model),
+                                                                rewrite(deep_whole.model, plug(context.model,
                                                                     RbTree::Node(mid, parent_model, color, RbTree::Node(lid, mid, lc, ll, lr),
                                                                         RbTree::Node(rid, mid, rc, rb_remove_min_blackened(rl), rr)))); close();
                                                             }
@@ -2481,12 +2471,11 @@ struct rb_node* __rb_erase_augmented(struct rb_node* node, struct rb_root* root,
                                     }
                                     let { links: incoming, frame: outer_frame } = detach_erase_links(node, parent, root, { before: up });
                                     observe(erase_callbacks(augment));
-                                    mark incoming_link_state;
                                     let { sibling_ptr: sibling_ptr, root_count: root_count, parent_count: parent_count, tag: parent_tag, above: above } = unfold(incoming);
                                     have separate(memory(root[0..root_count]), memory(*augment)) by close();
                                     have separate(memory(parent[0..parent_count]), memory(*augment)) by close();
                                     let incoming = fold(erase_change_links(node, parent, root), {
-                                        model: at(incoming_link_state, incoming.model), sibling_ptr: sibling_ptr,
+                                        model: incoming.model, sibling_ptr: sibling_ptr,
                                         root_count: root_count, parent_count: parent_count, tag: parent_tag, above: above
                                     });
                                     let { updated: linked } = step(__rb_change_child, { links: incoming });
@@ -2724,12 +2713,11 @@ struct rb_node* __rb_erase_augmented(struct rb_node* node, struct rb_root* root,
                                     }
                                     let { links: incoming, frame: outer_frame } = detach_erase_links(node, parent, root, { before: up });
                                     observe(erase_callbacks(augment));
-                                    mark incoming_link_state;
                                     let { sibling_ptr: sibling_ptr, root_count: root_count, parent_count: parent_count, tag: parent_tag, above: above } = unfold(incoming);
                                     have separate(memory(root[0..root_count]), memory(*augment)) by close();
                                     have separate(memory(parent[0..parent_count]), memory(*augment)) by close();
                                     let incoming = fold(erase_change_links(node, parent, root), {
-                                        model: at(incoming_link_state, incoming.model), sibling_ptr: sibling_ptr,
+                                        model: incoming.model, sibling_ptr: sibling_ptr,
                                         root_count: root_count, parent_count: parent_count, tag: parent_tag, above: above
                                     });
                                     let { updated: linked } = step(__rb_change_child, { links: incoming });
@@ -2751,11 +2739,10 @@ struct rb_node* __rb_erase_augmented(struct rb_node* node, struct rb_root* root,
                                     have plug(remaining.model, hole.model) == plug(old(up.model), RbTree::Empty) by {
                                         rewrite(remaining.model, old(up.model)); rewrite(hole.model, RbTree::Empty); close();
                                     }
-                                    mark balanced;
                                     let { whole: whole } = refold_to_root(0, root, { c: remaining, t: hole });
                                     have whole.model == plug(old(up.model), RbTree::Empty) by {
-                                        rewrite(whole.model, plug(at(balanced, remaining.model), RbTree::Empty));
-                                        rewrite(at(balanced, remaining.model), old(up.model)); close();
+                                        rewrite(whole.model, plug(remaining.model, RbTree::Empty));
+                                        rewrite(remaining.model, old(up.model)); close();
                                     }
                                     with(erase_callbacks(augment)) { step_until(function.exit); }
                                     have result == 0 by deduce();
@@ -2864,12 +2851,11 @@ struct rb_node* __rb_erase_augmented(struct rb_node* node, struct rb_root* root,
                                 }
                                 let { links: incoming, frame: outer_frame } = detach_erase_links(node, parent, root, { before: up });
                                 observe(erase_callbacks(augment));
-                                mark incoming_link_state;
                                 let { sibling_ptr: sibling_ptr, root_count: root_count, parent_count: parent_count, tag: parent_tag, above: above } = unfold(incoming);
                                 have separate(memory(root[0..root_count]), memory(*augment)) by close();
                                 have separate(memory(parent[0..parent_count]), memory(*augment)) by close();
                                 let incoming = fold(erase_change_links(node, parent, root), {
-                                    model: at(incoming_link_state, incoming.model), sibling_ptr: sibling_ptr,
+                                    model: incoming.model, sibling_ptr: sibling_ptr,
                                     root_count: root_count, parent_count: parent_count, tag: parent_tag, above: above
                                 });
                                 let { updated: linked } = step(__rb_change_child, { links: incoming });
@@ -3052,12 +3038,11 @@ struct rb_node* __rb_erase_augmented(struct rb_node* node, struct rb_root* root,
                             }
                             let { links: incoming, frame: outer_frame } = detach_erase_links(node, parent, root, { before: up });
                             observe(erase_callbacks(augment));
-                            mark incoming_link_state;
                             let { sibling_ptr: sibling_ptr, root_count: root_count, parent_count: parent_count, tag: parent_tag, above: above } = unfold(incoming);
                             have separate(memory(root[0..root_count]), memory(*augment)) by close();
                             have separate(memory(parent[0..parent_count]), memory(*augment)) by close();
                             let incoming = fold(erase_change_links(node, parent, root), {
-                                model: at(incoming_link_state, incoming.model), sibling_ptr: sibling_ptr,
+                                model: incoming.model, sibling_ptr: sibling_ptr,
                                 root_count: root_count, parent_count: parent_count, tag: parent_tag, above: above
                             });
                             let { updated: linked } = step(__rb_change_child, { links: incoming });
@@ -3084,11 +3069,10 @@ struct rb_node* __rb_erase_augmented(struct rb_node* node, struct rb_root* root,
                                 rewrite(rb_tree_parent_consistent(plug(old(up.model), rb_reparent(rb_recolor(erased_left, Color::Black), erased_parent))), (rb_parent_consistent(plug(old(up.model), rb_reparent(rb_recolor(erased_left, Color::Black()), erased_parent)), 0) as int32));
                                 close();
                             }
-                            mark balanced;
                             let { whole: whole } = refold_to_root(el_id, root, { c: remaining, t: replacement });
                             have whole.model == plug(old(up.model), rb_erase_one_child_model(old(tree.model))) by {
-                                rewrite(whole.model, plug(at(balanced, remaining.model), RbTree::Node(el_id, erased_parent, Color::Black, el_left, el_right)));
-                                rewrite(at(balanced, remaining.model), old(up.model));
+                                rewrite(whole.model, plug(remaining.model, RbTree::Node(el_id, erased_parent, Color::Black, el_left, el_right)));
+                                rewrite(remaining.model, old(up.model));
                                 rewrite(rb_erase_one_child_model(old(tree.model)), rb_reparent(rb_recolor(erased_left, Color::Black), erased_parent));
                                 rewrite(rb_reparent(rb_recolor(erased_left, Color::Black), erased_parent), RbTree::Node(el_id, erased_parent, Color::Black, el_left, el_right));
                                 close();
@@ -3308,12 +3292,11 @@ struct rb_node* __rb_erase_augmented(struct rb_node* node, struct rb_root* root,
                                                     have ctx_node_is(up.model, tmp) == 1;
                                                     let { links: incoming, frame: outer_frame } = detach_erase_links(node, tmp, root, { before: up });
                                                     observe(erase_callbacks(augment));
-                                                    mark incoming_link_state;
                                                     let { sibling_ptr: sibling_ptr, root_count: root_count, parent_count: parent_count, tag: parent_tag, above: above } = unfold(incoming);
                                                     have separate(memory(root[0..root_count]), memory(*augment)) by close();
                                                     have separate(memory(tmp[0..parent_count]), memory(*augment)) by close();
                                                     let incoming = fold(erase_change_links(node, tmp, root), {
-                                                        model: at(incoming_link_state, incoming.model), sibling_ptr: sibling_ptr,
+                                                        model: incoming.model, sibling_ptr: sibling_ptr,
                                                         root_count: root_count, parent_count: parent_count, tag: parent_tag, above: above
                                                     });
                                                     let { updated: linked } = step(__rb_change_child, { links: incoming });
@@ -3604,12 +3587,11 @@ struct rb_node* __rb_erase_augmented(struct rb_node* node, struct rb_root* root,
                                                     have ctx_node_is(up.model, tmp) == 1;
                                                     let { links: incoming, frame: outer_frame } = detach_erase_links(node, tmp, root, { before: up });
                                                     observe(erase_callbacks(augment));
-                                                    mark incoming_link_state;
                                                     let { sibling_ptr: sibling_ptr, root_count: root_count, parent_count: parent_count, tag: parent_tag, above: above } = unfold(incoming);
                                                     have separate(memory(root[0..root_count]), memory(*augment)) by close();
                                                     have separate(memory(tmp[0..parent_count]), memory(*augment)) by close();
                                                     let incoming = fold(erase_change_links(node, tmp, root), {
-                                                        model: at(incoming_link_state, incoming.model), sibling_ptr: sibling_ptr,
+                                                        model: incoming.model, sibling_ptr: sibling_ptr,
                                                         root_count: root_count, parent_count: parent_count, tag: parent_tag, above: above
                                                     });
                                                     let { updated: linked } = step(__rb_change_child, { links: incoming });
@@ -3899,12 +3881,11 @@ struct rb_node* __rb_erase_augmented(struct rb_node* node, struct rb_root* root,
                                             have ctx_node_is(up.model, tmp) == 1;
                                             let { links: incoming, frame: outer_frame } = detach_erase_links(node, tmp, root, { before: up });
                                             observe(erase_callbacks(augment));
-                                            mark incoming_link_state;
                                             let { sibling_ptr: sibling_ptr, root_count: root_count, parent_count: parent_count, tag: parent_tag, above: above } = unfold(incoming);
                                             have separate(memory(root[0..root_count]), memory(*augment)) by close();
                                             have separate(memory(tmp[0..parent_count]), memory(*augment)) by close();
                                             let incoming = fold(erase_change_links(node, tmp, root), {
-                                                model: at(incoming_link_state, incoming.model), sibling_ptr: sibling_ptr,
+                                                model: incoming.model, sibling_ptr: sibling_ptr,
                                                 root_count: root_count, parent_count: parent_count, tag: parent_tag, above: above
                                             });
                                             let { updated: linked } = step(__rb_change_child, { links: incoming });

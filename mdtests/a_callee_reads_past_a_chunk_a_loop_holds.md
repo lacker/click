@@ -41,7 +41,7 @@ uint32 sum(const uint8* bytes, uint64 length, uint64 start) {
         maintain by {
             have done <= 12u64;
             have to_integer(done + 4u64) <= to_integer(16u64) by { deduce(done <= 12u64); }
-            mark head;
+            let head = region(7).entry;
             step_until(loop.back_edge);
             have to_integer(done) == to_integer(at(head, done) + 4u64);
             have at(head, done) <= 12u64;

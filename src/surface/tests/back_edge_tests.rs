@@ -64,7 +64,7 @@ fn back_edge_parses_and_preserves_bare_labels() {
     assert!(parse(&PROOF.replace("loop.back_edge", "loop(0).exit")).is_err());
     let labeled = PROOF.replace(
         "step_until(loop.back_edge);",
-        "mark back_edge; step_until(back_edge.entry);",
+        "let back_edge = region(0).entry; step_until(back_edge.entry);",
     );
     assert!(parse(&labeled).is_ok());
 }

@@ -31,7 +31,7 @@ void link(struct node* p, struct node* q) {
     step(); step(); step();
     have sibling == q;
     have sibling->left == p;
-    mark stored;
+    let stored = region(3).entry;
     step();
     have q->left == p by { deduce(sibling == q, at(stored, sibling->left) == p); }
 }

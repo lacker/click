@@ -2340,7 +2340,7 @@ int32 read_first(int32 m) {
             have q[0] == 7 by close();
             have (m - 1) != 0 by deduce(2 <= m, m <= 1000);
             apply(click::separation::separate_elements(q, m - 1, 0));
-            mark before_store;
+            let before_store = statement(3).entry;
             step();
             have separate(statement(3).footprint, memory(q[0])) by {
                 deduce(separate(memory(q[m - 1]), memory(q[0])));

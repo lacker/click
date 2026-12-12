@@ -51,7 +51,7 @@ fn integer_argument_state_selection_scales_with_referenced_names() {
 fn proposition_state_selection_scales_with_referenced_names() {
     let proposition = SyntaxProposition::Comparison {
         left: SyntaxTerm::At {
-            selector: ProgramPointSelector::Mark("before".into()),
+            selector: ProgramPointSelector::test_entry("before".into()),
             expression: Box::new(SyntaxTerm::Binding("used".into())),
         },
         operator: ComparisonOperator::Equal,

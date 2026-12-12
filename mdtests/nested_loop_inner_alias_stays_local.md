@@ -1,4 +1,4 @@
-# An inner preservation mark does not escape to its enclosing proof
+# An inner point binding ends with its block
 
 ```c filename=r.c
 int count(void) {
@@ -24,7 +24,7 @@ int32 count() {
         decreases 3 - i;
         invariant i >= 0 and i <= 3;
         maintain by {
-            mark outer_head;
+            let outer_head = region(3).entry;
             have at(outer_head, i) < 3 by { close(); }
             step_until(loop(1).entry);
             loop {
@@ -32,7 +32,7 @@ int32 count() {
                 invariant j >= 0 and j <= 2;
                 invariant i >= 0 and i <= 3;
                 maintain by {
-                    mark inner_head;
+                    let inner_head = region(6).entry;
                     have at(outer_head, i) < 3 by { close(); }
                     step_until(loop.back_edge);
                 }
@@ -45,5 +45,5 @@ int32 count() {
 ```
 
 ```expect
-fail: unknown proof mark `inner_head`
+fail: unknown point name `inner_head`
 ```

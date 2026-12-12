@@ -254,7 +254,7 @@ fn clone_field_stores_with_observed_source_resource_verify() {
             have source->pos == old(source->pos) by {
                 preserve(memory(source->pos), statement(0));
             }
-            mark before_len;
+            let before_len = statement(1).entry;
             step();
             have separate(statement(1).footprint, memory(source->pos)) by {
                 deduce(separate(memory(target->len), memory(source->pos)));
@@ -262,7 +262,7 @@ fn clone_field_stores_with_observed_source_resource_verify() {
             have source->pos == at(before_len, source->pos) by {
                 preserve(memory(source->pos), statement(1));
             }
-            mark before_data;
+            let before_data = statement(2).entry;
             step();
             have separate(statement(2).footprint, memory(source->pos)) by {
                 deduce(separate(memory(target->data), memory(source->pos)));
@@ -1380,7 +1380,7 @@ void change(struct node *g, struct node *source, struct node *t) {
             have c.model == old(c.model) by { close(); }
         },
     }
-    mark before_tag;
+    let before_tag = statement(2).entry;
     have at(before_tag, g->right == p) by { close(); }
     have separate(memory(g->right), memory(p->tag)) by { close(); }
     step();

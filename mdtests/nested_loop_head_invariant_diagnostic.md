@@ -1,4 +1,4 @@
-# Nested preservation proofs retain enclosing marks
+# A nested loop invariant needs a point available in its own context
 
 ```c filename=r.c
 int count(void) {
@@ -17,21 +17,22 @@ int count(void) {
 ```click
 verifying "r.c";
 int32 count() {
-    ensures result == 3;
+    ensures result == result;
 } by {
     step_until(loop(0).entry);
     loop {
         decreases 3 - i;
-        invariant i >= 0 and i <= 3;
+        invariant i <= 3;
         maintain by {
-            have at(statement(1).statement(0).entry, i) < 3 by { close(); }
+            let outer_head = loop(0).head;
+            have at(outer_head, i) < 3 by { close(); }
             step_until(loop(1).entry);
             loop {
                 decreases 2 - j;
-                invariant j >= 0 and j <= 2;
-                invariant i >= 0 and i <= 3;
+                invariant j <= 2;
+                invariant at(outer_head, i) < 3;
                 maintain by {
-                    have at(statement(1).statement(0).entry, i) < 3 by { close(); }
+                    have at(outer_head, i) < 3 by { close(); }
                     step_until(loop.back_edge);
                 }
             }
@@ -42,5 +43,5 @@ int32 count() {
 ```
 
 ```expect
-pass
+fail: no symbolic state was recorded for `loop(0).head`
 ```
