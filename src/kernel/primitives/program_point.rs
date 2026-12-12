@@ -2144,6 +2144,34 @@ impl std::hash::Hash for ReadKey {
     }
 }
 
+/// A point's written-read identity ([`ProgramPoint::written_read_key`]).
+/// Equality compares the arena ids whole. Hashing omits each arena token, an
+/// allocation counter that advances at every session and function, as
+/// [`ReadKey`]'s and [`ProgramPointId`]'s hashes do: a term's content
+/// fingerprint hashes this key, and must not depend on which sessions ran
+/// before it.
+#[derive(Eq, PartialEq)]
+pub(in crate::kernel) struct WrittenReadKey<'a> {
+    seen: (u32, u32),
+    point: Option<ProgramPointId>,
+    view: &'a IndexedView,
+    read: std::mem::Discriminant<ReadSelection>,
+    write: Option<u32>,
+}
+
+impl std::hash::Hash for WrittenReadKey<'_> {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        self.seen.1.hash(state);
+        self.point.hash(state);
+        std::mem::discriminant(self.view).hash(state);
+        if let IndexedView::Materialized((_, view)) = self.view {
+            view.hash(state);
+        }
+        self.read.hash(state);
+        self.write.hash(state);
+    }
+}
+
 /// Identity of a point that selects no version: where it is on its path and
 /// which view of that place's state it sees, as a read's key says (step 4f).
 /// Only a test point with no path is identified by the memory it holds.
@@ -2426,18 +2454,18 @@ impl ProgramPoint {
 
     /// A retained read can be raised back into a proof with its producer's
     /// view, place and selection. Two such reads can still name the same value.
-    pub(in crate::kernel) fn written_read_key(&self) -> impl Eq + std::hash::Hash + '_ {
+    pub(in crate::kernel) fn written_read_key(&self) -> WrittenReadKey<'_> {
         let write = match &self.read {
             ReadSelection::IndexedWrite(step) => Some(*step),
             _ => None,
         };
-        (
-            self.seen_memory_arena_id(),
-            self.path.id(),
-            &self.path.1,
-            std::mem::discriminant(&self.read),
+        WrittenReadKey {
+            seen: self.seen_memory_arena_id(),
+            point: self.path.id(),
+            view: &self.path.1,
+            read: std::mem::discriminant(&self.read),
             write,
-        )
+        }
     }
 
     /// The key a read application is congruent under: its version's.

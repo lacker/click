@@ -77,6 +77,49 @@ impl SharedIntegerTerm {
     pub(crate) fn machine(&self) -> Option<SharedMachineIntegerTerm> {
         self.root().exact_shared_integer_observation()
     }
+
+    /// Whether the two terms are equal as their native `IntegerTerm`
+    /// nodes are: the same node kind with equal payloads and children of
+    /// equal identity. Two roots that observe the same machine value can
+    /// differ in identity while their observations are equal.
+    pub(crate) fn same_node(&self, other: &SharedIntegerTerm) -> bool {
+        if self == other {
+            return true;
+        }
+        match (self.node(), other.node()) {
+            (IntegerNode::Constant(a), IntegerNode::Constant(b)) => a == b,
+            (IntegerNode::Variable(a), IntegerNode::Variable(b)) => a == b,
+            (IntegerNode::Machine(a), IntegerNode::Machine(b)) => a == b,
+            (IntegerNode::Negate(a), IntegerNode::Negate(b)) => a == b,
+            (IntegerNode::Binary(o, a, b), IntegerNode::Binary(p, c, d)) => {
+                o == p && a == c && b == d
+            }
+            (IntegerNode::Application(a), IntegerNode::Application(b)) => a == b,
+            (
+                IntegerNode::If {
+                    guard: g,
+                    then_term: t,
+                    else_term: e,
+                },
+                IntegerNode::If {
+                    guard: h,
+                    then_term: u,
+                    else_term: f,
+                },
+            ) => g == h && t == u && e == f,
+            (IntegerNode::Fold(a), IntegerNode::Fold(b)) => a == b,
+            (IntegerNode::Match(a), IntegerNode::Match(b)) => a == b,
+            _ => false,
+        }
+    }
+
+    /// This term's value under its observation's value relation (rule W),
+    /// one step: the observation's reading, or the term itself. The shared
+    /// counterpart of `IntegerTerm::value_read`.
+    pub(crate) fn value_reading_or_self(&self) -> SharedIntegerTerm {
+        self.observation_value_reading()
+            .unwrap_or_else(|| self.clone())
+    }
 }
 
 /// An Integer fold's parts, with Integer children as shared handles.

@@ -22,36 +22,6 @@ pub(in crate::surface) fn lower_outcome_proposition(
     )
 }
 
-/// Retains the kernel's checked auxiliary facts beside a resource body fact.
-pub(in crate::surface) fn lower_outcome_proposition_with_auxiliary_facts(
-    parameter_binding: ParameterBinding<'_>,
-    pre_state: &ExecutionState,
-    post_state: &ExecutionState,
-    result: FixedStateResult<'_>,
-    assumptions: &PureFactContext,
-    proposition: &SyntaxProposition,
-    spec_definitions: SpecDefinitions<'_>,
-) -> Result<(Proposition, Vec<Proposition>), String> {
-    let values = parameter_values(parameter_binding).map_err(|error| error.message)?;
-    let array_refs = array_refs_for_parameters(
-        parameter_binding.parameters,
-        &values,
-        &post_state.program_point(),
-    );
-    crate::surface::proof::lower_fixed_state_proposition_through_kernel_with_facts(
-        proposition,
-        assumptions,
-        ContractEnvironment::new(&values, &array_refs).with_parameters(parameter_binding),
-        FixedStateFrame::from_result(pre_state, post_state, Some(result), &RecordedStates::new()),
-        spec_definitions,
-        FixedStateLoweringOptions::default(),
-    )
-    .map(|(proposition, _, facts)| {
-        let facts = { facts };
-        (proposition, facts)
-    })
-}
-
 /// Lowers an outcome proposition against an already-indexed assumption
 /// context. Proof-object transitions use this entry point so one proof step
 /// does not rebuild the complete ambient fact context merely to lower its

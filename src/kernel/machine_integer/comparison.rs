@@ -2013,6 +2013,21 @@ pub(crate) fn comparison_view_through_integer_operations(
     if left_operands.is_none() && right_operands.is_none() {
         return None;
     }
+    // An operation side is read back only when each of its operands is an
+    // observation or a constant (`machine_operation_of_integer_value`).
+    let leaf = |operand: &SharedIntegerTerm| {
+        matches!(
+            operand.node(),
+            IntegerNode::Machine(_) | IntegerNode::Constant(_)
+        )
+    };
+    if [&left_operands, &right_operands]
+        .into_iter()
+        .flatten()
+        .any(|operands| !operands.iter().all(leaf))
+    {
+        return None;
+    }
     // The machine formats the sides observe, directly or as operands.
     let mut types = Vec::new();
     for (side, operands) in [(left, left_operands), (right, right_operands)] {

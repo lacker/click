@@ -94,8 +94,7 @@ pub(super) fn tag_word(value: &ProgramValue) -> Option<KernelTerm> {
     if let ProgramValue::UInt64(word) = value.numeric_value() {
         return Some(word.operand_root().clone());
     }
-    super::promote_program_path_value(value.clone(), MachineIntegerType::UInt64)
-        .map(|word| KernelTerm::owned_written_machine_operand(MachineIntegerType::UInt64, word))
+    super::promote_program_path_root(value, MachineIntegerType::UInt64)
 }
 
 /// A tag sum with a zero side is the other side, so a tag read from a fact

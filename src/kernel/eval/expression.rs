@@ -345,6 +345,35 @@ pub(in crate::kernel) fn promote_program_path_value(
     ))
 }
 
+/// [`promote_program_path_value`] built on the value's operand root: the C
+/// conversion of a narrow or 32-bit value, or a `Bool`'s 0-or-1 word, at
+/// `destination`, without exporting the operand. `None` refuses the
+/// promotion; a caller does not retry it through the written word.
+pub(in crate::kernel) fn promote_program_path_root(
+    value: &ProgramValue,
+    destination: MachineIntegerType,
+) -> Option<KernelTerm> {
+    let value = value.numeric_value();
+    let to = destination.format();
+    if matches!(value, ProgramValue::Bool(_)) {
+        if !matches!(to.bits(), 32 | 64) {
+            return None;
+        }
+    } else {
+        let (source, _) = value.written_integer_operand()?;
+        let from = source.format();
+        if from.bits() > 64 || !(to.contains(from) || (!to.is_signed() && from.bits() <= to.bits()))
+        {
+            return None;
+        }
+    }
+    crate::kernel::spec::execution_machine_cast(
+        &ExecutionValue::Native(value.clone()),
+        destination,
+        IntegerCastMode::CConversion,
+    )
+}
+
 /// A C integer conversion between machine types of at most 64 bits, by the
 /// conversion table. One that can change the value into a signed type, or
 /// into an 8- or 16-bit one, is the narrowing [`narrow_integer`] builds,
@@ -6274,6 +6303,40 @@ mod integer_to_float_tests {
                 let written = written_conversion(&value, target);
                 assert_eq!(converted, written, "{value:?} to {target:?}");
                 assert_eq!(root(&converted), root(&written), "{value:?} to {target:?}");
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod promotion_root_tests {
+    use super::*;
+
+    /// The root promotion is the written word's C conversion, built without
+    /// exporting the operand, and it refuses exactly the promotions the
+    /// written route refuses.
+    #[test]
+    fn promoted_roots_export_to_the_written_promotion() {
+        use MachineIntegerType as T;
+        let _session = crate::kernel::VerificationSession::enter();
+        let sources = [T::Int8, T::UInt8, T::Int16, T::UInt16, T::Int32, T::UInt32];
+        for (index, source) in sources.into_iter().enumerate() {
+            let value = source.symbolic_value(Variable(997_100 + index as u64));
+            for destination in [T::Int32, T::UInt32, T::Int64, T::UInt64] {
+                let written = promote_program_path_value(value.clone(), destination);
+                let root = promote_program_path_root(&value, destination);
+                assert_eq!(
+                    written.is_some(),
+                    root.is_some(),
+                    "{source:?} -> {destination:?}"
+                );
+                if let (Some(written), Some(root)) = (written, root) {
+                    assert_eq!(
+                        KernelTermExport::condition_machine_operand(&root).ok(),
+                        Some(written),
+                        "{source:?} -> {destination:?}"
+                    );
+                }
             }
         }
     }

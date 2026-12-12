@@ -3585,37 +3585,38 @@ fn unfold_composite_resource_with_facts<F: ResourcePureFacts>(
             }
         })
         .flatten();
-    for fact in body_facts {
-        let written =
-            substitute_click_proposition(fact, &spelling_substitutions).map_err(ClickError::new)?;
-        let fact = substitute_click_proposition(fact, &substitutions).map_err(|message| {
-                ClickError::new(format!(
-                    "`{claim_label}` tactic {tactic_index}: could not instantiate `unfold({})` fact: {message}",
-                    describe_resource_clause(resource)
-                ))
-            })?;
-        let fact_state = if let Some((projected, _)) = &authority_projection {
-            // The checked private-body projection has retired only the
-            // selected head and its observations; unrelated ambient views
-            // remain subject to the usual dependency checks.
-            state.clone().with_resource_context(projected.clone())
-        } else {
-            state.clone()
-        };
-        let (lowered_fact, lowering_facts) = lower_outcome_proposition_with_auxiliary_facts(
-            parameter_binding,
-            &fact_state,
-            &fact_state,
-            native_result,
-            available_pure_facts.assumptions(),
-            &fact,
+    // The body facts are the definition's, compiled once against its
+    // parameters and instantiated at this instance's arguments. The body
+    // being opened is their read authority.
+    let fact_state = if let Some((projected, _)) = &authority_projection {
+        // The checked private-body projection has retired only the
+        // selected head and its observations; unrelated ambient views
+        // remain subject to the usual dependency checks.
+        state.clone().with_resource_context(projected.clone())
+    } else {
+        state.clone()
+    };
+    let instantiated = if body_facts.is_empty() {
+        crate::kernel::InstantiatedCompositeResourceFacts::default()
+    } else {
+        let compiled = crate::surface::verification::compiled_composite_resource_definitions(
+            resource_environment,
             spec_definitions,
+        )?;
+        let body_authority = constructed_body
+            .as_ref()
+            .map_or_else(|| fact_state.resources(), |(resources, _)| resources);
+        crate::kernel::instantiate_composite_resource_facts_in(
+            &ResourceFact::own(abstract_resource.resource().clone()),
+            compiled,
+            &fact_state,
+            body_authority,
+            available_pure_facts.assumptions(),
         )
-        .map_err(|message| {
+        .ok_or_else(|| {
             ClickError::new(format!(
-                "`{claim_label}` tactic {tactic_index}: could not lower `unfold({})` pure fact `{}`: {message}\n{}",
+                "`{claim_label}` tactic {tactic_index}: could not instantiate `unfold({})` facts\n{}",
                 describe_resource_clause(resource),
-                describe_click_proposition(&fact),
                 describe_proof_context(
                     &available_pure_facts.materialize(),
                     state.resources().facts(),
@@ -3623,7 +3624,35 @@ fn unfold_composite_resource_with_facts<F: ResourcePureFacts>(
                     &[]
                 )
             ))
+        })?
+    };
+    let declared = instantiated
+        .declared
+        .iter()
+        .map(|(_, proposition)| proposition)
+        .collect::<BTreeSet<_>>();
+    for auxiliary in instantiated
+        .propositions
+        .iter()
+        .filter(|proposition| !declared.contains(proposition))
+    {
+        available_pure_facts.insert(auxiliary.clone());
+    }
+    for (index, lowered_fact) in instantiated.declared {
+        let source = body_facts.get(index).ok_or_else(|| {
+            ClickError::new(format!(
+                "registered resource `{}` fact index {index} has no source",
+                definition.name()
+            ))
         })?;
+        let written = substitute_click_proposition(source, &spelling_substitutions)
+            .map_err(ClickError::new)?;
+        let fact = substitute_click_proposition(source, &substitutions).map_err(|message| {
+                ClickError::new(format!(
+                    "`{claim_label}` tactic {tactic_index}: could not instantiate `unfold({})` fact: {message}",
+                    describe_resource_clause(resource)
+                ))
+            })?;
         let temporary_views = borrowed_parent_binding
             .as_ref()
             .map(|binding| {
@@ -3694,9 +3723,6 @@ fn unfold_composite_resource_with_facts<F: ResourcePureFacts>(
             )));
         }
         surface_propositions.record_lowering(&written, &lowered_fact)?;
-        for fact in lowering_facts {
-            available_pure_facts.insert(fact);
-        }
         available_pure_facts.insert(lowered_fact);
     }
 

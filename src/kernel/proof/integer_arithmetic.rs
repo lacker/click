@@ -67,7 +67,7 @@ pub(crate) enum IntegerArithmeticNode {
     /// or with `upper`, `to_integer(v) <= MAX`. `value` is the machine
     /// observation `to_integer(v)`; any other term is refused.
     TypeRange {
-        value: IntegerTerm,
+        value: SharedIntegerTerm,
         upper: bool,
         result: IntegerAffineClaim,
     },
@@ -77,7 +77,7 @@ pub(crate) enum IntegerArithmeticNode {
     /// `x <= c * q + (c - 1)`; for `r = x % c`, with `upper`, `r <= c - 1`.
     /// `value` is the observation `to_integer(q)` or `to_integer(r)`.
     OperationBound {
-        value: IntegerTerm,
+        value: SharedIntegerTerm,
         upper: bool,
         result: IntegerAffineClaim,
     },

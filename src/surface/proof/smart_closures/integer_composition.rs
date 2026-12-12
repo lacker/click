@@ -2235,7 +2235,7 @@ mod tests {
                     if related { x.clone() } else { z.clone() },
                     if related {
                         IntegerTerm::add(
-                            y.as_ref().clone(),
+                            IntegerTerm::Variable(y.as_variable().unwrap()),
                             IntegerTerm::constant_i64(index as i64),
                         )
                         .into()
@@ -2265,10 +2265,16 @@ mod tests {
         let factor = BigInt::one() << depth;
         let goal = Proposition::condition_is(
             crate::kernel::IntegerComparisonOperator::LessEqual.written(
-                IntegerTerm::multiply(IntegerTerm::Constant(factor.clone()), x.as_ref().clone())
-                    .into(),
-                IntegerTerm::multiply(IntegerTerm::Constant(factor.clone()), y.as_ref().clone())
-                    .into(),
+                IntegerTerm::multiply(
+                    IntegerTerm::Constant(factor.clone()),
+                    IntegerTerm::Variable(x.as_variable().unwrap()),
+                )
+                .into(),
+                IntegerTerm::multiply(
+                    IntegerTerm::Constant(factor.clone()),
+                    IntegerTerm::Variable(y.as_variable().unwrap()),
+                )
+                .into(),
             ),
             true,
         );

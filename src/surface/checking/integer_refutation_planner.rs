@@ -80,7 +80,7 @@ enum Source {
 }
 
 /// As [`plan_integer_refutation`], also using the type range of each machine
-/// observation in `ranges` (each an `IntegerTerm::Machine`). A range the
+/// observation in `ranges`. A range the
 /// refutation uses becomes a `TypeRange` node, which needs no premise. When
 /// `ranges` is not empty, each unsigned quotient, shift, or remainder by a
 /// constant among the constraints' terms is also bounded by its operand
@@ -89,7 +89,7 @@ enum Source {
 pub(super) fn plan_integer_refutation_with_ranges(
     goal: &Proposition,
     premises: &[Proposition],
-    ranges: &[IntegerTerm],
+    ranges: &[crate::kernel::SharedMachineIntegerTerm],
 ) -> IntegerRefutation {
     let Some(goal_claim) = integer_affine_claim(goal) else {
         return IntegerRefutation::Outside;
@@ -136,10 +136,7 @@ pub(super) fn plan_integer_refutation_with_ranges(
             claims.push(claim);
         }
     }
-    for (index, value) in ranges.iter().enumerate() {
-        let IntegerTerm::Machine(machine) = value else {
-            continue;
-        };
+    for (index, machine) in ranges.iter().enumerate() {
         for upper in [false, true] {
             if crate::instrumentation::deadline_exceeded_with_work(1) {
                 return IntegerRefutation::Exhausted;
@@ -318,7 +315,7 @@ fn certificate_from_farkas(
     claims: &[IntegerAffineClaim],
     sources: &[Source],
     premises: &[Proposition],
-    ranges: &[IntegerTerm],
+    ranges: &[crate::kernel::SharedMachineIntegerTerm],
     operations: &[crate::kernel::SharedMachineIntegerTerm],
 ) -> Option<IntegerRefutation> {
     let mut nodes: Vec<IntegerArithmeticNode> = Vec::new();
@@ -344,13 +341,13 @@ fn certificate_from_farkas(
                 result: node_claim.clone(),
             }),
             Source::Range { index, upper } => nodes.push(IntegerArithmeticNode::TypeRange {
-                value: ranges.get(index)?.clone(),
+                value: IntegerTerm::Machine(ranges.get(index)?.clone()).into(),
                 upper,
                 result: node_claim.clone(),
             }),
             Source::Operation { index, upper } => {
                 nodes.push(IntegerArithmeticNode::OperationBound {
-                    value: IntegerTerm::Machine(operations.get(index)?.clone()),
+                    value: IntegerTerm::Machine(operations.get(index)?.clone()).into(),
                     upper,
                     result: node_claim.clone(),
                 })

@@ -6382,10 +6382,22 @@ impl<'a> TermRewrite<'a> {
             IntegerTerm::Machine(value) => {
                 // Every rewrite mode retains the shared arithmetic traversal;
                 // conditional reductions consult only their selected guards.
-                if let Some(root) = value.shared_operand()
+                // An observation retained only in its written form is
+                // imported, so it takes the same traversal.
+                let imported = value
+                    .shared_operand()
+                    .is_none()
+                    .then(|| KernelTermImport::default().machine(value.ty(), value.value()));
+                if let Some(root) = value.shared_operand().or(imported.as_ref())
                     && let Some(result) = self.shared_machine_operand(root)
                 {
                     let changed = result != *root;
+                    if imported.is_some() && !changed {
+                        // An untouched written observation keeps its handle.
+                        let result = input().clone();
+                        self.integer_cache.insert(cache_key, result.clone());
+                        return result;
+                    }
                     let operand = MachineOperandView::Shared(&result);
                     // A substituted carrier need not admit the observation's
                     // numeric reading (for example a full-width unsigned
@@ -15871,6 +15883,56 @@ mod pointer_integer_rewrite_tests {
         assert!(rewrite.replaced_anything());
         assert_eq!(rewrite.refusal(), None);
         assert_eq!(rewritten, is_zero(&replacement));
+    }
+
+    #[test]
+    fn a_written_integer_observation_is_rewritten_at_its_imported_root() {
+        let _session = VerificationSession::enter();
+        let format = MachineIntegerType::Int32;
+        let call = |id| OldMachineTerm::ClickFunctionApplication {
+            name: "observed_call".into(),
+            arguments: vec![PureFunctionArgument::Value(crate::kernel::int32(
+                OldMachineTerm::var(Variable(id)),
+            ))],
+            declared: crate::kernel::DeclaredResultType::int32(),
+        };
+        let observe = |id| {
+            IntegerTerm::Machine(crate::kernel::SharedMachineIntegerTerm::intern(
+                format,
+                call(id),
+            ))
+        };
+        let word =
+            |id| KernelTerm::variable(KernelType::Program(format.program_type()), Variable(id));
+        let input = observe(1_007_660);
+        let IntegerTerm::Machine(observation) = &input else {
+            panic!("expected a machine observation");
+        };
+        assert!(observation.shared_operand().is_none());
+        let (source, replacement, other) = (word(1_007_660), word(1_007_661), word(1_007_662));
+        let mut absent = TermRewrite::for_bits(
+            MachineOperandView::Shared(&other),
+            MachineOperandView::Shared(&replacement),
+        );
+        assert_eq!(absent.integer(&input), input);
+        assert!(!absent.replaced_anything());
+        assert_eq!(absent.refusal(), None);
+
+        let mut rewrite = TermRewrite::for_bits(
+            MachineOperandView::Shared(&source),
+            MachineOperandView::Shared(&replacement),
+        );
+        // Reading the old-only input still converts; walking it must not.
+        let conversions = crate::omt_census::bits_conversion_count();
+        let output = rewrite.integer(&input);
+        assert_eq!(crate::omt_census::bits_conversion_count(), conversions);
+        assert!(rewrite.replaced_anything());
+        assert_eq!(rewrite.refusal(), None);
+        let IntegerTerm::Machine(output) = output else {
+            panic!("expected a machine observation");
+        };
+        assert!(output.shared_operand().is_some());
+        assert_eq!(output.value(), &call(1_007_661));
     }
 
     #[test]

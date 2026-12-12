@@ -25,7 +25,6 @@ pub(in crate::surface) use fixed_state_proofs::{
     evaluate_resource_argument_through_kernel, evaluate_resource_fragment_through_kernel,
     lower_fixed_state_proposition_through_kernel,
     lower_fixed_state_proposition_through_kernel_with,
-    lower_fixed_state_proposition_through_kernel_with_facts,
 };
 mod cursor_execution;
 mod execution_planning;

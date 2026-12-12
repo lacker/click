@@ -184,3 +184,52 @@ fn generated_fold_slots_are_distinct_for_every_allocation_parity() {
         }
     }
 }
+
+/// A tagged pointer word bound to a generated name is held by its native
+/// descriptor. Like the native value, that root is no plain machine operand:
+/// a comparison reads its numeric word, and never hands the descriptor to
+/// the native-syntax order (rbtree's `__rb_parent_color` after a reveal).
+#[test]
+fn generated_pointer_integer_bindings_compare_by_their_numeric_words() {
+    use crate::kernel::{Pointer, PointerIntegerKind, PointerIntegerValue};
+    let _session = VerificationSession::enter();
+    let tagged = |variable, block| {
+        ProgramValue::PointerInteger(PointerIntegerValue {
+            numeric: Box::new(
+                crate::kernel::uint64(OldMachineTerm::var(Variable(variable))).unwrap(),
+            ),
+            pointer: Box::new(Pointer::new(
+                Address::symbolic(Variable(block)),
+                ProgramType::Int32Pointer,
+            )),
+            kind: PointerIntegerKind::Tagged,
+        })
+    };
+    let (left, right) = (tagged(1_040_101, 1_040_102), tagged(1_040_103, 1_040_104));
+    let bound = |value: &ProgramValue| {
+        let mut state = ExecutionState::new();
+        let mut values = crate::persistent::PersistentMap::default();
+        let name = crate::kernel::GeneratedBinderId::fresh().binding_name();
+        bindings::bind_value(
+            &name,
+            SpecValue::Native(value.clone()),
+            &mut state,
+            &mut values,
+        );
+        let root = values.get(&name).expect("generated binding").clone();
+        assert!(matches!(root.node(), KernelTermNode::NativeDescriptor(_)));
+        SpecValue::Shared(root)
+    };
+    let (shared_left, shared_right) = (bound(&left), bound(&right));
+    let native = SpecValue::Native(left)
+        .comparison_in(ComparisonOperator::Equal, &SpecValue::Native(right), false)
+        .unwrap();
+    assert!(native.is_some());
+    assert_eq!(
+        shared_left
+            .comparison_in(ComparisonOperator::Equal, &shared_right, false)
+            .unwrap(),
+        native
+    );
+    assert!(shared_left.is_pointer_integer() && shared_left.machine().is_none());
+}

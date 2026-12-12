@@ -857,13 +857,24 @@ pub(crate) fn known_bridge_leaf(
             })
         }
         goal if let Some((Op::Equal, [a, b], true)) = goal.written_integer_comparison() => {
-            // TODO((B) SharedIntegerTerm Deref removal): read these operands
-            // from their roots once the integer node view lands.
-            let (a_native, b_native) = (a.as_ref(), b.as_ref());
-            identity(a_native, b_native, available)
-                || identity(b_native, a_native, available)
-                || signed_quotient_observation(a_native, b_native, available)
-                || signed_quotient_observation(b_native, a_native, available)
+            // Both bridges read a machine observation on their first side,
+            // so only then is the other side's native form built.
+            // TODO((B) SharedIntegerTerm Deref removal): read the other side
+            // from its root once `identity` and `signed_quotient_observation`
+            // take shared operands.
+            let bridge = |observed: &SharedIntegerTerm, other: &SharedIntegerTerm| {
+                let IntegerNode::Machine(machine) = observed.node() else {
+                    return false;
+                };
+                let observed = IntegerTerm::Machine(machine);
+                identity(&observed, other.as_ref(), available)
+                    || matches!(
+                        other.node(),
+                        IntegerNode::Binary(KernelIntegerOperator::TruncatingQuotient, ..)
+                    ) && signed_quotient_observation(&observed, other.as_ref(), available)
+            };
+            bridge(&a, &b)
+                || bridge(&b, &a)
                 || super::super::arithmetic_special::signed_max_shift_identity_count_bound(&a, &b)
                     .is_some_and(|bound| holds(&bound, available))
         }
@@ -876,14 +887,34 @@ pub(crate) fn known_bridge_leaf(
             } else {
                 (right, left)
             };
+            // The native bridges each need a machine observation or an exact
+            // quotient or remainder on one side.
             // TODO((B) SharedIntegerTerm Deref removal): read these operands
-            // from their roots once the integer node view lands.
-            mask_bound(a.as_ref(), b.as_ref(), available)
-                || ((matches!(a.as_ref(), IntegerTerm::Multiply(..)) && b.as_constant().is_some()
-                    || matches!(b.as_ref(), IntegerTerm::Multiply(..)) && a.as_constant().is_some())
+            // from their roots once the bridges take shared operands.
+            let native_candidate = |side: &SharedIntegerTerm| {
+                matches!(
+                    side.node(),
+                    IntegerNode::Machine(_)
+                        | IntegerNode::Binary(
+                            KernelIntegerOperator::TruncatingQuotient
+                                | KernelIntegerOperator::TruncatingRemainder,
+                            ..
+                        )
+                )
+            };
+            let product = |side: &SharedIntegerTerm| {
+                matches!(
+                    side.node(),
+                    IntegerNode::Binary(KernelIntegerOperator::Multiply, ..)
+                )
+            };
+            ((native_candidate(a) || native_candidate(b))
+                && (mask_bound(a.as_ref(), b.as_ref(), available)
+                    || unsigned_remainder_bound(a.as_ref(), b.as_ref(), available)
+                    || signed_division_sign(a.as_ref(), b.as_ref(), available)))
+                || ((product(a) && b.as_constant().is_some()
+                    || product(b) && a.as_constant().is_some())
                     && signed_product_bound(goal, available))
-                || unsigned_remainder_bound(a.as_ref(), b.as_ref(), available)
-                || signed_division_sign(a.as_ref(), b.as_ref(), available)
                 || crate::kernel::machine_integer::comparison::structural_comparison_from_integer_operands(
                     op, operands.each_ref(), true
                 ).and_then(|view| view.nonnegative_division_bound_guards()).is_some_and(|guards|

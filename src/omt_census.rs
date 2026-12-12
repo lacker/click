@@ -34,6 +34,10 @@ pub(crate) struct Conversion {
 pub(crate) fn enter(kind: &'static str) -> Conversion {
     #[cfg(test)]
     TEST_CONVERSIONS.with(|count| count.set(count.get() + 1));
+    #[cfg(test)]
+    if kind == "term_rewrite_bits" {
+        TEST_BITS_CONVERSIONS.with(|count| count.set(count.get() + 1));
+    }
     #[cfg(feature = "omt-census")]
     {
         enabled::enter(kind, std::panic::Location::caller());
@@ -49,6 +53,7 @@ pub(crate) fn enter(kind: &'static str) -> Conversion {
 #[cfg(test)]
 thread_local! {
     static TEST_CONVERSIONS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    static TEST_BITS_CONVERSIONS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
 /// The number of [`enter`] calls on this thread, nested ones included, so a
@@ -56,6 +61,14 @@ thread_local! {
 #[cfg(test)]
 pub(crate) fn conversion_count() -> usize {
     TEST_CONVERSIONS.with(std::cell::Cell::get)
+}
+
+/// The number of `term_rewrite_bits` conversions on this thread, so a unit
+/// test can assert that a rewrite no longer walks the old tree where an
+/// unavoidable read of an old-only input still converts.
+#[cfg(test)]
+pub(crate) fn bits_conversion_count() -> usize {
+    TEST_BITS_CONVERSIONS.with(std::cell::Cell::get)
 }
 
 /// [`enter`] when `converts` holds.

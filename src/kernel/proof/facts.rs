@@ -3377,21 +3377,23 @@ fn collect_integer_bitvector_atoms(
     if !visited.insert(term.id()) {
         return;
     }
-    match &**term {
-        IntegerTerm::Machine(machine) => selected_atoms::collect(machine, atoms),
-        IntegerTerm::Negate(inner) => collect_integer_bitvector_atoms(inner, atoms, visited),
-        crate::kernel::binary_integer_term!(left, right) => {
-            collect_integer_bitvector_atoms(left, atoms, visited);
-            collect_integer_bitvector_atoms(right, atoms, visited);
+    match term.node() {
+        crate::kernel::IntegerNode::Machine(machine) => selected_atoms::collect(&machine, atoms),
+        crate::kernel::IntegerNode::Negate(inner) => {
+            collect_integer_bitvector_atoms(&inner, atoms, visited)
         }
-        IntegerTerm::If {
-            condition,
+        crate::kernel::IntegerNode::Binary(_, left, right) => {
+            collect_integer_bitvector_atoms(&left, atoms, visited);
+            collect_integer_bitvector_atoms(&right, atoms, visited);
+        }
+        crate::kernel::IntegerNode::If {
+            guard,
             then_term,
             else_term,
         } => {
-            collect_condition_bitvector_atoms(condition.producer_view(), atoms);
-            collect_integer_bitvector_atoms(then_term, atoms, visited);
-            collect_integer_bitvector_atoms(else_term, atoms, visited);
+            collect_condition_bitvector_atoms(BooleanOperandView::Shared(guard), atoms);
+            collect_integer_bitvector_atoms(&then_term, atoms, visited);
+            collect_integer_bitvector_atoms(&else_term, atoms, visited);
         }
         _ => {}
     }

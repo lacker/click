@@ -582,7 +582,7 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
     ) -> Result<Option<Proof<'a>>, ClickError> {
         #[cfg(test)]
         crate::kernel::search::record_discovery("try_product_bound_using");
-        use crate::kernel::IntegerTerm;
+        use crate::kernel::{IntegerNode, KernelIntegerOperator};
         fn has_product(goal: &Proposition) -> bool {
             match goal {
                 Proposition::Not(inner) => has_product(inner),
@@ -592,8 +592,12 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
                     _,
                 )) = p.written_integer_comparison() =>
                 {
-                    matches!(a.as_ref(), IntegerTerm::Multiply(..))
-                        || matches!(b.as_ref(), IntegerTerm::Multiply(..))
+                    [a, b].iter().any(|side| {
+                        matches!(
+                            side.node(),
+                            IntegerNode::Binary(KernelIntegerOperator::Multiply, ..)
+                        )
+                    })
                 }
                 _ => false,
             }
@@ -617,22 +621,27 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
         else {
             return Ok(None);
         };
-        let (product, target, lower) = if let Some(target) = a.as_const() {
+        let (product, target, lower) = if let Some(target) = a.as_constant() {
             (b, target, true)
-        } else if let Some(target) = b.as_const() {
+        } else if let Some(target) = b.as_constant() {
             (a, target, false)
         } else {
             return Ok(None);
         };
-        let IntegerTerm::Multiply(x, y) = product.as_ref() else {
+        let crate::kernel::IntegerNode::Binary(
+            crate::kernel::KernelIntegerOperator::Multiply,
+            x,
+            y,
+        ) = product.node()
+        else {
             return Ok(None);
         };
         // The cited bound supplies its operand's exact spelling, even when
         // the goal names the complete product through an Integer let binding.
         let mut selected: [Option<(BigInt, SyntaxProposition, SyntaxTerm)>; 4] =
             std::array::from_fn(|_| None);
-        for (i, operand) in [x, y].into_iter().enumerate() {
-            if let Some(value) = operand.as_const() {
+        for (i, operand) in [&x, &y].into_iter().enumerate() {
+            if let Some(value) = operand.as_constant() {
                 let written = super::super::surface_synthesis::integer_typed_expression(
                     surface_signed_integer_literal(value),
                 );
@@ -668,12 +677,15 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
                 else {
                     continue;
                 };
-                for (i, operand) in [x, y].into_iter().enumerate() {
+                for (i, operand) in [&x, &y].into_iter().enumerate() {
                     for (upper, bounded, endpoint) in [(false, &b, &a), (true, &a, &b)] {
-                        if bounded.value_read() != operand.value_read() {
+                        if !bounded
+                            .value_reading_or_self()
+                            .same_node(&operand.value_reading_or_self())
+                        {
                             continue;
                         }
-                        let Some(value) = endpoint.as_const() else {
+                        let Some(value) = endpoint.as_constant() else {
                             continue;
                         };
                         let index = i * 2 + usize::from(upper);
@@ -689,7 +701,7 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
                                 };
                                 // Native bounds supply a machine spelling; theorem
                                 // arguments denote its mathematical observation.
-                                if matches!(operand.value_read(), IntegerTerm::Machine(_))
+                                if operand.value_reading_or_self().machine().is_some()
                                     && super::integer_composition::observed_argument(&written)
                                         .is_none()
                                 {
@@ -1793,15 +1805,16 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
             }
             fn offset_base(
                 term: &crate::kernel::SharedIntegerTerm,
-            ) -> Option<&crate::kernel::SharedIntegerTerm> {
-                use crate::kernel::IntegerTerm;
-                match term.as_ref() {
-                    IntegerTerm::Add(base, delta) | IntegerTerm::Subtract(base, delta) if matches!(delta.as_ref(), IntegerTerm::Constant(value) if !value.is_zero()) => {
+            ) -> Option<crate::kernel::SharedIntegerTerm> {
+                use crate::kernel::{IntegerNode, KernelIntegerOperator as Op};
+                let nonzero = |delta: &crate::kernel::SharedIntegerTerm| {
+                    delta.as_constant().is_some_and(|value| !value.is_zero())
+                };
+                match term.node() {
+                    IntegerNode::Binary(Op::Add | Op::Subtract, base, delta) if nonzero(&delta) => {
                         Some(base)
                     }
-                    IntegerTerm::Add(delta, base) if matches!(delta.as_ref(), IntegerTerm::Constant(value) if !value.is_zero()) => {
-                        Some(base)
-                    }
+                    IntegerNode::Binary(Op::Add, delta, base) if nonzero(&delta) => Some(base),
                     _ => None,
                 }
             }
@@ -1856,8 +1869,8 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
             });
             let refuted = affine_refuted
                 || incompatible_machine_offsets(left, right)
-                || offset_base(right).is_some_and(|base| same_value(left, base))
-                || offset_base(left).is_some_and(|base| same_value(right, base));
+                || offset_base(right).is_some_and(|base| same_value(left, &base))
+                || offset_base(left).is_some_and(|base| same_value(right, &base));
             if !refuted {
                 return false;
             }
@@ -2143,7 +2156,8 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
             return Ok(None);
         };
         check_verification_deadline()?;
-        let plan = |premises: &[Proposition], ranges: &[crate::kernel::IntegerTerm]| {
+        let plan = |premises: &[Proposition],
+                    ranges: &[crate::kernel::SharedMachineIntegerTerm]| {
             crate::instrumentation::measure_operation(
                 "surface",
                 "solve arithmetic",
@@ -2287,7 +2301,8 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
                                     extended.retain(|premise| premise != &reading);
                                 }
                                 Spelling::UnspelledRange(value) if attempts < 8 => {
-                                    ranges.retain(|range| range != &value);
+                                    let value = value.machine();
+                                    ranges.retain(|range| value.as_ref() != Some(range));
                                 }
                                 Spelling::UnspelledBound => return Ok(None),
                                 _ => return Ok(None),
@@ -2404,7 +2419,7 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
                 let Some(operands) = identity_operands(value) else {
                     return false;
                 };
-                std::iter::once(observed).chain(operands).all(|term| {
+                std::iter::once(observed).chain(&operands).all(|term| {
                     search_input
                         .spell_integer_observation(term, written)
                         .is_some()
@@ -2474,7 +2489,7 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
     {
         #[cfg(test)]
         crate::kernel::search::record_discovery("prove_operation_identities");
-        use crate::kernel::IntegerTerm;
+        use crate::kernel::{IntegerNode, IntegerTerm, KernelIntegerOperator};
         let mut proof = search_input.clone();
         let mut written = written.to_vec();
         // Keep the names supplied for observations, including narrow carriers.
@@ -2509,20 +2524,33 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
 
         let mut established: Vec<(Proposition, SyntaxProposition)> = Vec::new();
         'identities: for (observed, value, failed) in identities.iter().rev().copied() {
-            let IntegerTerm::Machine(machine) = observed else {
+            let Some(machine) = observed.machine() else {
                 return Ok(Err(failed.clone()));
+            };
+            let node = value.node();
+            let operation = match &node {
+                IntegerNode::Binary(
+                    operation @ (KernelIntegerOperator::Add
+                    | KernelIntegerOperator::Subtract
+                    | KernelIntegerOperator::Multiply),
+                    left,
+                    right,
+                ) => Some((*operation, left, right)),
+                _ => None,
             };
             // A product whose bounds miss is left out rather than failing the
             // others: before products were planned its identity was never
             // proved, and an identity over it still needs its own bounds.
             // A caller that cited it sees it missing from `established`.
-            let product = matches!(value, IntegerTerm::Multiply(left, right)
-                if left.as_const().is_none() && right.as_const().is_none());
+            let product = matches!(operation, Some((KernelIntegerOperator::Multiply, left, right))
+                if left.as_constant().is_none() && right.as_constant().is_none());
             let before_product = proof.clone();
-            let conversion =
-                crate::kernel::machine_integer::conversion::integer_conversion(observed).is_some();
+            let conversion = crate::kernel::machine_integer::conversion::integer_conversion(
+                &IntegerTerm::Machine(machine.clone()),
+            )
+            .is_some();
             let mut unsigned_sum = None;
-            let (spelled_observed, spelled_value, signed_operation) = match value {
+            let (spelled_observed, spelled_value, signed_operation) = match (&node, operation) {
                 // The conversion's operand as the observation itself writes
                 // it, `E` of `to_integer(to_T(E))`: lowering is fact-stable,
                 // so `E` lowers to the operand `z`, and the kernel checks it.
@@ -2552,9 +2580,7 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
                     }
                     (spelled_observed.clone(), operand.clone(), None)
                 }
-                IntegerTerm::Add(left, right)
-                | IntegerTerm::Subtract(left, right)
-                | IntegerTerm::Multiply(left, right) => {
+                (_, Some((operation, left, right))) => {
                     let (Some(spelled_left), Some(spelled_right)) = (
                         search_input.spell_integer_observation(left, &written),
                         search_input.spell_integer_observation(right, &written),
@@ -2575,16 +2601,16 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
                         )),
                     };
                     if machine.ty() == MachineIntegerType::UInt64
-                        && matches!(value, IntegerTerm::Add(..))
+                        && operation == KernelIntegerOperator::Add
                     {
                         unsigned_sum = Some(vec![native(&spelled_left), native(&spelled_right)]);
                     }
-                    let operation = match value {
-                        IntegerTerm::Subtract(..) => SyntaxTerm::Subtract(
+                    let written_operation = match operation {
+                        KernelIntegerOperator::Subtract => SyntaxTerm::Subtract(
                             Box::new(native(&spelled_left)),
                             Box::new(native(&spelled_right)),
                         ),
-                        IntegerTerm::Multiply(..) => SyntaxTerm::Multiply(
+                        KernelIntegerOperator::Multiply => SyntaxTerm::Multiply(
                             Box::new(native(&spelled_left)),
                             Box::new(native(&spelled_right)),
                         ),
@@ -2593,29 +2619,27 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
                             Box::new(native(&spelled_right)),
                         ),
                     };
-                    let operation = SyntaxTerm::Call {
+                    let written_operation = SyntaxTerm::Call {
                         name: "to_integer".into(),
-                        arguments: vec![native(&operation)],
+                        arguments: vec![native(&written_operation)],
                     };
                     let observed = sources
-                        .entry(
-                            crate::kernel::SharedIntegerTerm::from(observed.clone()).read_through(),
-                        )
-                        .or_insert_with(|| operation.clone())
+                        .entry(observed.read_through())
+                        .or_insert_with(|| written_operation.clone())
                         .clone();
                     let signed_operation = (machine.ty() == MachineIntegerType::Int32
-                        && matches!(value, IntegerTerm::Add(..) | IntegerTerm::Subtract(..))
-                        && observed != operation)
-                        .then_some(operation);
+                        && operation != KernelIntegerOperator::Multiply
+                        && observed != written_operation)
+                        .then_some(written_operation);
                     let (left, right) = (Box::new(spelled_left), Box::new(spelled_right));
-                    let value = match value {
-                        IntegerTerm::Subtract(..) => SyntaxTerm::Subtract(left, right),
-                        IntegerTerm::Multiply(..) => SyntaxTerm::Multiply(left, right),
+                    let value = match operation {
+                        KernelIntegerOperator::Subtract => SyntaxTerm::Subtract(left, right),
+                        KernelIntegerOperator::Multiply => SyntaxTerm::Multiply(left, right),
                         _ => SyntaxTerm::Add(left, right),
                     };
                     (observed, value, signed_operation)
                 }
-                IntegerTerm::Machine(_) => {
+                (IntegerNode::Machine(_), None) => {
                     let Some(spelled) = search_input.spell_integer_observation(value, &written)
                     else {
                         return Ok(Err(failed.clone()));
@@ -2636,9 +2660,12 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
             };
             // The identity is checked at the format of the observation's
             // value reading (rule W).
-            let (min, max) = match observed.value_read() {
-                IntegerTerm::Machine(read) => read.ty().format().bounds(),
-                _ => machine.ty().format().bounds(),
+            let (min, max) = match observed
+                .observation_value_reading()
+                .and_then(|read| read.machine())
+            {
+                Some(read) => read.ty().format().bounds(),
+                None => machine.ty().format().bounds(),
             };
             let (lower, upper) = (
                 SyntaxProposition::Comparison {
@@ -2654,12 +2681,15 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
             );
             // For a narrowing of a previously proved machine sum, cite
             // that exact identity before composing the operand ranges.
-            let sum_identity = if matches!(value, IntegerTerm::Machine(_)) {
+            let sum_identity = if matches!(node, IntegerNode::Machine(_)) {
                 established.iter().find_map(|(kernel, surface)| {
                     match kernel.written_integer_comparison() {
                         Some((Op::Equal, [observed, exact], true))
-                            if observed.as_ref() == value
-                                && matches!(exact.as_ref(), IntegerTerm::Add(..)) =>
+                            if observed.same_node(value)
+                                && matches!(
+                                    exact.node(),
+                                    IntegerNode::Binary(KernelIntegerOperator::Add, ..)
+                                ) =>
                         {
                             Some(surface.clone())
                         }
@@ -2707,7 +2737,7 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
                 let closed = match closed {
                     Some(closed) => Some(closed.join()?),
                     None if product => {
-                        let IntegerTerm::Multiply(left, right) = value else {
+                        let Some((KernelIntegerOperator::Multiply, left, right)) = operation else {
                             unreachable!("a product identity's value is a product")
                         };
                         let SyntaxTerm::Multiply(spelled_left, spelled_right) = &spelled_value
@@ -2846,10 +2876,9 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
     ) -> Result<Option<Proof<'a>>, ClickError> {
         #[cfg(test)]
         crate::kernel::search::record_discovery("prove_product_bound_from_ranges");
-        use crate::kernel::IntegerTerm;
         let mut ranges = Vec::with_capacity(2);
         for (operand, _) in &operands {
-            let IntegerTerm::Machine(read) = operand.value_read() else {
+            let Some(read) = operand.value_reading_or_self().machine() else {
                 return Ok(None);
             };
             ranges.push(read.ty().format().bounds());
@@ -3823,13 +3852,8 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
             Some(goal)
                 if let Some((Op::Equal, [left, right], _)) = goal.written_integer_comparison() =>
             {
-                matches!(
-                    left.as_ref(),
-                    crate::kernel::IntegerTerm::AlgebraicMatch { .. }
-                ) || matches!(
-                    right.as_ref(),
-                    crate::kernel::IntegerTerm::AlgebraicMatch { .. }
-                )
+                matches!(left.node(), crate::kernel::IntegerNode::Match(_))
+                    || matches!(right.node(), crate::kernel::IntegerNode::Match(_))
             }
             _ => false,
         };
@@ -6978,7 +7002,7 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
         };
         if matches!(kernel.written_integer_comparison(),
             Some((Op::Equal, [_, definition], true))
-                if matches!(definition.as_ref(), crate::kernel::IntegerTerm::RangeFold { .. }))
+                if matches!(definition.node(), crate::kernel::IntegerNode::Fold(_)))
         {
             for application in proof.named_range_fold_candidates(application) {
                 let candidate = revealed
@@ -11228,8 +11252,8 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
             }
             let equality_has_literal_endpoint = rewrite_equality_sides(&equality)
                 .is_some_and(|(left, right)| is_rewrite_literal(left) || is_rewrite_literal(right))
-                || matches!(equality.written_integer_comparison().as_ref(), Some((crate::kernel::IntegerComparisonOperator::Equal, [left, right], true)) if (matches!(&**left, crate::kernel::IntegerTerm::Constant(_))
-                            || matches!(&**right, crate::kernel::IntegerTerm::Constant(_))));
+                || matches!(equality.written_integer_comparison().as_ref(), Some((crate::kernel::IntegerComparisonOperator::Equal, [left, right], true)) if (left.as_constant().is_some()
+                            || right.as_constant().is_some()));
             if exclude_goal_fact
                 && (equality == goal
                     || swapped_bitvector_equality(&equality).is_some_and(|swapped| swapped == goal))
@@ -11286,7 +11310,7 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
                     let literal_endpoint = |kernel: &Proposition, source: bool| {
                         rewrite_equality_sides(kernel).is_some_and(|(left, right)| {
                             is_rewrite_literal(if source { left } else { right })
-                        }) || matches!(kernel.written_integer_comparison().as_ref(), Some((crate::kernel::IntegerComparisonOperator::Equal, [left, right], true)) if (matches!(if source { &**left } else { &**right }, crate::kernel::IntegerTerm::Constant(_))))
+                        }) || matches!(kernel.written_integer_comparison().as_ref(), Some((crate::kernel::IntegerComparisonOperator::Equal, [left, right], true)) if (if source { left } else { right }).as_constant().is_some())
                     };
                     // The cited equality's own endpoint decides, not the
                     // spelling's apparent literal syntax: a spelling may

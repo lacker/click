@@ -39,8 +39,12 @@ fn type_range_rows_grow_linearly_with_machine_observations() {
         // `0 <= y - 1` needs `1 <= y`; every other observation brings two
         // unused type-range rows.
         let premises = vec![le(c(1), observe(60))];
-        let ranges: Vec<IntegerTerm> = std::iter::once(observe(60))
+        let ranges: Vec<_> = std::iter::once(observe(60))
             .chain((0..size).map(|extra| observe(2000 + extra)))
+            .map(|value| match value {
+                IntegerTerm::Machine(machine) => machine,
+                _ => unreachable!("an observation"),
+            })
             .collect();
         let goal = le(c(0), IntegerTerm::subtract(observe(60), c(1)));
         let (outcome, work) = crate::instrumentation::measure_deterministic_work(|| {

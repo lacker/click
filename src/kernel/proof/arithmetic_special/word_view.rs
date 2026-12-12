@@ -78,7 +78,10 @@ fn hash_leaf(view: View<'_>) -> Option<u64> {
                     return hash_leaf(View::Old(root.machine_read_leaf()?));
                 };
                 HashKind::Read.hash(&mut hash);
-                point.seen_memory().arena_id().hash(&mut hash);
+                // The arena id without its token, a process-wide
+                // allocation counter, so the hash is the same whichever
+                // sessions ran before.
+                point.seen_memory().arena_id().1.hash(&mut hash);
                 kind.hash(&mut hash);
                 pointer_identity_hash(address)?.hash(&mut hash);
             }
@@ -96,7 +99,10 @@ fn hash_leaf(view: View<'_>) -> Option<u64> {
         View::Old(word) => match word {
             OldMachineTerm::MemoryLoad(point, address, kind) => {
                 HashKind::Read.hash(&mut hash);
-                point.seen_memory().arena_id().hash(&mut hash);
+                // The arena id without its token, a process-wide
+                // allocation counter, so the hash is the same whichever
+                // sessions ran before.
+                point.seen_memory().arena_id().1.hash(&mut hash);
                 kind.hash(&mut hash);
                 pointer_identity_hash(address)?.hash(&mut hash);
             }

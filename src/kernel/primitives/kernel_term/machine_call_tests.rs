@@ -720,3 +720,88 @@ fn load_based_read_hashes_follow_load_ids_not_addresses() {
         "a load-based read's address hashes its load's id, never an address"
     );
 }
+
+/// Click call roots over the exact and indexed selections of one array
+/// argument, and a written scalar read, built in the current session.
+fn session_built_read_roots() -> [KernelTerm; 3] {
+    let point = ProgramPoint::starting_at(&SymbolicMemory::new());
+    let address = Address::symbolic(Variable(995_806));
+    let [exact, indexed] =
+        [point.clone().for_exact_read(), point.clone().for_indexed_cell_read()].map(|at| {
+            let application = SharedPureApplication::intern_carried(
+                "session_fingerprinted_element".into(),
+                vec![
+                    PureFunctionArgument::Integer(IntegerTerm::constant_i64(4).into()),
+                    PureFunctionArgument::ArrayRef {
+                        point: Some(at),
+                        pointer: ProgramValue::Pointer(Pointer::new(
+                            address.clone(),
+                            ProgramType::Int32Pointer,
+                        )),
+                        element_type: ProgramType::Int32,
+                    },
+                ],
+                crate::kernel::DeclaredResultType::int32(),
+            );
+            KernelTermImport::default().machine_call(MachineIntegerType::Int32, &application)
+        });
+    let load = KernelTerm::scalar_read_descriptor(
+        MachineIntegerType::Int32,
+        &ProgramPoint::at(&crate::kernel::intern_memory(SymbolicMemory::new())),
+        &Address::symbolic(Variable(995_807)),
+        LoadKind::Int32,
+    )
+    .expect("written scalar read");
+    assert!(matches!(load.node(), KernelTermNode::MemoryLoad { .. }));
+    [exact, indexed, load]
+}
+
+/// 50 Click call roots that share nothing with [`session_built_read_roots`].
+fn unrelated_call_roots() -> Vec<KernelTerm> {
+    (0..50)
+        .map(|index| {
+            KernelTermImport::default().machine_call(
+                MachineIntegerType::Int32,
+                &SharedPureApplication::intern_carried(
+                    format!("unrelated_{index}"),
+                    vec![PureFunctionArgument::Integer(
+                        IntegerTerm::constant_i64(index).into(),
+                    )],
+                    crate::kernel::DeclaredResultType::int32(),
+                ),
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn read_root_fingerprints_do_not_depend_on_earlier_sessions() {
+    let fingerprints = |roots: &[KernelTerm; 3]| roots.each_ref().map(KernelTerm::fingerprint);
+    let first = {
+        let _session = crate::kernel::VerificationSession::enter();
+        session_built_read_roots()
+    };
+    assert!(matches!(first[0].node(), KernelTermNode::Call { .. }));
+    // The same construction in a later session, while the first session's
+    // roots stay alive.
+    let second = {
+        let _session = crate::kernel::VerificationSession::enter();
+        session_built_read_roots()
+    };
+    assert_eq!(
+        fingerprints(&first),
+        fingerprints(&second),
+        "a fingerprint depends on content and creation order, never on an earlier session"
+    );
+    // A session that built unrelated roots advances every arena token.
+    let _unrelated = {
+        let _session = crate::kernel::VerificationSession::enter();
+        unrelated_call_roots()
+    };
+    let _session = crate::kernel::VerificationSession::enter();
+    assert_eq!(fingerprints(&first), fingerprints(&session_built_read_roots()));
+    // A written read hashes no creation number, so unrelated roots built
+    // earlier in its own session leave its fingerprint unchanged.
+    let _keep = unrelated_call_roots();
+    assert_eq!(session_built_read_roots()[2].fingerprint(), first[2].fingerprint());
+}

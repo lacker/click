@@ -268,27 +268,22 @@ impl SpecValue {
     pub(super) fn observe(&self) -> Option<IntegerTerm> {
         // Numeric observation identity is memoized separately from the exact
         // producer payload; extending a shared prefix visits only new nodes.
-        if matches!(
-            self,
-            Self::Shared(_) | Self::Native(ProgramValue::Int64(_) | ProgramValue::UInt64(_))
-        ) {
-            let (format, view) = self.machine()?;
-            let observed = view.observe(format)?;
-            return Some(match observed {
-                IntegerTerm::Machine(machine) if machine.shared_operand().is_some() => {
-                    IntegerTerm::Machine(SharedMachineIntegerTerm::observe_shared(
-                        machine.ty(),
-                        machine.shared_operand().unwrap().clone(),
-                    )?)
-                }
-                observed => observed,
-            });
-        }
-        let value = self.native();
-        IntegerTerm::from_machine(
-            MachineIntegerType::from_program_type(value.program_type())?,
-            program_value_bitvector_term(&value)?,
-        )
+        // A native integer, or a pointer-integer's numeric part, borrows its
+        // written operand like a shared one.
+        let operand = match self {
+            Self::Native(value) => value.numeric_value().machine_operand(),
+            Self::Shared(_) => self.machine(),
+        };
+        let (format, view) = operand?;
+        Some(match view.observe(format)? {
+            IntegerTerm::Machine(machine) if machine.shared_operand().is_some() => {
+                IntegerTerm::Machine(SharedMachineIntegerTerm::observe_shared(
+                    machine.ty(),
+                    machine.shared_operand().unwrap().clone(),
+                )?)
+            }
+            observed => observed,
+        })
     }
     pub(crate) fn comparison(
         &self,
@@ -1831,5 +1826,27 @@ mod condition_output_tests {
     mod scaling_tests {
         use super::*;
         include!("../../scaling_tests/kernel/spec/condition_output_storage.rs");
+    }
+}
+
+#[cfg(test)]
+mod native_observation_tests {
+    use super::*;
+
+    /// A native narrow value is observed through its written operand, as a
+    /// shared one is, and the observation is the written word's.
+    #[test]
+    fn native_narrow_values_observe_their_written_word() {
+        use MachineIntegerType as T;
+        let _session = crate::kernel::VerificationSession::enter();
+        let sources = [T::Int8, T::UInt8, T::Int16, T::UInt16, T::Int32, T::UInt32];
+        for (index, source) in sources.into_iter().enumerate() {
+            let value = source.symbolic_value(Variable(997_200 + index as u64));
+            let written = IntegerTerm::from_machine(
+                source,
+                program_value_bitvector_term(&value).expect("written word"),
+            );
+            assert_eq!(SpecValue::Native(value).observe(), written, "{source:?}");
+        }
     }
 }

@@ -15,7 +15,7 @@ use super::special_arithmetic_planner::plan_special_arithmetic;
 use crate::kernel::proof::arithmetic_special::SpecialArithmeticPlan;
 use crate::kernel::proof::integer_arithmetic::{IntegerArithmeticNode, IntegerArithmeticPlan};
 use crate::kernel::proof::signed_arithmetic::SignedArithmeticPlan;
-use crate::kernel::{IntegerTerm, MachineBinaryOp, Proposition};
+use crate::kernel::{MachineBinaryOp, Proposition};
 
 /// One arithmetic proof planner.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -85,17 +85,16 @@ pub(in crate::surface) fn plan_arithmetic(
             plan_signed_arithmetic_with_weakening(goal, premises).map(ArithmeticPlan::SignedInt32)
         }
         ArithmeticEngine::IntegerRefutation => {
-            let plan =
-                |ranges: &[crate::kernel::IntegerTerm]| match plan_integer_refutation_with_ranges(
-                    goal, premises, ranges,
-                ) {
+            let plan = |ranges: &[crate::kernel::SharedMachineIntegerTerm]| {
+                match plan_integer_refutation_with_ranges(goal, premises, ranges) {
                     IntegerRefutation::Proved {
                         certificate,
                         premises: used,
                     } => cited_by_caller_index(certificate, &used, premises)
                         .map(ArithmeticPlan::IntegerAffine),
                     _ => None,
-                };
+                }
+            };
             // A refutation that misses from the listed premises alone is
             // planned once more with the type range of each machine value
             // they and the goal observe, as `close()`'s refutation is: that
@@ -115,7 +114,7 @@ pub(in crate::surface) fn plan_arithmetic(
 pub(in crate::surface) fn machine_observations(
     goal: &Proposition,
     premises: &[Proposition],
-) -> Vec<crate::kernel::IntegerTerm> {
+) -> Vec<crate::kernel::SharedMachineIntegerTerm> {
     let mut seen = std::collections::HashSet::new();
     let values = std::iter::once(goal)
         .chain(premises)
@@ -136,17 +135,13 @@ pub(in crate::surface) fn machine_observations(
         else {
             return None;
         };
-        let IntegerTerm::Machine(input) = input.as_ref() else {
-            return None;
-        };
-        Some(input.clone())
+        input.machine()
     });
     values
         .iter()
         .cloned()
         .chain(operands)
         .filter(|value| seen.insert(value.id()))
-        .map(IntegerTerm::Machine)
         .collect()
 }
 
@@ -209,7 +204,7 @@ pub(in crate::surface) fn arithmetic_plans<'a>(
 pub(in crate::surface) fn refute_integer_goal(
     goal: &Proposition,
     premises: &[Proposition],
-    ranges: &[IntegerTerm],
+    ranges: &[crate::kernel::SharedMachineIntegerTerm],
 ) -> IntegerRefutation {
     plan_integer_refutation_with_ranges(goal, premises, ranges)
 }

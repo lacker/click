@@ -2678,10 +2678,10 @@ impl EqualityGraph {
         state.close(Vec::new());
     }
 
-    fn integer_operand_has_deep_plain_word(term: &crate::kernel::IntegerTerm) -> bool {
+    fn integer_operand_has_deep_plain_word(term: &crate::kernel::SharedIntegerTerm) -> bool {
         const MAX_EAGER_PLAIN_WORD_DEPTH: usize = 4;
-        match term {
-            crate::kernel::IntegerTerm::Machine(word) => word
+        match term.node() {
+            crate::kernel::IntegerNode::Machine(word) => word
                 .shared_operand()
                 .and_then(crate::kernel::KernelTerm::plain_word_depth)
                 .is_some_and(|depth| depth > MAX_EAGER_PLAIN_WORD_DEPTH),

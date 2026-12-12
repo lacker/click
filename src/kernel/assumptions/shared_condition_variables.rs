@@ -5,6 +5,7 @@
 //! along a monotone branch each node accepts at most two witnesses. Enumeration
 //! follows reverse edges once, returning the original facts in written order.
 use super::*;
+use crate::kernel::IntegerNode;
 use crate::persistent::{PersistentMap, PersistentSet};
 
 type Fact = WrittenConditionKey;
@@ -52,10 +53,10 @@ impl Index {
         let mut direct_variables = BTreeSet::new();
         let mut shared = false;
         let mut has_variables = false;
-        for value in [left.as_ref(), right.as_ref()] {
-            match value {
-                IntegerTerm::Constant(_) => {}
-                IntegerTerm::Machine(value) => {
+        for value in [left, right] {
+            match value.node() {
+                IntegerNode::Constant(_) => {}
+                IntegerNode::Machine(value) => {
                     let root = match value.operand_view() {
                         MachineOperandView::Shared(root) => {
                             shared = true;

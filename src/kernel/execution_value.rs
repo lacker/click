@@ -752,6 +752,9 @@ impl ExecutionValue {
     ) -> Option<(MachineIntegerType, MachineOperandView<'_>)> {
         match self {
             Self::Native(value) => value.machine_operand(),
+            // A complete pointer-integer is no plain operand, retained or
+            // native: its readers project its numeric word explicitly.
+            Self::Shared(_) if self.is_pointer_integer() => None,
             Self::Shared(term) => Some((
                 MachineIntegerType::from_program_type(self.program_type())?,
                 MachineOperandView::Shared(term),

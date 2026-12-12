@@ -694,12 +694,14 @@ pub(super) fn observed_native_surface_comparison(
 fn spelled_bound(
     bounds: &[SpelledBound],
     source: BoundSource,
-    value: &crate::kernel::IntegerTerm,
+    value: &crate::kernel::SharedIntegerTerm,
     upper: bool,
 ) -> Option<SyntaxProposition> {
     bounds
         .iter()
-        .find(|(kind, observed, bound, _)| *kind == source && observed == value && *bound == upper)
+        .find(|(kind, observed, bound, _)| {
+            *kind == source && observed.same_node(value) && *bound == upper
+        })
         .map(|(.., surface)| surface.clone())
 }
 
@@ -1090,7 +1092,7 @@ pub(in crate::surface::proof) enum BoundSource {
 /// value, and direction.
 pub(in crate::surface::proof) type SpelledBound = (
     BoundSource,
-    crate::kernel::IntegerTerm,
+    crate::kernel::SharedIntegerTerm,
     bool,
     SyntaxProposition,
 );
@@ -1100,7 +1102,7 @@ enum Spelling {
     /// A native comparison read as an Integer one has no spelling.
     UnspelledReading(Proposition),
     /// A machine observation's type range has no spelling.
-    UnspelledRange(crate::kernel::IntegerTerm),
+    UnspelledRange(crate::kernel::SharedIntegerTerm),
     /// An operation's or a disequality's bound has no spelling.
     UnspelledBound,
 }
@@ -1354,8 +1356,8 @@ fn with_native_comparisons_as_integer(
 /// cast's value is its operand's observation; a conversion `to_T(z)`'s is
 /// `z`.
 type OperationIdentity = (
-    crate::kernel::IntegerTerm,
-    crate::kernel::IntegerTerm,
+    crate::kernel::SharedIntegerTerm,
+    crate::kernel::SharedIntegerTerm,
     Proposition,
 );
 
@@ -1367,11 +1369,17 @@ type OperationIdentity = (
 /// once each, so the work follows the operations written, and an operand's
 /// identity comes after its operation's. A cast whose operand has two
 /// readings (a 64-to-32-bit word narrowing) takes the one observed.
-fn operation_identities(observations: Vec<crate::kernel::IntegerTerm>) -> Vec<OperationIdentity> {
+fn operation_identities(
+    observations: Vec<crate::kernel::SharedMachineIntegerTerm>,
+) -> Vec<OperationIdentity> {
     use crate::kernel::machine_integer::conversion::{
         cast_operands, narrow_widening, widened_narrow_word,
     };
     use crate::kernel::machine_integer::identity::mathematical;
+    let observations = observations
+        .into_iter()
+        .map(crate::kernel::IntegerTerm::Machine)
+        .collect::<Vec<_>>();
     let observed_ids = observations
         .iter()
         .cloned()
@@ -1405,18 +1413,17 @@ fn operation_identities(observations: Vec<crate::kernel::IntegerTerm>) -> Vec<Op
             // A product of two observations is planned too: its bounds come
             // from the facts or, when those miss, from `integer_product_bounds`
             // over its operands' type ranges (`prove_operation_identities`).
-            Some((_, value)) if identity_operands(&value).is_none() => continue,
-            Some((_, value)) => value,
+            Some((_, value)) => crate::kernel::SharedIntegerTerm::from(value),
             // `to_integer(to_T(z)) == z` in `T`'s range: its value is the
             // conversion's Integer operand, which has no machine operand to
             // observe in turn.
             None if let Some((value, _)) =
                 crate::kernel::machine_integer::conversion::integer_conversion(&observed) =>
             {
-                let value = value.as_ref().clone();
+                let observed = crate::kernel::SharedIntegerTerm::from(observed);
                 let identity = Proposition::condition_is(
                     crate::kernel::IntegerComparisonOperator::Equal
-                        .condition(observed.clone(), value.clone()),
+                        .written(observed.clone(), value.clone()),
                     true,
                 );
                 identities.push((observed, value, identity));
@@ -1451,20 +1458,21 @@ fn operation_identities(observations: Vec<crate::kernel::IntegerTerm>) -> Vec<Op
                 if operand.value_read() == observed.value_read() {
                     continue;
                 }
-                operand.clone()
+                crate::kernel::SharedIntegerTerm::from(operand.clone())
             }
         };
         let Some(operands) = identity_operands(&value) else {
             continue;
         };
-        for operand in operands {
-            if matches!(operand, crate::kernel::IntegerTerm::Machine(_)) {
-                pending.push(operand.clone());
-            }
-        }
+        pending.extend(
+            operands
+                .iter()
+                .filter_map(|operand| operand.machine().map(crate::kernel::IntegerTerm::Machine)),
+        );
+        let observed = crate::kernel::SharedIntegerTerm::from(observed);
         let identity = Proposition::condition_is(
             crate::kernel::IntegerComparisonOperator::Equal
-                .condition(observed.clone(), value.clone()),
+                .written(observed.clone(), value.clone()),
             true,
         );
         identities.push((observed, value, identity));
@@ -1472,10 +1480,12 @@ fn operation_identities(observations: Vec<crate::kernel::IntegerTerm>) -> Vec<Op
     // Initial observations may include both an operation and its operands.
     // Discovery order then need not be dependency order. Sort this selected
     // DAG once, so reversing the result always proves operands first.
+    // Keyed by observation, as the native terms compared: two roots of one
+    // observation are one dependency.
     let indexes = identities
         .iter()
         .enumerate()
-        .map(|(index, (observed, _, _))| (observed.clone(), index))
+        .filter_map(|(index, (observed, _, _))| Some((observed.machine()?, index)))
         .collect::<std::collections::HashMap<_, _>>();
     let mut visited = vec![false; identities.len()];
     let mut ordered = Vec::with_capacity(identities.len());
@@ -1491,7 +1501,9 @@ fn operation_identities(observations: Vec<crate::kernel::IntegerTerm>) -> Vec<Op
                     .into_iter()
                     .flatten()
                 {
-                    if let Some(dependency) = indexes.get(operand) {
+                    if let Some(dependency) =
+                        operand.machine().and_then(|operand| indexes.get(&operand))
+                    {
                         pending.push((*dependency, false));
                     }
                 }
@@ -1502,17 +1514,22 @@ fn operation_identities(observations: Vec<crate::kernel::IntegerTerm>) -> Vec<Op
     ordered
 }
 
-/// The observations an identity's value is written over: the two operands
-/// of a `+`, `-` or `*`, or a cast's operand.
+/// The observations an identity's value is written over: the machine
+/// operands of a `+`, `-` or `*`, or the value itself when it is a cast's
+/// operand. Only observations are planned, so an operand that is not one
+/// is left out.
 fn identity_operands(
-    value: &crate::kernel::IntegerTerm,
-) -> Option<Vec<&crate::kernel::IntegerTerm>> {
-    use crate::kernel::IntegerTerm;
-    match value {
-        IntegerTerm::Add(left, right)
-        | IntegerTerm::Subtract(left, right)
-        | IntegerTerm::Multiply(left, right) => Some(vec![left.as_ref(), right.as_ref()]),
-        IntegerTerm::Machine(_) => Some(vec![value]),
+    value: &crate::kernel::SharedIntegerTerm,
+) -> Option<Vec<crate::kernel::SharedIntegerTerm>> {
+    use crate::kernel::{IntegerNode, KernelIntegerOperator as Op};
+    match value.node() {
+        IntegerNode::Binary(Op::Add | Op::Subtract | Op::Multiply, left, right) => Some(
+            [left, right]
+                .into_iter()
+                .filter(|operand| operand.machine().is_some())
+                .collect(),
+        ),
+        IntegerNode::Machine(_) => Some(vec![value.clone()]),
         _ => None,
     }
 }
@@ -2920,9 +2937,9 @@ impl<'a> Proof<'a> {
             (operator, true) => operator.into(),
         };
         Some(SyntaxProposition::Comparison {
-            left: self.spell_integer_observation(left.as_ref(), written)?,
+            left: self.spell_integer_observation(&left, written)?,
             operator,
-            right: self.spell_integer_observation(right.as_ref(), written)?,
+            right: self.spell_integer_observation(&right, written)?,
         })
     }
 
@@ -2933,10 +2950,11 @@ impl<'a> Proof<'a> {
     /// refused there.
     fn spell_integer_observation(
         &self,
-        term: &crate::kernel::IntegerTerm,
+        term: &crate::kernel::SharedIntegerTerm,
         written: &[SyntaxTerm],
     ) -> Option<SyntaxTerm> {
-        if let Some(value) = term.as_const() {
+        use crate::kernel::{IntegerNode, KernelIntegerOperator as Op};
+        if let Some(value) = term.as_constant() {
             return Some(surface_signed_integer_literal(value));
         }
         if let Some(spelled) = self.spell_written_integer_observation(term, written) {
@@ -2944,7 +2962,7 @@ impl<'a> Proof<'a> {
         }
         // An observation nothing written names, such as a population's
         // count at entry, is spelled from its value at the proof's state.
-        if let crate::kernel::IntegerTerm::Machine(machine) = term
+        if let Some(machine) = term.machine()
             && matches!(
                 machine.ty(),
                 crate::kernel::MachineIntegerType::Int32
@@ -2985,17 +3003,17 @@ impl<'a> Proof<'a> {
         let operand = |inner: &crate::kernel::SharedIntegerTerm| {
             self.spell_integer_observation(inner, written).map(Box::new)
         };
-        match term {
-            crate::kernel::IntegerTerm::Add(left, right) => {
-                Some(SyntaxTerm::Add(operand(left)?, operand(right)?))
+        match term.node() {
+            IntegerNode::Binary(Op::Add, left, right) => {
+                Some(SyntaxTerm::Add(operand(&left)?, operand(&right)?))
             }
-            crate::kernel::IntegerTerm::Subtract(left, right) => {
-                Some(SyntaxTerm::Subtract(operand(left)?, operand(right)?))
+            IntegerNode::Binary(Op::Subtract, left, right) => {
+                Some(SyntaxTerm::Subtract(operand(&left)?, operand(&right)?))
             }
-            crate::kernel::IntegerTerm::Multiply(left, right) => {
-                Some(SyntaxTerm::Multiply(operand(left)?, operand(right)?))
+            IntegerNode::Binary(Op::Multiply, left, right) => {
+                Some(SyntaxTerm::Multiply(operand(&left)?, operand(&right)?))
             }
-            crate::kernel::IntegerTerm::Negate(inner) => Some(SyntaxTerm::Negate(operand(inner)?)),
+            IntegerNode::Negate(inner) => Some(SyntaxTerm::Negate(operand(&inner)?)),
             _ => None,
         }
     }
@@ -3008,7 +3026,7 @@ impl<'a> Proof<'a> {
     /// written expression is lowered at most once.
     fn spell_written_integer_observation(
         &self,
-        term: &crate::kernel::IntegerTerm,
+        term: &crate::kernel::SharedIntegerTerm,
         written: &[SyntaxTerm],
     ) -> Option<SyntaxTerm> {
         let mut observed = Vec::with_capacity(written.len());
@@ -3036,7 +3054,7 @@ impl<'a> Proof<'a> {
             else {
                 continue;
             };
-            if value.as_ref() == term {
+            if value.same_node(term) {
                 return Some(expression.clone());
             }
             observed.push((expression, value));
@@ -3044,16 +3062,16 @@ impl<'a> Proof<'a> {
         // Only on a miss, and only a widening of a narrow value, is read
         // through: the observation the planner reads a native narrow
         // comparison by.
-        let read = term.value_read();
-        if std::ptr::eq(read, term)
-            || !matches!(read, crate::kernel::IntegerTerm::Machine(narrow)
-                if narrow.ty().format().bits() < 32)
+        let read = term.observation_value_reading()?;
+        if !read
+            .machine()
+            .is_some_and(|narrow| narrow.ty().format().bits() < 32)
         {
             return None;
         }
         observed
             .into_iter()
-            .find(|(_, value)| value.value_read() == read)
+            .find(|(_, value)| value.value_reading_or_self().same_node(&read))
             .map(|(expression, _)| expression.clone())
     }
 
@@ -3066,8 +3084,8 @@ impl<'a> Proof<'a> {
         &self,
         certificate: &IntegerArithmeticPlan,
         written: &[SyntaxTerm],
-    ) -> Result<Vec<SpelledBound>, crate::kernel::IntegerTerm> {
-        let wanted: Vec<(&crate::kernel::IntegerTerm, bool)> = certificate
+    ) -> Result<Vec<SpelledBound>, crate::kernel::SharedIntegerTerm> {
+        let wanted: Vec<(&crate::kernel::SharedIntegerTerm, bool)> = certificate
             .nodes
             .iter()
             .filter_map(|node| match node {
@@ -3075,14 +3093,17 @@ impl<'a> Proof<'a> {
                 _ => None,
             })
             .collect();
-        let mut spelled: Vec<(crate::kernel::IntegerTerm, SyntaxTerm)> = Vec::new();
+        let mut spelled: Vec<(crate::kernel::SharedIntegerTerm, SyntaxTerm)> = Vec::new();
         let mut ranges = Vec::with_capacity(wanted.len());
         let mut operands = None;
         for (value, upper) in wanted {
-            let crate::kernel::IntegerTerm::Machine(machine) = value else {
+            let Some(machine) = value.machine() else {
                 return Err(value.clone());
             };
-            let spelling = match spelled.iter().find(|(observed, _)| observed == value) {
+            let spelling = match spelled
+                .iter()
+                .find(|(observed, _)| observed.same_node(value))
+            {
                 Some((_, spelling)) => spelling.clone(),
                 None => {
                     let Some(spelling) =
@@ -3099,7 +3120,7 @@ impl<'a> Proof<'a> {
                     spelling
                 }
             };
-            let (min, max) = crate::kernel::machine_integer::range::observation_range(machine);
+            let (min, max) = crate::kernel::machine_integer::range::observation_range(&machine);
             let bound = if upper {
                 SyntaxProposition::Comparison {
                     left: spelling,
@@ -3134,14 +3155,12 @@ impl<'a> Proof<'a> {
         for node in &certificate.nodes {
             let (source, value, upper, bound) = match node {
                 IntegerArithmeticNode::OperationBound { value, upper, .. } => {
-                    let crate::kernel::IntegerTerm::Machine(machine) = value else {
-                        return None;
-                    };
+                    let machine = value.machine()?;
                     (
                         BoundSource::Operation,
                         value.clone(),
                         *upper,
-                        crate::kernel::machine_integer::bounds::operation_bound(machine, *upper)?,
+                        crate::kernel::machine_integer::bounds::operation_bound(&machine, *upper)?,
                     )
                 }
                 IntegerArithmeticNode::ExcludedTypeBound { index, .. } => {
@@ -3150,7 +3169,7 @@ impl<'a> Proof<'a> {
                     )?;
                     (
                         BoundSource::Excluded(*index),
-                        crate::kernel::IntegerTerm::constant(BigInt::zero()),
+                        crate::kernel::IntegerTerm::constant(BigInt::zero()).into(),
                         false,
                         bound,
                     )
@@ -6075,16 +6094,22 @@ fn operation_identities_order_dependencies_with_multiple_roots() {
         inner.clone(),
         OldMachineTerm::constant(2),
     );
-    let inner = IntegerTerm::from_machine(format, inner).unwrap();
-    let outer = IntegerTerm::from_machine(format, outer).unwrap();
+    let observe = |word| match IntegerTerm::from_machine(format, word).unwrap() {
+        IntegerTerm::Machine(machine) => machine,
+        _ => unreachable!("an observation"),
+    };
+    let (inner, outer) = (observe(inner), observe(outer));
+    let shared = |machine: &crate::kernel::SharedMachineIntegerTerm| {
+        crate::kernel::SharedIntegerTerm::from(IntegerTerm::Machine(machine.clone()))
+    };
     for roots in [
         vec![inner.clone(), outer.clone()],
         vec![outer.clone(), inner.clone()],
     ] {
         let identities = operation_identities(roots);
         assert_eq!(identities.len(), 2);
-        assert_eq!(identities[0].0, outer);
-        assert_eq!(identities[1].0, inner);
+        assert_eq!(identities[0].0, shared(&outer));
+        assert_eq!(identities[1].0, shared(&inner));
     }
 }
 

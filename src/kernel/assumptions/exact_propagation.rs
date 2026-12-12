@@ -134,13 +134,19 @@ impl Ord for Literal {
 // Read only these cached root relations (at most three conversions), retaining
 // shared operands. This does not simplify arithmetic or consult facts.
 fn observation_reading(operands: [SharedIntegerTerm; 2]) -> [SharedIntegerTerm; 2] {
+    let reading = |side: &SharedIntegerTerm| match side.node() {
+        crate::kernel::IntegerNode::Machine(machine) => machine
+            .value_reading()
+            .map(|reading| SharedIntegerTerm::from(reading.clone())),
+        _ => None,
+    };
     let [left, right] = &operands;
-    let a = left.value_read();
-    let b = right.value_read();
-    if std::ptr::eq(a, left.as_ref()) && std::ptr::eq(b, right.as_ref()) {
-        operands
-    } else {
-        [a.clone().into(), b.clone().into()]
+    match (reading(left), reading(right)) {
+        (None, None) => operands,
+        (a, b) => [
+            a.unwrap_or_else(|| left.clone()),
+            b.unwrap_or_else(|| right.clone()),
+        ],
     }
 }
 

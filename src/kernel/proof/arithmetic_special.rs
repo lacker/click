@@ -2850,6 +2850,13 @@ fn signed_shift_bound_mask_identity_view(
 fn signed_max_shift(
     bound: &crate::kernel::SharedIntegerTerm,
 ) -> Option<(MachineIntegerType, crate::kernel::MachineOperandView<'_>)> {
+    // Only a machine observation reads as a shift; other roots are refused
+    // before the native reading is built.
+    // TODO((B) SharedIntegerTerm Deref removal): read the observation's value
+    // reading from its root.
+    if !matches!(bound.node(), crate::kernel::IntegerNode::Machine(_)) {
+        return None;
+    }
     let IntegerTerm::Machine(bound) = bound.value_read() else {
         return None;
     };

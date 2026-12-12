@@ -1129,9 +1129,7 @@ fn promote_uint64_operator_input(value: ProgramValue) -> Option<RetainedUInt64> 
         return None;
     }
     let format = MachineIntegerType::UInt64;
-    let written = promote_program_path_value(value, format)?;
-    RetainedUInt64::from_operator_result(KernelTerm::owned_written_machine_operand(format, written))
-        .ok()
+    RetainedUInt64::from_operator_result(promote_program_path_root(&value, format)?).ok()
 }
 
 fn apply_retained_uint64_binary(
@@ -5218,9 +5216,9 @@ fn apply_retained_int64_binary(
         if let ProgramValue::Int64(word) = value.numeric_value() {
             return Some(ExecutionValue::from(ProgramValue::Int64(word.clone())));
         }
-        let word = promote_program_path_value(value, format)?;
+        let root = promote_program_path_root(&value, format)?;
         Some(ExecutionValue::from(ProgramValue::Int64(
-            RetainedInt64::from_exact_word(word)?,
+            RetainedInt64::from_operator_result(root).ok()?,
         )))
     };
     let (Some(left), Some(right)) = (promote(left), promote(right)) else {
@@ -5684,11 +5682,11 @@ fn shift_operands_with_retained_count(
             ),
         );
     }
-    let left = promote_program_path_value(left.clone(), format)?;
+    let left = promote_program_path_root(left, format)?;
     Some(
         crate::kernel::spec::ShiftOperands::with_retained_uint64_count(
             format,
-            MachineOperandView::Old(&left),
+            MachineOperandView::Shared(&left),
             count,
         ),
     )

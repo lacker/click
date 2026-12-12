@@ -839,6 +839,7 @@ pub(in crate::kernel) fn evaluate_composite_resource_fact_propositions_at_no_sta
 /// One state-specific instantiation of the resource's already-lowered
 /// definition. The indexed declared facts retain source correspondence for
 /// presentation, without lowering the Click source a second time.
+#[derive(Default)]
 pub(crate) struct InstantiatedCompositeResourceFacts {
     pub(crate) propositions: Vec<Proposition>,
     pub(crate) declared: Vec<(usize, Proposition)>,

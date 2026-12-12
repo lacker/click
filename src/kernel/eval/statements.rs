@@ -6068,8 +6068,7 @@ impl SwitchSelector {
                 };
                 Some(value)
             })?;
-            let word = promote_program_path_value(native.clone(), format)?;
-            KernelTerm::retained_native_machine_operand(format, &word)
+            promote_program_path_root(native, format)?
         };
         Some(Self { format, root })
     }
