@@ -168,7 +168,7 @@ pub(in crate::surface::proof) fn check_fixed_state_theorem_application(
         integer_values,
         pointer_element_widths: parameter_pointer_element_widths_named(parameter_binding, &names),
     };
-    let conclusions = instantiate_theorem_application_with_assumptions(
+    let (conclusions, _) = instantiate_theorem_application_with_assumptions(
         theorem_environment,
         application,
         claim_label,

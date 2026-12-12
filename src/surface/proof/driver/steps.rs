@@ -614,7 +614,7 @@ impl<'p, 'a> ProofDriver<'p, Proof<'a>> {
             crate::surface::proof::theorem_application::with_bare_replay_requirements(|| {
                 driver_proof.check_theorem_with_selected_premises(&application, premises)
             });
-        let transition = checked?;
+        let (transition, generic_instance) = checked?;
         if !requirements.is_some_and(|requirements| {
             requirements
                 .iter()
@@ -636,9 +636,11 @@ impl<'p, 'a> ProofDriver<'p, Proof<'a>> {
                 Arc::new(step),
             ),
         };
-        Ok(driver_proof
-            .driver()
-            .spell_applied_conclusions(&application, applied))
+        Ok(driver_proof.driver().spell_applied_conclusions(
+            &application,
+            generic_instance.as_deref(),
+            applied,
+        ))
     }
 
     pub(in crate::surface::proof) fn apply_step_at(
@@ -682,7 +684,7 @@ impl<'p, 'a> ProofDriver<'p, Proof<'a>> {
         let body =
             ProofCertificate::from_validated_steps(vec![step.clone(), ProofStep::CloseByFact]);
         let mut current = driver_proof.clone();
-        for conclusion in driver_proof.theorem_application_surface_conclusions(application) {
+        for conclusion in driver_proof.theorem_application_surface_conclusions(application, None) {
             check_verification_deadline()?;
             if current
                 .lower_surface_proposition(&conclusion, "`apply` conclusion")
@@ -726,6 +728,7 @@ impl<'p, 'a> ProofDriver<'p, Proof<'a>> {
     pub(in crate::surface::proof) fn spell_applied_conclusions(
         &self,
         application: &TheoremApplication,
+        generic_instance: Option<&TheoremDefinition>,
         applied: Proof<'a>,
     ) -> Proof<'a> {
         let driver_proof = self.proof;
@@ -742,7 +745,8 @@ impl<'p, 'a> ProofDriver<'p, Proof<'a>> {
         }) {
             return applied;
         }
-        let conclusions = driver_proof.theorem_application_surface_conclusions(application);
+        let conclusions =
+            driver_proof.theorem_application_surface_conclusions(application, generic_instance);
         let node = applied.node.clone();
         let mut spelled = applied;
         for conclusion in conclusions {

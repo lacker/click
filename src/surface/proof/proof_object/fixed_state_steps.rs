@@ -603,6 +603,7 @@ fn partition_outcome_cases(
 /// Only the driver may publish it, after proving its collected prerequisites.
 pub(in crate::surface::proof) struct PreparedTheoremApplication {
     conclusions: Vec<Proposition>,
+    pub(in crate::surface::proof) generic_instance: Option<Box<TheoremDefinition>>,
     pub(in crate::surface::proof) obligations: Vec<UnresolvedRequirement>,
 }
 
@@ -666,7 +667,7 @@ impl<'a> Proof<'a> {
         &self,
         application: &TheoremApplication,
         premises: SelectedTheoremPremises<'_>,
-    ) -> Result<CheckedFocusedTransition, ClickError> {
+    ) -> Result<(CheckedFocusedTransition, Option<Box<TheoremDefinition>>), ClickError> {
         #[cfg(test)]
         let _operation = crate::kernel::search::FastOperationScope::enter(
             "check_theorem_with_selected_premises",
@@ -684,9 +685,13 @@ impl<'a> Proof<'a> {
             cited @ SelectedTheoremPremises::Cited(_) => cited,
         };
         crate::surface::proof::theorem_application::with_application_source(application, || {
-            match self.context.as_ref() {
+            let transition = match self.context.as_ref() {
                 ProofContext::Pure(context) => {
-                    self.check_pure_theorem(context, &resolved_application, surface_premises)
+                    return self.check_pure_theorem(
+                        context,
+                        &resolved_application,
+                        surface_premises,
+                    );
                 }
                 ProofContext::FixedState(context) => self.check_fixed_state_theorem(
                     &self.fixed_state_operation_view(context),
@@ -705,7 +710,8 @@ impl<'a> Proof<'a> {
                 ProofContext::Execution(context) => {
                     self.check_execution_theorem(context, &resolved_application, surface_premises)
                 }
-            }
+            }?;
+            Ok((transition, None))
         })
     }
 
@@ -731,8 +737,10 @@ impl<'a> Proof<'a> {
                     )
                 })
             });
+        let (transition, generic_instance) = prepared?;
         Ok(PreparedTheoremApplication {
-            conclusions: prepared?.checked_facts,
+            generic_instance,
+            conclusions: transition.checked_facts,
             obligations: probe.recorded,
         })
     }
@@ -802,7 +810,7 @@ impl<'a> Proof<'a> {
         context: &PureProofContext<'_>,
         application: &TheoremApplication,
         premises: SelectedTheoremPremises<'_>,
-    ) -> Result<CheckedFocusedTransition, ClickError> {
+    ) -> Result<(CheckedFocusedTransition, Option<Box<TheoremDefinition>>), ClickError> {
         // A cited premise is the held fact itself; only a written one is
         // lowered here.
         let resolved = match premises {
@@ -880,7 +888,7 @@ impl<'a> Proof<'a> {
             } else {
                 assumptions_from_propositions(&explicit_premises)
             };
-        let applied = instantiate_theorem_application_with_assumptions(
+        let (applied, generic_instance) = instantiate_theorem_application_with_assumptions(
             context.theorem_environment,
             application,
             context.claim_label.printed(),
@@ -900,12 +908,15 @@ impl<'a> Proof<'a> {
             }
             facts = facts.with_kernel_checked_fact(fact.clone());
         }
-        Ok(self.checked_fact_transition(
-            self.state().locals().clone(),
-            facts,
-            false,
-            added_facts,
-            applied,
+        Ok((
+            self.checked_fact_transition(
+                self.state().locals().clone(),
+                facts,
+                false,
+                added_facts,
+                applied,
+            ),
+            generic_instance,
         ))
     }
 

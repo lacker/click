@@ -163,7 +163,7 @@ impl<'p, 'a> ProofDriver<'p, Proof<'a>> {
         application: &TheoremApplication,
         allow_solve: bool,
     ) -> Result<Proof<'a>, ClickError> {
-        let prepared = self.proof.prepare_theorem_application(application)?;
+        let mut prepared = self.proof.prepare_theorem_application(application)?;
         let mut current = self.proof.clone();
         let step = ProofStep::ApplyTheorem(application.clone());
         for requirement in &prepared.obligations {
@@ -196,10 +196,13 @@ impl<'p, 'a> ProofDriver<'p, Proof<'a>> {
                 },
             )?;
         }
+        let generic_instance = prepared.generic_instance.take();
         let applied = current.finish_prepared_theorem_application(prepared, application)?;
-        Ok(current
-            .driver()
-            .spell_applied_conclusions(application, applied))
+        Ok(current.driver().spell_applied_conclusions(
+            application,
+            generic_instance.as_deref(),
+            applied,
+        ))
     }
 
     pub(in crate::surface::proof) fn apply_selected_theorem_application(
