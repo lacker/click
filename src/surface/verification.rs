@@ -3420,7 +3420,9 @@ pub struct ProjectVerificationSummary {
     pub assumptions: BTreeMap<String, Vec<ModelAssumption>>,
     /// Theorem assumptions made available by the loaded library interfaces.
     pub interface_theorem_assumptions: BTreeSet<String>,
-    /// Selected function proofs plus selected theorems.
+    /// Selected function proofs plus selected theorems. An external block,
+    /// such as a library interface's contract, is assumed rather than proved,
+    /// so it is not counted.
     pub selected_proof_count: usize,
     /// Every function the sidecar's `verifying` sources define, with the
     /// source that defines it. A sibling sidecar of the same project may not
@@ -3454,7 +3456,9 @@ fn project_verification_summary_file(
         selected_proof_count: file
             .function_blocks()
             .iter()
-            .filter(|function| file.function_is_selected(function.signature().name()))
+            .filter(|function| {
+                !function.is_external() && file.function_is_selected(function.signature().name())
+            })
             .count()
             + file
                 .theorem_definitions()

@@ -2901,6 +2901,20 @@ int32 read_first(int32 m) {
     /// enters no program-entry storage phase, and beyond resolving the
     /// sources it spends the same work whatever a static array's
     /// initializer holds, while verification still builds that storage.
+    /// A sidecar that calls `printf` reads the C library's `printf`,
+    /// `fprintf` and `snprintf` contracts with its own blocks. They are
+    /// assumed, not proved, so `hello.click` reports its one proof, `main`.
+    #[test]
+    fn library_interface_contracts_are_not_selected_proofs() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/hello-world");
+        let LoadedTarget {
+            project, inputs, ..
+        } = load_target_inputs(&root.join("hello.click"), Some(&root)).expect("the project loads");
+        let summary =
+            project_summary(&project, &inputs.program_inputs()).expect("the sources resolve");
+        assert_eq!(summary.selected_proof_count, 1);
+    }
+
     #[test]
     #[ignore = "nightly: 0.6s in the parallel gate"]
     fn the_project_summary_builds_no_program_entry_storage() {
