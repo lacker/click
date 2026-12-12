@@ -606,7 +606,7 @@ fn linux_rbtree_locked_contracts_verify_offline() {
         ("rbtree_rotate.click", 2usize),
         ("rbtree_traversal.click", 13usize),
         ("rbtree_insert_helpers.click", 7usize),
-        ("rbtree_insert.click", 25usize),
+        ("rbtree_insert.click", 27usize),
         ("rbtree_erase_callbacks.click", 7usize),
         ("rbtree_change_child.click", 1usize),
         ("rbtree_erase_augmented.click", 4usize),

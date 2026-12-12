@@ -3764,3 +3764,86 @@ void __rb_insert_augmented(struct rb_node* node, struct rb_root* root,
     step();
     close();
 }
+
+// Replacing an empty slot by a red leaf changes neither the branch black
+// height nor the ancestor links. Repair may need to blacken the root or
+// correct a red-red edge.
+theorem linked_leaf_context(ctx: Context, node: struct rb_node*, parent: struct rb_node*) {
+    requires ctx_node_is(ctx, parent) == 1;
+    requires ctx_consistent(ctx, RbTree::Empty, 0) == 1;
+    ensures ctx_consistent(ctx, rb_leaf(node, parent), 0) == 1 by {
+        apply(rb_leaf_parent_consistent(node, parent));
+        match ctx {
+            Context::Top => {
+                apply(ctx_node_is_top_null(parent));
+                apply(ctx_consistent_top_frame(rb_leaf(node, parent), 0));
+                close();
+            },
+            Context::Left(id, gp, color, sib, up) => {
+                apply(ctx_node_is_left_identity(id, gp, color, sib, up, parent));
+                apply(ctx_consistent_left_sibling(id, gp, color, sib, up, RbTree::Empty, 0));
+                apply(ctx_consistent_left_up(id, gp, color, sib, up, RbTree::Empty, 0));
+                apply(rb_node_is_reflexive(gp));
+                apply(rb_parent_consistent_node(id, gp, color, rb_leaf(node, parent), sib, gp));
+                apply(ctx_consistent_swap(up, id, gp, color, RbTree::Empty, sib,
+                    RbTree::Node(id, gp, color, rb_leaf(node, parent), sib), 0));
+                apply(ctx_consistent_left_frame(id, gp, color, sib, up, rb_leaf(node, parent), 0));
+                close();
+            },
+            Context::Right(id, gp, color, sib, up) => {
+                apply(ctx_node_is_right_identity(id, gp, color, sib, up, parent));
+                apply(ctx_consistent_right_sibling(id, gp, color, sib, up, RbTree::Empty, 0));
+                apply(ctx_consistent_right_up(id, gp, color, sib, up, RbTree::Empty, 0));
+                apply(rb_node_is_reflexive(gp));
+                apply(rb_parent_consistent_node(id, gp, color, sib, rb_leaf(node, parent), gp));
+                apply(ctx_consistent_swap(up, id, gp, color, sib, RbTree::Empty,
+                    RbTree::Node(id, gp, color, sib, rb_leaf(node, parent)), 0));
+                apply(ctx_consistent_right_frame(id, gp, color, sib, up, rb_leaf(node, parent), 0));
+                close();
+            },
+        }
+    }
+}
+
+theorem linked_leaf_ready_for_insert(ctx: Context, node: struct rb_node*, parent: struct rb_node*) {
+    requires ctx_node_is(ctx, parent) == 1;
+    requires ctx_consistent(ctx, RbTree::Empty, 0) == 1;
+    requires ctx_rb(ctx, black_height(RbTree::Empty), Color::Black) == 1;
+    ensures rb_leaf(node, parent) != RbTree::Empty
+        and rb_color_bit(rb_leaf(node, parent)) == 0
+        and ctx_holds(ctx, rb_leaf(node, parent)) == 1
+        and is_rb(rb_leaf(node, parent)) == 1
+        and ctx_almost_rb_insert(ctx, black_height(rb_leaf(node, parent))) == 1
+        and rb_tree_parent_consistent(plug(ctx, rb_leaf(node, parent))) == 1 by {
+        apply(linked_leaf_context(ctx, node, parent));
+        apply(plug_parent_consistent_transport(ctx, rb_leaf(node, parent), 0));
+        reveal(rb_tree_parent_consistent(plug(ctx, rb_leaf(node, parent))));
+        reveal(rb_leaf(node, parent));
+        reveal(is_rb(RbTree::Empty));
+        reveal(rb_root_black(RbTree::Empty));
+        apply(is_rb_red_node(node, parent, RbTree::Empty, RbTree::Empty));
+        apply(black_height_red_node(node, parent, RbTree::Empty, RbTree::Empty));
+        apply(ctx_almost_rb_insert_holds(ctx, black_height(RbTree::Empty)));
+        reveal(rb_color_bit(RbTree::Node(node, parent, Color::Red, RbTree::Empty, RbTree::Empty)));
+        reveal(color_bit(Color::Red));
+        reveal(rb_has_parent(RbTree::Node(node, parent, Color::Red, RbTree::Empty, RbTree::Empty), parent));
+        have rb_has_parent(rb_leaf(node, parent), parent) == 1;
+        match ctx {
+            Context::Top => {
+                apply(ctx_node_is_top_null(parent));
+                reveal(ctx_holds(Context::Top, rb_leaf(node, parent)));
+                close();
+            },
+            Context::Left(id, gp, color, sib, up) => {
+                apply(ctx_node_is_left_identity(id, gp, color, sib, up, parent));
+                reveal(ctx_holds(Context::Left(id, gp, color, sib, up), rb_leaf(node, parent)));
+                close();
+            },
+            Context::Right(id, gp, color, sib, up) => {
+                apply(ctx_node_is_right_identity(id, gp, color, sib, up, parent));
+                reveal(ctx_holds(Context::Right(id, gp, color, sib, up), rb_leaf(node, parent)));
+                close();
+            },
+        }
+    }
+}
