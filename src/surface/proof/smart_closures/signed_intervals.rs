@@ -3,6 +3,14 @@
 use super::super::wide_arithmetic::to_integer;
 use super::*;
 use crate::kernel::IntegerComparisonOperator as Op;
+use crate::kernel::{IntegerNode, KernelIntegerOperator as IntOp, SharedIntegerTerm};
+
+/// Whether two terms read as the same value under their observations' value
+/// relations (rule W), as native `value_read` equality compared them.
+fn same_reading(left: &SharedIntegerTerm, right: &SharedIntegerTerm) -> bool {
+    left.value_reading_or_self()
+        .same_node(&right.value_reading_or_self())
+}
 
 #[derive(Clone)]
 enum Value {
@@ -226,34 +234,34 @@ pub(super) fn has_retained_read_source(proposition: &SyntaxProposition) -> bool 
 
 /// Result range and native observation bridge for signed int32 addition or subtraction.
 pub(super) fn is_int32_add_sub_obligation(goal: &Proposition) -> bool {
-    use crate::kernel::IntegerTerm;
-    let operation = |term: &IntegerTerm| {
-        let (op, a, b) = match term {
-            IntegerTerm::Add(a, b) => (MachineBinaryOp::Add, a, b),
-            IntegerTerm::Subtract(a, b) => (MachineBinaryOp::Subtract, a, b),
+    let operation = |term: &SharedIntegerTerm| {
+        let (op, a, b) = match term.node() {
+            IntegerNode::Binary(IntOp::Add, a, b) => (MachineBinaryOp::Add, a, b),
+            IntegerNode::Binary(IntOp::Subtract, a, b) => (MachineBinaryOp::Subtract, a, b),
             _ => return None,
         };
         [a, b]
             .iter()
-            .all(|operand| match operand.as_ref() {
-                IntegerTerm::Machine(value) => value.ty() == MachineIntegerType::Int32,
-                IntegerTerm::Constant(_) => true,
+            .all(|operand| match operand.node() {
+                IntegerNode::Machine(value) => value.ty() == MachineIntegerType::Int32,
+                IntegerNode::Constant(_) => true,
                 _ => false,
             })
             .then_some(op)
     };
-    let observation = |native: &IntegerTerm, exact: &IntegerTerm| {
-        matches!(native, IntegerTerm::Machine(value)
-            if value.ty() == MachineIntegerType::Int32
+    let observation = |native: &SharedIntegerTerm, exact: &SharedIntegerTerm| {
+        native.machine().is_some_and(|value| {
+            value.ty() == MachineIntegerType::Int32
                 && matches!(value.operand_view().binary(),
-                    Some((MachineIntegerType::Int32, op, _)) if operation(exact) == Some(op)))
+                    Some((MachineIntegerType::Int32, op, _)) if operation(exact) == Some(op))
+        })
     };
     let Some((operator, [left, right], true)) = &goal.written_integer_comparison() else {
         return false;
     };
-    let at_limit = |endpoint: &IntegerTerm, limit: i32| {
+    let at_limit = |endpoint: &SharedIntegerTerm, limit: i32| {
         endpoint
-            .as_const()
+            .as_constant()
             .is_some_and(|n| n == &BigInt::from(limit))
     };
     let (left, right) = match operator {
@@ -276,22 +284,29 @@ fn bounded_observation_shape(
     bool,
     crate::kernel::SharedIntegerTerm,
 )> {
+    use crate::kernel::IntegerTerm;
     use crate::kernel::machine_integer::{conversion, identity};
     let Some((crate::kernel::IntegerComparisonOperator::Equal, [a, b], true)) =
         goal.written_integer_comparison()
     else {
         return None;
     };
+    // The machine helpers act only on observations, so each side enters
+    // them as its observation; a side that is not one gives no format.
+    let observation = |term: &SharedIntegerTerm| term.machine().map(IntegerTerm::Machine);
     for (observed, exact, exact_on_left) in [(&a, &b, false), (&b, &a, true)] {
-        let product = matches!(exact.as_ref(), crate::kernel::IntegerTerm::Multiply(..));
+        let product = matches!(exact.node(), IntegerNode::Binary(IntOp::Multiply, ..));
+        let native = observation(observed);
         let format = product
-            .then(|| identity::explicit_mathematical(observed))
+            .then(|| identity::explicit_mathematical(native.as_ref()?))
             .flatten()
-            .filter(|(_, value)| identity::same_exact_value(value, exact))
+            .filter(|(_, value)| {
+                identity::same_exact_value_shared(&SharedIntegerTerm::from(value.clone()), exact)
+            })
             .map(|(ty, _)| ty.format())
-            .or_else(|| conversion::cast(observed, exact))
+            .or_else(|| conversion::cast(native.as_ref()?, &observation(exact)?))
             .or_else(|| {
-                conversion::integer_conversion(observed)
+                conversion::integer_conversion(native.as_ref()?)
                     .filter(|(operand, _)| operand == exact)
                     .map(|(_, ty)| ty.format())
             });
@@ -331,7 +346,6 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
     ) -> Result<Option<Proof<'a>>, ClickError> {
         #[cfg(test)]
         crate::kernel::search::record_discovery("try_native_integer_bound");
-        use crate::kernel::IntegerTerm;
         let (Some(goal), Some(written)) = (input.goal(), input.surface_goal()) else {
             return Ok(None);
         };
@@ -351,18 +365,15 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
             let Some((lo, hi, strict)) = integer_order(reading) else {
                 continue;
             };
-            if strict == goal_strict
-                && lo.value_read() == goal_lo.value_read()
-                && hi.value_read() == goal_hi.value_read()
-            {
+            if strict == goal_strict && same_reading(&lo, &goal_lo) && same_reading(&hi, &goal_hi) {
                 return attempt::candidate_outcome(
                     input.driver().apply_step(ProofStep::CloseByFact),
                 );
             }
             if !strict
                 && goal_strict
-                && hi.value_read() == goal_hi.value_read()
-                && let (Some(successor), Some(lower)) = (lo.as_const(), goal_lo.as_const())
+                && same_reading(&hi, &goal_hi)
+                && let (Some(successor), Some(lower)) = (lo.as_constant(), goal_lo.as_constant())
                 && &(lower + BigInt::one()) == successor
             {
                 let observed = observed_native_surface_comparison(goal, written);
@@ -401,36 +412,38 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
                 return Ok(None);
             };
             let one = || Box::new(number(1));
-            let (law, left, right, adjustment) = if let IntegerTerm::Add(value, increment) =
-                goal_lo.as_ref()
-                && value.value_read() == lo.value_read()
-                && increment.as_const().is_some_and(num_traits::One::is_one)
-                && hi.value_read() == goal_hi.value_read()
-                && let SyntaxTerm::Add(observed, _) = lower
-            {
-                ("lt_step_le", *observed, upper, None)
-            } else if let (Some(bound), Some(target)) = (lo.as_const(), goal_lo.as_const())
-                && hi == goal_hi
-                && &(bound + BigInt::one()) == target
-            {
-                let original = surface_signed_integer_literal(bound);
-                let shifted = SyntaxTerm::Add(Box::new(original.clone()), one());
-                ("lt_step_le", original, upper, Some(eq(lower, shifted)))
-            } else if let (Some(bound), Some(target)) = (hi.as_const(), goal_hi.as_const())
-                && lo == goal_lo
-                && &(bound - BigInt::one()) == target
-            {
-                let original = surface_signed_integer_literal(bound);
-                let shifted = SyntaxTerm::Subtract(Box::new(original.clone()), one());
-                (
-                    "lt_le_predecessor",
-                    lower,
-                    original,
-                    Some(eq(upper, shifted)),
-                )
-            } else {
-                continue;
-            };
+            let (law, left, right, adjustment) =
+                if let IntegerNode::Binary(IntOp::Add, value, increment) = goal_lo.node()
+                    && same_reading(&value, &lo)
+                    && increment.as_constant().is_some_and(num_traits::One::is_one)
+                    && same_reading(&hi, &goal_hi)
+                    && let SyntaxTerm::Add(observed, _) = lower
+                {
+                    ("lt_step_le", *observed, upper, None)
+                } else if let (Some(bound), Some(target)) =
+                    (lo.as_constant(), goal_lo.as_constant())
+                    && hi == goal_hi
+                    && &(bound + BigInt::one()) == target
+                {
+                    let original = surface_signed_integer_literal(bound);
+                    let shifted = SyntaxTerm::Add(Box::new(original.clone()), one());
+                    ("lt_step_le", original, upper, Some(eq(lower, shifted)))
+                } else if let (Some(bound), Some(target)) =
+                    (hi.as_constant(), goal_hi.as_constant())
+                    && lo == goal_lo
+                    && &(bound - BigInt::one()) == target
+                {
+                    let original = surface_signed_integer_literal(bound);
+                    let shifted = SyntaxTerm::Subtract(Box::new(original.clone()), one());
+                    (
+                        "lt_le_predecessor",
+                        lower,
+                        original,
+                        Some(eq(upper, shifted)),
+                    )
+                } else {
+                    continue;
+                };
             let granted = SyntaxProposition::Comparison {
                 left: left.clone(),
                 operator: ComparisonOperator::LessThan,
@@ -518,7 +531,6 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
         #[cfg(test)]
         crate::kernel::search::record_discovery("try_bounded_observation_identity_using");
         use super::super::wide_arithmetic::have;
-        use crate::kernel::IntegerTerm;
         let (Some(goal), Some(surface)) = (input.goal(), input.surface_goal()) else {
             return Ok(None);
         };
@@ -567,12 +579,9 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
                 surface_signed_integer_literal(value),
             )
         };
-        let source_range = match exact.as_ref() {
-            IntegerTerm::Machine(value) => Some(
-                crate::kernel::machine_integer::range::observation_range(value),
-            ),
-            _ => None,
-        };
+        let source_range = exact
+            .machine()
+            .map(|value| crate::kernel::machine_integer::range::observation_range(&value));
         let mut proof = input.clone();
         for (upper, endpoint) in [(false, min), (true, max)] {
             let bound = |n: &BigInt| {
@@ -630,7 +639,9 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
             // only once the equality above supplies the unsigned range.
             if format.is_signed()
                 && format.bits() < 32
-                && matches!(exact.as_ref(), IntegerTerm::Machine(value) if value.ty() == MachineIntegerType::UInt32)
+                && exact
+                    .machine()
+                    .is_some_and(|value| value.ty() == MachineIntegerType::UInt32)
                 && matches!(
                     goal.machine_comparison_kind(),
                     Some((MachineIntegerType::UInt32, _, true))
@@ -677,7 +688,6 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
         #[cfg(test)]
         crate::kernel::search::record_discovery("try_int32_add_sub_using");
         use super::super::wide_arithmetic::have;
-        use crate::kernel::IntegerTerm;
         let Some((operator, [left, right], true)) = &input
             .goal()
             .and_then(Proposition::written_integer_comparison)
@@ -706,39 +716,40 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
         else {
             return Ok(None);
         };
-        let lower = left.as_const().is_some();
+        let lower = left.as_constant().is_some();
         let (result, written_result, limit) = if lower {
             (right, written_right, left)
         } else {
             (left, written_left, right)
         };
-        let Some(limit) = limit.as_const().and_then(ToPrimitive::to_i64) else {
+        let Some(limit) = limit.as_constant().and_then(ToPrimitive::to_i64) else {
             return Ok(None);
         };
-        let (subtract, operands, written_a, written_b) = match (result.as_ref(), &written_result) {
-            (IntegerTerm::Add(a, b), SyntaxTerm::Add(written_a, written_b)) => {
+        let (subtract, operands, written_a, written_b) = match (result.node(), &written_result) {
+            (IntegerNode::Binary(IntOp::Add, a, b), SyntaxTerm::Add(written_a, written_b)) => {
                 (false, [a, b], written_a, written_b)
             }
-            (IntegerTerm::Subtract(a, b), SyntaxTerm::Subtract(written_a, written_b)) => {
-                (true, [a, b], written_a, written_b)
-            }
+            (
+                IntegerNode::Binary(IntOp::Subtract, a, b),
+                SyntaxTerm::Subtract(written_a, written_b),
+            ) => (true, [a, b], written_a, written_b),
             _ => return Ok(None),
         };
         // Subtracting a larger right operand gives a smaller result.
         let directions = [lower, lower != subtract];
-        let literal = |term: &IntegerTerm| {
-            term.as_const().and_then(ToPrimitive::to_i32).or_else(|| {
-                let IntegerTerm::Machine(value) = term else {
-                    return None;
-                };
-                value
-                    .ty()
-                    .constant_from_term(&value.operand_view().literal()?)?
-                    .to_integer()
-                    .to_i32()
-            })
+        let literal = |term: &SharedIntegerTerm| {
+            term.as_constant()
+                .and_then(ToPrimitive::to_i32)
+                .or_else(|| {
+                    let value = term.machine()?;
+                    value
+                        .ty()
+                        .constant_from_term(&value.operand_view().literal()?)?
+                        .to_integer()
+                        .to_i32()
+                })
         };
-        let mut endpoints = operands.map(|operand| literal(operand));
+        let mut endpoints = operands.each_ref().map(literal);
         for source in premises {
             let premise = source.kernel.clone();
             if !input.facts().listed_premise_available(&premise, &[], false) {
@@ -758,7 +769,7 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
                     let Some(endpoint) = literal(endpoint) else {
                         continue;
                     };
-                    if operand.value_read() == value.value_read()
+                    if same_reading(&operand, &value)
                         && slot.is_none_or(|old| {
                             if lower {
                                 endpoint > old
@@ -1014,10 +1025,10 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
             for (result, exact, written_exact) in
                 [(left, right, &written_right), (right, left, &written_left)]
             {
-                let IntegerTerm::Machine(observation) = result.as_ref() else {
+                let Some(observation) = result.machine() else {
                     continue;
                 };
-                if observation != &current
+                if observation != current
                     && !input.facts().pure_known_available(&Proposition::condition_is(
                         crate::kernel::IntegerComparisonOperator::Equal.written(
                             IntegerTerm::Machine(current.clone()).into(),
@@ -1028,21 +1039,28 @@ impl<'a> crate::kernel::search::ProofSearch<Proof<'a>> {
                 {
                     continue;
                 }
-                let IntegerTerm::Subtract(base, unit) = exact.as_ref() else {
+                let IntegerNode::Binary(IntOp::Subtract, base, unit) = exact.node() else {
                     continue;
                 };
                 let SyntaxTerm::Subtract(written_base, written_unit) = written_exact else {
                     continue;
                 };
-                if unit.value_read().as_const().and_then(ToPrimitive::to_i32) != Some(1)
+                if unit
+                    .value_reading_or_self()
+                    .as_constant()
+                    .and_then(ToPrimitive::to_i32)
+                    != Some(1)
                     || !selected.iter().any(|(premise, _)| {
                         let readings =
                             crate::kernel::machine_integer::comparison::integer_readings_with_promotions(premise);
                         std::iter::once(premise).chain(&readings).any(|reading| {
                             integer_order(reading).is_some_and(|(lower, upper, strict)| {
                                 strict
-                                    && lower.value_read().as_const().is_some_and(Zero::is_zero)
-                                    && upper.value_read() == base.value_read()
+                                    && lower
+                                        .value_reading_or_self()
+                                        .as_constant()
+                                        .is_some_and(Zero::is_zero)
+                                    && same_reading(&upper, &base)
                             })
                         })
                     })
