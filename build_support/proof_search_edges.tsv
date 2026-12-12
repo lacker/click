@@ -75,7 +75,8 @@ src/surface/proof/driver/execution.rs	driver	::advance_linear_open_scope	driver	
 src/surface/proof/driver/execution.rs	driver	::advance_linear_open_scope	try_execute_to_exit	1
 src/surface/proof/driver/execution.rs	driver	::advance_linear_open_scope	try_execute_until	1
 src/surface/proof/driver/execution.rs	driver	::advance_preservation_region	driver	5
-src/surface/proof/driver/execution.rs	driver	::apply_frontier_source_tactic	driver	7
+src/surface/proof/driver/execution.rs	driver	::apply_frontier_source_tactic	driver	6
+src/surface/proof/driver/execution.rs	driver	::source_application	driver	1
 src/surface/proof/driver/execution.rs	driver	::apply_frontier_source_tactic	try_execute_to_exit	1
 src/surface/proof/driver/execution.rs	driver	::apply_source_step_proofs	driver	3
 src/surface/proof/driver/execution.rs	driver	::apply_written_theorem	driver	1
@@ -113,7 +114,6 @@ src/surface/proof/driver/outcome_cases.rs	driver	ProofDriver::split_outcome_path
 src/surface/proof/driver/scopes.rs	driver	ProofDriver::apply_expanded_execution_if	driver	1
 src/surface/proof/driver/scopes.rs	driver	ProofDriver::apply_step	driver	1
 src/surface/proof/driver/scopes.rs	driver	ProofDriver::apply_step_then_close	driver	1
-src/surface/proof/driver/scopes.rs	driver	ProofDriver::apply_theorem_application	driver	1
 src/surface/proof/driver/scopes.rs	driver	ProofDriver::complete_nested_scope	driver	1
 src/surface/proof/driver/scopes.rs	driver	ProofDriver::complete_scope	driver	1
 src/surface/proof/driver/scopes.rs	driver	ProofDriver::open_contract_claim	driver	1
@@ -671,7 +671,6 @@ src/surface/proof/driver/claims.rs	driver	::apply_post_execution_arithmetic_usin
 src/surface/proof/smart_closures/search.rs	search	ProofSearch::check_typed_atomic_solve_candidate	apply_integer_composition	1
 src/surface/proof/smart_execution/search.rs	search	ProofSearch::fact_transport_candidate_search	try_recorded_footprint_preservation	1
 src/surface/proof/smart_execution/history_equalities.rs	search	ProofSearch::try_recorded_footprint_preservation	driver	1
-src/surface/proof/driver/scopes.rs	driver	ProofDriver::apply_fact_application	driver	1
 src/surface/proof/driver/theorems.rs	driver	ProofDriver::apply_fact_application	driver	3
 src/surface/proof/driver/theorems.rs	driver	ProofDriver::apply_fact_application	try_solve_closure	1
 src/surface/proof/smart_closures/fact_projection.rs	search	ProofSearch::publish_selected_fact	driver	4

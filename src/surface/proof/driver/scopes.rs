@@ -345,12 +345,19 @@ impl<'p, 'a> ProofDriver<'p, ProofScope<'a>> {
         &self,
         step: ProofStep,
     ) -> Result<ProofScope<'a>, ClickError> {
-        let driver_proof = self.proof;
-        let mut next = driver_proof.clone();
-        let body = driver_proof
+        let body = self
+            .proof
             .body
             .driver()
             .apply_step_with_origin(step, None)?;
+        Ok(self.with_checked_body(body))
+    }
+
+    /// An application may also have proved premises, so its result need
+    /// not be a single direct successor of the previous body.
+    pub(in crate::surface::proof) fn with_checked_body(&self, body: Proof<'a>) -> ProofScope<'a> {
+        let driver_proof = self.proof;
+        let mut next = driver_proof.clone();
         if matches!(
             driver_proof.structure.as_ref(),
             ProofScopeStructure::Open { .. }
@@ -362,7 +369,7 @@ impl<'p, 'a> ProofDriver<'p, ProofScope<'a>> {
             }
         }
         next.body = body;
-        Ok(next)
+        next
     }
 
     /// Run the definition planner on the current nested proof.
@@ -814,62 +821,6 @@ impl<'p, 'a> ProofDriver<'p, ProofScope<'a>> {
             return Ok(None);
         };
         let mut next = driver_proof.clone();
-        next.body = body;
-        Ok(Some(next))
-    }
-}
-
-impl<'p, 'a> ProofDriver<'p, ProofScope<'a>> {
-    /// Checks an explicit theorem application on the scope's current body.
-    /// Preserve a missing-premise diagnostic instead of treating the written
-    /// application as a search miss. Function-exit applications remain
-    /// outcome-local ordered-finalization operations.
-    pub(in crate::surface::proof) fn apply_fact_application(
-        &self,
-        fact: &SyntaxProposition,
-    ) -> Result<Option<ProofScope<'a>>, ClickError> {
-        let driver_proof = self.proof;
-        if driver_proof.body.is_at_function_exit() {
-            return Ok(None);
-        }
-        let body = driver_proof.body.driver().apply_fact_application(fact)?;
-        let mut next = driver_proof.clone();
-        if matches!(
-            driver_proof.structure.as_ref(),
-            ProofScopeStructure::Open { .. }
-        ) {
-            for fact in body.added_facts() {
-                if !next.introduced_facts.contains(fact) {
-                    next.introduced_facts.push(fact.clone());
-                }
-            }
-        }
-        next.body = body;
-        Ok(Some(next))
-    }
-    pub(in crate::surface::proof) fn apply_theorem_application(
-        &self,
-        application: &TheoremApplication,
-    ) -> Result<Option<ProofScope<'a>>, ClickError> {
-        let driver_proof = self.proof;
-        if driver_proof.body.is_at_function_exit() {
-            return Ok(None);
-        }
-        let body = driver_proof
-            .body
-            .driver()
-            .apply_theorem_application(application)?;
-        let mut next = driver_proof.clone();
-        if matches!(
-            driver_proof.structure.as_ref(),
-            ProofScopeStructure::Open { .. }
-        ) {
-            for fact in body.added_facts() {
-                if !next.introduced_facts.contains(fact) {
-                    next.introduced_facts.push(fact.clone());
-                }
-            }
-        }
         next.body = body;
         Ok(Some(next))
     }

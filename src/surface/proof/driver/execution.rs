@@ -1943,6 +1943,20 @@ fn deferred_post_execution_if_is_explicit_path_cursor(
         && explicit_tree(else_tactics, 0)
 }
 
+/// Both frontiers apply facts and theorems on the current proof. The
+/// enclosing driver supplies its existing theorem refusal context.
+fn source_application<'a>(
+    proof: &Proof<'a>,
+    tactic: &ProofTactic,
+    theorem: impl FnOnce(&Proof<'a>, &TheoremApplication) -> Result<Proof<'a>, ClickError>,
+) -> Option<Result<Proof<'a>, ClickError>> {
+    match tactic {
+        ProofTactic::ApplyFact(fact) => Some(proof.driver().apply_fact_application(fact)),
+        ProofTactic::ApplyTheorem(application) => Some(theorem(proof, application)),
+        _ => None,
+    }
+}
+
 /// Applies one written tactic at an execution frontier that has not reached
 /// the function exit. The linear continuation, a focused execution arm and a
 /// loop's `maintain` body all run their frontier tactics through this one
@@ -1996,10 +2010,9 @@ fn apply_frontier_source_tactic<'a>(
         proof
             .driver()
             .apply_step_at(ProofStep::LetSatisfy(binding.clone()), indexed.source_index)?
-    } else if let ProofTactic::ApplyFact(fact) = &indexed.tactic {
-        proof.driver().apply_fact_application(fact)?
-    } else if let ProofTactic::ApplyTheorem(application) = &indexed.tactic {
-        apply_written_theorem(&proof, application)?
+    } else if let Some(applied) = source_application(&proof, &indexed.tactic, apply_written_theorem)
+    {
+        applied?
     } else if let Some(have) = frontier_have(&indexed.tactic) {
         let check = || {
             let nested = proof.driver().open_source_have(have)?;
@@ -7816,102 +7829,43 @@ fn advance_linear_open_scope<'a>(
             scope = scope.join_nested_result(stepped)?;
             continue;
         }
-        if let ProofTactic::ApplyFact(fact) = &indexed.tactic {
-            let checkpoint = scope.checkpoint();
-            let Some(applied) = scope.driver().apply_fact_application(fact)? else {
+        let checkpoint = scope.checkpoint();
+        scope = if !scope.is_at_function_exit()
+            && let Some(applied) =
+                source_application(scope.body(), &indexed.tactic, |body, application| {
+                    body.driver().apply_theorem_application(application)
+                }) {
+            scope.driver().with_checked_body(applied?)
+        } else if matches!(indexed.tactic, ProofTactic::SmartExecute) {
+            let Some(executed) = scope.driver().try_execute_to_exit()? else {
                 return decline();
             };
-            scope = applied;
-            if indexed.source_index != owning_source_index
-                && let Some(site) = proof_site
-            {
-                let certificate = scope.certificate_since(&checkpoint)?;
-                record_proof_site_tactic_expansion(
-                    expansion_capture.as_deref_mut(),
-                    site,
-                    indexed.source_index,
-                    &certificate.to_proof_tactics(),
-                );
-            }
-            continue;
-        }
-        if let ProofTactic::ApplyTheorem(application) = &indexed.tactic {
-            let checkpoint = scope.checkpoint();
-            let Some(applied) = scope.driver().apply_theorem_application(application)? else {
+            executed
+        } else if let ProofTactic::ExecuteUntil(point) = &indexed.tactic {
+            let Some(executed) = scope.driver().try_execute_until(point)? else {
                 return decline();
             };
-            scope = applied;
-            if indexed.source_index != owning_source_index
-                && let Some(site) = proof_site
-            {
-                let certificate = scope.certificate_since(&checkpoint)?;
-                record_proof_site_tactic_expansion(
-                    expansion_capture.as_deref_mut(),
-                    site,
-                    indexed.source_index,
-                    &certificate.to_proof_tactics(),
-                );
-            }
-            continue;
-        }
-        if matches!(indexed.tactic, ProofTactic::SmartExecute) {
-            let checkpoint = scope.checkpoint();
-            let Some(executed) = (scope).driver().try_execute_to_exit()? else {
-                return decline();
+            executed
+        } else if let ProofTactic::Have(have) = &indexed.tactic {
+            let nested = scope.driver().open_source_have(have)?;
+            let mut failed_check = None;
+            let selected = solve_nested_have(nested, have, &mut failed_check)?;
+            let Some(selected) = selected else {
+                let fact =
+                    crate::surface::diagnostics::describe_click_proposition(&have.proposition);
+                return Err(failed_check
+                    .map(|error| error.with_context(format!("Requires {fact}")))
+                    .unwrap_or_else(|| ClickError::new(format!("Requires {fact}"))));
             };
-            scope = executed;
-            if indexed.source_index != owning_source_index
-                && let Some(site) = proof_site
-            {
-                let certificate = scope.certificate_since(&checkpoint)?;
-                record_proof_site_tactic_expansion(
-                    expansion_capture.as_deref_mut(),
-                    site,
-                    indexed.source_index,
-                    &certificate.to_proof_tactics(),
-                );
-            }
-            continue;
-        }
-        if let ProofTactic::ExecuteUntil(point) = &indexed.tactic {
-            let checkpoint = scope.checkpoint();
-            let Some(executed) = (scope).driver().try_execute_until(point)? else {
-                return decline();
-            };
-            scope = executed;
-            if indexed.source_index != owning_source_index
-                && let Some(site) = proof_site
-            {
-                let certificate = scope.certificate_since(&checkpoint)?;
-                record_proof_site_tactic_expansion(
-                    expansion_capture.as_deref_mut(),
-                    site,
-                    indexed.source_index,
-                    &certificate.to_proof_tactics(),
-                );
-            }
-            continue;
-        }
-        let ProofTactic::Have(have) = &indexed.tactic else {
+            scope.join_nested(selected)?
+        } else {
             return decline();
         };
-        // A `have` with a smart body is a selectable source site like the
-        // operations above, so its checked steps are retained for expansion
-        // here too; without this the site verifies and then reports that the
-        // proof has no such source tactic.
-        let checkpoint = scope.checkpoint();
-        let nested = scope.driver().open_source_have(have)?;
-        let mut failed_check = None;
-        let selected = solve_nested_have(nested, have, &mut failed_check)?;
-        let Some(selected) = selected else {
-            let fact = crate::surface::diagnostics::describe_click_proposition(&have.proposition);
-            return Err(failed_check
-                .map(|error| error.with_context(format!("Requires {fact}")))
-                .unwrap_or_else(|| ClickError::new(format!("Requires {fact}"))));
-        };
-        scope = scope.join_nested(selected)?;
+        // A smart have is a selectable source site just like an application
+        // or execution step. Only materialize a certificate for the selected site.
         if indexed.source_index != owning_source_index
             && let Some(site) = proof_site
+            && capture_selects_source(expansion_capture.as_deref(), site, indexed.source_index)
         {
             let certificate = scope.certificate_since(&checkpoint)?;
             record_proof_site_tactic_expansion(
