@@ -20,6 +20,7 @@ use crate::kernel::{
 };
 #[cfg(test)]
 use crate::kernel::{CompareRelation, FloatCondition, Pointer};
+use crate::kernel::{IntegerFoldNode, IntegerNode};
 use crate::kernel::{MachineCastSpelling, cast_term};
 use crate::kernel::{OffsetTree, OffsetView};
 use crate::kernel::{constant_i64, constant_u32, constant_u64};
@@ -1878,7 +1879,7 @@ pub(crate) fn integer_fold_alpha_key(term: &SharedIntegerTerm) -> Option<Integer
     }
     let mut environment = fold_keys::bindings();
     let mut next_binder = 0;
-    alpha_integer_key_with_bindings(term.as_ref(), &mut environment, &mut next_binder).map(|key| {
+    alpha_shared_integer_key_with_bindings(term, &mut environment, &mut next_binder).map(|key| {
         IntegerFoldAlphaKey {
             key,
             work_units: environment.work_units,
@@ -2048,15 +2049,19 @@ fn alpha_integer_key_with_bindings(
     bindings: &mut AlphaBindings,
     next_binder: &mut usize,
 ) -> Option<AlphaIntegerKey> {
+    alpha_shared_integer_key_with_bindings(&term.clone().into(), bindings, next_binder)
+}
+
+/// [`alpha_integer_key_with_bindings`] for a shared term, keyed from its
+/// root without building or re-interning its native form.
+fn alpha_shared_integer_key_with_bindings(
+    term: &crate::kernel::SharedIntegerTerm,
+    bindings: &mut AlphaBindings,
+    next_binder: &mut usize,
+) -> Option<AlphaIntegerKey> {
     let mut nodes = Vec::new();
     let mut memo = HashMap::new();
-    let root = alpha_integer_node(
-        &term.clone().into(),
-        bindings,
-        &mut memo,
-        &mut nodes,
-        next_binder,
-    )?;
+    let root = alpha_integer_node(term, bindings, &mut memo, &mut nodes, next_binder)?;
     Some(AlphaIntegerKey { nodes, root })
 }
 
@@ -2075,17 +2080,16 @@ fn alpha_integer_node(
     if let Some(index) = memo.get(&cache_key) {
         return Some(*index);
     }
-    let term = shared.as_ref();
     alpha_work_checkpoint(bindings, 1)?;
-    let node = match term {
-        IntegerTerm::Constant(value) => {
+    let node = match shared.node() {
+        IntegerNode::Constant(value) => {
             alpha_work_checkpoint(bindings, (value.bits() as usize).saturating_add(1))?;
             AlphaIntegerNode::Constant(value.clone())
         }
-        IntegerTerm::Variable(variable) => {
-            AlphaIntegerNode::Variable(alpha_variable_key::<false>(*variable, &bindings.integer)?)
+        IntegerNode::Variable(variable) => {
+            AlphaIntegerNode::Variable(alpha_variable_key::<false>(variable, &bindings.integer)?)
         }
-        IntegerTerm::Machine(value) => AlphaIntegerNode::Machine(
+        IntegerNode::Machine(value) => AlphaIntegerNode::Machine(
             value.ty(),
             alpha_machine_key::<false>(
                 value.shared_operand().map_or_else(
@@ -2096,92 +2100,85 @@ fn alpha_integer_node(
                 next_binder,
             )?,
         ),
-        IntegerTerm::Negate(value) => AlphaIntegerNode::Negate(alpha_integer_node(
-            value,
+        IntegerNode::Negate(value) => AlphaIntegerNode::Negate(alpha_integer_node(
+            &value,
             bindings,
             memo,
             nodes,
             next_binder,
         )?),
-        IntegerTerm::Add(left, right) => AlphaIntegerNode::Binary {
-            operator: IntegerTermBinaryOp::Add,
-            left: alpha_integer_node(left, bindings, memo, nodes, next_binder)?,
-            right: alpha_integer_node(right, bindings, memo, nodes, next_binder)?,
-        },
-        IntegerTerm::Subtract(left, right) => AlphaIntegerNode::Binary {
-            operator: IntegerTermBinaryOp::Subtract,
-            left: alpha_integer_node(left, bindings, memo, nodes, next_binder)?,
-            right: alpha_integer_node(right, bindings, memo, nodes, next_binder)?,
-        },
-        IntegerTerm::Multiply(left, right) => AlphaIntegerNode::Binary {
-            operator: IntegerTermBinaryOp::Multiply,
-            left: alpha_integer_node(left, bindings, memo, nodes, next_binder)?,
-            right: alpha_integer_node(right, bindings, memo, nodes, next_binder)?,
-        },
-        IntegerTerm::TruncatingQuotient(left, right) => AlphaIntegerNode::Binary {
-            operator: IntegerTermBinaryOp::TruncatingQuotient,
-            left: alpha_integer_node(left, bindings, memo, nodes, next_binder)?,
-            right: alpha_integer_node(right, bindings, memo, nodes, next_binder)?,
-        },
-        IntegerTerm::TruncatingRemainder(left, right) => AlphaIntegerNode::Binary {
-            operator: IntegerTermBinaryOp::TruncatingRemainder,
-            left: alpha_integer_node(left, bindings, memo, nodes, next_binder)?,
-            right: alpha_integer_node(right, bindings, memo, nodes, next_binder)?,
-        },
-        IntegerTerm::PureFunctionApplication(application) => {
-            AlphaIntegerNode::PureFunctionApplication {
-                name: application.name().to_owned(),
-                arguments: application
-                    .arguments()
-                    .iter()
-                    .map(|argument| {
-                        alpha_pure_function_argument_key_with_bindings::<false>(
-                            argument,
-                            bindings,
-                            next_binder,
-                        )
-                    })
-                    .collect::<Option<Vec<_>>>()?,
+        IntegerNode::Binary(operator, left, right) => {
+            use crate::kernel::KernelIntegerOperator as Op;
+            let operator = match operator {
+                Op::Add => IntegerTermBinaryOp::Add,
+                Op::Subtract => IntegerTermBinaryOp::Subtract,
+                Op::Multiply => IntegerTermBinaryOp::Multiply,
+                Op::TruncatingQuotient => IntegerTermBinaryOp::TruncatingQuotient,
+                Op::TruncatingRemainder => IntegerTermBinaryOp::TruncatingRemainder,
+                Op::Negate => unreachable!("negation is a unary Integer node"),
+            };
+            AlphaIntegerNode::Binary {
+                operator,
+                left: alpha_integer_node(&left, bindings, memo, nodes, next_binder)?,
+                right: alpha_integer_node(&right, bindings, memo, nodes, next_binder)?,
             }
         }
-        IntegerTerm::AlgebraicMatch { scrutinee, arms } => AlphaIntegerNode::AlgebraicMatch {
-            scrutinee: Box::new(alpha_algebraic_key_with_bindings::<false>(
-                scrutinee,
-                bindings,
-                next_binder,
-            )?),
-            arms: match_keys::scoped_arms(
-                arms.iter()
-                    .map(|arm| (arm.variant.as_str(), arm.bindings.as_slice(), &arm.body)),
-                match_keys::written_declaration,
-                |body, bindings, next_binder| {
-                    alpha_integer_node(body, bindings, memo, nodes, next_binder)
-                },
-                bindings,
-                next_binder,
-            )?,
+        IntegerNode::Application(application) => AlphaIntegerNode::PureFunctionApplication {
+            name: application.name().to_owned(),
+            arguments: application
+                .arguments()
+                .iter()
+                .map(|argument| {
+                    alpha_pure_function_argument_key_with_bindings::<false>(
+                        argument,
+                        bindings,
+                        next_binder,
+                    )
+                })
+                .collect::<Option<Vec<_>>>()?,
         },
-        IntegerTerm::If {
-            condition,
+        IntegerNode::Match(matched) => {
+            let (scrutinee, arms) = matched.integer_parts().ok()?;
+            AlphaIntegerNode::AlgebraicMatch {
+                scrutinee: Box::new(alpha_algebraic_key_with_bindings::<false>(
+                    &scrutinee,
+                    bindings,
+                    next_binder,
+                )?),
+                arms: match_keys::scoped_arms(
+                    arms.iter()
+                        .map(|arm| (arm.variant.as_str(), arm.bindings.as_slice(), &arm.body)),
+                    match_keys::written_declaration,
+                    |body, bindings, next_binder| {
+                        alpha_integer_node(body, bindings, memo, nodes, next_binder)
+                    },
+                    bindings,
+                    next_binder,
+                )?,
+            }
+        }
+        IntegerNode::If {
+            guard,
             then_term,
             else_term,
         } => AlphaIntegerNode::If {
             condition: Box::new(alpha_condition_view_key::<false>(
-                condition.producer_view(),
+                crate::kernel::BooleanOperandView::Shared(guard),
                 bindings,
                 next_binder,
             )?),
-            then_term: alpha_integer_node(then_term, bindings, memo, nodes, next_binder)?,
-            else_term: alpha_integer_node(else_term, bindings, memo, nodes, next_binder)?,
+            then_term: alpha_integer_node(&then_term, bindings, memo, nodes, next_binder)?,
+            else_term: alpha_integer_node(&else_term, bindings, memo, nodes, next_binder)?,
         },
-        IntegerTerm::RangeFold {
-            index,
-            initial,
-            accumulator,
-            item,
-            body,
-        } => {
-            let alpha_index = match index {
+        IntegerNode::Fold(fold) => {
+            let IntegerFoldNode {
+                index,
+                initial,
+                accumulator,
+                item,
+                body,
+            } = fold.integer_parts().ok()?;
+            let alpha_index = match &index {
                 crate::kernel::IntegerRangeFoldIndex::Int32 { start, end }
                 | crate::kernel::IntegerRangeFoldIndex::UInt64 { start, end } => {
                     let start = alpha_machine_key::<false>(
@@ -2209,16 +2206,16 @@ fn alpha_integer_node(
                     )
                 }
             };
-            let initial = alpha_integer_node(initial, bindings, memo, nodes, next_binder)?;
+            let initial = alpha_integer_node(&initial, bindings, memo, nodes, next_binder)?;
             alpha_integer_fold_node(
                 alpha_index,
                 initial,
-                *accumulator,
-                *item,
+                accumulator,
+                item,
                 bindings,
                 next_binder,
                 |bindings, next_binder| {
-                    alpha_integer_node(body, bindings, memo, nodes, next_binder)
+                    alpha_integer_node(&body, bindings, memo, nodes, next_binder)
                 },
             )?
         }
@@ -2967,7 +2964,7 @@ fn alpha_written_word_slot_key<const ALLOW_LOADS: bool>(
             alpha_work_checkpoint(bindings, 1)?;
             Some(AlphaBitvectorKey::IntegerToMachine(
                 *destination,
-                alpha_integer_key_with_bindings(value.as_ref(), bindings, next_binder)?,
+                alpha_shared_integer_key_with_bindings(value, bindings, next_binder)?,
             ))
         }
         _ => {
@@ -3252,7 +3249,7 @@ fn alpha_bitvector_key_with_bindings<const ALLOW_LOADS: bool>(
         OldMachineTerm::IntegerToMachine { value, destination } => {
             AlphaBitvectorKey::IntegerToMachine(
                 *destination,
-                alpha_integer_key_with_bindings(value.as_ref(), bindings, next_binder)?,
+                alpha_shared_integer_key_with_bindings(value, bindings, next_binder)?,
             )
         }
         cast_term!(Int64From32, value) => {
@@ -3500,8 +3497,8 @@ fn alpha_condition_view_key<const ALLOW_LOADS: bool>(
         let [left, right] = &operands;
         return Some(AlphaConditionKey::IntegerComparison(
             operator,
-            alpha_integer_key_with_bindings(left, bindings, next_binder)?,
-            alpha_integer_key_with_bindings(right, bindings, next_binder)?,
+            alpha_shared_integer_key_with_bindings(left, bindings, next_binder)?,
+            alpha_shared_integer_key_with_bindings(right, bindings, next_binder)?,
         ));
     }
     if let Some((format, operation, operands)) = operand.overflow() {
