@@ -11977,51 +11977,33 @@ pub(super) fn program_value_comparison_proposition(
         return program_float_comparison(left, operator, right);
     }
 
-    if matches!(left, ProgramValue::UInt64(_)) || matches!(right, ProgramValue::UInt64(_)) {
-        let left = program_value_uint64_term(left)?;
-        let right = program_value_uint64_term(right)?;
-        let condition = match operator {
-            ComparisonOperator::Equal | ComparisonOperator::NotEqual => {
-                StoredConditionTerm::uint64_equal(left, right)
-            }
-            ComparisonOperator::LessThan => StoredConditionTerm::uint64_less_than(left, right),
-            ComparisonOperator::LessEqual => StoredConditionTerm::uint64_less_equal(left, right),
-            ComparisonOperator::GreaterThan => {
-                StoredConditionTerm::uint64_greater_than(left, right)
-            }
-            ComparisonOperator::GreaterEqual => {
-                StoredConditionTerm::uint64_greater_equal(left, right)
-            }
+    let (relation, value) = comparison_relation(operator);
+    // A 64-bit comparison reads each operand at its format: its own word,
+    // or its C conversion built on its root.
+    let either = |test: fn(&ProgramValue) -> bool| test(left) || test(right);
+    for (format, unsigned) in [
+        (MachineIntegerType::UInt64, true),
+        (MachineIntegerType::Int64, false),
+    ] {
+        let has_format = if unsigned {
+            either(|value| matches!(value, ProgramValue::UInt64(_)))
+        } else {
+            either(|value| matches!(value, ProgramValue::Int64(_)))
         };
-        return Some(Proposition::condition_is(
-            condition,
-            !matches!(operator, ComparisonOperator::NotEqual),
-        ));
-    }
-    if matches!(left, ProgramValue::Int64(_)) || matches!(right, ProgramValue::Int64(_)) {
-        let left = program_value_int64_term(left)?;
-        let right = program_value_int64_term(right)?;
-        let condition = match operator {
-            ComparisonOperator::Equal | ComparisonOperator::NotEqual => {
-                StoredConditionTerm::int64_equal(left, right)
+        if !has_format {
+            continue;
+        }
+        let left = comparison_operand_at(left, format)?;
+        let right = comparison_operand_at(right, format)?;
+        let [a, b] = [left.view(), right.view()];
+        let condition = match relation {
+            CompareRelation::Equal => StoredConditionTerm::word64_equal_views([a, b]),
+            relation if unsigned => {
+                StoredConditionTerm::unsigned_word64_order_views(relation, a, b)
             }
-            ComparisonOperator::LessThan => {
-                crate::kernel::StoredConditionTerm::int64_signed_less_than(left, right)
-            }
-            ComparisonOperator::LessEqual => {
-                crate::kernel::StoredConditionTerm::int64_signed_less_equal(left, right)
-            }
-            ComparisonOperator::GreaterThan => {
-                crate::kernel::StoredConditionTerm::int64_signed_greater_than(left, right)
-            }
-            ComparisonOperator::GreaterEqual => {
-                crate::kernel::StoredConditionTerm::int64_signed_greater_equal(left, right)
-            }
+            relation => StoredConditionTerm::signed_word64_order_views(relation, a, b),
         };
-        return Some(Proposition::condition_is(
-            condition,
-            !matches!(operator, ComparisonOperator::NotEqual),
-        ));
+        return Some(Proposition::condition_is(condition, value));
     }
 
     // Two values of one 8- or 16-bit format compare natively at it: a
@@ -12031,14 +12013,6 @@ pub(super) fn program_value_comparison_proposition(
     // (`x as int32 == 7`) is an `int32` operand and stays promoted. Only a
     // C expression promotes narrow operands (`apply_program_comparison`).
     if let Some((format, [a, b])) = native_narrow_comparison_operands(left, right) {
-        let (relation, value) = match operator {
-            ComparisonOperator::Equal => (CompareRelation::Equal, true),
-            ComparisonOperator::NotEqual => (CompareRelation::Equal, false),
-            ComparisonOperator::LessThan => (CompareRelation::LessThan, true),
-            ComparisonOperator::LessEqual => (CompareRelation::LessEqual, true),
-            ComparisonOperator::GreaterThan => (CompareRelation::GreaterThan, true),
-            ComparisonOperator::GreaterEqual => (CompareRelation::GreaterEqual, true),
-        };
         return Some(Proposition::condition_is(
             StoredConditionTerm::machine_compare_views(format, relation, [a.view(), b.view()]),
             value,
@@ -12055,51 +12029,57 @@ pub(super) fn program_value_comparison_proposition(
     } else {
         MachineIntegerType::Int32
     };
-    let left = program_value_word32_term(left, format)?;
-    let right = program_value_word32_term(right, format)?;
-    let (condition, value) = match operator {
-        ComparisonOperator::Equal | ComparisonOperator::NotEqual => (
-            if unsigned {
-                StoredConditionTerm::uint32_equal(left, right)
-            } else {
-                StoredConditionTerm::int32_equal(left, right)
-            },
-            matches!(operator, ComparisonOperator::Equal),
-        ),
-        ComparisonOperator::LessThan => (
-            if unsigned {
-                StoredConditionTerm::unsigned_less_than(left, right)
-            } else {
-                StoredConditionTerm::signed_less_than(left, right)
-            },
-            true,
-        ),
-        ComparisonOperator::LessEqual => (
-            if unsigned {
-                StoredConditionTerm::unsigned_less_equal(left, right)
-            } else {
-                StoredConditionTerm::signed_less_equal(left, right)
-            },
-            true,
-        ),
-        ComparisonOperator::GreaterThan => (
-            if unsigned {
-                StoredConditionTerm::unsigned_greater_than(left, right)
-            } else {
-                StoredConditionTerm::signed_greater_than(left, right)
-            },
-            true,
-        ),
-        ComparisonOperator::GreaterEqual => (
-            if unsigned {
-                StoredConditionTerm::unsigned_greater_equal(left, right)
-            } else {
-                StoredConditionTerm::signed_greater_equal(left, right)
-            },
-            true,
-        ),
-    };
-    Some(Proposition::condition_is(condition, value))
+    let left = comparison_operand_at(left, format)?;
+    let right = comparison_operand_at(right, format)?;
+    Some(Proposition::condition_is(
+        StoredConditionTerm::word32_compare_views(format, relation, [left.view(), right.view()]),
+        value,
+    ))
+}
+
+/// The machine relation a specification comparison builds and the truth
+/// value it asserts: `!=` is a false equality.
+fn comparison_relation(operator: ComparisonOperator) -> (CompareRelation, bool) {
+    match operator {
+        ComparisonOperator::Equal => (CompareRelation::Equal, true),
+        ComparisonOperator::NotEqual => (CompareRelation::Equal, false),
+        ComparisonOperator::LessThan => (CompareRelation::LessThan, true),
+        ComparisonOperator::LessEqual => (CompareRelation::LessEqual, true),
+        ComparisonOperator::GreaterThan => (CompareRelation::GreaterThan, true),
+        ComparisonOperator::GreaterEqual => (CompareRelation::GreaterEqual, true),
+    }
+}
+
+/// An integer operand of a 32- or 64-bit specification comparison at the
+/// comparison's format: the value's own operand when it has that format,
+/// else its C conversion built on its root (σ, a widening, a `Bool`'s
+/// word). Neither exports the operand.
+enum ComparisonOperandAt<'a> {
+    Own(MachineOperandView<'a>),
+    Converted(KernelTerm),
+}
+
+impl ComparisonOperandAt<'_> {
+    fn view(&self) -> MachineOperandView<'_> {
+        match self {
+            Self::Own(view) => *view,
+            Self::Converted(root) => MachineOperandView::Shared(root),
+        }
+    }
+}
+
+fn comparison_operand_at(
+    value: &ProgramValue,
+    format: MachineIntegerType,
+) -> Option<ComparisonOperandAt<'_>> {
+    let value = value.numeric_value();
+    if let Some((own, operand)) = value.written_integer_operand()
+        && own == format
+    {
+        return Some(ComparisonOperandAt::Own(operand));
+    }
+    crate::kernel::eval::promote_program_path_root(value, format)
+        .map(ComparisonOperandAt::Converted)
 }
 
 /// An operand of a native narrow specification comparison: a value's own
@@ -12152,107 +12132,6 @@ fn narrow_comparison_literal(format: MachineIntegerType, bits: u128) -> Option<O
     let (low, high) = format.format().bounds();
     (num_bigint::BigInt::from(value) >= low && num_bigint::BigInt::from(value) <= high)
         .then(|| OldMachineTerm::narrow_constant(format, value as u128))
-}
-
-/// The term an integer operand of at most 32 bits has at the comparison's
-/// 32-bit `format`: its own word at that format, σ of the other 32-bit
-/// format's word, a narrow value's widening, or a `Bool`'s cast (rule C1).
-pub(crate) fn program_value_word32_term(
-    value: &ProgramValue,
-    format: MachineIntegerType,
-) -> Option<OldMachineTerm> {
-    match value.numeric_value() {
-        ProgramValue::PointerInteger(_) => unreachable!("numeric projection"),
-        value @ (ProgramValue::Bool(_)
-        | ProgramValue::Int8(_)
-        | ProgramValue::Int16(_)
-        | ProgramValue::Int32(_)
-        | ProgramValue::UInt8(_)
-        | ProgramValue::UInt16(_)
-        | ProgramValue::UInt32(_)) => {
-            crate::kernel::eval::promote_program_path_value(value.clone(), format)
-        }
-        ProgramValue::Int128(_)
-        | ProgramValue::UInt128(_)
-        | ProgramValue::Void
-        | ProgramValue::Int64(_)
-        | ProgramValue::UInt64(_)
-        | ProgramValue::Pointer(_)
-        | ProgramValue::Parameter(_)
-        | ProgramValue::Float32(_)
-        | ProgramValue::Float64(_) => None,
-    }
-}
-
-/// The word an integer operand has at `int64`: its own word, a 32-bit
-/// word's extension, or a narrow value's or `Bool`'s conversion.
-fn program_value_int64_term(value: &ProgramValue) -> Option<OldMachineTerm> {
-    match value.numeric_value() {
-        ProgramValue::PointerInteger(_) => unreachable!("numeric projection"),
-        ProgramValue::Int64(_) => program_value_bitvector_term(value),
-        ProgramValue::Int32(value) => value
-            .export_written_word()
-            .map(OldMachineTerm::int64_from_32),
-        ProgramValue::UInt32(value) => value
-            .export_written_word()
-            .map(OldMachineTerm::int64_from_uint32),
-        value @ (ProgramValue::Bool(_)
-        | ProgramValue::Int8(_)
-        | ProgramValue::Int16(_)
-        | ProgramValue::UInt8(_)
-        | ProgramValue::UInt16(_)) => crate::kernel::eval::promote_program_path_value(
-            value.clone(),
-            MachineIntegerType::Int64,
-        ),
-        ProgramValue::Int128(_)
-        | ProgramValue::UInt128(_)
-        | ProgramValue::Void
-        | ProgramValue::UInt64(_)
-        | ProgramValue::Pointer(_)
-        | ProgramValue::Parameter(_)
-        | ProgramValue::Float32(_)
-        | ProgramValue::Float64(_) => None,
-    }
-}
-
-/// The word an integer operand has at `uint64`, modulo 2^64: its own word,
-/// a 32-bit word's conversion, or a narrow value's or `Bool`'s.
-fn program_value_uint64_term(value: &ProgramValue) -> Option<OldMachineTerm> {
-    match value.numeric_value() {
-        ProgramValue::PointerInteger(_) => unreachable!("numeric projection"),
-        ProgramValue::UInt64(_) => program_value_bitvector_term(value),
-        ProgramValue::Int64(_) => {
-            program_value_bitvector_term(value).map(OldMachineTerm::uint64_from_int64)
-        }
-        ProgramValue::Int32(value) => value
-            .export_written_word()
-            .map(OldMachineTerm::uint64_from_int32),
-        ProgramValue::UInt32(value) => value
-            .export_written_word()
-            .map(OldMachineTerm::uint64_from_32),
-        ProgramValue::Bool(word) => Some(OldMachineTerm::bool_word_as(
-            MachineIntegerType::UInt64,
-            word.old_form(),
-        )),
-        value @ (ProgramValue::Int8(_)
-        | ProgramValue::Int16(_)
-        | ProgramValue::UInt8(_)
-        | ProgramValue::UInt16(_)) => {
-            let (format, operand) = value.written_integer_operand()?;
-            Some(OldMachineTerm::machine_integer_cast(
-                format,
-                MachineIntegerType::UInt64,
-                operand.written_predicate_operand().into_owned(),
-            ))
-        }
-        ProgramValue::Int128(_)
-        | ProgramValue::UInt128(_)
-        | ProgramValue::Void
-        | ProgramValue::Pointer(_)
-        | ProgramValue::Parameter(_)
-        | ProgramValue::Float32(_)
-        | ProgramValue::Float64(_) => None,
-    }
 }
 
 #[cfg(test)]
