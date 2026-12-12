@@ -899,6 +899,88 @@ pub(crate) fn instantiate_composite_resource_facts_in(
     )
 }
 
+/// The body facts a `fold` of `composite` must establish, lowered at `state`
+/// from the compiled definition, each with its source fact's index. The
+/// facts are requirements: they are not assumed, and a fact whose lowering
+/// is refused names the refusal. A source fact that names a predicate
+/// compiles to the named fact followed by its unfolded definition; the
+/// named fact is the requirement, and the definition follows from it.
+pub(crate) fn lower_composite_resource_required_facts(
+    composite: &ResourceFact,
+    definitions: &[CompositeResourceDefinition],
+    state: &ExecutionState,
+    assumptions: &PureFactContext,
+) -> Result<Vec<(usize, Proposition)>, String> {
+    let Resource::Composite { name, arguments } = composite.resource() else {
+        return Err("a fold requires a composite resource".to_owned());
+    };
+    let definition = definitions
+        .iter()
+        .find(|definition| definition.name() == name)
+        .ok_or_else(|| format!("resource `{name}` has no compiled definition"))?;
+    if definition.parameters().len() != arguments.len() {
+        return Err(format!(
+            "resource `{name}` expects {} argument(s), got {}",
+            definition.parameters().len(),
+            arguments.len()
+        ));
+    }
+    let mut state = state.clone();
+    for (parameter, argument) in definition.parameters().iter().zip(arguments.iter()) {
+        let argument = argument
+            .as_program_value()
+            .ok_or_else(|| format!("resource `{name}` argument is not a program value"))?;
+        if parameter.program_type() != argument.program_type() {
+            return Err(format!(
+                "resource `{name}` argument for `{}` has the wrong type",
+                parameter.name()
+            ));
+        }
+        state.locals.set_typed(
+            parameter.binding_name().clone(),
+            argument.clone(),
+            parameter.program_type(),
+        );
+    }
+    let held = state.resources().clone();
+    bind_composite_witness_values(
+        definition,
+        &arguments.native_values(),
+        &mut state,
+        Some(&held),
+        assumptions,
+        None,
+        None,
+    )
+    .ok_or_else(|| format!("could not bind resource `{name}` witnesses"))?;
+    let mut previous_source = None;
+    definition
+        .facts()
+        .iter()
+        .enumerate()
+        .filter_map(|(index, fact)| {
+            let source = definition.fact_source_index(index);
+            let companion = source.is_some() && source == previous_source;
+            previous_source = source;
+            (!companion).then_some((index, source, fact))
+        })
+        .map(|(index, source, fact)| {
+            let source =
+                source.ok_or_else(|| format!("resource `{name}` fact {index} has no source"))?;
+            let (proposition, ..) =
+                crate::kernel::program_lower_spec_proposition_with_checked_obligations(
+                    &state,
+                    fact,
+                    Some(&state),
+                    assumptions,
+                    assumptions,
+                )
+                .map_err(|refusal| refusal.message)?;
+            Ok((source, proposition))
+        })
+        .collect()
+}
+
 /// Private member invariants may read only their own body, even when the
 /// ambient proof owns other memory. Otherwise opening one member after an
 /// unrelated write could publish a false current invariant.

@@ -4221,44 +4221,49 @@ fn fold_composite_resources_on_outcome_with_facts(
         )
         .with_opened_owner(opened_owner);
         let collecting = crate::surface::proof::execution_planning::collecting_step_requirements();
-        for fact in body_facts {
-            let source_fact = fact;
-            let fact = substitute_click_proposition(fact, &substitutions).map_err(|message| {
-                    ClickError::new(format!(
-                        "`{claim_label}` path {path_index}: could not instantiate `fold({})` fact: {message}",
-                        describe_resource_clause(resource)
-                    ))
-                })?;
-            // An unqualified invariant denotes this outcome's current
-            // resource population and memory. Historical source spellings
-            // are not aliases for it; the checked matchers below transport
-            // earlier evidence only after this exact current-state lowering.
-            let required = {
-                let FunctionOutcome::Return { value, state } = &outcome else {
-                    unreachable!("the return outcome was checked above")
-                };
-                let state = authority_closing_fact_state.as_ref().unwrap_or(state);
-                let lowered = lower_outcome_proposition_with_assumptions(
-                    parameter_binding,
-                    pre_state,
-                    state,
-                    FixedStateResult::Retained(value),
-                    pure_facts.assumptions(),
-                    &fact,
-                    spec_definitions,
-                )
-                .map_err(|message| {
-                    ClickError::new(format!(
-                        "`{claim_label}` path {path_index}: could not lower exact `fold({})` fact: {message}",
-                        describe_resource_clause(resource)
-                    ))
-                })?;
-                if collecting {
-                    lowered
-                } else {
-                    Proposition::clone(&lowered)
-                }
+        // An unqualified invariant denotes this outcome's current resource
+        // population and memory. Historical source spellings are not aliases
+        // for it; the checked matchers below transport earlier evidence only
+        // after this exact current-state lowering. The facts are the
+        // definition's, compiled once and lowered here at the instance's
+        // arguments.
+        let required_facts = if body_facts.is_empty() {
+            Vec::new()
+        } else {
+            let FunctionOutcome::Return { value, state } = &outcome else {
+                unreachable!("the return outcome was checked above")
             };
+            let state = authority_closing_fact_state.as_ref().unwrap_or(state);
+            let target = lower_resource_clause_at_state_with_assumptions(
+                resource,
+                parameter_binding,
+                state,
+                Some(FixedStateResult::Retained(value)),
+                pure_facts.assumptions(),
+            )?;
+            crate::kernel::lower_composite_resource_required_facts(
+                &target,
+                crate::surface::verification::compiled_composite_resource_definitions(
+                    resource_environment,
+                    spec_definitions,
+                )?,
+                state,
+                pure_facts.assumptions(),
+            )
+            .map_err(|message| {
+                ClickError::new(format!(
+                    "`{claim_label}` path {path_index}: could not lower exact `fold({})` fact: {message}",
+                    describe_resource_clause(resource)
+                ))
+            })?
+        };
+        for (index, required) in required_facts {
+            let source_fact = body_facts.get(index).ok_or_else(|| {
+                ClickError::new(format!(
+                    "registered resource `{}` fact index {index} has no source",
+                    definition.name()
+                ))
+            })?;
             if let Some(binding) = dynamic_body_fact_dependency(
                 &required,
                 authority_closing_fact_state.as_ref().unwrap_or(match &outcome {
