@@ -97,7 +97,7 @@ int32 main() {
 $ click verify hello.click
 assumptions: loaded interface theorems -> stdout_non_null
 assumptions: main -> C library: printf, stdout
-3 selected proofs verified
+1 selected proof verified
 ```
 
 Click supplies an open `stdout` stream at program startup. The contract
