@@ -1290,7 +1290,7 @@ fn collect_algebraic_term_bitvector_variables(
                         collect_algebraic_term_bitvector_variables(value, variables)
                     }
                     PureFunctionArgument::Integer(value) => {
-                        collect_integer_variables(value, variables)
+                        collect_shared_integer_term_variables(value, variables)
                     }
                     PureFunctionArgument::ArrayRef {
                         point: memory,
@@ -1617,7 +1617,7 @@ fn collect_spec_bitvector_variables(root: SpecNode<'_>, variables: &mut BTreeSet
                 collect_program_expression_bitvector_variables(expression, variables);
             }
             N::Integer(SpecIntegerExpression::Term(term)) => {
-                collect_integer_variables(term, variables);
+                collect_shared_integer_term_variables(term, variables);
             }
             N::Proposition(proposition) => {
                 if let Some((variable, body)) = proposition.quantifier() {
@@ -2888,7 +2888,9 @@ fn collect_application_connection_variables(
             PureFunctionArgument::Algebraic(value) => {
                 collect_algebraic_term_bitvector_variables(value, variables)
             }
-            PureFunctionArgument::Integer(value) => collect_integer_variables(value, variables),
+            PureFunctionArgument::Integer(value) => {
+                collect_shared_integer_term_variables(value, variables)
+            }
             PureFunctionArgument::ArrayRef { pointer, .. } => {
                 collect_program_value_bitvector_variables(pointer, variables)
             }
@@ -2899,6 +2901,15 @@ fn collect_application_connection_variables(
 pub(crate) fn collect_integer_variables(term: &IntegerTerm, variables: &mut BTreeSet<Variable>) {
     let mut seen = SeenTerms::default();
     collect_integer_variables_seen(term, variables, &mut seen);
+}
+
+/// [`collect_integer_variables`] for a shared term, read from its kernel
+/// root without building its native form.
+pub(crate) fn collect_shared_integer_term_variables(
+    term: &SharedIntegerTerm,
+    variables: &mut BTreeSet<Variable>,
+) {
+    collect_shared_integer_variables(term, variables, &mut SeenTerms::default());
 }
 
 /// Collect variables used as mathematical Integer binders, excluding C
@@ -3891,7 +3902,50 @@ fn collect_shared_integer_variables(
     if !seen.insert(term.id()) {
         return;
     }
-    collect_integer_variables_seen(term, variables, seen);
+    use crate::kernel::IntegerNode;
+    let node = term.node();
+    if let IntegerNode::Fold(_) | IntegerNode::Match(_) = node {
+        assert!(retained_folds::collect_integer_scope_variables(
+            term.root(),
+            retained_folds::FoldVariableRead::ExpressionFree,
+            variables,
+        ));
+        return;
+    }
+    crate::instrumentation::record_deterministic_work(1);
+    match node {
+        IntegerNode::Constant(_) => {}
+        IntegerNode::Application(application) => {
+            collect_integer_call_argument_variables(application.arguments(), variables, seen)
+        }
+        IntegerNode::Machine(value) => collect_machine_term_variables(
+            value.operand_view_preserving_casts(),
+            EXECUTION_CEILING_ONLY.with(std::cell::Cell::get),
+            variables,
+        ),
+        IntegerNode::If {
+            guard,
+            then_term,
+            else_term,
+        } => {
+            collect_stored_condition_bitvector_variables(
+                &crate::kernel::StoredConditionTerm::from_root(guard.clone())
+                    .expect("Integer conditional guard"),
+                variables,
+            );
+            collect_shared_integer_variables(&then_term, variables, seen);
+            collect_shared_integer_variables(&else_term, variables, seen);
+        }
+        IntegerNode::Variable(variable) => {
+            variables.insert(variable);
+        }
+        IntegerNode::Negate(value) => collect_shared_integer_variables(&value, variables, seen),
+        IntegerNode::Binary(_, left, right) => {
+            collect_shared_integer_variables(&left, variables, seen);
+            collect_shared_integer_variables(&right, variables, seen);
+        }
+        IntegerNode::Fold(_) | IntegerNode::Match(_) => unreachable!("handled above"),
+    }
 }
 
 fn collect_stored_load_connection_variables(
