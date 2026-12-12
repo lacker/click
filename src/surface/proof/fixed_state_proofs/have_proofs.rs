@@ -975,7 +975,7 @@ pub(in crate::surface::proof) fn capture_resource_field_initializer(
             )?;
             let value = crate::kernel::ExecutionValue::Shared(path.value);
             if value.program_type() != *expected {
-                return Err("fold initializer has the wrong type".into());
+                return Err("value has the wrong type".into());
             }
             Ok((
                 crate::kernel::StoredResourceField::from_program(value),

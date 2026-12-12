@@ -29,5 +29,5 @@ void user() {
 ```
 
 ```expect
-fail: fold initializer has the wrong type
+fail: value has the wrong type
 ```
