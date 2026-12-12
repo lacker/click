@@ -3,7 +3,7 @@
 
 [[item]]
 id = "cpp.resource.class-object"
-path = "reference/cli/capture.md#class-templates-verified-once"
+path = "reference/language/cpp.md#class-templates-verified-once"
 
 [[item]]
 id = "c.type.void"

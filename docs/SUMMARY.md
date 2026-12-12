@@ -49,6 +49,7 @@
   - [Standard library](reference/library/index.md)
   - [Language](reference/language/index.md)
     - [Supported C](reference/language/c.md)
+    - [Supported C++](reference/language/cpp.md)
     - [Grammar and operators](reference/language/grammar.md)
     - [Limitations and compatibility](reference/language/limitations.md)
   - [Program points](reference/program-points.md)
