@@ -870,8 +870,9 @@ checkable shape: it must emit proof steps the kernel checks one at a
 time and a certificate can encode. A search result guides diagnosis. The emitted steps establish the goal.
 
 For expansion, the completed proof's lineage is filtered to the selected
-source site and rendered as an explicit Surface Click proof. The complete
-rewritten source is then parsed and verified through the ordinary entry point.
+source site and rendered as an explicit Surface Click proof. Click parses
+the rewritten source and verifies the selected proof unit through the ordinary
+targeted entry point.
 That check validates lineage extraction, surface synthesis, rendering,
 parsing, lowering, and source interpretation without preserving a second
 semantic proof engine.

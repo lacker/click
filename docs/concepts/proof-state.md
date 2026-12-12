@@ -29,7 +29,7 @@ manipulate.
 
 Expansion can extract the surface-expressible operations attributed to a smart
 proof site and render them as an explicit proof. Click then verifies the
-rewritten source through the ordinary verification entry point. The extracted
+rewritten proof unit through the ordinary verification entry point. The extracted
 proof is sometimes called a *certificate* in implementation discussions, but
 ordinary verification doesn't require users to create or manage certificates.
 

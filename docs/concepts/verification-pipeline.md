@@ -32,7 +32,7 @@ operations available to explicit tactics.
 Ordinary verification establishes correctness first. [`click profile`](../reference/cli/profile.md)
 then attributes work in a successful or intentionally diagnosed run;
 [`click expand`](../reference/cli/expand.md) materializes the checked operations
-chosen at a smart site as an explicit proof and verifies the rewritten source;
+chosen at a smart site as an explicit proof and verifies the rewritten proof unit;
 and [`click audit`](../reference/cli/audit.md) checks the combined workflow under
 repository policy.
 

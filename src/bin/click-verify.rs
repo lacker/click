@@ -57,9 +57,9 @@ prepared exactly as the mdtests gate prepares them. Locations are lines of
 the markdown file. Verify reports the proof outcome itself; it does not
 consult the ```expect block, so an expected-failure mdtest exits nonzero.
 
-Given a directory, verifies every sidecar in it: either the project directory
-itself when it holds sidecars, or each immediate subdirectory that does. This
-is the command to run after applying an expansion emitted by `click expand`.
+Given a directory, recursively verifies sidecars grouped by project. Skips
+hidden directories and `target`, ignores symbolic links, and excludes declaration
+modules as entries. Run this command after applying a `click expand` rewrite.
 
 Verdicts are deterministic: every tactic has a per-class work budget, and each
 selected sidecar, mdtest, or proof unit has a whole-run budget of

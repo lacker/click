@@ -955,5 +955,4 @@ Omitting a proof requests smart proof construction, and so does the implicit
 tail that ends every written script. Smart
 search can advance proof state only through checked operations. Use
 [`click expand`](../cli/expand.md) to replace expandable smart proof sites with
-the corresponding explicit proof steps; Click verifies the complete rewritten
-source.
+the corresponding explicit proof steps; Click verifies the rewritten proof unit.

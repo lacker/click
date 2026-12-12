@@ -420,16 +420,20 @@ the observed resource at the loop back edge. Resource-consuming or mutating
 transitions across that back edge remain a separate hard-bucket recursion
 boundary.
 
-A loop back edge must also preserve any object class retained for a pointer
-local at the head. A class mismatch names the first failing local and prints
-the head and back-edge classes. A missing back-edge class is reported as
+A loop back edge must preserve the object class retained for a pointer local
+at the head unless the pointer is provably null on that edge. A null pointer
+designates no object, so assigning `NULL` to the local passes this check
+without giving the null value the head's class. See the
+[null assignment regression](https://github.com/clicklang/click/blob/master/mdtests/null_assignment_preserves_loop_object_class_join.md).
+
+A class mismatch names the first failing local and prints the head and
+back-edge classes. A missing back-edge class is reported as
 `unknown (no retained object class)`, distinct from an unbound local. Class
 printing uses nominal struct tags, pointer base/depth, and member/scalar classes,
 without dumping struct layouts. The diagnostic retains the comparison already
 made by the join checker; it does not scan locals a second time.
 
-The join never supplies a missing class, so every way a pointer reaches the
-back edge must carry one. These sources carry a class:
+The join never supplies a missing class. These sources carry a class:
 - C declarations: parameters, declared locals, struct-pointer member loads
   and call results.
 - The Click declarations listed in
@@ -439,10 +443,7 @@ back edge must carry one. These sources carry a class:
   through tag masking restores the class.
 
 A pointer that has no class here also gets no strict-aliasing checks. The
-fix for such a pointer belongs where it was formed, not at the join. For
-example, the null constant has no class, so assigning `NULL` to a classed
-local inside a loop is refused today
-([bug](https://github.com/clicklang/click/blob/master/bugs/null-assignment-in-loop-fails-object-class-join.md)).
+fix for a missing class belongs where the pointer was formed.
 
 A loop ranking component is not restricted to a C expression. The loop head
 carries a `RankingComponent`: a current-state C expression, a pure
