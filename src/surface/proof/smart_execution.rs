@@ -2,7 +2,6 @@
 
 use super::proof_object::StepUntilTarget;
 use super::*;
-use std::collections::BTreeSet;
 
 impl<'a> Proof<'a> {
     /// The guarantees of a theorem application as the caller would write
@@ -64,24 +63,7 @@ impl<'a> Proof<'a> {
             };
             let state = ExecutionState::at_point(&context.theorem_context.point);
             let recorded_states = RecordedStates::new();
-            let algebraic_values = application
-                .arguments
-                .iter()
-                .flat_map(contract_expression_referenced_names)
-                .collect::<BTreeSet<_>>()
-                .into_iter()
-                .filter_map(|name| {
-                    self.known_algebraic_value(&name)
-                        .cloned()
-                        .or_else(|| {
-                            self.structural_induction_setup()?
-                                .algebraic_values
-                                .get(&name)
-                                .cloned()
-                        })
-                        .map(|value| (name, value))
-                })
-                .collect();
+            let algebraic_values = self.theorem_algebraic_values(application.argument_names());
             let application_context = TheoremApplicationContext {
                 parameters: ParameterBinding::default(),
                 values: &context.theorem_context.values,
