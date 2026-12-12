@@ -2,9 +2,12 @@
 
 `click expand` replaces selected smart proof source with the checked operations
 attributed to that success, rendered as an explicit Surface Click proof. It
-verifies the complete rewritten source through the ordinary verification entry
-point before emitting it. Expansion is an optimization and audit operation on
-a correct proof; it is not a proof-repair command.
+verifies the selected proof unit before emitting the complete rewritten file.
+Other proof units in that file can still fail. Run [`click verify`](verify.md)
+on the rewritten file to check them all.
+
+Use expansion to optimize or audit a proof that already verifies. Repair
+failing proofs before expanding them.
 
 The rewrite removes avoidable planning and search while retaining the
 unavoidable cost of parsing and directly checking the selected operations. A

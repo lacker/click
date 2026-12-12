@@ -26,7 +26,7 @@ failures print a diagnostic to standard error and exit with status 1.
 - [`click profile`](profile.md) attributes verification work after correctness
   is established.
 - [`click expand`](expand.md) rewrites selected smart proof source into an
-  explicit proof and verifies the complete rewritten source.
+  explicit proof and verifies the rewritten proof unit.
 - [`click docs`](docs.md) prints the documentation compiled into the binary.
 - [`click audit`](audit.md) checks the expansion boundary across many sites.
 - [`click capture`](capture.md) prepares explicitly configured compiler inputs.

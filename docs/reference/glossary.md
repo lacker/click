@@ -363,7 +363,7 @@ proof](#fixed-state-proof), which can reason about C state without advancing it.
 ### Expansion
 
 Replacement of smart proof syntax with an explicit proof extracted from its
-proof lineage. Click verifies the complete rewritten source. See
+proof lineage. Click verifies the rewritten proof unit. See
 [Expansion](../concepts/expansion.md).
 
 ## F
@@ -846,7 +846,7 @@ surface-expressible checked operations can serve as a certificate.
 
 A source location containing a selectable proof or tactic occurrence.
 Profiling attributes work to proof sites, and expansion rewrites a selected
-smart site only after the complete rewritten source verifies.
+smart site only after the rewritten proof unit verifies.
 
 ### Proof state
 
