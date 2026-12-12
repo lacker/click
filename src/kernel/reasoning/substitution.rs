@@ -4552,10 +4552,23 @@ fn collect_shared_bound_variables(root: &KernelTerm, variables: &mut BTreeSet<Va
                     if ty.is_pointer() || ty.is_slice_pointer()
             ) =>
             {
-                let field = crate::kernel::KernelTermExport::default()
-                    .argument(root)
-                    .expect("written match field");
-                collect_call_argument_bound_variables(&field, variables);
+                // A pointer, or an array's pointer (its point binds nothing),
+                // is read through its handle's written view in place.
+                let pointer = match root.node() {
+                    KernelTermNode::ArrayReference { pointer, .. } => pointer,
+                    _ => root,
+                };
+                if let Some(pointer) = pointer
+                    .pointer_payload()
+                    .and_then(crate::kernel::SharedPointer::written_view)
+                {
+                    collect_written_pointer_bound_variables(pointer, variables);
+                } else {
+                    let field = crate::kernel::KernelTermExport::default()
+                        .argument(root)
+                        .expect("written match field");
+                    collect_call_argument_bound_variables(&field, variables);
+                }
             }
             // Freshness also reserves identities inside states and declarations.
             KernelTermNode::MemoryLoad { point, address, .. } => {
