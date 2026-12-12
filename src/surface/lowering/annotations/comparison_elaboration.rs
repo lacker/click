@@ -4621,7 +4621,25 @@ impl Elaborator<'_> {
                 declared,
             ));
         }
-        let term = self.native_operand(value, typing)?;
+        // A constructor sees the declared type of a local, so it cannot
+        // recover a widening that was omitted when binding the initializer.
+        let mut term = self.native_operand(value, typing)?;
+        if let Some(ClickType::Program(target)) = click_type
+            && crate::kernel::MachineIntegerType::from_program_type(target.to_kernel_type())
+                .is_some()
+            && let Some(actual) = self
+                .infer_unconstrained_call_argument_type(value, typing)
+                .ok()?
+                .and_then(|ty| ty.interface_type())
+            && actual.to_kernel_type() != target.to_kernel_type()
+            && crate::surface::validation::implicitly_converts(actual, *target)
+        {
+            term = SurfaceTerm::Cast {
+                operand: Box::new(term),
+                target_type: target.to_kernel_type(),
+                integer_mode: crate::kernel::IntegerCastMode::CConversion,
+            };
+        }
         Some((
             crate::surface::SurfaceLetValue::Native {
                 term,
