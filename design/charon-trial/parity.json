@@ -30,7 +30,7 @@
     "diagnostic": "local `i` has no value at this frontier",
     "migrated_sidecar": "design/charon-trial/loop-headers/sum-proof.click",
     "frozen_sidecar": "design/charon-trial/loop-headers/sum.click",
-    "frozen_sha256": "f57bea6c970879a5665c5459f83c0956d481ae4a94cd9058292ca4786242bad4",
+    "frozen_sha256": "cb35b1321061d67a6c3ecef214eb68da97c2497bf2dd84f5c8558926673189fb",
     "original_sha256": "1afb6f97d57a035f80f0ec44493ad3494592af572349068f500c05d76e740149"
   },
   {
