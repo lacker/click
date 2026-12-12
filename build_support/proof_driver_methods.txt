@@ -12,6 +12,7 @@ apply_range_fold_steps
 prove_application_obligation
 apply_selected_theorem_application
 apply_step
+with_checked_body
 apply_step_at
 apply_step_then_close
 apply_cited_arithmetic
