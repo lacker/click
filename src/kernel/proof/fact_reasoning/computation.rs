@@ -217,7 +217,10 @@ fn unchanged_fold_observation(value: &SharedIntegerTerm) -> Option<SharedInteger
 fn unchanged_integer_folds_equal(left: &SharedIntegerTerm, right: &SharedIntegerTerm) -> bool {
     let a = unchanged_fold_observation(left);
     let b = unchanged_fold_observation(right);
-    (a.is_some() || b.is_some()) && a.as_ref().unwrap_or(left) == b.as_ref().unwrap_or(right)
+    (a.is_some() || b.is_some())
+        && a.as_ref()
+            .unwrap_or(left)
+            .same_node(b.as_ref().unwrap_or(right))
 }
 
 /// An observed machine fold retains the identities of its free variables.
@@ -891,7 +894,7 @@ fn conditional_int32_equality(left: &SharedIntegerTerm, right: &SharedIntegerTer
         return None;
     }
     let (a, b) = (a.as_ref().unwrap_or(left), b.as_ref().unwrap_or(right));
-    if a == b {
+    if a.same_node(b) {
         Some(true)
     } else {
         Some(a.as_constant()? == b.as_constant()?)
@@ -1625,7 +1628,7 @@ pub(super) fn integer_distribution_step([left, right]: [&SharedIntegerTerm; 2]) 
             } else {
                 (product(factor, &p), product(factor, &q))
             };
-            if u == bu && v == bv {
+            if u.same_node(&bu) && v.same_node(&bv) {
                 return true;
             }
         }
