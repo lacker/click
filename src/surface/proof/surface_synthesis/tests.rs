@@ -11965,7 +11965,7 @@ fn call_capture_names_the_selected_result_at_its_declared_type() {
         selector: before,
         expression: Box::new(expected.clone()),
     };
-    assert!(lower(&missing).unwrap_err().contains("at `before`"));
+    assert!(lower(&missing).unwrap_err().contains("at `before.entry`"));
 
     points.record_call_result(
         0,

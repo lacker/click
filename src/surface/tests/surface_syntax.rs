@@ -4852,13 +4852,13 @@ fn rust_integer_casts_read_historical_operands() {
             "verifying \"bytes.rs\";
              fn bytes::bump(x: u32) -> u32 {{
                  ensures ({cast}) == ({cast});
-             }} by {{ let before = region(0).entry; step_until(function.exit); close(); }}"
+             }} by {{ step_until(function.exit); close(); }}"
         )
     };
     for cast in [
         "old(x) as u64",
         "(old(x) + 1) as i64",
-        "(at(before, x) + old(x)) as i32",
+        "(at(region(0).entry, x) + old(x)) as i32",
     ] {
         parser::parse(&contract(cast)).unwrap_or_else(|error| panic!("`{cast}` parses: {error:?}"));
     }

@@ -21075,7 +21075,7 @@ mod integer_quantifier_parser_tests {
             function identity(x: int32) -> int32 { x }
             theorem state_call(x: int32) {
                 ensures x == x by {
-                    have at(saved, identity(x)) == at(saved, 1) by { close(); }
+                    have at(saved.entry, identity(x)) == at(saved.entry, 1) by { close(); }
                     close();
                 }
             }
@@ -21703,12 +21703,12 @@ mod preserve_syntax_tests {
         for (source, evidence) in [
             ("preserve(r, call(0));", "separate(call(0).footprint, r)"),
             (
-                "preserve(at(saved, r), call(0));",
-                "separate(call(0).footprint, at(saved, r))",
+                "preserve(at(saved.entry, r), call(0));",
+                "separate(call(0).footprint, at(saved.entry, r))",
             ),
             (
-                "preserve((at(saved, r)), call(0));",
-                "separate(call(0).footprint, at(saved, r))",
+                "preserve((at(saved.entry, r)), call(0));",
+                "separate(call(0).footprint, at(saved.entry, r))",
             ),
             (
                 "preserve(memory(*p), statement(0));",
@@ -21719,16 +21719,16 @@ mod preserve_syntax_tests {
                 "separate(loop(1).statement(2).footprint, memory(p[i]))",
             ),
             (
-                "preserve(at(saved, memory(*p)), region(3));",
-                "separate(region(3).footprint, at(saved, memory(*p)))",
+                "preserve(at(saved.entry, memory(*p)), region(3));",
+                "separate(region(3).footprint, at(saved.entry, memory(*p)))",
             ),
             (
-                "preserve(at(outer, at(inner, memory(*p))), region(3));",
-                "separate(region(3).footprint, at(outer, at(inner, memory(*p))))",
+                "preserve(at(outer.entry, at(inner.entry, memory(*p))), region(3));",
+                "separate(region(3).footprint, at(outer.entry, at(inner.entry, memory(*p))))",
             ),
             (
-                "preserve(memory(at(saved, p)[0]), region(3));",
-                "separate(region(3).footprint, memory(at(saved, p)[0]))",
+                "preserve(memory(at(saved.entry, p)[0]), region(3));",
+                "separate(region(3).footprint, memory(at(saved.entry, p)[0]))",
             ),
         ] {
             let tactic = parser(source).parse_proof_tactic().unwrap();
@@ -21768,13 +21768,13 @@ mod preserve_syntax_tests {
             "separation::emp",
             "memory(*p) * r",
         ] {
-            let resource = format!("at(saved, {subject})");
+            let resource = format!("at(saved.entry, {subject})");
             let expected = parser(&resource).parse_resource_subject().unwrap();
             for resource in [
                 resource,
-                format!("(at(saved, {subject}))"),
-                format!("at(saved, ({subject}))"),
-                format!("((at(saved, (({subject})))))"),
+                format!("(at(saved.entry, {subject}))"),
+                format!("at(saved.entry, ({subject}))"),
+                format!("((at(saved.entry, (({subject})))))"),
             ] {
                 assert_eq!(
                     parser(&resource).parse_resource_subject().unwrap(),
@@ -21811,7 +21811,11 @@ mod preserve_syntax_tests {
                 }
             }
         }
-        for value in ["at(saved, x)", "at(saved, f(x))", "at(saved, r.field)"] {
+        for value in [
+            "at(saved.entry, x)",
+            "at(saved.entry, f(x))",
+            "at(saved.entry, r.field)",
+        ] {
             assert!(
                 matches!(
                     parser(value).parse_contract_expression().unwrap(),
@@ -21830,7 +21834,7 @@ mod preserve_syntax_tests {
             "preserve(memory(*p));",
             "preserve(memory(*p), statement(0).footprint);",
             "preserve(memory(*p), statement(0), statement(1));",
-            "preserve(at(saved, separate(statement(0).footprint, memory(*p))));",
+            "preserve(at(saved.entry, separate(statement(0).footprint, memory(*p))));",
         ] {
             assert!(
                 Parser::new(source).unwrap().parse_proof_tactic().is_err(),
@@ -22031,7 +22035,7 @@ mod exact_syntax_tests {
         for source in [
             "exact(p[0])",
             "exact(exact(p[i])[j])",
-            "at(saved, exact(p[0]))",
+            "at(saved.entry, exact(p[0]))",
         ] {
             let parsed = Parser::new(source)
                 .unwrap()

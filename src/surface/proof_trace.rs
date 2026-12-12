@@ -2120,21 +2120,14 @@ mod tests {
                     ..step("source tactic 0: abandoned candidate".into())
                 },
             );
-            record(3, step("source tactic 0: mark".into()));
             record_accepted_path(
                 crate::surface::ClaimId::test("f"),
                 0,
                 false,
-                vec![
-                    TracePathNode {
-                        node: 3,
-                        selected_arm: None,
-                    },
-                    TracePathNode {
-                        node: 1,
-                        selected_arm: None,
-                    },
-                ],
+                vec![TracePathNode {
+                    node: 1,
+                    selected_arm: None,
+                }],
                 Box::new(()),
                 None,
             );
@@ -2151,7 +2144,6 @@ mod tests {
             assert!(report.contains("state#1 ="), "{report}");
             assert!(report.contains("initial empty memory"), "{report}");
             assert!(!report.contains("abandoned candidate"), "{report}");
-            assert!(!report.contains(": mark"), "{report}");
             let targeted = render(
                 crate::surface::ClaimId::test("f"),
                 &[TracePathNode {
