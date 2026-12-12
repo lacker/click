@@ -470,6 +470,12 @@ impl ExecutionFacts {
     pub(crate) fn push(&mut self, fact: ExecutionPureFact) {
         self.push_shared(Arc::new(fact));
     }
+    /// Interface joins keep the first occurrence, including its producer metadata.
+    pub(in crate::kernel) fn push_if_new_proposition(&mut self, fact: &ExecutionPureFact) {
+        if !self.contains_proposition(fact.proposition()) {
+            self.push(fact.clone());
+        }
+    }
     pub(crate) fn append(&mut self, other: &mut Self) {
         if other.is_empty() {
             return;

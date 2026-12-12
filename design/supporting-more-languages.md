@@ -1,8 +1,7 @@
 # Supporting C, C++ and Rust
 
 Click uses one specification language and checked engine for its supported
-C, C++ and Rust subsets. The languages have equal standing; the historical
-"C++ first, Rust next" sequence is not a current priority rule. Launch scope
+C, C++ and Rust subsets. The languages have equal standing. Launch scope
 and open delivery requirements are owned by the
 [roadmap](../roadmap/README.md), including [Rust support](../roadmap/rust-support.md).
 
@@ -76,10 +75,6 @@ Linux RCU, broader memory orders and real platform/runtime bindings remain
 separate semantic requirements. See the [concurrency model](../docs/internals/concurrency-contracts-and-diagnostics.md#remaining-gaps)
 and [C ABI documentation](../docs/internals/kernel.md#c-abi-and-memory-layout).
 
-## History
-
-The [original language-sequencing investigation](https://github.com/clicklang/click/blob/2175760b9/design/supporting-more-languages.md)
-retains the compiler comparisons and original support-slice proposals.
-Current interfaces and limits live in the [C reference](../docs/reference/language/c.md),
-[Rust reference](../docs/reference/rust.md), and
-[coverage matrix](../docs/reference/coverage.md), rather than that old sequence.
+See the [C reference](../docs/reference/language/c.md),
+[Rust reference](../docs/reference/rust.md) and
+[coverage matrix](../docs/reference/coverage.md) for the current interfaces.

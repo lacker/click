@@ -203,3 +203,52 @@ fn interface_substitution_reads_only_referenced_proof_bindings() {
         "a fixed interface should read only its named bindings: {samples:?}"
     );
 }
+
+#[test]
+fn reveal_array_aliases_scale_with_the_chain_and_ignore_unrelated_bindings() {
+    let file = parse("function first(p: int32[]) -> Integer { to_integer(p[0]) }").unwrap();
+    let parameters = file.click_function_definitions[0].parameters();
+    let argument = SyntaxTerm::Old(Box::new(SyntaxTerm::Binding("a".into())));
+    let mut baseline = Vec::new();
+    for unrelated in [0, 128, 512] {
+        let mut values = BTreeMap::from([("p".into(), argument.clone())]);
+        for i in 0..unrelated {
+            values.insert(format!("unused{i}").into(), argument.clone());
+        }
+        let mut costs = Vec::new();
+        for length in [4, 16, 64] {
+            let mut body = SyntaxTerm::Binding(format!("q{length}"));
+            for i in (1..=length).rev() {
+                let source = if i == 1 {
+                    "p".to_owned()
+                } else {
+                    format!("q{}", i - 1)
+                };
+                body = SyntaxTerm::Let {
+                    name: format!("q{i}").into(),
+                    click_type: None,
+                    value: Box::new(SyntaxTerm::Binding(source)),
+                    body: Box::new(body),
+                };
+            }
+            let (result, work) = crate::persistent::measure_persistent_work(|| {
+                lowering::substitute_contract_expression(
+                    &body,
+                    ContractSubstitutions::for_reveal(&values, parameters.iter()),
+                )
+                .unwrap()
+            });
+            assert_eq!(result, argument);
+            assert!(work > 0);
+            costs.push(work);
+        }
+        for pair in costs.windows(2) {
+            assert!(pair[1] <= 7 * pair[0], "{costs:?}");
+        }
+        if unrelated == 0 {
+            baseline = costs;
+        } else {
+            assert_eq!(costs, baseline);
+        }
+    }
+}

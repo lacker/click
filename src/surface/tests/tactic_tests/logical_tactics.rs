@@ -4072,3 +4072,38 @@ fn apply_fact_is_available_at_execution_frontiers_and_outcomes() {
             .unwrap_or_else(|error| panic!("{application}: {error}"));
     }
 }
+
+#[test]
+fn reveal_preserves_the_array_argument_point_through_let_aliases() {
+    let files = [("g.c", "void g(int32 a[], int32 n) { a[0] = 1; }")];
+    let source = r#"
+        verifying "g.c";
+        function f0(p: int32[]) -> Integer {
+            let q = p;
+            to_integer(q[0])
+        }
+        void g(int32 a[], int32 n) {
+            requires 0 < n;
+            requires a[0] == 5;
+            owns a[0..n];
+        } by {
+            step();
+            reveal(f0(old(a)));
+            have f0(old(a)) == 1;
+            step_until(function.exit);
+        }
+    "#;
+    let error =
+        verify_c_sources(source, &files).expect_err("the store cannot change the entry array");
+    assert!(error.message().contains("close()"), "{error}");
+
+    let valid = source.replace("have f0(old(a)) == 1;", "have f0(old(a)) == 5;");
+    verify_c_sources(&valid, &files).expect("the alias reads the entry value");
+    let chained = valid
+        .replace("let q = p;", "let r = p; let q = r;")
+        .replace(
+            "step_until(function.exit);",
+            "reveal(f0(a)); have f0(a) == 1; step_until(function.exit);",
+        );
+    verify_c_sources(&chained, &files).expect("alias chains distinguish both program points");
+}
