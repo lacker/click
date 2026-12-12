@@ -3174,6 +3174,8 @@ impl SubstitutionSourceMap for BTreeMap<&str, SyntaxTerm> {
 pub(in crate::surface) struct ContractSubstitutions<'a> {
     source: Option<&'a dyn SubstitutionSourceMap>,
     values: PersistentBinderMap<SyntaxTerm>,
+    // Only reveal substitutes array parameters with state-bearing arguments.
+    revealed_arrays: PersistentBinderMap<InterfaceType>,
     program_values:
         PersistentMap<crate::kernel::BindingName, (SyntaxTerm, Arc<[crate::kernel::BindingName]>)>,
     references: PersistentBinderMap<Arc<[crate::kernel::BindingName]>>,
@@ -3203,6 +3205,33 @@ impl<'a> ContractSubstitutions<'a> {
         result.source = Some(values);
         result
     }
+    pub(in crate::surface) fn for_reveal(
+        values: &'a BTreeMap<crate::kernel::BindingName, SyntaxTerm>,
+        parameters: impl Iterator<Item = &'a FunctionParameter>,
+    ) -> Self {
+        let mut result = Self::new(values);
+        for parameter in parameters {
+            if crate::surface::parameter_is_click_array_ref(parameter) {
+                result
+                    .revealed_arrays
+                    .insert(parameter.name(), parameter.interface_type());
+            }
+        }
+        result
+    }
+
+    fn revealed_array_alias(&self, value: &SyntaxTerm) -> Option<(InterfaceType, &SyntaxTerm)> {
+        match value {
+            SyntaxTerm::Binding(name) => {
+                Some((*self.revealed_arrays.get(name)?, self.value(name)?))
+            }
+            SyntaxTerm::ProgramExpression(ProgramExpression::Variable(name)) => {
+                Some((*self.revealed_arrays.get(name)?, self.value(name)?))
+            }
+            _ => None,
+        }
+    }
+
     fn selected(&self, names: impl IntoIterator<Item = crate::kernel::BindingName>) -> Self {
         let Some(source) = self.source else {
             return self.clone();
@@ -3241,6 +3270,7 @@ impl<'a> ContractSubstitutions<'a> {
         let mut result = Self {
             source: None,
             values: PersistentBinderMap::default(),
+            revealed_arrays: PersistentBinderMap::default(),
             program_values: PersistentMap::default(),
             references: PersistentBinderMap::default(),
             free_references: PersistentMap::default(),
@@ -3474,6 +3504,7 @@ impl<'a> ContractSubstitutions<'a> {
     fn without_binding(&self, name: &SurfaceBinder) -> Self {
         let mut result = self.clone();
         result.remove_value(name);
+        result.revealed_arrays.remove(name);
         if let Some(name) = name.written() {
             if result.instance_renames.contains_key(name) {
                 result.instance_renames.to_mut().remove(name);
@@ -3920,6 +3951,20 @@ fn substitute_contract_let_chain(
     } = current
     {
         let mut inside = scoped.without_binding(name);
+        // A local pointer let would discard the argument's program point.
+        // Carry a direct array alias through the same capture-avoiding
+        // substitution as its parameter, including through further aliases.
+        if let Some((ty, argument)) = scoped.revealed_array_alias(value)
+            && click_type
+                .as_ref()
+                .is_none_or(|declared| declared.interface_type() == Some(ty))
+        {
+            inside.insert_value(name.clone(), argument.clone());
+            inside.revealed_arrays.insert(name.clone(), ty);
+            scoped = inside;
+            current = body;
+            continue;
+        }
         let renamed = if substitutions_reference_name(&inside, name) {
             let fresh = SurfaceBinder::fresh();
             inside.insert_value(name.clone(), fresh.reference());

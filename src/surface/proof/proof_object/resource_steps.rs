@@ -1885,13 +1885,19 @@ impl<'a> Proof<'a> {
                 )
             })
             .collect::<BTreeMap<_, _>>();
-        let surface_body = substitute_contract_expression(definition_body, &surface_substitutions)
-            .map_err(|message| {
-                self.step_error(format!(
-                    "could not instantiate function `{}` for `{tactic}`: {message}",
-                    application.name
-                ))
-            })?;
+        let surface_body = substitute_contract_expression(
+            definition_body,
+            crate::surface::lowering::ContractSubstitutions::for_reveal(
+                &surface_substitutions,
+                definition.parameters().iter(),
+            ),
+        )
+        .map_err(|message| {
+            self.step_error(format!(
+                "could not instantiate function `{}` for `{tactic}`: {message}",
+                application.name
+            ))
+        })?;
         let surface_body =
             select_known_unfold_body(&surface_body).map_err(|message| self.step_error(message))?;
         let surface_body =
@@ -3648,7 +3654,13 @@ fn bound_function_body(
             argument.clone(),
         ));
     }
-    let mut selected = substitute_contract_expression(body, &renames)?;
+    let mut selected = substitute_contract_expression(
+        body,
+        crate::surface::lowering::ContractSubstitutions::for_reveal(
+            &renames,
+            arguments.iter().map(|(parameter, _)| *parameter),
+        ),
+    )?;
     while select_arms {
         let SyntaxTerm::AlgebraicMatch { scrutinee, arms } = &selected else {
             break;
