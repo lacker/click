@@ -6337,6 +6337,19 @@ impl<'a> TermRewrite<'a> {
             self.integer_cache.insert(cache_key, result.clone());
             return result;
         }
+        // Arms readable from the shared node do not build the native
+        // compatibility output; the others still read it.
+        if native_input.is_none()
+            && let Some(result) = self.integer_shared_node(shared, retain_match)
+        {
+            let result = match result {
+                Ok(result) if !self.checked_work_exhausted() => result,
+                Ok(_) => return exhausted_integer(input()),
+                Err(exhausted) => return exhausted,
+            };
+            self.integer_cache.insert(cache_key, result.clone());
+            return result;
+        }
         let result = match input() {
             IntegerTerm::Constant(value) => {
                 if self.integer_variables.is_some()
@@ -6559,6 +6572,91 @@ impl<'a> TermRewrite<'a> {
         }
         self.integer_cache.insert(cache_key, result.clone());
         result
+    }
+
+    /// The literal, variable, arithmetic, fold and match arms of
+    /// `integer_shared_with_match_retention`, read from the shared node.
+    /// `Err` is an exhausted result to return uncached; `None` leaves the
+    /// node to the native arms.
+    fn integer_shared_node(
+        &mut self,
+        shared: &SharedIntegerTerm,
+        retain_match: bool,
+    ) -> Option<Result<IntegerTerm, IntegerTerm>> {
+        use KernelIntegerOperator as Op;
+        let root = shared.root();
+        Some(Ok(match root.node() {
+            KernelTermNode::IntegerLiteral(value) => {
+                let value = IntegerTerm::Constant(value.clone());
+                if self.integer_variables.is_some()
+                    || self.typed_variables.is_some()
+                    || self.enforce_integer_work_limit
+                {
+                    let IntegerTerm::Constant(literal) = &value else {
+                        unreachable!("integer literal")
+                    };
+                    self.integer_work_exhausted |=
+                        crate::instrumentation::deadline_exceeded_with_work(
+                            literal.bits() as usize + 1,
+                        );
+                    if self.integer_work_exhausted {
+                        return Some(Err(exhausted_integer(&value)));
+                    }
+                }
+                value
+            }
+            KernelTermNode::Variable(variable) => self.rewrite_integer_variable(*variable),
+            KernelTermNode::IntegerOperation {
+                operator,
+                arguments,
+            } => {
+                let mut child = |index: usize| -> SharedIntegerTerm {
+                    self.integer_shared(&SharedIntegerTerm::from_root(arguments[index].clone()))
+                        .into()
+                };
+                match operator {
+                    Op::Negate => IntegerTerm::Negate(child(0)),
+                    Op::Add => {
+                        let left = child(0);
+                        IntegerTerm::Add(left, child(1))
+                    }
+                    Op::Subtract => {
+                        let left = child(0);
+                        IntegerTerm::Subtract(left, child(1))
+                    }
+                    Op::Multiply => {
+                        let left = child(0);
+                        IntegerTerm::Multiply(left, child(1))
+                    }
+                    Op::TruncatingQuotient => {
+                        let left = child(0);
+                        IntegerTerm::TruncatingQuotient(left, child(1))
+                    }
+                    Op::TruncatingRemainder => {
+                        let left = child(0);
+                        IntegerTerm::TruncatingRemainder(left, child(1))
+                    }
+                }
+            }
+            KernelTermNode::Fold(fold) => match self.retained_fold_in(fold) {
+                Ok(fold) => fold
+                    .integer_compatibility(&mut self.fold_integer_bridge)
+                    .expect("rewritten Integer fold"),
+                Err(_) => IntegerTerm::constant_i64(0),
+            },
+            KernelTermNode::Match(matched) => {
+                match self.rewrite_retained_match_value_in(matched, retain_match) {
+                    Some(root) => self
+                        .fold_integer_bridge
+                        .integer(&root)
+                        .expect("Integer match reading")
+                        .as_ref()
+                        .clone(),
+                    None => IntegerTerm::constant_i64(0),
+                }
+            }
+            _ => return None,
+        }))
     }
 
     fn retained_integer_fold(&mut self, fold: &KernelFold) -> Option<KernelFold> {
@@ -15950,6 +16048,32 @@ mod pointer_integer_rewrite_tests {
         assert!(rewrite.replaced_anything());
         assert_eq!(rewrite.refusal(), None);
         assert_eq!(rewritten, is_zero(&replacement));
+    }
+
+    #[test]
+    fn shared_integer_arithmetic_is_rewritten_from_its_nodes() {
+        use crate::kernel::KernelIntegerOperator as Op;
+        let _session = VerificationSession::enter();
+        let variable = |id| KernelTerm::variable(KernelType::Integer, Variable(id));
+        let (x, y) = (variable(1_007_670), variable(1_007_671));
+        let one = KernelTerm::integer_literal(1.into());
+        let product = |x: &KernelTerm| {
+            let sum = KernelTerm::integer_operation(Op::Add, vec![x.clone(), one.clone()]).unwrap();
+            KernelTerm::integer_operation(Op::Multiply, vec![sum, x.clone()]).unwrap()
+        };
+        let replacement = IntegerTerm::var(Variable(1_007_671));
+        let renamings = BTreeMap::new();
+        let mut rewrite = TermRewrite::for_integer_variables(
+            Variable(1_007_670),
+            &replacement,
+            false,
+            &renamings,
+        );
+        let input = SharedIntegerTerm::from_root(product(&x));
+        let conversions = crate::omt_census::conversion_count();
+        let output = rewrite.integer_shared(&input);
+        assert_eq!(crate::omt_census::conversion_count(), conversions);
+        assert_eq!(SharedIntegerTerm::from(output).root(), &product(&y));
     }
 
     #[test]
