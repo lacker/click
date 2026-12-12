@@ -1523,6 +1523,86 @@ mod condition_output_tests {
     }
 
     #[test]
+    fn wide_specification_comparisons_read_operand_roots_without_export() {
+        use crate::kernel::{
+            RetainedInt32, RetainedInt64, RetainedUInt8, RetainedUInt32, RetainedUInt64,
+        };
+        use ComparisonOperator as Op;
+        let _session = crate::kernel::VerificationSession::enter();
+        let var = |id: u64| OldMachineTerm::var(Variable(1_099_500 + id));
+        let int32 = |word| ProgramValue::Int32(RetainedInt32::from_written_word(word));
+        let uint32 = |word| ProgramValue::UInt32(RetainedUInt32::from_written_word(word));
+        let uint8 = |word| ProgramValue::UInt8(RetainedUInt8::from_written_word(word));
+        let int64 = |word| ProgramValue::Int64(RetainedInt64::from_test_word(word));
+        let uint64 = |word| ProgramValue::UInt64(RetainedUInt64::from_test_word(word));
+        let operators = [
+            Op::Equal,
+            Op::NotEqual,
+            Op::LessThan,
+            Op::LessEqual,
+            Op::GreaterThan,
+            Op::GreaterEqual,
+        ];
+        let constant = |truth: bool, op: Op| {
+            Proposition::condition_is(StoredConditionTerm::constant(truth), op != Op::NotEqual)
+        };
+        // Each pair compares at the format of the wider or unsigned side:
+        // σ, widenings, and 64-bit conversions of the other side.
+        let symbolic = [
+            (int32(var(1)), uint32(var(2))),
+            (uint8(var(3)), int32(var(4))),
+            (uint64(var(5)), uint8(var(6))),
+            (int64(var(7)), uint32(var(8))),
+            (int32(var(9)), int64(var(10))),
+            (uint64(var(11)), int64(var(12))),
+        ];
+        for (left, right) in &symbolic {
+            for op in operators {
+                let before = crate::omt_census::conversion_count();
+                let proposition = program_value_comparison_proposition(left, op, right)
+                    .expect("integer comparison");
+                assert_eq!(crate::omt_census::conversion_count(), before, "{op:?}");
+                assert_ne!(proposition, constant(true, op), "{op:?}");
+                assert_ne!(proposition, constant(false, op), "{op:?}");
+            }
+        }
+        // Literal and width folds read the views, as the written
+        // constructors read the words.
+        let folds = [
+            // 3 < 7 after σ.
+            (
+                int32(OldMachineTerm::constant(3)),
+                uint32(OldMachineTerm::uint32_constant(7)),
+                Op::LessThan,
+                true,
+            ),
+            // A narrow literal widened to `uint64`.
+            (
+                uint64(OldMachineTerm::uint64_constant(5)),
+                uint8(OldMachineTerm::narrow_constant(
+                    MachineIntegerType::UInt8,
+                    5,
+                )),
+                Op::Equal,
+                true,
+            ),
+            // An `int` widened to `int64` never exceeds `INT64_MAX`.
+            (
+                int32(var(13)),
+                int64(OldMachineTerm::int64_constant(i64::MAX)),
+                Op::GreaterThan,
+                false,
+            ),
+        ];
+        for (left, right, op, truth) in &folds {
+            let before = crate::omt_census::conversion_count();
+            let proposition = program_value_comparison_proposition(left, *op, right);
+            assert_eq!(crate::omt_census::conversion_count(), before, "{op:?}");
+            assert_eq!(proposition, Some(constant(*truth, *op)), "{op:?}");
+        }
+    }
+
+    #[test]
     fn evaluated_machine_comparisons_retain_roots_and_exact_native_outputs() {
         let _session = crate::kernel::VerificationSession::enter();
         for format in [
