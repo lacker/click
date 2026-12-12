@@ -7685,12 +7685,7 @@ fn trace_completion_from_entry<E: std::borrow::Borrow<CheckedExecutionEvent>>(
                 }
                 if branch.interface_successor_facts().is_some() {
                     for fact in branch.interface_execution_facts() {
-                        if !interface_execution_facts
-                            .iter()
-                            .any(|retained| retained.proposition() == fact.proposition())
-                        {
-                            interface_execution_facts.push(fact.clone());
-                        }
+                        interface_execution_facts.push_if_new_proposition(fact);
                     }
                 }
             }
@@ -7988,12 +7983,7 @@ fn trace_completion_from_entry<E: std::borrow::Borrow<CheckedExecutionEvent>>(
                     return Err("a trace continues past its completing theorem");
                 }
                 for fact in join.interface_execution_facts() {
-                    if !interface_execution_facts
-                        .iter()
-                        .any(|retained| retained.proposition() == fact.proposition())
-                    {
-                        interface_execution_facts.push(fact.clone());
-                    }
+                    interface_execution_facts.push_if_new_proposition(fact);
                 }
             }
             CheckedExecutionEvent::LoopEntry { .. }
@@ -12842,16 +12832,11 @@ impl ExecutionProofCore {
                 "path theorem premises",
             );
             let mut facts = candidate.facts().clone();
-            for fact in interface_execution_facts {
+            for fact in &interface_execution_facts {
                 if retain_post_context {
-                    post_assumptions = retain_completed_path_fact(post_assumptions, &fact);
+                    post_assumptions = retain_completed_path_fact(post_assumptions, fact);
                 }
-                if !facts
-                    .iter()
-                    .any(|retained| retained.proposition() == fact.proposition())
-                {
-                    facts.push(fact);
-                }
+                facts.push_if_new_proposition(fact);
             }
             facts.append_context(&statement_assumptions.execution_fact_projection);
             let theorem = Theorem::new(crate::kernel::reasoning::wrap_proof_facts(

@@ -143,3 +143,20 @@ fn repeated_layer_merges_cost_the_appended_facts() {
         );
     }
 }
+
+#[test]
+fn interface_publication_keeps_first_occurrences_without_scanning_the_prefix() {
+    for size in [16, 64, 256, 1024] {
+        let mut facts = ExecutionFacts::new();
+        take_fact_reads();
+        for index in 0..size {
+            facts.push_if_new_proposition(&ExecutionPureFact::new(equation(index)));
+            facts.push_if_new_proposition(&ExecutionPureFact::internal(equation(index)));
+        }
+        assert_eq!(take_fact_reads(), 0, "size {size}");
+        assert_eq!(facts.len(), size as usize);
+        for (index, fact) in facts.iter().enumerate() {
+            assert_eq!(fact, &ExecutionPureFact::new(equation(index as u64)));
+        }
+    }
+}
