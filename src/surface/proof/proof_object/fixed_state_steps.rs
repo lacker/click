@@ -629,6 +629,38 @@ fn range_witness_body(
     )
 }
 
+impl TheoremApplication {
+    pub(in crate::surface::proof) fn argument_names(&self) -> BTreeSet<String> {
+        self.arguments
+            .iter()
+            .flat_map(contract_expression_referenced_names)
+            .collect()
+    }
+}
+
+impl Proof<'_> {
+    pub(in crate::surface::proof) fn theorem_algebraic_values(
+        &self,
+        names: BTreeSet<String>,
+    ) -> PersistentBinderMap<crate::kernel::SpecAlgebraicExpression> {
+        names
+            .into_iter()
+            .filter_map(|name| {
+                let value = self.known_algebraic_value(&name).or_else(|| {
+                    // Only pure applications can see the induction setup.
+                    if !matches!(self.context.as_ref(), ProofContext::Pure(_)) {
+                        return None;
+                    }
+                    self.structural_induction_setup()?
+                        .algebraic_values
+                        .get(&name)
+                })?;
+                Some((name, value.clone()))
+            })
+            .collect()
+    }
+}
+
 impl<'a> Proof<'a> {
     pub(super) fn check_theorem_with_selected_premises(
         &self,
@@ -815,34 +847,14 @@ impl<'a> Proof<'a> {
         let state = ExecutionState::at_point(&context.theorem_context.point);
         let recorded_states = RecordedStates::new();
         let mut integer_values = context.theorem_context.integer_values.clone();
-        for name in application
-            .arguments
-            .iter()
-            .flat_map(contract_expression_referenced_names)
-            .collect::<BTreeSet<_>>()
-        {
-            if let Some(value) = self.local_integer_values().get(&name) {
-                integer_values = integer_values.with_inserted(name, value.clone());
+        let names = application.argument_names();
+        let locals = self.local_integer_values();
+        for name in &names {
+            if let Some(value) = locals.get(name) {
+                integer_values = integer_values.with_inserted(name.clone(), value.clone());
             }
         }
-        let algebraic_values = application
-            .arguments
-            .iter()
-            .flat_map(contract_expression_referenced_names)
-            .collect::<BTreeSet<_>>()
-            .into_iter()
-            .filter_map(|name| {
-                self.known_algebraic_value(&name)
-                    .cloned()
-                    .or_else(|| {
-                        self.structural_induction_setup()?
-                            .algebraic_values
-                            .get(&name)
-                            .cloned()
-                    })
-                    .map(|value| (name, value))
-            })
-            .collect();
+        let algebraic_values = self.theorem_algebraic_values(names);
         let application_context = TheoremApplicationContext {
             parameters: ParameterBinding::default(),
             values: &context.theorem_context.values,
@@ -903,18 +915,7 @@ impl<'a> Proof<'a> {
         application: &TheoremApplication,
         surface_premises: SelectedTheoremPremises<'_>,
     ) -> Result<CheckedFocusedTransition, ClickError> {
-        let algebraic_values = application
-            .arguments
-            .iter()
-            .flat_map(contract_expression_referenced_names)
-            .collect::<BTreeSet<_>>()
-            .into_iter()
-            .filter_map(|name| {
-                self.known_algebraic_value(&name)
-                    .cloned()
-                    .map(|value| (name, value))
-            })
-            .collect();
+        let algebraic_values = self.theorem_algebraic_values(application.argument_names());
         let checked = check_fixed_state_theorem_application(
             view.theorem_environment,
             application,
@@ -952,18 +953,7 @@ impl<'a> Proof<'a> {
         let pre_state = context
             .old_reference_state(&execution.core.frontier, &execution.core.state)
             .clone();
-        let algebraic_values = application
-            .arguments
-            .iter()
-            .flat_map(contract_expression_referenced_names)
-            .collect::<BTreeSet<_>>()
-            .into_iter()
-            .filter_map(|name| {
-                self.known_algebraic_value(&name)
-                    .cloned()
-                    .map(|value| (name, value))
-            })
-            .collect();
+        let algebraic_values = self.theorem_algebraic_values(application.argument_names());
         let checked = check_fixed_state_theorem_application(
             context.theorem_environment,
             application,
