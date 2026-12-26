@@ -6805,7 +6805,7 @@ pub struct FunctionContractInterface {
     /// Sorted names of the abstract families that are not `authorized`.
     /// Abstract families have no definition here, so only a name on this list
     /// is known to take no part in population accounting.
-    pub(crate) ordinary_abstract_families: Vec<String>,
+    pub(crate) ordinary_abstract_families: Arc<[String]>,
     /// Contract-local definitions for opaque Click predicate requirements.
     /// Both sides are instantiated at the exact function entry state.
     pub(crate) predicate_unfoldings: Vec<PredicateUnfolding>,

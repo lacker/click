@@ -750,7 +750,7 @@ runtime, not verification of pthread or a general atomic memory model.
 Unary opaque-use helper restrictions above must not be read as restrictions
 on every typed mutex permission. Current typed payload, helper, authority and
 transfer rules belong to [Mutex resource contracts](mutex-resource-contracts.md).
-Named storage transfer and destruction's named state output remain proposals.
+Initialization and destruction can name their storage and protected state.
 Extensions need exact acquisition and lifetime identity, current protected
 observations, checked authority recovery, and bounded work. A condition
 variable needs a checked release, wait, and reacquire protocol. Reader/writer

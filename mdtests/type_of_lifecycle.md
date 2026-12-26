@@ -32,19 +32,19 @@ resource cell(p: struct slot*) {
 
 void reset(struct slot *p) {
     requires aligned(&p->lock, 8);
-    owns p->lock;
+    owns bytes: p->lock;
     consumes before: cell(p);
     produces after: type_of(before);
     ensures after.value == 0;
 } by {
-    let { lifetime: live } = step(pthread_mutex_init, { state: before });
+    let { lifetime: live } = step(pthread_mutex_init, { storage: bytes, state: before });
     let { guard: g, state: prior } = step(pthread_mutex_lock, { access: live });
     unfold(prior);
     step();
     let replacement = fold(cell(p), { value: 0 });
     step(pthread_mutex_unlock, { access: live, guard: g, state: replacement });
-    let { state: after } = step(pthread_mutex_destroy, { lifetime: live });
-    let { lifetime: live2 } = step(pthread_mutex_init);
+    let { storage: raw, state: after } = step(pthread_mutex_destroy, { lifetime: live });
+    let { lifetime: live2 } = step(pthread_mutex_init, { storage: raw });
     let { guard: g2 } = step(pthread_mutex_lock, { access: live2 });
     step(pthread_mutex_unlock, { access: live2, guard: g2 });
     step(pthread_mutex_destroy, { lifetime: live2 });

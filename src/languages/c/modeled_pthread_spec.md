@@ -1,4 +1,4 @@
-# Modeled pthread create/join, mutex, and publication specification, version 11
+# Modeled pthread create/join, mutex, and publication specification, version 12
 
 This trusted specification is an explicit assumption of a conditional Click
 client proof. It does not certify an operating system's pthread implementation.
@@ -111,19 +111,21 @@ before its status test, and a checked join after the status selects success.
 Other intervening operations and additional pending creates are refused until
 their guarded authority can be represented and checked.
 
-The runtime declares the mutex operation binder schemas centrally. The current
-named projection consumes initialization's `state` and produces `lifetime`:
-`let { lifetime: life } = step(pthread_mutex_init, { state: instance })`.
-Destruction accepts `step(pthread_mutex_destroy, { lifetime: life })`.
-The ordinary call-map checker validates these declarations, including missing,
-unknown, and duplicate binders. The kernel independently validates the selected
-binder identities and owned resources. A lifecycle name denotes the exact
-initialization, not merely its address; destruction and reinitialization cannot
-revive an old name. Named preserving lifecycle and guard helper contracts use
-the same call maps and preserve their selected authority through checked
-occurrence transfers. Typed-use lock and unlock accept the named `access`, `guard`, and `state`
-binders. A suspended worker's input name is local to its contract; create selects
-and checks the required authority without adding a proof argument to the C call.
+The selected `library/c/pthread.interface.click` declares the mutex contracts.
+The ordinary call map selects a named owned occurrence. An explicit `storage`
+input must own the entire mutex segment. At initialization an optional `state`
+deposits a folded instance and determines the protected type of `lifetime`.
+Without a deposit the assertion is empty. Automatic storage remains scoped
+to the local object. Naming an output cannot create a separate memory owner
+for an automatic object.
+
+Lock borrows the selected `access` and produces a fresh `guard`. A known
+payload can be taken under a fresh name. Unlock takes that guard and a
+folded instance of the associated type. A replacement with the same family,
+schema and arguments is valid. An opaque permission can forward the payload
+without observing it. Destruction retires that initialization and returns
+the storage and the current payload, when present. Reuse of the same address
+cannot revive a retired lifetime or guard.
 
 ## One-shot release/acquire publication
 

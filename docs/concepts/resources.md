@@ -1322,6 +1322,8 @@ reassigns its pointer parameter. The guard establishes `held(mu)`; the separate
 must unfold it before passing the direct guard, and may refold it after return.
 Missing guard inputs are reported as `Requires owns mutex_guard(...)`.
 
+### Projecting a resource type
+
 A helper can name an input permission and project its payload type.
 `type_of(permission.payload)` takes the family and arguments of the protected
 resource. It gives the new instance its own fields and identity. A release can
@@ -1337,12 +1339,40 @@ no visible payload type.
 
 The same notation without a projection names the type of a previous input,
 including in a contract with no mutex (`mdtests/type_of_input_transfer.md`).
-An output cannot be the source of a projection.
+Arguments are captured at entry. In `mdtests/type_of_entry_argument.md`
+the function changes its pointer parameter and returns a replacement for
+the original cell. In `mdtests/type_of_entry_load.md` the selected pointer
+lives in memory. A later store changes the pointer and the output still
+owns its original target. An output cannot supply a projection.
 
 <!-- verified-example: mdtests/type_of_input_transfer.md -->
 ```click
     consumes before: cell(p);
     produces after: type_of(before);
+```
+
+An acquiring helper can also forward a payload it cannot inspect. Its body
+proves acquisition with an opaque permission. At a call the selected input
+determines which folded state the caller receives with the guard.
+
+<!-- verified-example: mdtests/type_of_abstract_forwarder.md -->
+```click
+    owns u: mutex_use(m);
+    produces held: mutex_guard(m);
+    produces data: type_of(u.payload);
+```
+
+The same call maps can name one owned memory segment. `owns bytes: *p`
+preserves the segment. `consumes` and `produces` can transfer it under a
+fresh name, as in `mdtests/named_memory.md`. A named storage input to mutex
+initialization must cover the entire mutex representation. The following
+destruction returns that storage for reuse. Automatic local storage uses
+its existing scope authority and takes no storage name.
+
+<!-- verified-example: mdtests/named_storage.md -->
+```click
+    let { lifetime: live } = step(pthread_mutex_init, { storage: bytes });
+    let { storage: released } = step(pthread_mutex_destroy, { lifetime: live });
 ```
 
 The separate `mutex_live(mu)` resource owns one initialization. Initialization

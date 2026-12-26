@@ -1967,11 +1967,15 @@ impl MutexContext {
         };
         if !restores_description {
             if interface.is_some() {
-                return Err(MutexTransitionError::MissingInvariant(
-                    previous
-                        .clone()
-                        .expect("declared invariant has an escrowed assertion"),
-                ));
+                let required = previous
+                    .clone()
+                    .expect("declared invariant has an escrowed assertion");
+                return Err(match restored {
+                    Some(supplied) => {
+                        MutexTransitionError::MismatchedInvariant { required, supplied }
+                    }
+                    None => MutexTransitionError::MissingInvariant(required),
+                });
             }
             return Err("mutex release requires the same resource instance".into());
         }

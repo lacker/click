@@ -4,23 +4,17 @@ A caller should be able to replace a call to a verified locking helper with
 a direct library call and use the same proof steps. The contract determines
 which resources move. The runtime establishes when the transfer is safe.
 
-The [proposal](#proposal-for-ordinary-library-contracts) covers mutexes and
-[threads](#threads-as-deferred-calls). The [four contracts](#the-four-runtime-contracts)
-and [implementation notes](#current-boundary-and-implementation-sequence)
-below distinguish existing behavior from the proposed interface.
-
-Status: named lifecycle operations, typed protected-state transport, and
-same-thread acquiring/releasing helpers are implemented for the subset below.
-Named storage transfer and destruction's named state output remain proposals.
-See the [concurrency model](concurrency-contracts-and-diagnostics.md#remaining-gaps)
-for the synchronization boundary.
+The [selected interface](../reference/library/index.md#pthread-contracts)
+declares all four mutex operations. The verifier implements named storage,
+protected-state transfer across the full lifetime and synchronous helpers
+that can forward an abstract payload. The [thread design](#threads-as-deferred-calls)
+uses the same distinction between a contract and a runtime transition.
+See [the implementation boundary](#current-boundary-and-implementation-sequence)
+and [the concurrency model](concurrency-contracts-and-diagnostics.md#remaining-gaps).
 
 This refines [Concurrency contracts and failure explanations](concurrency-contracts-and-diagnostics.md).
-For the public contract design, it supersedes the hard-coded initialization
-binder `invariant` and the tentative lock output names `invariant` and
-`protected`.
 
-## Proposal for ordinary library contracts
+## Ordinary library contracts
 
 ### Verifier design check
 
@@ -44,21 +38,16 @@ and replay the expanded proof with search disabled.
 
 ### One declaration for callers and execution
 
-Put the four signatures and their clauses in a selected
-`library/c/pthread.interface.click`. Keep the runtime opt-in and record the
-interface and synchronization assumptions in proof dependencies. The C name
-table resolves the call. The interface supplies the parameter types, status
-guarantees, named inputs and outputs. The selected ABI supplies storage size
-and alignment. Changing a declaration or trusted effect must invalidate
-dependent proofs.
+The runtime loads `library/c/pthread.interface.click` against its declaration-only
+header. The C name table resolves the call. The interface supplies parameter
+types, status guarantees and named transfers. The selected ABI supplies storage
+size and alignment. The dependency identity includes the interface and the
+synchronization specification.
 
-The missing contract feature is a way to **name a resource type carried by
-an input**. A concrete helper already knows the type, for example
-`counter_state(p)`. A library declaration has to work for every admissible
-choice. Give a resource declaration a named associated resource type. Write
-`type_of(access.payload)` below for the projection of the association named
-`payload` on the supplied permission. This is proposed notation. It is valid
-in a resource type position and does not read a field of protected memory.
+A resource type can come from an earlier named input. `type_of(before)`
+copies its resource family and captured arguments. A permission has an
+associated type `payload`. The projection `type_of(access.payload)` denotes
+that assertion. Neither projection reads protected memory.
 
 ```text
 int pthread_mutex_lock(pthread_mutex_t *mu) {
@@ -76,13 +65,12 @@ int pthread_mutex_unlock(pthread_mutex_t *mu) {
 }
 ```
 
-The projection in these declarations requires an authenticated association.
-The unary spelling alone never gives a helper knowledge of a concrete type.
-These sketches omit the trusted transition described below. Neither the caller
-nor the C function supplies a type argument.
-The same rule could describe a container whose removal operation produces
-`type_of(container.element)`. A user-defined helper must be able to forward
-an abstract instance without knowing its fields.
+The caller selects the permission. The associated type comes from its
+authenticated initialization. Inside a unary helper the type stays abstract.
+The helper can forward it with the guard. A helper that needs the fields
+declares a concrete `mutex_use(mu, counter_state(p))`. Only the built-in
+payload association is available today. User-defined associations such as
+`type_of(container.element)` would need a declaration for that association.
 
 Resolve the projection in two steps.
 
@@ -237,23 +225,20 @@ deadlock guarantee.
 
 ## Migration and acceptance tests
 
-1. **Unify binder handling first.** Represent dependent inputs and outputs in
-   the ordinary contract interface. Replace the separate `state_binding`
-   table in `src/kernel/thread_runtime.rs`, mutex registration in
-   `record_runtime_resource_binders` and the duplicate map checks in
-   `src/kernel/pthread.rs`. Keep the existing synchronization transitions.
-   Run the same renamed, missing, duplicate and wrong-type binder cases through
-   a library call and a verified wrapper. Expansion must replay both.
-2. **Move lock and unlock into the interface.** Support the actual pthread
-   pointer types. Use `mdtests/mutex_helper_transfers.md` and
-   `mdtests/mutex_helper_transfers_unary.md` unchanged. Add a generic
-   forwarding helper and a non-mutex projection test. Reject a stale guard,
-   a wrong payload argument and a stale read through a protected pointer.
-   Changing a binder in a test interface must require no Rust change.
-3. **Complete the lifecycle.** Generalize named memory transfers and expose
-   destruction's state output. Test explicit and automatic storage, an empty
-   initialization, a live borrower at destruction and reuse of the same
-   address. Keep existing unnamed calls working.
+1. **Shared binders.** The parser builds the runtime declarations once in
+   `src/surface/parser/transfers.rs`. Both call paths use
+   `FunctionContractInterface::explicit_call_bindings`. The parser tests
+   rename inputs and outputs and reject invalid dependencies, signature
+   changes and transfers incompatible with the selected operation.
+2. **Acquire and release.** The original typed and unary helpers coexist
+   with `mdtests/type_of_abstract_forwarder.md`. The caller may replace
+   the folded instance. `mdtests/type_of_input_transfer.md` exercises the
+   same type projection outside the mutex protocol. The expansion tests
+   replay the explicit selections with search disabled.
+3. **Lifecycle.** `mdtests/named_memory.md` uses named memory in ordinary
+   functions. `mdtests/named_storage.md` selects the returned storage for
+   another initialization. `mdtests/type_of_lifecycle.md` carries a
+   replacement through destruction and then uses an empty mutex.
 4. **Expose deferred calls.** Migrate create and join together. Preserve
    `mdtests/modeled_pthread_second_failure_requires_join.md`,
    `mdtests/modeled_pthread_copied_handle_join_twice.md` and
@@ -267,16 +252,9 @@ identities in the kernel. Atomic publication can migrate independently.
 
 ## Ordinary contracts determine the proof interface
 
-`pthread_mutex_lock` is a pthread library function, not a C language builtin.
-Click's selected runtime gives it a trusted specification. That specification
-should expose a contract with ordinary named resource binders, just as a
-user-defined function's sidecar does.
-
-In an ordinary contract, `produces item: R` lets a caller write
-`let { item: x } = step(...)`. The name `item` belongs to the contract; `x` is
-chosen by the caller. The produced resource is independent of the function's C
-return value. A mutex operation should follow exactly that rule: `step` must
-not invent an output because it recognizes a word such as `protected`.
+The public name of an output comes from its contract. If the contract
+says `produces item: R`, a proof can say `let { item: x } = step(...)`.
+The caller chooses `x`. The C result has a separate slot.
 
 The standard runtime contracts choose the names below. User-defined contracts
 may choose different binder names for the same resource types.
@@ -289,49 +267,28 @@ may choose different binder names for the same resource types.
 | `state` | The user-defined protected resource | Ownership of the protected data and its currently observed values. |
 | `storage` | Existing exclusive memory authority for the mutex representation | Storage consumed by initialization and recovered by destruction. |
 
-The last row names an ordinary memory input/output, not a proposed
-`mutex_storage` resource. Its exact range syntax and support for naming raw
-memory authority must follow the general memory-resource interface.
-
-An *invariant* is the assertion that must hold whenever the mutex is unlocked.
-A `state` instance owns resources satisfying that assertion. Locking returns
-ownership of such an instance; it does not return an assertion as a value.
-The invariant is not a C argument, a mutable field state, or a new kind of
-ownership clause.
+The last row uses the ordinary memory clause `storage: *mu`. It requires
+one selected owned segment covering the representation. A caller can also
+leave that selection implicit.
 
 ## The invariant association
 
-Write `P` in the sketches below for a resource assertion such as
-`counter_state(counter)`: the resource family and its parameters, without an
-instance binder or observed field values. `P` is explanatory notation, not an
-accepted Click type parameter or a new resource named `P`.
+An *invariant* is the assertion that must hold whenever the mutex is unlocked.
+A `state` instance owns resources satisfying that assertion. For example,
+`counter_state(counter)` specifies the family and arguments of the protected
+resource. Its observed fields belong to a particular instance.
 
-Initialization binds one `P` to one fresh mutex initialization. Both lifecycle
-authority and borrowed use authority retain that association. A helper checked
-independently of its callers must know this association before it can acquire
-protected state. A call must check the association against the supplied
-initialization; matching the printed mutex address is insufficient.
-
-The revised direction is described in
-[Resource arguments and mutex associations](resource-parameters.md). Pass
-resources using existing proof arguments and named call maps. Derive the
-protected assertion from the checked input authority; do not require a
-separate description argument or add angle-bracket resource parameters.
-
-In the sketches below, `P` remains explanatory notation for that recorded
-assertion. The unary `mutex_live(mu)` and `mutex_use(mu)` forms retain the
-association internally. An independent helper uses
-`mutex_use(mu, counter_state(p))` to identify its protected resource type.
-An opaque unary input must not be treated as a known concrete payload.
+The unary `mutex_live(mu)` and `mutex_use(mu)` forms retain this association
+internally. An independent helper can use `mutex_use(mu, counter_state(p))`
+to describe a payload it will inspect. See
+[Resource arguments and mutex associations](resource-parameters.md).
 
 ## The four runtime contracts
 
-These are semantic sketches, not parser-ready declarations. `Storage(mu)`
-denotes the existing memory authority for the complete modeled mutex
-representation. Its size and alignment come from the selected runtime ABI.
-`P` is the assertion associated with the initialization in question. The table
-states the full transfer; the subsequent sketches emphasize ordinary contract
-clauses.
+The [interface](../reference/library/index.md#pthread-contracts) gives
+the declarations. In this table `P` stands for the associated resource
+assertion. If initialization deposited nothing, `P` is empty and there
+is no separate `state` transfer.
 
 | Operation | Required inputs | Produced outputs |
 | --- | --- | --- |
@@ -342,13 +299,7 @@ clauses.
 
 ### Initialization
 
-```text
-consumes storage: Storage(mu);
-consumes state: P;
-produces lifetime: mutex_live(mu);
-```
-
-The caller must actually own the folded state, with a schema matching its
+When depositing a resource, the caller must own the folded state matching its
 checked resource declaration. Initialization establishes the association from
 that input and the selected mutex, and gives it a fresh initialization identity.
 A resource definition or an association alone supplies no ownership. An
@@ -361,9 +312,9 @@ representation. It does not consume ownership of the surrounding allocation
 or unrelated fields. The lifecycle resource retains the storage dependency;
 it cannot outlive the allocation or local object containing the mutex.
 
-The implementation consumes explicit ownership of the storage bytes at
-initialization and returns it at destruction; storage cannot yet be named as a
-binder. While the mutex is live nobody owns those bytes, so ownership alone keeps
+A named segment selects its exact owned occurrence at initialization.
+Destruction can bind the returned storage under a new name. While the
+mutex is live, exclusive ownership of those bytes is unavailable. This keeps
 every write and every transferred footprint off them, in this thread and in
 any thread the mutex is shared with. A worker writing protected memory reached
 through a pointer into another object therefore needs no separation premise
@@ -381,12 +332,6 @@ refusals, and scope-end checks are unchanged for both kinds.
 
 ### Acquisition
 
-```text
-owns access: mutex_use(mu);
-produces guard: mutex_guard(mu);
-produces state: P;
-```
-
 The guard records a fresh acquisition of this initialization. The state grants
 payload ownership; the guard by itself does not grant access to the payload.
 The pair carries a checked association with the same protocol and acquisition.
@@ -402,12 +347,6 @@ contract transfer, not a source-level continuity witness.
 
 ### Release
 
-```text
-owns access: mutex_use(mu);
-consumes guard: mutex_guard(mu);
-consumes state: P;
-```
-
 Release requires the actual acquisition authority and a restored folded
 instance of the associated assertion. Values may have changed while held;
 they must satisfy the resource's invariant when returned. A same-address guard
@@ -420,12 +359,6 @@ Likewise, renaming a local binder has no effect on acquisition identity.
 
 ### Destruction
 
-```text
-consumes lifetime: mutex_live(mu);
-produces storage: Storage(mu);
-produces state: P;
-```
-
 Lifecycle authority is exclusive. All borrows and guard holds must be discharged
 before it can be consumed. Destruction returns the protected resource and raw
 mutex storage; freeing the allocation is a separate operation.
@@ -436,13 +369,13 @@ and any separately established guarantees, not by stale observations.
 Reinitializing the same address creates a different initialization.
 
 An empty mutex follows the same protocol with the empty protected assertion.
-There is no payload ownership to expose. The proposed empty assertion has no
+There is no payload ownership to expose. The empty assertion has no
 instance binder. A declared resource with an empty body remains an instance.
 
 ## Call syntax follows from those contracts
 
 With an available named use instance `u`, ordinary named input and output
-transport gives the following proposed proof steps:
+transport follows the library declaration.
 
 ```text
 let { guard: g, state: s } =
@@ -457,38 +390,25 @@ step(pthread_mutex_unlock, {
 });
 ```
 
-The input map names resources already owned. The output pattern introduces
-new instances. Under the proposal, `guard` and `state` come solely from the
-contract. Today the parser still registers `state` separately. The C call
-returns its ordinary status code. Proof resources are separate from C results.
+The input map names owned resources. The output pattern names produced
+occurrences. The interface supplies the formal names `guard` and `state`.
+The C result has its own slot.
 
-Once ordinary storage binders are supported, initialization and destruction
-would have the corresponding shape:
+For initialization, `owns bytes: *p` names an ordinary segment. This
+excerpt from `mdtests/named_storage.md` shows the same returned storage
+selected again.
 
-```text
-let { lifetime: life } = step(pthread_mutex_init, {
-    storage: bytes,
-    state: initial
-});
-
-// Checked borrowing of life supplies use authority for calls.
-
-let { storage: bytes_after, state: final } =
-    step(pthread_mutex_destroy, { lifetime: life });
+<!-- verified-example: mdtests/named_storage.md -->
+```click
+    let { lifetime: live } = step(pthread_mutex_init, { storage: bytes });
+    let { storage: released } = step(pthread_mutex_destroy, { lifetime: live });
+    let { lifetime: second } = step(pthread_mutex_init, { storage: released });
 ```
 
-These examples do not establish new syntax for introducing `u` or `bytes`.
-Those introductions need general borrow and memory binding rules. The existing
-checked conversion from lifecycle authority to a synchronous use borrow should
-remain available, but its interaction with explicit named input maps must be
-specified. It must select supplied authority rather than search for a
-convenient matching instance, and an escaping guard must retain the borrow.
-
-The former initialization syntax
-`step(pthread_mutex_init, { invariant: initial })` was a hard-coded
-selection hook. It has been replaced by schema-declared state input and lifetime
-output transport. The complete storage transfer and protected-state association
-remain pending; renaming the key alone would not complete the migration.
+For a typed deposit, `mdtests/type_of_lifecycle.md` names the state when
+the mutex is destroyed. Both storage and state can be selected in the same
+output pattern. The use borrow from a named lifecycle selects that exact
+initialization. An exported guard keeps the borrow outstanding.
 
 ## Preserving, replacing, and packaging resources
 
@@ -543,14 +463,16 @@ not expose those implementation structures.
 
 ## Current boundary and implementation sequence
 
-The runtime builds the authority clauses for all four operations in Rust
-and keeps the protected instance binder in a separate table.
-Implemented projections pass through the ordinary parser's supplied/produced
-binder checks. Initialization's named form is:
+`ThreadRuntimeBinding::declare` links the lowered contract to the selected
+transition. Runtime declarations cannot run as opaque extern contracts. A
+projection names a formal binder ID. The application retrieves the family and
+captured arguments from the selected occurrence. The transition establishes
+the actual ownership and records the acquisition or initialization.
 
-```text
-let { lifetime: life } = step(pthread_mutex_init, { state: initial });
-step(pthread_mutex_destroy, { lifetime: life });
+<!-- verified-example: mdtests/type_of_lifecycle.md -->
+```click
+    let { lifetime: live } = step(pthread_mutex_init, { storage: bytes, state: before });
+    let { guard: g, state: prior } = step(pthread_mutex_lock, { access: live });
 ```
 
 For an empty mutex, initialization has no state input:
@@ -563,7 +485,7 @@ let { lifetime: lifetime } = step(pthread_mutex_init);
 An omitted state input initializes an empty mutex; it does not infer or deposit
 an owned resource from any declaration.
 
-The kernel independently checks those maps and binds the output to the actual
+The kernel applies those maps and binds the output to the actual
 owned initialization. Named preserving `owns life: mutex_live(mu)` and
 `owns g: mutex_guard(mu)` helpers are implemented. Names select exact authority;
 they have no fields or body to unfold. Checked preserving calls reconnect each
@@ -671,13 +593,13 @@ because the proof reuses a resource type or name.
 
 ### Remaining boundary
 
-General lifecycle-consuming/producing helper contracts, named storage, and
-named destruction outputs remain unfinished. The four runtime sketches above
-include those future projections; the implemented acquire/release subset does
-not imply all four operations have a fully ordinary source-level contract.
-Direct `pthread_mutex_t *` parameters also remain unsupported by the sidecar
-parser; the frozen `mdtests/mutex_helper_transfers_empty.md` regression
-records that limitation without rewriting its C.
+An acquiring or releasing helper can pair its guard with
+`type_of(access.payload)` in the same direction. Its body proof uses an
+opaque permission. Its caller instantiates the ordinary guard transfer
+from the selected authority and checks the folded instance. See
+`mdtests/type_of_abstract_forwarder.md`. A helper that creates or retires
+a lifetime still needs a broader protocol. Direct `pthread_mutex_t *`
+parameters work in `mdtests/mutex_helper_transfers_empty.md`.
 
 The acceptance boundary includes independently checked bodies and call
 certificates, missing lock/unlock rejection, stale acquisition and observation

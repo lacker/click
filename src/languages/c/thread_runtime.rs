@@ -103,6 +103,7 @@ pub struct ModeledPthreadBinding {
     /// publication operations.
     pub atomic_header_digest: [u8; 32],
     pub specification_digest: [u8; 32],
+    pub interface_digest: [u8; 32],
     pub requires_null_attributes: bool,
     pub requires_direct_worker: bool,
     pub requires_null_join_result: bool,
@@ -112,7 +113,7 @@ impl ModeledPthreadBinding {
     pub fn builtin() -> Self {
         Self {
             target: super::target::CTarget::X86_64LinuxUserspace,
-            specification_version: 11,
+            specification_version: 12,
             header_digest: Sha256::digest(include_str!("modeled_pthread.h").as_bytes()).into(),
             atomic_header_digest: Sha256::digest(include_str!("modeled_stdatomic.h").as_bytes())
                 .into(),
@@ -120,6 +121,7 @@ impl ModeledPthreadBinding {
                 include_str!("modeled_pthread_spec.md").as_bytes(),
             )
             .into(),
+            interface_digest: Sha256::digest(INTERFACE.as_bytes()).into(),
             requires_null_attributes: true,
             requires_direct_worker: true,
             requires_null_join_result: true,
@@ -156,7 +158,7 @@ impl ModeledPthreadBinding {
         add(&self.header_digest);
         add(&self.atomic_header_digest);
         add(&self.specification_digest);
-        add(INTERFACE.as_bytes());
+        add(&self.interface_digest);
         for name in modeled_pthread_functions() {
             add(name.as_bytes());
         }
@@ -207,7 +209,7 @@ impl CThreadRuntime {
         match self {
             Self::None => None,
             Self::ModeledPthread => Some(
-                "modeled-pthread v11: pthread create/join, shared mutex calls, and one-shot atomic publication obey the trusted Click specification including library/c/pthread.interface.click; proofs assume a C library that implements it",
+                "modeled-pthread v12: pthread create/join, shared mutex calls, and one-shot atomic publication obey the trusted Click specification including library/c/pthread.interface.click; proofs assume a C library that implements it",
             ),
         }
     }
@@ -234,6 +236,23 @@ mod assumption_tests {
 mod binding_tests {
     use super::*;
     use MutexOperation::{Destroy, Init, Lock, Unlock};
+
+    #[test]
+    fn changing_either_contracts_or_trusted_effects_invalidates_the_binding() {
+        let binding = ModeledPthreadBinding::builtin();
+        for interface in [true, false] {
+            let mut changed = binding.clone();
+            if interface {
+                changed.interface_digest[0] ^= 1;
+            } else {
+                changed.specification_digest[0] ^= 1;
+            }
+            assert_ne!(
+                binding.kernel_binding().identity(),
+                changed.kernel_binding().identity()
+            );
+        }
+    }
 
     #[test]
     fn modeled_binding_resolves_the_six_header_operations() {

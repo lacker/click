@@ -763,7 +763,7 @@ impl FunctionContractInterface {
             opaque_contract_supported: true,
             composite_resource_definitions: Default::default(),
             composite_definitions_need_entry_cases: false,
-            ordinary_abstract_families: Vec::new(),
+            ordinary_abstract_families: Arc::default(),
             predicate_unfoldings: Vec::new(),
             predicate_unfolding_clauses: PredicateUnfoldingClauses::default(),
             recursion_measure: Vec::new(),
@@ -2234,7 +2234,7 @@ impl ProgramFunction {
     pub fn with_ordinary_abstract_families(mut self, mut families: Vec<String>) -> Self {
         families.sort();
         families.dedup();
-        Arc::make_mut(&mut self.contract_interface).ordinary_abstract_families = families;
+        Arc::make_mut(&mut self.contract_interface).ordinary_abstract_families = families.into();
         self
     }
 

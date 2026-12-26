@@ -140,7 +140,7 @@ line at zero. Other [library models](../../concepts/trust.md#library-interfaces)
 are listed by family for each verified function whose call closure uses one.
 
 ```text
-assumptions: every function -> runtime: modeled-pthread v11: pthread create/join, ...
+assumptions: every function -> runtime: modeled-pthread v12: pthread create/join, ...
 assumptions: probe -> extern: helper; C library: snprintf, strlen; allocator: free, malloc
 ```
 

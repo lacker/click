@@ -54,9 +54,9 @@ footprint must not depend on changing model fields. Model fields currently
 support C and integer types. Nested type/reference arguments, owned children,
 and resource-type parameters on user-defined resource constructors remain
 unsupported and are rejected. As with the concrete mutex path, unlock currently
-requires outstanding memory borrows to have returned. Named lock/unlock payload transport currently
-applies to independent typed-use contracts; the existing implicit concrete
-mutex path remains available. Typed permissions also cross worker boundaries:
+requires outstanding memory borrows to have returned. Named payloads are available through typed use and through a
+lifecycle selected at a call. A unary helper can forward the associated
+type with its guard without inspecting the fields. Typed permissions also cross worker boundaries:
 create retains a parent share, transfers a checked worker share, and leaves
 both unchanged on failure. Joins return shares into the current ledger in
 either order; only complete recovery returns lifetime authority. No additional
@@ -289,8 +289,8 @@ uses these rules to establish two conserved increments.
 
 This supersedes the old proposal to transport resource descriptions as
 function proof parameters and the instruction to connect ordinary typed state
-transfer. Named storage transport and destruction's named state output remain
-proposals in the mutex contract design. New transport must preserve resource
+transfer. Named storage and the returned protected state use the same
+call maps as other named resources. New transport must preserve resource
 type, initialization/acquisition identity and actual authority, with fresh
 observations after acquisition and no recovery while borrows or guards survive.
 

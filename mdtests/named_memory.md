@@ -14,7 +14,7 @@ verifying "named_memory.c";
 
 void clear(int *p) {
     consumes prior: *p;
-    produces updated: *p;
+    produces updated: type_of(prior);
 }
 void keep(int *p) {
     owns bytes: *p;

@@ -396,6 +396,20 @@ fn mutex_exchange(
             }
         })
         .transpose()?;
+    if payload.is_none()
+        && source.is_some_and(|fact| match fact.resource() {
+            Resource::MutexUse(usage) => usage.protected.is_some(),
+            Resource::MutexLive(_) => state
+                .mutex_ledger
+                .as_ref()
+                .is_some_and(|ledger| ledger.protected_type(mutex).is_some()),
+            _ => false,
+        })
+    {
+        return Err(RuntimeError::FunctionContract(
+            "the selected permission requires a named state transfer".into(),
+        ));
+    }
     if !acquiring
         && let Some(id) = guard
         && !matches!((state.resolve_named_authority(id),

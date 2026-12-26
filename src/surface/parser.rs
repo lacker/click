@@ -1481,8 +1481,8 @@ struct Parser {
     /// meets a contract reads the contract's parameters by name.
     contract_parameter_types: BTreeMap<String, BinderMap<InterfaceType>>,
     resource_ids: crate::kernel::ResourceBinderIds,
-    /// Only embedded synchronization interfaces can leave a resource type
-    /// unresolved until a call. Ordinary projections resolve at declaration.
+    /// The embedded interface can declare an optional deposit. A
+    /// checked helper may only project from an existing input.
     deferred_types: bool,
     /// How many `at(point, ..)` expressions enclose the one being parsed.
     /// Inside one, a resource instance name whose block has ended names
@@ -9324,15 +9324,17 @@ impl Parser {
             }
         }
         self.instantiate_transfer_types(&mut declared, &binders)?;
+        // Omitted memory selections use the ordinary address-based rule.
+        // An optional declaration participates only when explicitly named.
+        let output_keys: BTreeSet<_> = match &output {
+            Some(CallOutputPattern::Named(names)) => names.iter().map(|(key, _)| key).collect(),
+            _ => BTreeSet::new(),
+        };
         declared.retain(|name, entry| {
-            !(entry.transfer.as_ref().is_some_and(|t| t.optional)
-                || entry.resource.as_ref().is_some_and(|r| {
-                    matches!(r, ResourceClause::Named{ resource, .. }
-                    if matches!(resource.as_ref(), ResourceClause::OwnMemory(_)))
-                }))
-                || bound.contains(name)
-                || matches!(&output, Some(CallOutputPattern::Named(bindings))
-                    if bindings.iter().any(|(binder, _)| binder == name))
+            let implicit_memory = matches!(&entry.resource,
+                Some(ResourceClause::Named { resource, .. }) if matches!(resource.as_ref(), ResourceClause::OwnMemory(_)));
+            let optional = entry.transfer.as_ref().is_some_and(|t| t.optional);
+            (!implicit_memory && !optional) || bound.contains(name) || output_keys.contains(name)
         });
         // An unbound named-contract step uses the ordinary contract checker,
         // which can give a combined input-map and output-pattern hint.
@@ -9837,10 +9839,9 @@ impl Parser {
     }
 
     fn record_entry_resource_target(&mut self, target: &ResourceClause) {
-        if let ResourceClause::Named { binding, resource } = target
-            && let ResourceClause::Declared { name, .. } = resource.as_ref()
-        {
-            if self.is_hidden_record(name) {
+        if let ResourceClause::Named { binding, resource } = target {
+            if matches!(resource.as_ref(), ResourceClause::Declared { name, .. } if self.is_hidden_record(name))
+            {
                 self.entry_resource_targets.insert_contract_input(target);
             } else if !binding.unnamed {
                 self.entry_resource_targets
