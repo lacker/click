@@ -492,6 +492,7 @@ pub(in crate::kernel) fn opaque_runtime_transition(
     )
 }
 
+#[cfg(test)]
 pub(in crate::kernel) fn opaque_runtime_transition_with_payload(
     state: &ExecutionState,
     mutex: &Address,
@@ -516,7 +517,7 @@ pub(in crate::kernel) fn opaque_runtime_transition_with_payload(
     )
 }
 
-pub(super) fn opaque_runtime_transition_with_selected_use(
+pub(in crate::kernel) fn opaque_runtime_transition_with_selected_use(
     state: &ExecutionState,
     mutex: &Address,
     acquire: bool,

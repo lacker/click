@@ -9309,8 +9309,12 @@ impl Parser {
                 )));
             }
         }
+        self.instantiate_transfer_types(&mut declared, &binders)?;
         declared.retain(|name, entry| {
-            !entry.transfer.as_ref().is_some_and(|t| t.optional) || bound.contains(name)
+            !entry.transfer.as_ref().is_some_and(|t| t.optional)
+                || bound.contains(name)
+                || matches!(&output, Some(CallOutputPattern::Named(bindings))
+                    if bindings.iter().any(|(binder, _)| binder == name))
         });
         // An unbound named-contract step uses the ordinary contract checker,
         // which can give a combined input-map and output-pattern hint.
@@ -9330,7 +9334,6 @@ impl Parser {
                 "call map omits `{callee_spelling}` binder `{missing}`"
             )));
         }
-        self.instantiate_transfer_types(&mut declared, &binders)?;
         let produced_declarations = declared
             .iter()
             .filter(|(_, entry)| entry.kind == CalleeResourceBinderKind::Produced);

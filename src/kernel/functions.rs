@@ -8598,14 +8598,22 @@ impl FunctionContractInterface {
         }
         let mut count = 0;
         let mut targets = BTreeSet::new();
-        let concrete = self.named_transfers().filter_map(|spec|
-            spec.binding_identity().map(|id| (id, spec.role(), false)));
-        let dependent = self.dependent_transfers().iter().map(|t|
-            (ResourceBinder::Instance(t.identity), t.role, t.optional));
+        let concrete = self
+            .named_transfers()
+            .filter_map(|spec| spec.binding_identity().map(|id| (id, spec.role(), false)));
+        let dependent = self.dependent_transfers().iter().map(|t| {
+            (
+                ResourceBinder::Instance(t.identity),
+                t.role,
+                t.optional || matches!(t.source, super::TransferSource::Payload(_)),
+            )
+        });
         for (binder, role, optional) in concrete.chain(dependent) {
             crate::instrumentation::record_deterministic_work(1);
             let Some(actual) = transport.bindings.get(binder) else {
-                if optional || infer { continue; }
+                if optional || infer {
+                    continue;
+                }
                 return Err("missing required resource binder");
             };
             if !targets.insert((role == ResourceTransferRole::Produce, actual)) {

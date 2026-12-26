@@ -35,7 +35,7 @@ src/kernel/borrows.rs	legacy-caller	StableViewTransferPlan::lend_local_views_wit
 src/kernel/loops.rs	legacy-caller	::with_owner_read_authority_rederived	expand_composite_resource_fact_with_children	1
 src/kernel/mutexes.rs	legacy-caller	::bind_assumed_inputs	try_compose_with_facts_delaying_normalization	1
 src/kernel/mutexes.rs	legacy-caller	MutexContext::acquire_with_use	try_compose_with_facts_delaying_normalization	1
-src/kernel/mutexes.rs	legacy-caller	MutexContext::destroy	try_compose_with_facts_delaying_normalization	2
+src/kernel/mutexes.rs	legacy-caller	MutexContext::destroy_selected	try_compose_with_facts_delaying_normalization	2
 src/kernel/mutexes/assumed_protocol.rs	legacy-caller	AssumedMutexProtocol::acquire_with_payload	try_compose_with_facts_delaying_normalization	2
 src/kernel/mutexes/direct_loop_guard.rs	legacy-caller	::prepare_direct_loop_guard	try_compose_into_valid_context_delaying_normalization	1
 src/kernel/mutexes/helper_contracts.rs	legacy-caller	::apply_call_effect	try_compose_with_facts_delaying_normalization	2

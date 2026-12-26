@@ -4,8 +4,7 @@
 //! decides from the operation, never from a library's names.
 
 use super::{
-    DependentTransfer, FunctionContractInterface, InstanceId, ProgramType,
-    ResourceBinderIds,
+    DependentTransfer, FunctionContractInterface, InstanceId, ProgramType, ResourceBinderIds,
 };
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -204,7 +203,11 @@ pub(super) fn test_thread_runtime() -> ThreadRuntimeBinding {
             .map(|index| super::ProgramParameter::new(format!("p{index}"), ProgramType::Void.ptr()))
             .collect();
         runtime
-            .declare(name, FunctionContractInterface::new(ProgramType::Int32, parameters), vec![])
+            .declare(
+                name,
+                FunctionContractInterface::new(ProgramType::Int32, parameters),
+                vec![],
+            )
             .unwrap();
     }
     runtime

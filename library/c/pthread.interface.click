@@ -23,5 +23,6 @@ int pthread_mutex_unlock(pthread_mutex_t *mutex) {
 
 int pthread_mutex_destroy(pthread_mutex_t *mutex) {
     consumes lifetime: mutex_live(mutex);
+    produces state: optional(type_of(lifetime.payload));
     ensures result == 0;
 }

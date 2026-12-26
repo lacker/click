@@ -14224,7 +14224,7 @@ pub struct ResourceBinderIds {
 }
 
 impl ResourceBinderIds {
-    pub fn runtime() -> Self {
+    pub(crate) fn runtime() -> Self {
         Self {
             next: 0,
             producer: Some(Producer::RuntimeResourceBinder),

@@ -46,7 +46,8 @@ fn load_interface(source: &str) -> Result<RuntimeInterface, ClickError> {
     parser.resource_ids = runtime_binder_ids();
     parser.deferred_types = true;
     let file = validation::expand_declared_resource_clauses_for_project(
-        parser.parse_file_items(&[])?, &BTreeMap::new(),
+        parser.parse_file_items(&[])?,
+        &BTreeMap::new(),
     )?;
     let predicates = PredicateEnvironment::new(&[]);
     let functions = ClickFunctionEnvironment::new(&[]);
@@ -77,27 +78,37 @@ fn load_interface(source: &str) -> Result<RuntimeInterface, ClickError> {
             )));
         }
         let function = verification::external_c_function(block);
-        let (inputs, outputs) = verification::function_resource_summary(
-            block, &function, definitions, &resources,
-        )?;
+        let (inputs, outputs) =
+            verification::function_resource_summary(block, &function, definitions, &resources)?;
         let program = function.to_kernel_function();
         let result = signature.return_type().to_kernel_type();
         let entry = ExecutionState::new();
-        let lower = |proposition, result| lowering::elaborate_contract_proposition(
-            ParameterBinding::new(function.parameters(), &[]),
-            &entry,
-            proposition,
-            definitions,
-            function.global_declarations(),
-            result,
-        );
-        let requires = block.requires().iter().filter_map(Requirement::proposition)
-            .map(|p| lower(p, None)).collect::<Result<Vec<_>, _>>()?;
-        let ensures = block.ensures().iter().filter_map(|e| match e.ensure() {
-            Ensure::Proposition(p) => Some(lower(p, Some(result))),
-            Ensure::Resource(_) => None,
-        }).collect::<Result<Vec<_>, _>>()?;
-        let function = program.with_resource_summary(inputs, outputs)
+        let lower = |proposition, result| {
+            lowering::elaborate_contract_proposition(
+                ParameterBinding::new(function.parameters(), &[]),
+                &entry,
+                proposition,
+                definitions,
+                function.global_declarations(),
+                result,
+            )
+        };
+        let requires = block
+            .requires()
+            .iter()
+            .filter_map(Requirement::proposition)
+            .map(|p| lower(p, None))
+            .collect::<Result<Vec<_>, _>>()?;
+        let ensures = block
+            .ensures()
+            .iter()
+            .filter_map(|e| match e.ensure() {
+                Ensure::Proposition(p) => Some(lower(p, Some(result))),
+                Ensure::Resource(_) => None,
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        let function = program
+            .with_resource_summary(inputs, outputs)
             .with_contract(requires, ensures, vec![], vec![], false);
         let transfers = parser
             .callee_resource_binders
@@ -196,11 +207,12 @@ impl Parser {
         let name = self.expect_resource_binder("resource binder")?;
         self.expect(Token::Colon)?;
         let optional = self.peek_ident() == Some("optional");
-        let source = if optional {
+        if optional {
             self.position += 1;
             self.expect(Token::LParen)?;
+        }
+        let source = if optional && self.peek_ident() == Some("Resource") {
             self.expect_ident_spelling("Resource")?;
-            self.expect(Token::RParen)?;
             if role != ResourceTransferRole::Consume {
                 return Err(self.error("an optional deposit is an input"));
             }
@@ -218,6 +230,9 @@ impl Parser {
             }
             TransferSource::Payload(entry.identity)
         };
+        if optional {
+            self.expect(Token::RParen)?;
+        }
         self.expect(Token::Semicolon)?;
         let identity = self.resource_ids.instance();
         let entry = CalleeResourceBinder {
@@ -257,7 +272,35 @@ impl Parser {
         declarations: &mut BTreeMap<String, CalleeResourceBinder>,
         supplied: &[CallBinderBinding],
     ) -> Result<(), ClickError> {
+        // A deposited assertion supplies the associated type on the
+        // resulting lifetime. Keep its syntax for typing future calls only.
+        let actual = |id: ResourceBinder| {
+            let argument = supplied.iter().find(|b| b.binder_identity == id)?;
+            let ResourceClause::Named { resource, .. } =
+                self.names.resource_targets.get(&argument.instance)?
+            else {
+                return None;
+            };
+            Some(resource.as_ref())
+        };
+        let deposit = declarations.values().find_map(|entry| {
+            let dep = entry.transfer.as_ref()?;
+            (dep.source == TransferSource::Supplied).then(|| actual(entry.identity))?
+        });
         for (name, entry) in declarations {
+            if entry.kind == CalleeResourceBinderKind::Produced
+                && entry.family.as_deref() == Some("mutex_live")
+                && let Some(resource) = deposit
+                && let Some(ResourceClause::Named {
+                    resource: output, ..
+                }) = &mut entry.resource
+                && let ResourceClause::Declared {
+                    resource_type_arguments,
+                    ..
+                } = output.as_mut()
+            {
+                resource_type_arguments.push(resource.clone());
+            }
             let Some(DependentTransfer {
                 source: TransferSource::Payload(input),
                 ..
@@ -265,12 +308,7 @@ impl Parser {
             else {
                 continue;
             };
-            let Some(argument) = supplied.iter().find(|b| b.binder_identity == *input) else {
-                continue;
-            };
-            let Some(ResourceClause::Named { resource, .. }) =
-                self.names.resource_targets.get(&argument.instance)
-            else {
+            let Some(resource) = actual(*input) else {
                 continue;
             };
             let Some(
@@ -281,8 +319,21 @@ impl Parser {
                 },
             ) = payload_type(resource)
             else {
+                // An opaque permission carries any payload with the guard.
+                // The empty assertion also has no separately named transfer.
+                entry.transfer.as_mut().unwrap().optional = true;
                 continue;
             };
+            if let Some(argument) = supplied
+                .iter()
+                .find(|b| b.binder_identity == entry.identity)
+                && let Some((_, actual)) = self.names.resource_bindings.get(&argument.instance)
+                && actual != family
+            {
+                return Err(self.error(format!(
+                    "binder `{name}` expects protected resource `{family}`"
+                )));
+            }
             entry.family = Some(family.clone());
             entry.resource = Some(ResourceClause::Named {
                 binding: ResourceInstanceBinding {
@@ -320,8 +371,14 @@ fn payload_type(resource: &ResourceClause) -> Option<&ResourceClause> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::kernel::{ResourceFamily, ResourceTransferRole::{Borrow, Consume, Produce}};
-    use runtime::{MutexOperation::{Init, Lock, Unlock, Destroy}, PthreadName};
+    use crate::kernel::{
+        ResourceFamily,
+        ResourceTransferRole::{Borrow, Consume, Produce},
+    };
+    use runtime::{
+        MutexOperation::{Destroy, Init, Lock, Unlock},
+        PthreadName,
+    };
 
     #[test]
     fn declarations_link_resource_types_by_id_and_preserve_the_input_permission() {
@@ -332,25 +389,59 @@ mod tests {
         for (op, roles) in [
             (Init, vec![(ResourceFamily::MutexLive, Produce)]),
             (Destroy, vec![(ResourceFamily::MutexLive, Consume)]),
-            (Lock, vec![(ResourceFamily::MutexUse, Borrow), (ResourceFamily::MutexGuard, Produce)]),
-            (Unlock, vec![(ResourceFamily::MutexUse, Borrow), (ResourceFamily::MutexGuard, Consume)]),
+            (
+                Lock,
+                vec![
+                    (ResourceFamily::MutexUse, Borrow),
+                    (ResourceFamily::MutexGuard, Produce),
+                ],
+            ),
+            (
+                Unlock,
+                vec![
+                    (ResourceFamily::MutexUse, Borrow),
+                    (ResourceFamily::MutexGuard, Consume),
+                ],
+            ),
         ] {
             let contract = interface.binding.interface(op.name()).unwrap();
             assert!(!contract.opaque_contract_supported());
-            assert_eq!(contract.named_transfers().map(|s| (s.family(), s.role())).collect::<Vec<_>>(), roles);
+            assert_eq!(
+                contract
+                    .named_transfers()
+                    .map(|s| (s.family(), s.role()))
+                    .collect::<Vec<_>>(),
+                roles
+            );
             for s in contract.named_transfers() {
                 let id = s.binding_identity().unwrap();
                 assert!(ids.insert(id.variable()));
-                assert_eq!(interface.binders[op.name()][s.binding_name().unwrap()].identity, id);
+                assert_eq!(
+                    interface.binders[op.name()][s.binding_name().unwrap()].identity,
+                    id
+                );
             }
             for t in contract.dependent_transfers() {
                 assert!(ids.insert(t.identity.variable()));
-                assert_eq!(interface.binders[op.name()][&t.name].identity.instance(), Some(t.identity));
+                assert_eq!(
+                    interface.binders[op.name()][&t.name].identity.instance(),
+                    Some(t.identity)
+                );
             }
             if matches!(op, Lock | Unlock) {
-                assert_eq!(contract.resource_requires()[0], contract.resource_ensures()[0]);
-                let [transfer] = contract.dependent_transfers() else { panic!("one dependent state") };
-                assert_eq!(transfer.source, TransferSource::Payload(contract.resource_requires()[0].binding_identity().unwrap()));
+                assert_eq!(
+                    contract.resource_requires()[0],
+                    contract.resource_ensures()[0]
+                );
+                let [transfer] = contract.dependent_transfers() else {
+                    panic!("one dependent state")
+                };
+                assert_eq!(
+                    transfer.source,
+                    TransferSource::Payload(
+                        contract.resource_requires()[0].binding_identity().unwrap()
+                    )
+                );
                 assert_eq!(transfer.role, if op == Lock { Produce } else { Consume });
             }
         }
@@ -362,12 +453,17 @@ mod tests {
 
     #[test]
     fn runtime_maps_follow_the_declaration_even_when_all_resource_binders_are_renamed() {
-        let renamed = runtime::INTERFACE.replace("access", "permission")
-            .replace("state:", "contents:").replace("guard:", "held_lock:");
+        let renamed = runtime::INTERFACE
+            .replace("access", "permission")
+            .replace("state:", "contents:")
+            .replace("guard:", "held_lock:");
         let runtime = load_interface(&renamed).unwrap();
         let lock = &runtime.binders[Lock.name()];
         assert_eq!(lock.len(), 3);
-        assert_eq!(lock["contents"].transfer.as_ref().unwrap().source, TransferSource::Payload(lock["permission"].identity));
+        assert_eq!(
+            lock["contents"].transfer.as_ref().unwrap().source,
+            TransferSource::Payload(lock["permission"].identity)
+        );
         assert_eq!(lock["held_lock"].kind, CalleeResourceBinderKind::Produced);
         for invalid in ["missing.payload", "guard.payload", "access.unknown"] {
             assert!(load_interface(&renamed.replace("permission.payload", invalid)).is_err());
