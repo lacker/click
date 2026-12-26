@@ -26,14 +26,18 @@ void advance(struct cursor *s, int32* next) {
 
 void update(struct cursor *s, int32* next) {
     owns s->at;
-    owns original: *(s->at);
+    consumes original: *(s->at);
+    produces returned: type_of(original);
     requires s->at != next;
     ensures s->at == next;
 } by {
     step();
     step();
     let { updated: old_cell } = step(advance, { prior: original });
+    have s->at == next by close();
+    have separate(memory(*prev), memory(s->at)) by close();
     step();
+    have s->at == next by close();
     step();
     close();
 }

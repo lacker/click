@@ -1364,8 +1364,13 @@ determines which folded state the caller receives with the guard.
 
 The same call maps can name one owned memory segment. `owns bytes: *p`
 preserves the segment. `consumes` and `produces` can transfer it under a
-fresh name, as in `mdtests/named_memory.md`. A named storage input to mutex
-initialization must cover the entire mutex representation. The following
+fresh name, as in `mdtests/named_memory.md`. In `mdtests/named_memory_entry.md`
+a helper advances a cursor. Its projected output lets the caller write
+through the saved pointer because the segment's address and bounds were
+captured at entry. Its contents can change.
+
+A named storage input to mutex initialization must cover the entire mutex
+representation. The following
 destruction returns that storage for reuse. Automatic local storage uses
 its existing scope authority and takes no storage name.
 
