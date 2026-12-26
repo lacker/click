@@ -45,6 +45,9 @@ const QUARANTINED: &[(&str, &str)] = &[];
 /// libraries stay in the gate so it checks both sides of their imports. Run
 /// one with `MDTEST_FILTER=<name>`.
 const NIGHTLY: &[&str] = &[
+    // Nested resource composition, 0.57–0.73s in focused CLI runs.
+    "generic_resource_composition.md",
+    "generic_resource_composition_c.md",
     // Generic callbacks, 0.67–0.94s in focused CLI runs.
     "generic_callback_effects.md",
     "generic_callback_missing_instance.md",

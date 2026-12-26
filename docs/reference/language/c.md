@@ -320,6 +320,10 @@ A Click sidecar can declare `resource buffer<T>(p: T*)` and use it with
 several C pointer types. Write the type argument explicitly at each use.
 For example, `buffer<int32>(p)` expects an `int32*`. In the resource body,
 `sizeof(T)` and `alignof(T)` use the layout of the selected type.
+A body can also pass `Option<T>` to a child resource. The
+[nested ticket example](https://github.com/clicklang/click/blob/master/mdtests/generic_resource_composition_c.md)
+opens a cell at `int` and returns the memory permission and the
+`ticket<Option<int32>>` separately.
 
 The [optional pointer example](https://github.com/clicklang/click/blob/master/mdtests/c_generic_resources_optional_pointer.md)
 uses null for an empty slot. For a non-null pointer, the resource owns the

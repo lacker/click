@@ -551,6 +551,16 @@ mod tests {
     }
 
     #[test]
+    fn nested_resource_bounds_use_the_enclosing_parameter() {
+        let entry = "spec enum T { One, Two }
+            abstract resource leaf<A: Packable>();
+            resource wrapper<T: Packable>() { owns leaf<Option<T>>(); }";
+        project("", entry).unwrap();
+        let error = project("", &entry.replace("T: Packable", "T")).unwrap_err();
+        assert!(error.message().contains("T: Packable"), "{error}");
+    }
+
+    #[test]
     fn replay_ignores_a_moved_instance_but_keeps_its_type() {
         let source = "bound Marker<T> {}\n\
             theorem identity(x: Integer) { ensures x == x; }\n\

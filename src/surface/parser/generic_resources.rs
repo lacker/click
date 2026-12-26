@@ -17,6 +17,8 @@
 //!
 //! Every other token is kept, with its position.
 
+mod composition;
+
 use super::rust_trait_objects::{Spanned, error_at, is_ident, matching};
 use super::*;
 
@@ -89,7 +91,7 @@ impl Block {
                 site: bounds::InstanceSite(Some(position.clone())),
                 parameter: parameter.clone(),
                 argument: ty,
-                owner: binder.map(|b| b.family.clone()),
+                owner: owner.map(|b| b.family.clone()),
             });
         }
         Ok(())
@@ -294,7 +296,7 @@ impl Parser {
                 .map(|(_, (_, block))| *block)
                 .filter(|block| at < block.end);
             self.position = index;
-            let arguments = self.parse_type_arguments(false)?;
+            let mut arguments = self.parse_type_arguments(false)?;
             if !step && self.peek() != Some(&Token::LParen) {
                 return Err(self.error("expected a resource application after type arguments"));
             }
@@ -307,11 +309,14 @@ impl Parser {
                     "callback contract `{name}` needs concrete scalar arguments"
                 )));
             }
-            for argument in &arguments {
+            for argument in &mut arguments {
                 let mut pending = vec![argument];
                 while let Some(ty) = pending.pop() {
                     if let ClickType::Algebraic(app) = ty {
                         let arity = if owner.is_some_and(|b| b.bounds.contains_key(&app.name)) {
+                            // Nested bound checks must see the enclosing formal,
+                            // even when a datatype has the same spelling.
+                            app.rigid = true;
                             0
                         } else {
                             self.resource_datatype_arity(&app.name).ok_or_else(|| {
@@ -327,7 +332,7 @@ impl Parser {
                                 app.name
                             )));
                         }
-                        pending.extend(&app.arguments);
+                        pending.extend(&mut app.arguments);
                     }
                 }
             }
@@ -576,48 +581,15 @@ pub(super) fn expand_generic_resources(
                 },
             )?;
         }
-        if containing.is_some() {
-            // Substitutions between resource bodies are variable-to-argument.
-            // A nested constructor here could grow a recursive instance list
-            // without bound, e.g. R<T> referring to R<Vec<T>>.
-            if arguments.iter().any(|argument| argument.contains('<')) {
-                return Err(error_at(
-                    &source[index].1,
-                    "a resource body must pass plain type arguments to another generic resource",
-                ));
-            }
-        } else if let Some(local) = instances.get_mut(&name) {
+        if containing.is_none()
+            && let Some(local) = instances.get_mut(&name)
+        {
             local.insert(arguments.clone());
         }
         uses.insert(index, (name, arguments, after));
     }
     // A body's use of a generic resource is at the instance's arguments,
     // so each instance written may need another, until none is new.
-    let mut pending = instances
-        .iter()
-        .flat_map(|(name, lists)| lists.iter().map(move |list| (name.clone(), list.clone())))
-        .collect::<Vec<_>>();
-    while let Some((name, arguments)) = pending.pop() {
-        let block = &blocks[&name];
-        let substitution = block
-            .names
-            .iter()
-            .zip(&arguments)
-            .collect::<BTreeMap<_, _>>();
-        for (_, (used, used_arguments, _)) in uses.range(block.start..block.end) {
-            let used_arguments = used_arguments
-                .iter()
-                .map(|argument| substitution.get(argument).map_or(argument, |a| a).clone())
-                .collect::<Vec<_>>();
-            if let Some(local) = instances.get_mut(used)
-                && local.insert(used_arguments.clone())
-            {
-                pending.push((used.clone(), used_arguments));
-            }
-        }
-    }
-    let mut output = Vec::with_capacity(source.len());
-    let mut moved = BTreeSet::new();
     let name_instance = |name: &str, arguments: &[String]| {
         if typed.is_some() {
             format!("{name}<{}>", arguments.join(", "))
@@ -625,6 +597,34 @@ pub(super) fn expand_generic_resources(
             instance_name(name, arguments, object_instances.contains_key(name))
         }
     };
+    let templates = composition::templates(&source, &blocks, &uses)?;
+    let mut resolved = BTreeMap::new();
+    let mut pending = instances
+        .iter()
+        .flat_map(|(name, lists)| lists.iter().map(move |list| (name.clone(), list.clone())))
+        .collect::<Vec<_>>();
+    while let Some((name, arguments)) = pending.pop() {
+        let block = &blocks[&name];
+        let mut body = BTreeMap::new();
+        for (at, (used, _, after)) in uses.range(block.start..block.end) {
+            let used_arguments = templates[at]
+                .iter()
+                .map(|arg| arg.apply(&arguments, rust, &source[*at].1))
+                .collect::<Result<Vec<_>, _>>()?;
+            body.insert(*at, (name_instance(used, &used_arguments), *after));
+            if let Some(local) = instances.get_mut(used)
+                && local.insert(used_arguments.clone())
+            {
+                pending.push((used.clone(), used_arguments));
+            }
+        }
+        resolved
+            .entry(name)
+            .or_insert_with(BTreeMap::new)
+            .insert(arguments, body);
+    }
+    let mut output = Vec::with_capacity(source.len());
+    let mut moved = BTreeSet::new();
     let mut index = 0;
     while index < source.len() {
         if written.contains(&index) {
@@ -668,7 +668,7 @@ pub(super) fn expand_generic_resources(
                     block,
                     name,
                     arguments,
-                    &uses,
+                    &resolved[name][arguments],
                     &|word| {
                         if typed.is_some() {
                             !free.contains(word)
@@ -969,7 +969,7 @@ fn instance(
     block: &Block,
     name: &str,
     arguments: &[String],
-    uses: &BTreeMap<usize, (String, Vec<String>, usize)>,
+    uses: &BTreeMap<usize, (String, usize)>,
     concrete: &impl Fn(&str) -> bool,
     name_instance: &impl Fn(&str, &[String]) -> String,
 ) -> Result<Vec<Spanned>, ClickError> {
@@ -1002,15 +1002,10 @@ fn instance(
             .map_err(|_| error_at(&position, format!("invalid type argument `{argument}`")))?;
         // In Option<Box<T>> the only free parameter is T. Neither a
         // constructor nor any segment of a crate path is a parameter.
-        if argument.contains('<') {
-            for (at, token) in spelling.iter().enumerate() {
-                if let Token::Ident(word) = token
+        if argument.contains(['<', '(']) {
+            for at in 0..spelling.len() {
+                if let Some(word) = composition::leaf(&spelling, at)
                     && !concrete(word)
-                    && !matches!(
-                        spelling.get(at + 1),
-                        Some(Token::ColonColon | Token::LessThan)
-                    )
-                    && (at == 0 || spelling[at - 1] != Token::ColonColon)
                 {
                     abstract_arguments.insert(word.clone());
                 }
@@ -1034,12 +1029,8 @@ fn instance(
     while index < block.end {
         // A use of a generic resource in the body is at the substituted
         // arguments.
-        if let Some((used, used_arguments, after)) = uses.get(&index) {
-            let used_arguments = used_arguments.iter().map(substituted).collect::<Vec<_>>();
-            tokens.push((
-                Token::Ident(name_instance(used, &used_arguments)),
-                source[index].1.clone(),
-            ));
+        if let Some((child, after)) = uses.get(&index) {
+            tokens.push((Token::Ident(child.clone()), source[index].1.clone()));
             index = *after;
             continue;
         }

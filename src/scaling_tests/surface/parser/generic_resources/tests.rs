@@ -45,7 +45,7 @@ fn click_resource_instances_grow_with_written_uses() {
         for index in 0..count {
             write!(
                 source,
-                "resource layer{index}<A>() {{ owns item<A>(); }}
+                "resource layer{index}<A>() {{ owns item<Option<A>>(); }}
                  abstract resource other{index}<B>();
                  contract void Use{index}() {{ owns layer{index}<Option<Integer>>(); }}"
             )
@@ -74,7 +74,7 @@ fn click_resource_instances_grow_with_written_uses() {
                     .filter(|w| {
                         matches!(w,
                             [Token::Ident(keyword), Token::Ident(name)]
-                            if keyword == "resource" && name == "item<Option<Integer>>"
+                            if keyword == "resource" && name == "item<Option<Option<Integer>>>"
                         )
                     })
                     .count();
