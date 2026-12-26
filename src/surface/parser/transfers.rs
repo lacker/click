@@ -112,16 +112,22 @@ fn load_interface(source: &str) -> Result<RuntimeInterface, ClickError> {
         let function = program
             .with_resource_summary(inputs, outputs)
             .with_contract(requires, ensures, vec![], vec![], false);
-        let transfers = parser
-            .callee_resource_binders
-            .get(name)
-            .into_iter()
-            .flat_map(|entries| entries.values())
-            .filter_map(|b| b.transfer.clone())
-            .collect();
         binding
-            .declare(name, function.contract_interface().clone(), transfers)
-            .map_err(ClickError::new)?;
+            .declare(
+                name,
+                function.contract_interface().clone(),
+                block.dependent_transfers.clone(),
+            )
+            .map_err(|err| ClickError::new(format!("{name}: {err}")))?;
+    }
+    for operation in crate::kernel::thread_runtime::MutexOperation::ALL {
+        use runtime::PthreadName;
+        if binding.interface(operation.name()).is_none() {
+            return Err(ClickError::new(format!(
+                "missing declaration of `{}`",
+                operation.name()
+            )));
+        }
     }
     Ok(RuntimeInterface {
         binders: parser.callee_resource_binders,
@@ -182,14 +188,30 @@ impl Parser {
                 "type_of requires an earlier resource input `{input}`"
             )));
         };
-        if !payload {
-            return Ok(*resource.clone());
+        let mut projected = if payload {
+            payload_type(resource).cloned().ok_or_else(|| {
+                self.error(format!(
+                    "resource input `{input}` does not declare a payload type"
+                ))
+            })?
+        } else {
+            *resource.clone()
+        };
+        // Capture only the type arguments. A new instance's observations
+        // and ownership still come from the clause's own (possibly post)
+        // state. In particular a pointer loaded at entry can change later.
+        match &mut projected {
+            ResourceClause::Declared { arguments, .. } => {
+                for argument in arguments {
+                    if !matches!(argument, SyntaxTerm::Old(_)) {
+                        *argument = SyntaxTerm::Old(Box::new(argument.clone()));
+                    }
+                }
+            }
+            ResourceClause::OwnMemory(segment) => segment.state = ContractSegmentState::Old,
+            _ => return Err(self.error("type_of requires one named owned assertion")),
         }
-        payload_type(resource).cloned().ok_or_else(|| {
-            self.error(format!(
-                "resource input `{input}` does not declare a payload type"
-            ))
-        })
+        Ok(projected)
     }
 
     /// A trusted declaration may leave the family abstract. Record a
@@ -205,10 +227,15 @@ impl Parser {
         {
             return Ok(false);
         }
+        let start = self.position;
         self.position += 1;
         let name = self.expect_resource_binder("resource binder")?;
         self.expect(Token::Colon)?;
         let optional = self.peek_ident() == Some("optional");
+        if optional && !self.deferred_types {
+            self.position = start;
+            return Ok(false);
+        }
         if optional {
             self.position += 1;
             self.expect(Token::LParen)?;
@@ -221,6 +248,18 @@ impl Parser {
             TransferSource::Supplied
         } else {
             let (input, payload) = self.projection()?;
+            if !self.deferred_types {
+                // Concrete types expand through the ordinary clause parser.
+                // Only a unary permission carries an abstract payload.
+                let abstract_input = payload && self.entry_resource_targets.get(&input)
+                    .is_some_and(|r| matches!(r, ResourceClause::Named { resource, .. }
+                        if matches!(resource.as_ref(), ResourceClause::Declared {name, resource_type_arguments, ..}
+                            if name == "mutex_use" && resource_type_arguments.is_empty())));
+                if !abstract_input {
+                    self.position = start;
+                    return Ok(false);
+                }
+            }
             let entry = self
                 .callee_resource_binders
                 .get(callee)
@@ -236,6 +275,13 @@ impl Parser {
             self.expect(Token::RParen)?;
         }
         self.expect(Token::Semicolon)?;
+        if self.names.resource_bindings.contains_key(&name)
+            || self.names.contains(NameKind::ContractBinding, &name)
+        {
+            return Err(self.error("duplicate resource transfer"));
+        }
+        self.names
+            .set_scoped(NameKind::ContractBinding, &name, true);
         let identity = self.resource_ids.instance();
         let entry = CalleeResourceBinder {
             identity: ResourceBinder::Instance(identity),
@@ -475,5 +521,29 @@ mod tests {
         for invalid in ["missing.payload", "guard.payload", "access.unknown"] {
             assert!(load_interface(&renamed.replace("permission.payload", invalid)).is_err());
         }
+    }
+
+    #[test]
+    fn the_selected_transition_requires_the_declared_signature_and_effect() {
+        for (original, replacement) in [
+            ("requires attr == 0;", ""),
+            ("ensures result == 0;", "ensures result == 1;"),
+            ("pthread_mutex_t *mutex", "int *mutex"),
+            ("consumes storage:", "owns storage:"),
+            ("produces guard:", "consumes guard:"),
+            (
+                "state: type_of(access.payload)",
+                "access: type_of(access.payload)",
+            ),
+            ("produces state: type_of(access.payload);", ""),
+        ] {
+            let changed = runtime::INTERFACE.replacen(original, replacement, 1);
+            assert_ne!(changed, runtime::INTERFACE);
+            assert!(load_interface(&changed).is_err(), "{changed}");
+        }
+        let omitted = &runtime::INTERFACE[..runtime::INTERFACE
+            .find("int pthread_mutex_destroy")
+            .unwrap()];
+        assert!(load_interface(omitted).is_err());
     }
 }

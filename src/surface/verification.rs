@@ -6301,6 +6301,8 @@ pub(in crate::surface) fn build_function_environment(
                 let mut function = function
                     .to_kernel_function()
                     .with_resource_summary(resource_requires, resource_ensures)
+                    .with_dependent_transfers(&function_block.dependent_transfers)
+                    .map_err(ClickError::new)?
                     .with_fresh_result_allocation(function_block.allocates_result())
                     .with_resource_constructors(resource_constructors)
                     .with_prepared_composite_resource_definitions(

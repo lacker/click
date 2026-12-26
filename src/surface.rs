@@ -1966,6 +1966,8 @@ impl ClickFunctionParameterType {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct FunctionBlock {
+    /// Input-dependent resource types that remain abstract at declaration.
+    dependent_transfers: Vec<crate::kernel::DependentTransfer>,
     /// Where the parser read this block's clauses.
     body: parser::DeclarationBody,
     /// C objects visible in this declaration, supplied by the source frontend.

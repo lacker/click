@@ -646,6 +646,7 @@ mod tests {
         parameter_names: &[&str],
     ) -> FunctionBlock {
         FunctionBlock {
+            dependent_transfers: Vec::new(),
             body: Default::default(),
             program_object_names: Default::default(),
             local_object_names: Default::default(),

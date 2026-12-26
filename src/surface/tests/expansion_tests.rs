@@ -33275,3 +33275,32 @@ fn byte_copies_from_typed_places_round_trip() {
         );
     }
 }
+
+#[test]
+fn named_projected_transfers_replay_without_search() {
+    for (fixture, claim, calls) in [
+        (
+            "type_of_lifecycle",
+            "reset",
+            ["state: prior", "state: replacement"],
+        ),
+        (
+            "type_of_abstract_forwarder",
+            "inc",
+            ["data: current", "deposit: next"],
+        ),
+    ] {
+        let (source, files) = mdtest_sources(&format!("mdtests/{fixture}.md"));
+        let files = crate::source::source_refs(&files);
+        let expanded = expand_function_proof_source(&source, &files, claim)
+            .unwrap_or_else(|e| panic!("{fixture}: {}", e.report()));
+        for binding in calls {
+            assert!(
+                expanded.contains(binding),
+                "missing {binding} in {expanded}"
+            );
+        }
+        without_implicit_solve(|| verify_c_sources(&expanded, &files))
+            .unwrap_or_else(|e| panic!("{fixture}: {}\n{expanded}", e.report()));
+    }
+}

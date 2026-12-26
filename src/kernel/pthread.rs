@@ -864,3 +864,8 @@ fn join_paths(
     budget.check_path_width(paths.len())?;
     Ok(paths)
 }
+
+#[cfg(test)]
+mod scaling_tests {
+    include!("../scaling_tests/kernel/pthread.rs");
+}

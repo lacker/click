@@ -15530,6 +15530,16 @@ impl ResourceSpec {
         captured
     }
 
+    pub(super) fn associate_payload(&mut self, ty: &ResourceTypeSpec) -> Result<(), &'static str> {
+        match &mut self.term {
+            ResourceTerm::MutexUse { protected, .. } if protected.is_none() => {
+                *protected = Some(Box::new(ty.clone()));
+                Ok(())
+            }
+            _ => Err("a payload projection needs an abstract permission"),
+        }
+    }
+
     pub fn with_authority_binding(
         mut self,
         identity: AuthorityId,

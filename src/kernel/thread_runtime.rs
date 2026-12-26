@@ -126,6 +126,7 @@ impl ThreadRuntimeBinding {
         }
         interface.opaque_contract_supported = false;
         interface.dependent_transfers = transfers.into();
+        link(operation, &interface)?;
         Arc::make_mut(&mut self.contracts).insert(name.into(), interface);
         Ok(())
     }
@@ -158,6 +159,157 @@ impl ThreadRuntimeBinding {
 
     pub fn identity(&self) -> &str {
         &self.identity
+    }
+}
+
+/// Link the clauses to the synchronization rule once. Only the selected
+/// permission supplies the associated type. The runtime supports a null
+/// option argument and a zero status (except for the two outcomes of create).
+/// Refuse a declaration whose public contract would disagree with that rule.
+fn link(
+    operation: ThreadOperation,
+    interface: &FunctionContractInterface,
+) -> Result<(), &'static str> {
+    use super::mutexes::helper_contracts::{HelperEffect, classify};
+    use super::{
+        ResourceFamily, ResourceTerm,
+        ResourceTransferRole::{Consume, Produce},
+        TransferSource,
+    };
+    use MutexOperation::{Destroy, Init, Lock, Unlock};
+    let parameters = interface.parameters();
+    let required = interface.contract_requires();
+    let ensures = interface.contract_ensures();
+    let has_option = matches!(
+        operation,
+        ThreadOperation::Create | ThreadOperation::Join | ThreadOperation::Mutex(Init)
+    );
+    let valid_options = match required {
+        [] => !has_option,
+        [condition] => has_option && equals_zero(condition, parameters[1].binding_name()),
+        _ => false,
+    };
+    if !valid_options {
+        return Err("runtime option clauses must require exactly the null option argument");
+    }
+    let valid_status = match ensures {
+        [] => operation == ThreadOperation::Create,
+        [condition] => {
+            operation != ThreadOperation::Create && equals_zero(condition, &super::CONTRACT_RESULT)
+        }
+        _ => false,
+    };
+    if !valid_status {
+        return Err("incompatible runtime return status");
+    }
+    let ThreadOperation::Mutex(op) = operation else {
+        return Ok(());
+    };
+    let [state] = interface.dependent_transfers() else {
+        return Err("a mutex operation must declare exactly one protected state transfer");
+    };
+    let first = parameters[0].binding_name();
+    for spec in interface
+        .resource_requires()
+        .iter()
+        .chain(interface.resource_ensures())
+    {
+        if spec.is_view() || spec.guard().is_some() || spec.binding_identity().is_none() {
+            return Err("runtime requires named, unconditional owned clauses");
+        }
+        let address = match spec.term() {
+            ResourceTerm::MutexUse {
+                mutex,
+                protected: None,
+                ..
+            }
+            | ResourceTerm::MutexLive { mutex, .. }
+            | ResourceTerm::MutexGuard { mutex, .. } => mutex.as_ref(),
+            ResourceTerm::Memory(segment) => {
+                if segment.start != super::program_expression::int32_literal(0)
+                    || !matches!(&segment.end, super::ProgramExpression::Value(value)
+                          if value.value().written_machine().and_then(|(_, w)| w.word32_constant())
+                              .and_then(|n| n.checked_mul(segment.element_width())) == Some(MUTEX_STORAGE_BYTES))
+                {
+                    return Err("mutex storage must cover exactly one complete object");
+                }
+                &segment.base
+            }
+            _ => return Err("unsupported resource in runtime mutex contract"),
+        };
+        if !matches!(address, super::ProgramExpression::Variable(id) if id == first) {
+            return Err("runtime clauses must describe the selected object");
+        }
+    }
+    let incompatible = "resource transfers are incompatible with the synchronization rule";
+    match op {
+        Lock | Unlock => {
+            let helper = classify(interface)?.ok_or(incompatible)?;
+            if (helper.effect == HelperEffect::Acquire) != (op == Lock)
+                || interface.resource_requires().len() + interface.resource_ensures().len() != 3
+                || state.role != helper.guard.role()
+                || state.optional
+                || state.source
+                    != TransferSource::Payload(
+                        helper.access.binding_identity().ok_or(incompatible)?,
+                    )
+            {
+                return Err(incompatible);
+            }
+        }
+        Init | Destroy => {
+            let ([input], [output]) = (interface.resource_requires(), interface.resource_ensures())
+            else {
+                return Err(incompatible);
+            };
+            let (storage, lifetime) = if op == Init {
+                (input, output)
+            } else {
+                (output, input)
+            };
+            let source = if op == Init {
+                TransferSource::Supplied
+            } else {
+                TransferSource::Payload(lifetime.binding_identity().ok_or(incompatible)?)
+            };
+            if storage.family() != ResourceFamily::Memory
+                || lifetime.family() != ResourceFamily::MutexLive
+                || input.role() != Consume
+                || output.role() != Produce
+                || state.role != storage.role()
+                || state.source != source
+                || !state.optional
+            {
+                return Err(incompatible);
+            }
+        }
+    }
+    Ok(())
+}
+
+fn equals_zero(clause: &super::SpecProposition, name: &super::BindingName) -> bool {
+    use super::{ComparisonOperator, ProgramExpression, SpecExpression, SpecProposition};
+    let SpecProposition::Comparison {
+        left: SpecExpression::ProgramExpression(ProgramExpression::Variable(actual)),
+        operator: ComparisonOperator::Equal,
+        right,
+    } = clause
+    else {
+        return false;
+    };
+    if actual != name {
+        return false;
+    }
+    match right {
+        SpecExpression::Value(value)
+        | SpecExpression::ProgramExpression(ProgramExpression::Value(value)) => {
+            value.pointer().is_some_and(|p| p.is_null())
+                || value
+                    .int32_word()
+                    .and_then(|word| word.written_literal_bits())
+                    == Some((super::MachineIntegerType::Int32, 0))
+        }
+        _ => false,
     }
 }
 
@@ -202,13 +354,10 @@ pub(super) fn test_thread_runtime() -> ThreadRuntimeBinding {
         let parameters = (0..arity)
             .map(|index| super::ProgramParameter::new(format!("p{index}"), ProgramType::Void.ptr()))
             .collect();
-        runtime
-            .declare(
-                name,
-                FunctionContractInterface::new(ProgramType::Int32, parameters),
-                vec![],
-            )
-            .unwrap();
+        Arc::make_mut(&mut runtime.contracts).insert(
+            name.into(),
+            FunctionContractInterface::new(ProgramType::Int32, parameters),
+        );
     }
     runtime
 }

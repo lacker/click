@@ -2025,6 +2025,35 @@ impl ProgramFunction {
         self
     }
 
+    /// An abstract exchange is proved with the permission and guard alone.
+    /// Its body cannot inspect the assertion. At a call it must forward
+    /// exactly the assertion carried by that same permission, in the same
+    /// direction as the guard.
+    pub fn with_dependent_transfers(
+        mut self,
+        transfers: &[DependentTransfer],
+    ) -> Result<Self, &'static str> {
+        if transfers.is_empty() {
+            return Ok(self);
+        }
+        let [transfer] = transfers else {
+            return Err("a checked guard transfer has exactly one associated payload");
+        };
+        let interface = Arc::make_mut(&mut self.contract_interface);
+        let helper = super::super::mutexes::helper_contracts::classify(interface)?
+            .ok_or("an abstract payload must travel with its guard")?;
+        if helper.payload.is_some()
+            || helper.guard.role() != transfer.role
+            || transfer.optional
+            || transfer.source
+                != TransferSource::Payload(helper.access.binding_identity().expect("named access"))
+        {
+            return Err("an abstract payload must travel with its guard and permission");
+        }
+        interface.dependent_transfers = transfers.into();
+        Ok(self)
+    }
+
     pub fn with_resource_constructors(mut self, constructors: Vec<ResourceSpec>) -> Self {
         Arc::make_mut(&mut self.contract_interface).resource_constructors = constructors;
         self

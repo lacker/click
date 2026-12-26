@@ -2701,10 +2701,21 @@ pub(super) fn execute_external_function_rule(
     // repackage one as `VerifiedFunctionRule`, whose type carries body
     // safety evidence. Applying the shared rule engine does not execute,
     // inspect, or certify the external body's storage.
+    let projected = match instantiate_dependent_transfers(
+        rule.function.contract_interface(),
+        caller_state,
+        environment,
+    ) {
+        Ok(projected) => projected,
+        Err(reason) => return Ok(vec![resource_call_failure(reason)]),
+    };
+    let interface = projected
+        .as_ref()
+        .unwrap_or_else(|| rule.function.contract_interface());
     let binder_application = match selected_call_binder_application(
         rule.function.name(),
         binding,
-        rule.function.contract_interface(),
+        interface,
         caller_state,
         environment,
         Some(&mut *budget),
@@ -2719,7 +2730,7 @@ pub(super) fn execute_external_function_rule(
             pointer_result: None,
             name: rule.function.name(),
             interface_name: rule.function.name(),
-            interface: rule.function.contract_interface(),
+            interface,
             storage: Some(&rule.function),
             evidence: None,
             framed_rule: rule
@@ -2854,6 +2865,105 @@ pub(crate) fn prepare_verified_tactic_rule(
     })
 }
 
+/// Instantiate a checked helper's associated type from exactly the selected
+/// permission. Only the family, schema and entry arguments cross this
+/// boundary. The ordinary call engine checks the input and moves the actual
+/// instance, just as for a concretely typed guard exchange.
+fn instantiate_dependent_transfers(
+    interface: &FunctionContractInterface,
+    state: &ExecutionState,
+    environment: &ExecutionEnvironment,
+) -> Result<Option<FunctionContractInterface>, &'static str> {
+    let transfer = match interface.dependent_transfers() {
+        [] => return Ok(None),
+        [transfer] => transfer,
+        _ => return Err("unsupported dependent transfer combination"),
+    };
+    let super::TransferSource::Payload(input) = transfer.source else {
+        return Err("a deposit requires its declaring runtime");
+    };
+    let bindings = &environment
+        .selected_call_binders
+        .as_ref()
+        .ok_or("a projected transfer requires an explicit permission")?
+        .bindings;
+    let source = bindings
+        .get(input)
+        .and_then(ResourceBinder::authority)
+        .and_then(|name| state.resolve_named_authority(name))
+        .ok_or("a projected transfer requires the selected owned permission")?;
+    let description = match source.resource() {
+        Resource::MutexLive(live) => state
+            .mutex_ledger
+            .as_ref()
+            .and_then(|ledger| ledger.protected_type(&live.mutex)),
+        Resource::MutexUse(usage) => usage.protected.as_ref(),
+        _ => return Err("the selected authority carries no protected type"),
+    };
+    let Some(description) = description else {
+        if bindings.instance(transfer.identity).is_some() {
+            return Err("an opaque or empty permission has no separately named state");
+        }
+        return Ok(None);
+    };
+    if bindings.instance(transfer.identity).is_none() {
+        return Err("the selected permission requires a named state transfer");
+    }
+    if !description.resource_arguments().is_empty() {
+        return Err("an associated payload cannot contain reference parameters");
+    }
+    let mut arguments = Vec::with_capacity(description.arguments().len());
+    let mut types = Vec::with_capacity(description.arguments().len());
+    for value in description.arguments() {
+        let value = value
+            .as_program_value()
+            .ok_or("expected a captured C resource argument")?;
+        types.push(value.program_type());
+        arguments.push(ProgramExpression::value(value.clone()));
+    }
+    let resource = ResourceSpec::composite(
+        ResourceAccessMode::Own,
+        description.family().into(),
+        arguments,
+        types,
+    );
+    let ty = super::ResourceTypeSpec {
+        resource: Box::new(resource.clone()),
+        schema: description.schema().clone(),
+    };
+    let mut projected = interface.clone();
+    projected.dependent_transfers = Default::default();
+    for clause in projected
+        .resource_requires
+        .iter_mut()
+        .chain(projected.resource_ensures.iter_mut())
+    {
+        if clause.binding_identity() == Some(input) {
+            clause.associate_payload(&ty)?;
+        }
+    }
+    let spec = ResourceSpec::instance(
+        transfer.identity,
+        transfer.name.clone(),
+        description.schema().clone(),
+        resource,
+        transfer.role,
+        if transfer.role == ResourceTransferRole::Produce {
+            ResourceStateSource::Post
+        } else {
+            ResourceStateSource::Entry
+        },
+    )
+    .map_err(|_| "invalid associated resource type")?;
+    match transfer.role {
+        ResourceTransferRole::Consume => projected.resource_requires.push(spec),
+        ResourceTransferRole::Produce => projected.resource_ensures.push(spec),
+        _ => return Err("a payload must follow the guard's transfer"),
+    }
+    projected.resource_transfer_rule = Arc::new(SummaryResourceTransferRule::compile(&projected));
+    Ok(Some(projected))
+}
+
 fn execute_verified_function_rule(
     caller_state: &ExecutionState,
     rule: &VerifiedFunctionRule,
@@ -2867,10 +2977,21 @@ fn execute_verified_function_rule(
     // A call step's binder map names exactly this call.
     // Resolve omitted inputs by the same unique-instance rule for C calls
     // and statement-free tactic applications.
+    let projected = match instantiate_dependent_transfers(
+        rule.function.contract_interface(),
+        caller_state,
+        environment,
+    ) {
+        Ok(projected) => projected,
+        Err(reason) => return Ok(vec![resource_call_failure(reason)]),
+    };
+    let interface = projected
+        .as_ref()
+        .unwrap_or_else(|| rule.function.contract_interface());
     let binder_application = match selected_call_binder_application(
         rule.function.name(),
         None,
-        rule.function.contract_interface(),
+        interface,
         caller_state,
         environment,
         Some(&mut *budget),
@@ -2885,7 +3006,7 @@ fn execute_verified_function_rule(
             pointer_result: rule.pointer_result.as_deref(),
             name: rule.function.name(),
             interface_name: rule.function.name(),
-            interface: rule.function.contract_interface(),
+            interface,
             storage: Some(&rule.function),
             evidence: Some(&rule.function),
             framed_rule: Some(FramedCallRule::Verified { _rule: rule }),

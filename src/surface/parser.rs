@@ -6084,7 +6084,7 @@ impl Parser {
                 continue;
             }
             let clause_start = self.here();
-            if self.deferred_types && self.parse_dependent_transfer(signature.name())? {
+            if self.parse_dependent_transfer(signature.name())? {
                 continue;
             }
             let forwarded_move = self.peek() == Some(&Token::RustLoanMove);
@@ -7043,7 +7043,21 @@ impl Parser {
             parameters.append(&mut signature.parameters);
             signature.parameters = parameters;
         }
+        let dependent_transfers: Vec<_> = self
+            .callee_resource_binders
+            .get(signature.name())
+            .into_iter()
+            .flat_map(|bindings| bindings.values())
+            .filter_map(|b| b.transfer.clone())
+            .collect();
+        if !self.deferred_types
+            && !dependent_transfers.is_empty()
+            && (external || self.in_contract_definition || self.in_override_contract)
+        {
+            return Err(self.error("abstract resource transfers require a checked C function body"));
+        }
         Ok(FunctionBlock {
+            dependent_transfers,
             body: DeclarationBody {
                 name: name_position,
                 grouped_proof: grouped_proof.as_ref().and(grouped_proof_position),
