@@ -247,6 +247,7 @@ pub(super) fn checked_access_mode_refinement_adapter(
         .clone()
         .with_resource_context(function_resources);
     let ContractReturnResources {
+        produced_authorities: _,
         output_resources: _,
         escrow_boundary,
         return_resources: returned,
