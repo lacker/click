@@ -3005,7 +3005,13 @@ fn selected_call_binder_application(
             Some(binding) => matches!(&transport.target, CallBinderTarget::ReferenceBinding(target) if target == binding),
             None => transport.names_call_to(function_name),
         })
-        .map(|transport| transport.bindings.clone());
+        .map(|transport| {
+            if binding.is_none() && interface.proof_parameters().is_empty() {
+                interface.explicit_call_bindings(function_name, transport, true).cloned()
+            } else {
+                Ok(transport.bindings.clone())
+            }
+        }).transpose()?;
     // Only the binders required at entry are checked here; a `produces`
     // binder has no instance to check until the call returns.
     let parameters = interface
@@ -8571,6 +8577,47 @@ fn execute_named_contract_applications_paths(
 struct ResourceCallApplication {
     parameters: std::sync::Arc<[ResourceSpec]>,
     bindings: std::sync::Arc<ResourceBindings>,
+}
+
+impl FunctionContractInterface {
+    /// Resolve a written map against the declaration. An ordinary call may
+    /// leave inputs or outputs for inference. A transition with a written map
+    /// must have every non-optional transfer. Consumption followed by
+    /// production may reuse a name, but two inputs or two outputs may not.
+    pub(super) fn explicit_call_bindings<'a>(
+        &self,
+        name: &str,
+        transport: &'a CallBinderTransport,
+        infer: bool,
+    ) -> Result<&'a std::sync::Arc<ResourceBindings>, &'static str> {
+        if !transport.names_call_to(name)
+            || transport.arity != self.parameters().len()
+            || !transport.type_arguments.is_empty()
+        {
+            return Err("resource map does not select this call");
+        }
+        let mut count = 0;
+        let mut targets = BTreeSet::new();
+        let concrete = self.named_transfers().filter_map(|spec|
+            spec.binding_identity().map(|id| (id, spec.role(), false)));
+        let dependent = self.dependent_transfers().iter().map(|t|
+            (ResourceBinder::Instance(t.identity), t.role, t.optional));
+        for (binder, role, optional) in concrete.chain(dependent) {
+            crate::instrumentation::record_deterministic_work(1);
+            let Some(actual) = transport.bindings.get(binder) else {
+                if optional || infer { continue; }
+                return Err("missing required resource binder");
+            };
+            if !targets.insert((role == ResourceTransferRole::Produce, actual)) {
+                return Err("duplicate exclusive resource proof argument");
+            }
+            count += 1;
+        }
+        if count != transport.bindings.len() {
+            return Err("resource map contains an undeclared binder");
+        }
+        Ok(&transport.bindings)
+    }
 }
 
 impl ResourceCallApplication {

@@ -2591,10 +2591,8 @@ fn verify_program_in_context(
             .with_thread_runtime(
                 (selected_thread_runtime
                     == crate::languages::c::thread_runtime::CThreadRuntime::ModeledPthread)
-                    .then(|| {
-                        crate::languages::c::thread_runtime::ModeledPthreadBinding::builtin()
-                            .kernel_binding()
-                    }),
+                    .then(parser::transfers::runtime_binding)
+                    .transpose()?,
             )
             .with_modeled_mutex_definitions(modeled_mutex_definitions)
             .with_byte_order(selected_target.byte_order());

@@ -3376,6 +3376,22 @@ id = "library.cpp.std::span<T>::subspan"
 path = "reference/library/index.md#stdspant"
 
 [[item]]
+id = "library.runtime.pthread_mutex_init"
+path = "reference/library/index.md#pthread-contracts"
+
+[[item]]
+id = "library.runtime.pthread_mutex_lock"
+path = "reference/library/index.md#pthread-contracts"
+
+[[item]]
+id = "library.runtime.pthread_mutex_unlock"
+path = "reference/library/index.md#pthread-contracts"
+
+[[item]]
+id = "library.runtime.pthread_mutex_destroy"
+path = "reference/library/index.md#pthread-contracts"
+
+[[item]]
 id = "library.rust.Box::drop"
 path = "reference/library/index.md#boxt"
 

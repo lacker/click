@@ -10,6 +10,21 @@ pub use crate::kernel::thread_runtime::{
 };
 use sha2::{Digest, Sha256};
 
+pub const INTERFACE_PATH: &str = "library/c/pthread.interface.click";
+pub const INTERFACE: &str = include_str!("../../../library/c/pthread.interface.click");
+
+/// Read the same declaration-only header that supplies the client types.
+pub fn declarations() -> Result<super::syntax::CTranslationUnit, super::syntax::CSyntaxError> {
+    super::syntax::parse_translation_unit_for_target(
+        &include_str!("modeled_pthread.h").replace("#pragma once", ""),
+        "pthread.h",
+        &super::source::ExpandedLineMap::empty(),
+        super::target::CTarget::SUPPORTED,
+        &Default::default(),
+        || Err("a runtime prototype cannot be variadic".into()),
+    )
+}
+
 /// The C binding owns the spelling of each kernel operation.
 pub trait PthreadName {
     fn name(self) -> &'static str;
@@ -141,6 +156,7 @@ impl ModeledPthreadBinding {
         add(&self.header_digest);
         add(&self.atomic_header_digest);
         add(&self.specification_digest);
+        add(INTERFACE.as_bytes());
         for name in modeled_pthread_functions() {
             add(name.as_bytes());
         }
@@ -191,7 +207,7 @@ impl CThreadRuntime {
         match self {
             Self::None => None,
             Self::ModeledPthread => Some(
-                "modeled-pthread v11: pthread create/join, shared mutex calls, and one-shot atomic publication obey the trusted Click specification; proofs assume a C library that implements it",
+                "modeled-pthread v11: pthread create/join, shared mutex calls, and one-shot atomic publication obey the trusted Click specification including library/c/pthread.interface.click; proofs assume a C library that implements it",
             ),
         }
     }

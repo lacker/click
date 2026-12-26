@@ -7358,13 +7358,11 @@ pub struct CFunctionHeader {
 }
 
 impl CFunctionHeader {
-    #[cfg(test)]
-    pub(crate) fn return_type(&self) -> InterfaceType {
+    pub fn return_type(&self) -> InterfaceType {
         self.return_type
     }
 
-    #[cfg(test)]
-    pub(crate) fn parameters(&self) -> &[ImportedParameter] {
+    pub fn parameters(&self) -> &[ImportedParameter] {
         &self.parameters
     }
 

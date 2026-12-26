@@ -100,43 +100,23 @@ fn mutex_paths(
 ) -> ExecutionResult<Vec<StatementExecutionPath>> {
     use super::ResourceFamily;
     let initializing = op == MutexOperation::Init;
-    let expected_arity = op.interface().parameters().len();
-    let selected = environment.selected_call_binders.as_ref();
-    let selected_is_valid = selected.is_none_or(|transport| {
-        let state = op.state_binding().map(|(id, _)| id);
-        let has_state = state.is_some_and(|id| transport.bindings.instance(id).is_some());
-        matches!(&transport.target, CallBinderTarget::Function(name) if name.as_ref() == function_name)
-            && transport.arity == expected_arity
-            && (initializing || state.is_none() || has_state)
-            && transport.bindings.len() == op.authorities().count() + usize::from(has_state)
-            && op.authorities().all(|spec| {
-                spec.binding_identity()
-                    .is_some_and(|id| transport.bindings.contains(id))
-            })
-            && transport
-                .bindings
-                .iter()
-                .map(|(_, actual)| actual)
-                .collect::<std::collections::BTreeSet<_>>()
-                .len()
-                == transport.bindings.len()
-    });
-    let selected_authority = |family| {
-        let transport = selected?;
-        let (id, _) = op
-            .authorities()
-            .find(|spec| spec.family() == family)?
-            .mutex_authority_binding()?;
-        transport.bindings.mutex_authority(id)
-    };
-    let selected_state = || selected?.bindings.instance(op.state_binding()?.0);
+    let interface = environment
+        .thread_runtime
+        .as_ref()
+        .and_then(|runtime| runtime.interface(function_name));
     let refusal = |message: &str| {
         StatementOutcome::RuntimeError(RuntimeError::FunctionContract(message.to_string()))
     };
+    let Some(interface) = interface else {
+        return Ok(vec![StatementExecutionPath::new(
+            refusal("missing runtime contract"),
+            Vec::new().into(),
+            Vec::new(),
+        )]);
+    };
     if state.pending_thread_create.is_some()
         || environment.selected_call_contract.is_some()
-        || arguments.len() != expected_arity
-        || !selected_is_valid
+        || arguments.len() != interface.parameters().len()
     {
         return Ok(vec![StatementExecutionPath::new(
             refusal(
@@ -146,6 +126,30 @@ fn mutex_paths(
             Vec::new(),
         )]);
     }
+    let selected = match environment.selected_call_binders.as_deref()
+        .map(|map| interface.explicit_call_bindings(function_name, map, false)).transpose() {
+        Ok(bindings) => bindings,
+        Err(message) => {
+            return Ok(vec![StatementExecutionPath::new(
+                refusal(message),
+                Vec::new().into(),
+                Vec::new(),
+            )]);
+        }
+    };
+    let selected_authority = |family| {
+        let bindings = selected?;
+        let (id, _) = interface
+            .named_transfers()
+            .find(|spec| spec.family() == family)?
+            .mutex_authority_binding()?;
+        bindings.mutex_authority(id)
+    };
+    let selected_state = || {
+        let bindings = selected?;
+        let transfer = interface.dependent_transfers().first()?;
+        bindings.instance(transfer.identity)
+    };
     let mut paths = Vec::new();
     for mut path in super::functions::evaluate_program_arguments_paths(
         state,

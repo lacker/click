@@ -1322,14 +1322,32 @@ reassigns its pointer parameter. The guard establishes `held(mu)`; the separate
 must unfold it before passing the direct guard, and may refold it after return.
 Missing guard inputs are reported as `Requires owns mutex_guard(...)`.
 
-Named primitive binders such as `owns g: mutex_guard(mu)`, consuming or producing
-guards, and lock-changing helper contracts remain unsupported. Calls without a
-preserving mutex-authority input remain refused while a mutex protocol is live. An opaque
-entry protocol without exposed guard authority does not establish `not held(mu)`.
-Loop restrictions remain.
+A helper can name an input permission and project its payload type.
+`type_of(permission.payload)` takes the family and arguments of the protected
+resource. It gives the new instance its own fields and identity. A release can
+consume a refolded replacement with that type. A unary permission alone has
+no visible payload type.
+
+<!-- verified-example: mdtests/type_of_mutex_payload.md -->
+```click
+    owns permission: mutex_use(&p->mu, protected_value(p));
+    produces hold: mutex_guard(&p->mu);
+    produces contents: type_of(permission.payload);
+```
+
+The same notation without a projection names the type of a previous input,
+including in a contract with no mutex (`mdtests/type_of_input_transfer.md`).
+An output cannot be the source of a projection.
+
+<!-- verified-example: mdtests/type_of_input_transfer.md -->
+```click
+    consumes before: cell(p);
+    produces after: type_of(before);
+```
 
 The separate `mutex_live(mu)` resource owns one initialization. Initialization
-creates it, destruction consumes it, and lock currently requires it. It can be
+creates it, destruction consumes it, and lock needs either that owner or a
+checked `mutex_use` borrow of it. The owner can be
 packaged just like a guard:
 
 <!-- verified-example: mdtests/mutex_live_wrapper.md -->
@@ -1343,10 +1361,9 @@ resource lifetime(holder: struct holder*) {
 Folded lifecycle ownership must be unfolded before lock or destroy. A direct
 `owns mutex_live(mu)` contract preserves the entry initialization. The resource
 implies neither `held(mu)` nor payload access and cannot be viewed or counted.
-Borrowed `mutex_use` permissions, lifecycle-changing contracts, initialization
-storage validity, and protection against ordinary writes are not implemented
-yet. Automatic objects containing initialized mutexes must have them destroyed
-before scope exit, including abrupt exits; folded authority does not bypass
+Initialization requires writable aligned storage. While initialized, the
+mutex reserves those bytes against ordinary writes. Destroy the mutex before
+its storage goes out of scope, including on abrupt exits. Folding cannot bypass
 this check. See the
 [`mutex_live` primitive](../reference/language/index.md#mutex_live) for this boundary.
 

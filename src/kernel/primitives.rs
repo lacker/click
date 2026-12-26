@@ -6763,6 +6763,9 @@ pub struct FunctionContractInterface {
     /// them beside the call's arguments. They are not part of the function
     /// type the contract applies to.
     pub(crate) value_parameters: Vec<ProgramParameter>,
+    /// Transfers whose resource description comes from a call input. These
+    /// have binder identities at declaration time but no concrete field schema.
+    pub(super) dependent_transfers: Arc<[DependentTransfer]>,
     pub(crate) resource_requires: Vec<ResourceSpec>,
     pub(crate) resource_ensures: Vec<ResourceSpec>,
     pub(super) resource_transfer_rule: Arc<super::functions::SummaryResourceTransferRule>,
@@ -14221,7 +14224,7 @@ pub struct ResourceBinderIds {
 }
 
 impl ResourceBinderIds {
-    pub(crate) fn runtime() -> Self {
+    pub fn runtime() -> Self {
         Self {
             next: 0,
             producer: Some(Producer::RuntimeResourceBinder),
@@ -14271,6 +14274,25 @@ impl ResourceBinder {
             ResourceBinder::MutexAuthority(identity) => identity.variable(),
         }
     }
+}
+
+/// Where a contract obtains the type of a transferred resource. A supplied
+/// instance determines its own type. A projection reads the type carried
+/// by the indicated input. Neither operation grants ownership.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash, Ord, PartialOrd)]
+pub enum TransferSource {
+    Supplied,
+    Payload(ResourceBinder),
+}
+
+#[derive(Clone, Debug, Eq, PartialEq, Hash, Ord, PartialOrd)]
+pub struct DependentTransfer {
+    pub identity: InstanceId,
+    pub name: String,
+    pub source: TransferSource,
+    pub role: ResourceTransferRole,
+    /// Omitting an optional supply transfers the empty assertion.
+    pub optional: bool,
 }
 
 /// The checked binding of a callee's resource binders to the caller's

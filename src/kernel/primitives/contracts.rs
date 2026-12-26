@@ -745,6 +745,7 @@ impl FunctionContractInterface {
             parameters,
             proof_parameters: Default::default(),
             value_parameters: Vec::new(),
+            dependent_transfers: Default::default(),
             resource_requires: Vec::new(),
             resource_ensures: Vec::new(),
             resource_transfer_rule: Default::default(),
@@ -1223,6 +1224,23 @@ impl FunctionContractInterface {
         Some(self)
     }
 
+    /// Each named clause once. An `owns` postcondition returns the same
+    /// binding, so only a producing postcondition declares a new one.
+    pub fn named_transfers(&self) -> impl Iterator<Item = &ResourceSpec> {
+        self.resource_requires
+            .iter()
+            .chain(
+                self.resource_ensures
+                    .iter()
+                    .filter(|spec| spec.role() == ResourceTransferRole::Produce),
+            )
+            .filter(|spec| spec.binding_identity().is_some())
+    }
+
+    pub fn dependent_transfers(&self) -> &[DependentTransfer] {
+        &self.dependent_transfers
+    }
+
     pub fn resource_requires(&self) -> &[ResourceSpec] {
         &self.resource_requires
     }
@@ -1646,7 +1664,8 @@ impl FunctionContractInterface {
         .or_else(|| {
             whole(
                 ResourceDefinitions,
-                self.composite_resource_definitions == other.composite_resource_definitions
+                self.dependent_transfers == other.dependent_transfers
+                    && self.composite_resource_definitions == other.composite_resource_definitions
                     && self.predicate_unfoldings == other.predicate_unfoldings,
             )
         })
@@ -1697,7 +1716,8 @@ impl FunctionContractInterface {
                         && left.pointee_constant == right.pointee_constant
                 })
             && self.resource_constructors == other.resource_constructors
-            && self.composite_resource_definitions == other.composite_resource_definitions
+            && self.dependent_transfers == other.dependent_transfers
+                    && self.composite_resource_definitions == other.composite_resource_definitions
     }
 
     pub(crate) fn has_same_predicate_unfoldings(&self, other: &Self) -> bool {

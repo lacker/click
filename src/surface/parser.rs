@@ -1,6 +1,6 @@
 use crate::languages::c::address_taken::mentioned_names;
 use crate::languages::c::syntax::offset_field_pointer as offset_c_field_pointer;
-use crate::languages::c::thread_runtime::PthreadName;
+pub(in crate::surface) mod transfers;
 use crate::languages::interface::row_major_index_path;
 mod bound_items;
 mod cpp_class_objects;
@@ -1481,6 +1481,9 @@ struct Parser {
     /// meets a contract reads the contract's parameters by name.
     contract_parameter_types: BTreeMap<String, BinderMap<InterfaceType>>,
     resource_ids: crate::kernel::ResourceBinderIds,
+    /// Only embedded synchronization interfaces can leave a resource type
+    /// unresolved until a call. Ordinary projections resolve at declaration.
+    deferred_types: bool,
     /// How many `at(point, ..)` expressions enclose the one being parsed.
     /// Inside one, a resource instance name whose block has ended names
     /// the instance the point's scope binds it to.
@@ -1751,6 +1754,7 @@ pub(in crate::surface) struct CalleeResourceBinder {
     /// resource arguments with the call's actual expressions.
     pub(in crate::surface) parameter_names: Vec<String>,
     pub(in crate::surface) kind: CalleeResourceBinderKind,
+    transfer: Option<crate::kernel::DependentTransfer>,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -2705,6 +2709,7 @@ impl Parser {
             contract_proof_bindings: BTreeMap::new(),
             contract_parameter_types: BTreeMap::new(),
             resource_ids: Default::default(),
+            deferred_types: false,
             at_depth: 0,
             child_slot_identities: BTreeSet::new(),
             in_resource_definition: false,
@@ -3135,7 +3140,7 @@ impl Parser {
                 if thread_runtime.is_some() {
                     return Err(self.error("a Click file declares more than one `runtime`"));
                 }
-                self.record_runtime_resource_binders(runtime);
+                self.import_runtime_contracts(runtime)?;
                 thread_runtime = Some(runtime);
             } else if self.peek_ident() == Some("bound") {
                 self.parse_bound(
@@ -6079,6 +6084,9 @@ impl Parser {
                 continue;
             }
             let clause_start = self.here();
+            if self.deferred_types && self.parse_dependent_transfer(signature.name())? {
+                continue;
+            }
             let forwarded_move = self.peek() == Some(&Token::RustLoanMove);
             match self.peek_ident().or(forwarded_move.then_some("moves_out")) {
                 Some("let") => {
@@ -9301,13 +9309,9 @@ impl Parser {
                 )));
             }
         }
-        // An empty mutex has no protected resource to deposit. Its named
-        // initialization still produces ordinary lifetime authority.
-        if callee == crate::languages::c::thread_runtime::MutexOperation::Init.name()
-            && !bound.contains("state")
-        {
-            declared.remove("state");
-        }
+        declared.retain(|name, entry| {
+            !entry.transfer.as_ref().is_some_and(|t| t.optional) || bound.contains(name)
+        });
         // An unbound named-contract step uses the ordinary contract checker,
         // which can give a combined input-map and output-pattern hint.
         let plain_contract_step = named_contract && output.is_none() && bound.is_empty();
@@ -9326,48 +9330,7 @@ impl Parser {
                 "call map omits `{callee_spelling}` binder `{missing}`"
             )));
         }
-        // Instantiate the runtime's ordinary state output from the resource
-        // type argument on the selected access input. This only names a type;
-        // the kernel authenticates the association and grants custody at lock.
-        if callee == crate::languages::c::thread_runtime::MutexOperation::Lock.name() {
-            let protected = binders
-                .iter()
-                .find(|b| b.binder == "access")
-                .and_then(|b| self.names.resource_targets.get(&b.instance))
-                .and_then(|target| match target {
-                    ResourceClause::Named { resource, .. } => match resource.as_ref() {
-                        ResourceClause::Declared {
-                            resource_type_arguments,
-                            ..
-                        } => resource_type_arguments.first(),
-                        _ => None,
-                    },
-                    _ => None,
-                })
-                .cloned();
-            if let (Some(protected), Some(output)) = (protected, declared.get_mut("state"))
-                && let ResourceClause::Declared {
-                    name, type_schema, ..
-                } = &protected
-            {
-                output.family = Some(name.clone());
-                output.parameter_names.clear();
-                output.resource = Some(ResourceClause::Named {
-                    binding: ResourceInstanceBinding {
-                        unnamed: false,
-                        name: "state".into(),
-                        identity: output.identity,
-                        children: vec![],
-                        schema: type_schema.clone(),
-                        fields: None,
-                        fold_fields: None,
-                        child_bindings: None,
-                        from_call: false,
-                    },
-                    resource: Box::new(protected),
-                });
-            }
-        }
+        self.instantiate_transfer_types(&mut declared, &binders)?;
         let produced_declarations = declared
             .iter()
             .filter(|(_, entry)| entry.kind == CalleeResourceBinderKind::Produced);
@@ -9571,102 +9534,6 @@ impl Parser {
         })
     }
 
-    /// Register the runtime's authority clauses through the same named
-    /// resource path as imported functions.
-    fn record_runtime_resource_binders(
-        &mut self,
-        runtime: crate::languages::c::thread_runtime::CThreadRuntime,
-    ) {
-        use crate::kernel::{ResourceTerm, ResourceTransferRole};
-        use crate::languages::c::thread_runtime::{CThreadRuntime, MutexOperation};
-        if runtime != CThreadRuntime::ModeledPthread {
-            return;
-        }
-        let kind = |role| match role {
-            ResourceTransferRole::Borrow | ResourceTransferRole::Consume => {
-                CalleeResourceBinderKind::Supplied
-            }
-            ResourceTransferRole::Produce => CalleeResourceBinderKind::Produced,
-        };
-        for operation in MutexOperation::ALL {
-            let parameters = operation
-                .interface()
-                .parameters()
-                .iter()
-                .map(|p| p.name().to_owned())
-                .collect::<Vec<_>>();
-            for spec in operation.authorities() {
-                let (identity, name) = spec
-                    .mutex_authority_binding()
-                    .expect("named runtime authority");
-                let (family, mutex) = match spec.term() {
-                    ResourceTerm::MutexLive { mutex, .. } => ("mutex_live", mutex),
-                    ResourceTerm::MutexUse { mutex, .. } => ("mutex_use", mutex),
-                    ResourceTerm::MutexGuard { mutex, .. } => ("mutex_guard", mutex),
-                    _ => unreachable!("mutex authority"),
-                };
-                let resource = ResourceClause::Named {
-                    binding: ResourceInstanceBinding {
-                        unnamed: false,
-                        name: name.to_owned(),
-                        identity: crate::kernel::ResourceBinder::MutexAuthority(identity),
-                        children: vec![],
-                        schema: None,
-                        fields: None,
-                        fold_fields: None,
-                        child_bindings: None,
-                        from_call: false,
-                    },
-                    resource: Box::new(ResourceClause::Declared {
-                        type_schema: None,
-                        resource_type_arguments: Vec::new(),
-                        resource_arguments: Vec::new(),
-                        access: ResourceAccessMode::Own,
-                        kind: ResourceKind::Token,
-                        name: family.to_owned(),
-                        arguments: vec![SyntaxTerm::ProgramExpression((**mutex).clone())],
-                        parameter_types: vec![InterfaceType::Void.ptr()],
-                    }),
-                };
-                self.record_callee_resource_binder(
-                    operation.name(),
-                    &resource,
-                    &parameters,
-                    kind(spec.role()),
-                );
-            }
-            if let Some((identity, role)) = operation.state_binding() {
-                self.callee_resource_binders
-                    .entry(operation.name().to_owned())
-                    .or_default()
-                    .insert(
-                        "state".into(),
-                        CalleeResourceBinder {
-                            identity: crate::kernel::ResourceBinder::Instance(identity),
-                            family: None,
-                            resource: None,
-                            parameter_names: parameters,
-                            kind: kind(role),
-                        },
-                    );
-            }
-        }
-        use crate::languages::c::thread_runtime::{ATOMIC_INIT_NAME, atomic_init_payload};
-        self.callee_resource_binders
-            .entry(ATOMIC_INIT_NAME.to_string())
-            .or_default()
-            .insert(
-                "payload".to_string(),
-                CalleeResourceBinder {
-                    identity: crate::kernel::ResourceBinder::Instance(atomic_init_payload()),
-                    family: None,
-                    resource: None,
-                    parameter_names: vec!["object".to_string(), "value".to_string()],
-                    kind: CalleeResourceBinderKind::Type,
-                },
-            );
-    }
-
     /// The value parameters of the C library function `callee`, such as
     /// `strlen`'s `n`, for a call map in a program's sidecar. The library's
     /// declarations are parsed apart from the sidecar, so its parameters are
@@ -9694,6 +9561,7 @@ impl Parser {
     /// name it: the map gives its value.
     fn value_parameter_callee_binder() -> CalleeResourceBinder {
         CalleeResourceBinder {
+            transfer: None,
             identity: crate::kernel::ResourceBinder::Instance(InstanceId::from_variable(Variable(
                 0,
             ))),
@@ -9776,6 +9644,7 @@ impl Parser {
         binders.insert(
             binding.name.clone(),
             CalleeResourceBinder {
+                transfer: None,
                 identity: binding.identity,
                 family: Some(family.clone()),
                 resource: Some(ResourceClause::Named {
@@ -9848,7 +9717,12 @@ impl Parser {
         {
             return Err(self.error(format!("duplicate resource instance binding `{name}`")));
         }
-        let resource = self.parse_resource_target(ResourceAccessMode::Own)?;
+        let resource =
+            if self.peek_ident() == Some("type_of") && self.peek_next() == Some(&Token::LParen) {
+                self.project_input_type()?
+            } else {
+                self.parse_resource_target(ResourceAccessMode::Own)?
+            };
         let ResourceClause::Declared {
             name: resource_name,
             ..
@@ -9926,11 +9800,15 @@ impl Parser {
     }
 
     fn record_entry_resource_target(&mut self, target: &ResourceClause) {
-        if let ResourceClause::Named { resource, .. } = target
+        if let ResourceClause::Named { binding, resource } = target
             && let ResourceClause::Declared { name, .. } = resource.as_ref()
-            && self.is_hidden_record(name)
         {
-            self.entry_resource_targets.insert_contract_input(target);
+            if self.is_hidden_record(name) {
+                self.entry_resource_targets.insert_contract_input(target);
+            } else if !binding.unnamed {
+                self.entry_resource_targets
+                    .insert(binding.name.clone(), target.clone(), false);
+            }
         }
     }
 
@@ -21966,6 +21844,7 @@ mod tactic_classification_tests {
                 let cell = BTreeMap::from([(
                     "cell".to_string(),
                     CalleeResourceBinder {
+                        transfer: None,
                         identity: crate::kernel::ResourceBinder::Instance(
                             InstanceId::from_variable(Variable(1)),
                         ),

@@ -9658,6 +9658,51 @@ theorem len_has_terminator(bytes: uint8[], len: uint64) {
 
 **Verified use:** [`mdtests/stdlib_every_symbol.md`](https://github.com/clicklang/click/blob/master/mdtests/stdlib_every_symbol.md) exercises this symbol and is checked by the ordinary mdtest gate.
 
+## Pthread contracts
+
+Selecting [the modeled runtime](../language/c.md#conditional-modeled-pthread-binding)
+loads `library/c/pthread.interface.click` with the built-in header. The contract
+names the resources passed to `step`. The trusted transition checks availability,
+lifetime, synchronization and interference. A project cannot replace that
+transition by declaring a function with the same name.
+
+An optional deposit selects the empty assertion when omitted. A protected
+resource's type comes from the supplied permission or lifetime. A guard
+belongs to one acquisition, even across a release and reacquisition at the
+same address.
+
+```text
+int pthread_mutex_init(pthread_mutex_t *mutex, const pthread_mutexattr_t *attr) {
+    requires attr == 0;
+    consumes state: optional(Resource);
+    produces lifetime: mutex_live(mutex);
+    ensures result == 0;
+}
+
+int pthread_mutex_lock(pthread_mutex_t *mutex) {
+    owns access: mutex_use(mutex);
+    produces guard: mutex_guard(mutex);
+    produces state: type_of(access.payload);
+    ensures result == 0;
+}
+
+int pthread_mutex_unlock(pthread_mutex_t *mutex) {
+    owns access: mutex_use(mutex);
+    consumes guard: mutex_guard(mutex);
+    consumes state: type_of(access.payload);
+    ensures result == 0;
+}
+
+int pthread_mutex_destroy(pthread_mutex_t *mutex) {
+    consumes lifetime: mutex_live(mutex);
+    ensures result == 0;
+}
+```
+
+**Verified use:** [Interface tests](https://github.com/clicklang/click/blob/master/src/surface/parser/transfers.rs),
+[mutex helpers](https://github.com/clicklang/click/blob/master/mdtests/mutex_helper_transfers.md)
+and [fork and join](https://github.com/clicklang/click/blob/master/examples/concurrency-fork-join/fork_join.c).
+
 ## C++ standard library interfaces
 
 The C++ importer selects contracts from `library/cpp/memcpy.interface.click`,
