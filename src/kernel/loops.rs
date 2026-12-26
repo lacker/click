@@ -1209,7 +1209,7 @@ fn loop_state_components_match_at_back_edge_inner(
     // Checked preserving calls may refresh occurrence indexes. The raw
     // resource/protocol checks still require the same authority at the edge.
     if !same_named_authorities {
-        changed.push("named mutex authority bindings");
+        changed.push("named memory and mutex authority bindings");
     }
     if top_state.mutex_input_reservations != next_state.mutex_input_reservations {
         changed.push("mutex input storage reservations");
@@ -3737,7 +3737,10 @@ fn loop_exit_state_difference(
     );
     component!(mutex_input_reservations, "mutex input reservations");
     component!(opaque_mutex_acquisitions, "opaque mutex acquisitions");
-    component!(named_authorities, "named mutex authority bindings");
+    component!(
+        named_authorities,
+        "named memory and mutex authority bindings"
+    );
     component!(pending_thread_create, "pending thread creation");
     component!(population_access, "population access");
     component!(observed_population_families, "observed population families");

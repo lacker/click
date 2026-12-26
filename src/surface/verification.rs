@@ -8161,7 +8161,10 @@ fn resource_clause_to_resource_spec_with_metadata(
                     KernelResourceAccessMode::Own
                 },
                 role,
-                retained_state,
+                match segment.state {
+                    ContractSegmentState::Old => ResourceStateSource::Entry,
+                    ContractSegmentState::Current => retained_state,
+                },
             ))
         }
         ResourceClause::MemoryAggregate { .. } => Err(ClickError::new(

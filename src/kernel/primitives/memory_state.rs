@@ -11478,7 +11478,7 @@ impl ExecutionState {
                 self.opaque_mutex_acquisitions != other.opaque_mutex_acquisitions,
             ),
             (
-                "the named mutex authorities",
+                "the named memory and mutex authorities",
                 self.named_authorities != other.named_authorities,
             ),
             (
@@ -11807,6 +11807,21 @@ impl ExecutionState {
     }
     pub fn resolve_named_authority(&self, identity: AuthorityId) -> Option<&ResourceFact> {
         self.named_authorities.as_ref()?.resolve(identity, self)
+    }
+
+    /// Attach an input name to the unique owner of the checked entry
+    /// range. Its base and bounds may have required other entry clauses.
+    pub fn bind_contract_memory_input(
+        self,
+        identity: AuthorityId,
+        range: &MemoryRange,
+    ) -> Result<Self, RuntimeError> {
+        self.bind_named_authority(identity, &ResourceFact::own_memory(range.clone()))
+            .map_err(|_| {
+                RuntimeError::FunctionContract(
+                    "a named memory input requires its own exclusive entry occurrence".into(),
+                )
+            })
     }
 
     pub(in crate::kernel) fn bind_named_authority(

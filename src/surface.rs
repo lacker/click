@@ -4015,6 +4015,9 @@ struct RecordedRegionPoints {
 
 #[derive(Default)]
 struct EntrySeparationSources {
+    /// The checked memory input for each name, installed after the
+    /// canonical entry partition has established occurrence identities.
+    named_ranges: Vec<(crate::kernel::AuthorityId, MemoryRange)>,
     facts: Vec<Proposition>,
     ranges: BTreeMap<MemoryRange, ContractSegment>,
 }

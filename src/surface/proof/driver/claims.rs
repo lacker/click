@@ -2122,7 +2122,7 @@ pub(in crate::surface) fn prove_claims_by_tactics(
                     checked_entry_state: None,
                 }),
             )?;
-            let state = canonical_claim_caller_state(
+            let mut state = canonical_claim_caller_state(
                 state,
                 function_block.structural_clauses().any_loop(),
                 &function,
@@ -2130,6 +2130,19 @@ pub(in crate::surface) fn prove_claims_by_tactics(
                 &pure_facts,
                 proof_label.printed(),
             )?;
+            for (name, range) in &entry_separation_sources.named_ranges {
+                state = state
+                    .bind_contract_memory_input(*name, range)
+                    .map_err(|error| {
+                        contract_entry_runtime_refusal(
+                            ClickError::new(crate::surface::diagnostics::describe_runtime_error(
+                                &error,
+                                ParameterBinding::new(parsed_function.parameters(), &arguments),
+                            )),
+                            &error,
+                        )
+                    })?;
+            }
             let state = install_borrowed_contract_inputs(
                 state,
                 &function,

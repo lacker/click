@@ -373,7 +373,10 @@ mod tests {
                 &assumptions
             )
             .err(),
-            Some(MutexTransitionError::MissingInvariant(original))
+            Some(MutexTransitionError::MismatchedInvariant {
+                required: original,
+                supplied: replacement.clone(),
+            })
         );
         let equality = assumptions.assume_condition(
             crate::kernel::StoredConditionTerm::written_pointer_equal(
@@ -427,8 +430,11 @@ mod tests {
                 .clone()
                 .unchecked_with_fact(candidate.clone());
             assert_eq!(
-                held.release(guard, candidate, &assumptions).err(),
-                Some(MutexTransitionError::MissingInvariant(original.clone()))
+                held.release(guard, candidate.clone(), &assumptions).err(),
+                Some(MutexTransitionError::MismatchedInvariant {
+                    required: original.clone(),
+                    supplied: candidate,
+                })
             );
         }
     }
