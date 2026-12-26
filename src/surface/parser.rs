@@ -9311,7 +9311,11 @@ impl Parser {
         }
         self.instantiate_transfer_types(&mut declared, &binders)?;
         declared.retain(|name, entry| {
-            !entry.transfer.as_ref().is_some_and(|t| t.optional)
+            !(entry.transfer.as_ref().is_some_and(|t| t.optional)
+                || entry.resource.as_ref().is_some_and(|r| {
+                    matches!(r, ResourceClause::Named{ resource, .. }
+                    if matches!(resource.as_ref(), ResourceClause::OwnMemory(_)))
+                }))
                 || bound.contains(name)
                 || matches!(&output, Some(CallOutputPattern::Named(bindings))
                     if bindings.iter().any(|(binder, _)| binder == name))
@@ -9463,11 +9467,11 @@ impl Parser {
         let resource = declaration.resource.as_ref().ok_or_else(|| {
             self.error("produced resource assertion parameter has no instantiated target")
         })?;
-        if matches!(family.as_str(), "mutex_live" | "mutex_use" | "mutex_guard")
+        if declaration.identity.authority().is_some()
             && self.names.resource_bindings.contains_key(name)
         {
             return Err(self.error(format!(
-                "produced mutex authority requires a fresh name; `{name}` is already bound"
+                "produced authority requires a fresh name; `{name}` is already bound"
             )));
         }
         let identity = match self.names.resource_bindings.get(name) {
@@ -9478,6 +9482,9 @@ impl Parser {
                     return Err(self.error("produced instance changes the named resource family"));
                 }
                 *identity
+            }
+            None if declaration.identity.authority().is_some() => {
+                crate::kernel::ResourceBinder::Authority(self.resource_ids.authority())
             }
             None => self.fresh_resource_identity(declaration.family.as_deref()),
         };
@@ -9627,8 +9634,10 @@ impl Parser {
         let ResourceClause::Named { binding, resource } = resource else {
             return;
         };
-        let ResourceClause::Declared { name: family, .. } = resource.as_ref() else {
-            return;
+        let family = match resource.as_ref() {
+            ResourceClause::Declared { name, .. } => name.clone(),
+            ResourceClause::OwnMemory(_) => "memory".into(),
+            _ => return,
         };
         crate::instrumentation::record_deterministic_work(1);
         let binders = if let Some(binding) = &self.current_reference_binding {
@@ -9726,12 +9735,23 @@ impl Parser {
             } else {
                 self.parse_resource_target(ResourceAccessMode::Own)?
             };
+        if matches!(resource, ResourceClause::OwnMemory(_))
+            && self.in_function_block
+            && !self.in_resource_definition
+            && !self.in_contract_definition
+            && !rebinding
+        {
+            let id = crate::kernel::ResourceBinder::Authority(self.resource_ids.authority());
+            return Ok(self.bind_named_resource(name, "memory".into(), id, resource));
+        }
         let ResourceClause::Declared {
             name: resource_name,
             ..
         } = &resource
         else {
-            return Err(self.error("named ownership requires a field-bearing declared resource"));
+            return Err(
+                self.error("named ownership requires one memory segment or a declared resource")
+            );
         };
         if resource_name == "authority" {
             return Err(self.error(
@@ -11655,16 +11675,11 @@ impl Parser {
         Ok(())
     }
 
-    /// The refusal for a name that binds no resource instance here: one
-    /// whose binding block has ended is refused as out of scope.
-    /// A fresh identity for a resource binder this file introduces, in the
-    /// sort its resource family gives it: a named mutex live, use or guard
-    /// authority is a mutex authority binder, and every other resource is an
-    /// exclusive instance. These are the families that lower to mutex
-    /// authority terms.
+    /// A declared resource is an instance unless it names primitive
+    /// authority. A memory segment chooses its sort directly at its clause.
     fn fresh_resource_identity(&mut self, family: Option<&str>) -> crate::kernel::ResourceBinder {
         if matches!(family, Some("mutex_live" | "mutex_use" | "mutex_guard")) {
-            crate::kernel::ResourceBinder::MutexAuthority(self.resource_ids.authority())
+            crate::kernel::ResourceBinder::Authority(self.resource_ids.authority())
         } else {
             crate::kernel::ResourceBinder::Instance(self.resource_ids.instance())
         }

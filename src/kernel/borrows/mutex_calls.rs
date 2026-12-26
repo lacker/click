@@ -3,7 +3,7 @@
 //! component never assumes missing authority and does not certify a C body.
 
 use super::*;
-use crate::kernel::MutexAuthorityId;
+use crate::kernel::AuthorityId;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) enum MutexUseCallError {
@@ -32,7 +32,7 @@ pub(crate) struct MutexUseCallTransfer {
     retained_resource: Option<ResourceFact>,
     pub(crate) usage: MutexUseBinding,
     source: ResourceFact,
-    selected_alias: Option<MutexAuthorityId>,
+    selected_alias: Option<AuthorityId>,
     pub(crate) mutex_storage: Option<Arc<MemoryRange>>,
     interface: Option<Arc<crate::kernel::mutexes::InitializedMutexInterface>>,
     required_type: Option<ResourceDescription>,
@@ -449,12 +449,12 @@ impl MutexUseCallTransfer {
         &self.source
     }
 
-    pub(crate) fn with_selected_alias(mut self, alias: MutexAuthorityId) -> Self {
+    pub(crate) fn with_selected_alias(mut self, alias: AuthorityId) -> Self {
         self.selected_alias = Some(alias);
         self
     }
 
-    pub(crate) fn selected_alias(&self) -> Option<MutexAuthorityId> {
+    pub(crate) fn selected_alias(&self) -> Option<AuthorityId> {
         self.selected_alias
     }
 
@@ -630,9 +630,9 @@ mod tests {
                 let resources = ResourceContext::new().unchecked_with_fact(source.clone());
                 let mut named_state =
                     crate::kernel::ExecutionState::new().with_resource_context(resources.clone());
-                let mut names = crate::kernel::named_authority::NamedMutexAuthorities::new()
+                let mut names = crate::kernel::named_authority::NamedAuthorities::new()
                     .bind(
-                        MutexAuthorityId::from_variable(Variable(7000)),
+                        AuthorityId::from_variable(Variable(7000)),
                         &source,
                         &named_state,
                     )
@@ -658,10 +658,7 @@ mod tests {
                 // A lifecycle source's name follows its retained use share too.
                 assert!(
                     names
-                        .resolve(
-                            MutexAuthorityId::from_variable(Variable(7000)),
-                            &named_state
-                        )
+                        .resolve(AuthorityId::from_variable(Variable(7000)), &named_state)
                         .is_some()
                 );
                 let retained = first
@@ -733,10 +730,7 @@ mod tests {
                 // A lifecycle source's name follows its retained use share too.
                 assert!(
                     names
-                        .resolve(
-                            MutexAuthorityId::from_variable(Variable(7000)),
-                            &named_state
-                        )
+                        .resolve(AuthorityId::from_variable(Variable(7000)), &named_state)
                         .is_some()
                 );
                 assert!(!joined.ledger.scope_can_end(parent.0.scope, caller));
@@ -768,10 +762,7 @@ mod tests {
                     .apply_checked_mutex_updates(&done.authority_updates, &named_state)
                     .unwrap();
                 assert_eq!(
-                    names.resolve(
-                        MutexAuthorityId::from_variable(Variable(7000)),
-                        &named_state
-                    ),
+                    names.resolve(AuthorityId::from_variable(Variable(7000)), &named_state),
                     Some(&source)
                 );
                 if borrowed {
@@ -1162,7 +1153,7 @@ mod tests {
             clause_position: None,
             section_index: Some(0),
             selected_mutex_source: Some(Arc::new((
-                MutexAuthorityId::from_variable(Variable(500)),
+                AuthorityId::from_variable(Variable(500)),
                 second_fact.clone(),
             ))),
             mutex_storage: None,
@@ -1184,7 +1175,7 @@ mod tests {
         assert_eq!(plan.mutex_uses[0].source_resource(), &second_fact);
         assert_eq!(
             plan.mutex_uses[0].selected_alias(),
-            Some(MutexAuthorityId::from_variable(Variable(500)))
+            Some(AuthorityId::from_variable(Variable(500)))
         );
         let mut stale = first_identity.clone();
         stale.initialization = Some(u64::MAX);

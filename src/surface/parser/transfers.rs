@@ -34,6 +34,8 @@ fn load_interface(source: &str) -> Result<RuntimeInterface, ClickError> {
         source,
         ProgramLayouts {
             c_typedefs: header.head_typedefs,
+            struct_layouts: header.structs.into_iter().collect(),
+            union_layouts: header.unions.into_iter().collect(),
             ..Default::default()
         },
         Some(&crate::source::SourceContainer::new(
@@ -324,16 +326,9 @@ impl Parser {
                 entry.transfer.as_mut().unwrap().optional = true;
                 continue;
             };
-            if let Some(argument) = supplied
-                .iter()
-                .find(|b| b.binder_identity == entry.identity)
-                && let Some((_, actual)) = self.names.resource_bindings.get(&argument.instance)
-                && actual != family
-            {
-                return Err(self.error(format!(
-                    "binder `{name}` expects protected resource `{family}`"
-                )));
-            }
+            // Compare the selected instance in the checked transition.
+            // It can report both fully instantiated types and use equality
+            // evidence for the arguments.
             entry.family = Some(family.clone());
             entry.resource = Some(ResourceClause::Named {
                 binding: ResourceInstanceBinding {
@@ -387,8 +382,20 @@ mod tests {
         assert_eq!(interface.binding, rebuilt.binding);
         let mut ids = BTreeSet::from([runtime::atomic_init_payload().variable()]);
         for (op, roles) in [
-            (Init, vec![(ResourceFamily::MutexLive, Produce)]),
-            (Destroy, vec![(ResourceFamily::MutexLive, Consume)]),
+            (
+                Init,
+                vec![
+                    (ResourceFamily::Memory, Consume),
+                    (ResourceFamily::MutexLive, Produce),
+                ],
+            ),
+            (
+                Destroy,
+                vec![
+                    (ResourceFamily::MutexLive, Consume),
+                    (ResourceFamily::Memory, Produce),
+                ],
+            ),
             (
                 Lock,
                 vec![

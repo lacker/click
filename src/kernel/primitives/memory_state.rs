@@ -11479,7 +11479,7 @@ impl ExecutionState {
             ),
             (
                 "the named mutex authorities",
-                self.named_mutex_authorities != other.named_mutex_authorities,
+                self.named_authorities != other.named_authorities,
             ),
             (
                 "the pending thread creation",
@@ -11575,7 +11575,7 @@ impl ExecutionState {
             && self.preserves_mutex_protocols == other.preserves_mutex_protocols
             && self.mutex_input_reservations == other.mutex_input_reservations
             && self.opaque_mutex_acquisitions == other.opaque_mutex_acquisitions
-            && self.named_mutex_authorities == other.named_mutex_authorities
+            && self.named_authorities == other.named_authorities
             && self.population_access == other.population_access
             && self.population_effects.creation == other.population_effects.creation
             && self.pending_thread_create == other.pending_thread_create
@@ -11805,55 +11805,50 @@ impl ExecutionState {
         };
         self.resources.owned_instance(actual)
     }
-    pub fn resolve_named_mutex_authority(
-        &self,
-        identity: MutexAuthorityId,
-    ) -> Option<&ResourceFact> {
-        self.named_mutex_authorities
-            .as_ref()?
-            .resolve(identity, self)
+    pub fn resolve_named_authority(&self, identity: AuthorityId) -> Option<&ResourceFact> {
+        self.named_authorities.as_ref()?.resolve(identity, self)
     }
 
-    pub(in crate::kernel) fn bind_named_mutex_authority(
+    pub(in crate::kernel) fn bind_named_authority(
         mut self,
-        identity: MutexAuthorityId,
+        identity: AuthorityId,
         fact: &ResourceFact,
-    ) -> Result<Self, super::super::named_authority::NamedMutexAuthorityError> {
+    ) -> Result<Self, super::super::named_authority::NamedAuthorityError> {
         let current = self
-            .named_mutex_authorities
+            .named_authorities
             .as_ref()
             .map(|aliases| aliases.as_ref().clone())
-            .unwrap_or_else(super::super::named_authority::NamedMutexAuthorities::new);
+            .unwrap_or_else(super::super::named_authority::NamedAuthorities::new);
         let next = current.bind(identity, fact, &self)?;
-        self.named_mutex_authorities = Some(Arc::new(next));
+        self.named_authorities = Some(Arc::new(next));
         Ok(self)
     }
 
-    pub(in crate::kernel) fn rebind_named_mutex_authority(
+    pub(in crate::kernel) fn rebind_named_authority(
         mut self,
-        identity: MutexAuthorityId,
+        identity: AuthorityId,
         expected: &ResourceFact,
-    ) -> Result<Self, super::super::named_authority::NamedMutexAuthorityError> {
+    ) -> Result<Self, super::super::named_authority::NamedAuthorityError> {
         let current = self
-            .named_mutex_authorities
+            .named_authorities
             .as_ref()
-            .ok_or(super::super::named_authority::NamedMutexAuthorityError::NotBound)?;
+            .ok_or(super::super::named_authority::NamedAuthorityError::NotBound)?;
         let next = current.rebind_existing_exact(identity, expected, &self)?;
-        self.named_mutex_authorities = Some(Arc::new(next));
+        self.named_authorities = Some(Arc::new(next));
         Ok(self)
     }
     pub(in crate::kernel) fn transport_named_mutex_use(
         mut self,
-        identity: MutexAuthorityId,
+        identity: AuthorityId,
         source: &ResourceFact,
         derived: &ResourceFact,
-    ) -> Result<Self, super::super::named_authority::NamedMutexAuthorityError> {
+    ) -> Result<Self, super::super::named_authority::NamedAuthorityError> {
         let current = self
-            .named_mutex_authorities
+            .named_authorities
             .as_ref()
-            .ok_or(super::super::named_authority::NamedMutexAuthorityError::NotBound)?;
+            .ok_or(super::super::named_authority::NamedAuthorityError::NotBound)?;
         let next = current.transport_checked_use(identity, source, derived, &self)?;
-        self.named_mutex_authorities = Some(Arc::new(next));
+        self.named_authorities = Some(Arc::new(next));
         Ok(self)
     }
     /// A state at the start of an execution, whose memory holds nothing

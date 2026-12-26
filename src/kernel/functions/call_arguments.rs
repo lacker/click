@@ -1125,7 +1125,7 @@ fn callee_entry_state(
     callee_state.mutex_ledger = caller_state.mutex_ledger.clone();
     callee_state.mutex_input_reservations = caller_state.mutex_input_reservations.clone();
     callee_state.opaque_mutex_acquisitions = caller_state.opaque_mutex_acquisitions.clone();
-    callee_state.named_mutex_authorities = caller_state.named_mutex_authorities.clone();
+    callee_state.named_authorities = caller_state.named_authorities.clone();
     // The caller's outstanding workers stay outstanding across the call. A
     // callee cannot join them (each completion right names the caller's borrow
     // participant), and returning its ledger must not erase their rights or

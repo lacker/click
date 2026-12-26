@@ -1064,7 +1064,7 @@ fn loop_state_components_match_at_back_edge_inner(
         preserves_mutex_protocols: _,
         mutex_input_reservations: _,
         opaque_mutex_acquisitions: _,
-        named_mutex_authorities: _,
+        named_authorities: _,
         pending_thread_create: _,
         population_access: _,
         observed_population_families: _,
@@ -1200,10 +1200,8 @@ fn loop_state_components_match_at_back_edge_inner(
     if top_state.opaque_mutex_acquisitions != next_state.opaque_mutex_acquisitions {
         changed.push("opaque mutex acquisitions");
     }
-    let same_named_authorities = match (
-        &top_state.named_mutex_authorities,
-        &next_state.named_mutex_authorities,
-    ) {
+    let same_named_authorities = match (&top_state.named_authorities, &next_state.named_authorities)
+    {
         (None, None) => true,
         (Some(top), Some(next)) => top.same_logical_bindings(next),
         _ => false,
@@ -3648,7 +3646,7 @@ fn loop_exit_state_difference(
         preserves_mutex_protocols,
         mutex_input_reservations,
         opaque_mutex_acquisitions,
-        named_mutex_authorities,
+        named_authorities,
         pending_thread_create,
         population_access,
         observed_population_families,
@@ -3739,7 +3737,7 @@ fn loop_exit_state_difference(
     );
     component!(mutex_input_reservations, "mutex input reservations");
     component!(opaque_mutex_acquisitions, "opaque mutex acquisitions");
-    component!(named_mutex_authorities, "named mutex authority bindings");
+    component!(named_authorities, "named mutex authority bindings");
     component!(pending_thread_create, "pending thread creation");
     component!(population_access, "population access");
     component!(observed_population_families, "observed population families");

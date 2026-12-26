@@ -80,8 +80,8 @@ pub(in crate::kernel) fn classify(
         return Err(unsupported);
     };
     if access.role() != ResourceTransferRole::Borrow
-        || access.mutex_authority_binding().is_none()
-        || guard.mutex_authority_binding().is_none()
+        || access.authority_binding().is_none()
+        || guard.authority_binding().is_none()
         || access.is_view()
         || guard.is_view()
         || access.guard().is_some()
@@ -153,7 +153,7 @@ pub(in crate::kernel) fn classify(
 
 fn same_preserved_access(left: &ResourceSpec, right: &ResourceSpec) -> bool {
     left.term() == right.term()
-        && left.mutex_authority_binding() == right.mutex_authority_binding()
+        && left.authority_binding() == right.authority_binding()
         && left.role() == right.role()
         && left.access() == right.access()
         && left.state_source() == right.state_source()
@@ -682,7 +682,7 @@ pub(in crate::kernel) fn apply_call_effect(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::kernel::MutexAuthorityId;
+    use crate::kernel::AuthorityId;
     use crate::kernel::{
         ExecutionBudget, FunctionOutcome, ProgramExpression, ProgramFunction, ProgramType,
         ProgramValue, ResourceAccessMode, ResourceContext, ResourceQuantity, ResourceStateSource,
@@ -719,8 +719,8 @@ mod tests {
             retained_state,
         )
         .unwrap()
-        .with_mutex_authority_binding(
-            MutexAuthorityId::from_variable(Variable(if guard { 854 } else { 853 })),
+        .with_authority_binding(
+            AuthorityId::from_variable(Variable(if guard { 854 } else { 853 })),
             if guard { "guard" } else { "access" }.into(),
         )
         .unwrap()

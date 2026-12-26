@@ -8098,9 +8098,9 @@ fn resource_clause_to_resource_spec_with_metadata(
                 lower_argument,
             )?;
             let identity = match binding.identity {
-                crate::kernel::ResourceBinder::MutexAuthority(identity) => {
+                crate::kernel::ResourceBinder::Authority(identity) => {
                     return inner
-                        .with_mutex_authority_binding(identity, binding.name.clone())
+                        .with_authority_binding(identity, binding.name.clone())
                         .map_err(|error| ClickError::new(error.to_string()));
                 }
                 crate::kernel::ResourceBinder::Instance(identity) => identity,

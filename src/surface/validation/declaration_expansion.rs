@@ -2514,6 +2514,16 @@ fn expand_declared_resource_clause(
             mut binding,
             resource,
         } => {
+            if matches!(*resource, ResourceClause::OwnMemory(_))
+                && binding.identity.authority().is_some()
+            {
+                if binding.fold_fields.is_some() || binding.child_bindings.is_some() {
+                    return Err(ClickError::new(
+                        "a memory segment has no resource body or fields",
+                    ));
+                }
+                return Ok(ResourceClause::Named { binding, resource });
+            }
             let ResourceClause::Declared {
                 access: ResourceAccessMode::Own,
                 name,

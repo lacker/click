@@ -1546,7 +1546,7 @@ pub struct CheckedResourceFact {
     pub(crate) section_index: Option<usize>,
     /// Caller-selected exact named authority for a mutex-use borrow. The
     /// planner must consume this source, never select by address instead.
-    pub(crate) selected_mutex_source: Option<std::sync::Arc<(MutexAuthorityId, ResourceFact)>>,
+    pub(crate) selected_mutex_source: Option<std::sync::Arc<(AuthorityId, ResourceFact)>>,
     /// Byte extent formed from the evaluated mutex pointer at clause entry.
     pub(crate) mutex_storage: Option<Arc<MemoryRange>>,
 }
@@ -5817,14 +5817,19 @@ fn execute_verified_function_applications_with_suspension(
         }
         // A callee's proof names are scoped to that call. Its checked return
         // restores the caller's names against the recovered occurrences below.
-        return_state.named_mutex_authorities = caller_state.named_mutex_authorities.clone();
+        return_state.named_authorities = caller_state.named_authorities.clone();
         if let Some(bindings) = selected_bindings.as_ref() {
             for resource in interface.resource_ensures() {
-                let Some((formal, binder)) = resource.mutex_authority_binding() else {
+                let Some((formal, binder)) = resource.authority_binding() else {
                     continue;
                 };
+                if resource.family() == ResourceFamily::Memory
+                    && bindings.authority(formal).is_none()
+                {
+                    continue;
+                }
                 if resource.role() == ResourceTransferRole::Produce {
-                    let Some(actual) = bindings.mutex_authority(formal) else {
+                    let Some(actual) = bindings.authority(formal) else {
                         paths.push(resource_call_failure(&format!(
                             "call map omits produced mutex authority binder `{binder}`"
                         )));
@@ -5847,12 +5852,15 @@ fn execute_verified_function_applications_with_suspension(
                             continue 'arguments;
                         }
                     };
-                    return_state = match return_state.bind_named_mutex_authority(actual, &required)
-                    {
+                    return_state = match return_state.bind_named_authority(actual, &required) {
                         Ok(state) => state,
                         Err(_) => {
                             paths.push(resource_call_failure(
-                                "produced mutex guard has no fresh owned acquisition",
+                                if resource.family() == ResourceFamily::Memory {
+                                    "produced memory has no fresh owned occurrence"
+                                } else {
+                                    "produced mutex guard has no fresh owned acquisition"
+                                },
                             ));
                             continue 'arguments;
                         }
@@ -5862,23 +5870,23 @@ fn execute_verified_function_applications_with_suspension(
                 if resource.role() != ResourceTransferRole::Borrow {
                     continue;
                 }
-                let Some(actual) = bindings.mutex_authority(formal) else {
+                let Some(actual) = bindings.authority(formal) else {
                     paths.push(resource_call_failure(&format!(
                         "call map omits returned mutex authority binder `{binder}`"
                     )));
                     continue 'arguments;
                 };
-                let Some(fact) = caller_state.resolve_named_mutex_authority(actual) else {
+                let Some(fact) = caller_state.resolve_named_authority(actual) else {
                     paths.push(resource_call_failure(&format!(
-                        "Requires owns mutex authority `{binder}`"
+                        "Requires owns authority `{binder}`"
                     )));
                     continue 'arguments;
                 };
-                return_state = match return_state.rebind_named_mutex_authority(actual, fact) {
+                return_state = match return_state.rebind_named_authority(actual, fact) {
                     Ok(rebound) => rebound,
                     Err(_) => {
                         paths.push(resource_call_failure(&format!(
-                            "returned mutex authority `{binder}` does not preserve the selected acquisition or initialization"
+                            "returned authority `{binder}` does not preserve the selected resource"
                         )));
                         continue 'arguments;
                     }
@@ -6977,10 +6985,10 @@ fn prepare_verified_function_call<'a>(
             )));
         }
         for parameter in application.parameters.iter() {
-            let Some((formal, _)) = parameter.mutex_authority_binding() else {
+            let Some((formal, _)) = parameter.authority_binding() else {
                 continue;
             };
-            let Some(actual) = application.bindings.mutex_authority(formal) else {
+            let Some(actual) = application.bindings.authority(formal) else {
                 continue;
             };
             let expected = evaluate_function_resource_spec_with_entry(
@@ -6992,32 +7000,27 @@ fn prepare_verified_function_call<'a>(
             )?;
             let error = match expected {
                 Ok(expected)
-                    if caller_state.resolve_named_mutex_authority(actual) == Some(&expected)
+                    if caller_state.resolve_named_authority(actual) == Some(&expected)
                         || (matches!(expected.resource(), Resource::MutexUse(_))
-                            && caller_state
-                                .resolve_named_mutex_authority(actual)
-                                .is_some_and(|source| {
-                                    match (source.resource(), expected.resource()) {
-                                        (Resource::MutexLive(live), Resource::MutexUse(usage)) => {
-                                            live.mutex == usage.mutex
-                                                && live.epoch.is_some()
-                                                && usage.initialization.is_none_or(|generation| {
-                                                    live.epoch == Some(generation)
-                                                })
-                                        }
-                                        (
-                                            Resource::MutexUse(selected),
-                                            Resource::MutexUse(usage),
-                                        ) => {
-                                            selected.mutex == usage.mutex
-                                                && selected.initialization.is_some()
-                                                && usage.initialization.is_none_or(|generation| {
-                                                    selected.initialization == Some(generation)
-                                                })
-                                        }
-                                        _ => false,
+                            && caller_state.resolve_named_authority(actual).is_some_and(
+                                |source| match (source.resource(), expected.resource()) {
+                                    (Resource::MutexLive(live), Resource::MutexUse(usage)) => {
+                                        live.mutex == usage.mutex
+                                            && live.epoch.is_some()
+                                            && usage.initialization.is_none_or(|generation| {
+                                                live.epoch == Some(generation)
+                                            })
                                     }
-                                })) =>
+                                    (Resource::MutexUse(selected), Resource::MutexUse(usage)) => {
+                                        selected.mutex == usage.mutex
+                                            && selected.initialization.is_some()
+                                            && usage.initialization.is_none_or(|generation| {
+                                                selected.initialization == Some(generation)
+                                            })
+                                    }
+                                    _ => false,
+                                },
+                            )) =>
                 {
                     None
                 }
@@ -7259,24 +7262,27 @@ fn prepare_verified_function_call<'a>(
             if matches!(parameter.term(), ResourceTerm::MutexUse { .. }) {
                 continue;
             }
-            let Some((formal, binder)) = parameter.mutex_authority_binding() else {
+            let Some((formal, binder)) = parameter.authority_binding() else {
                 continue;
             };
-            let Some(actual) = selected.bindings.mutex_authority(formal) else {
+            let Some(actual) = selected.bindings.authority(formal) else {
+                if parameter.family() == ResourceFamily::Memory {
+                    continue;
+                }
                 return Ok(Err(resource_call_failure(&format!(
                     "call map omits mutex authority binder `{binder}`"
                 ))));
             };
-            let Some(fact) = caller_state.resolve_named_mutex_authority(actual) else {
+            let Some(fact) = caller_state.resolve_named_authority(actual) else {
                 return Ok(Err(resource_call_failure(&format!(
-                    "Requires owns mutex authority `{binder}`"
+                    "Requires owns authority `{binder}`"
                 ))));
             };
-            entry_state = match entry_state.rebind_named_mutex_authority(actual, fact) {
+            entry_state = match entry_state.rebind_named_authority(actual, fact) {
                 Ok(rebound) => rebound,
                 Err(_) => {
                     return Ok(Err(resource_call_failure(&format!(
-                        "transferred mutex authority `{binder}` is not the selected owned occurrence"
+                        "transferred authority `{binder}` is not the selected owned occurrence"
                     ))));
                 }
             };
@@ -8598,9 +8604,10 @@ impl FunctionContractInterface {
         }
         let mut count = 0;
         let mut targets = BTreeSet::new();
-        let concrete = self
-            .named_transfers()
-            .filter_map(|spec| spec.binding_identity().map(|id| (id, spec.role(), false)));
+        let concrete = self.named_transfers().filter_map(|spec| {
+            spec.binding_identity()
+                .map(|id| (id, spec.role(), spec.family() == ResourceFamily::Memory))
+        });
         let dependent = self.dependent_transfers().iter().map(|t| {
             (
                 ResourceBinder::Instance(t.identity),
@@ -8654,8 +8661,8 @@ impl ResourceCallApplication {
                 continue;
             };
             let owned = match actual {
-                ResourceBinder::MutexAuthority(actual) => {
-                    caller_state.resolve_named_mutex_authority(actual).is_some()
+                ResourceBinder::Authority(actual) => {
+                    caller_state.resolve_named_authority(actual).is_some()
                 }
                 ResourceBinder::Instance(actual) => {
                     caller_state.owned_resource_instance(actual).is_some()
@@ -14388,7 +14395,7 @@ fn prepare_contract_resource_transfer_unexplained(
         let Some(spec) = interface.resource_requires().get(index) else {
             continue;
         };
-        let Some((formal, _)) = spec.mutex_authority_binding() else {
+        let Some((formal, _)) = spec.authority_binding() else {
             continue;
         };
         if !matches!(checked.fact.resource(), Resource::MutexUse(_)) {
@@ -14397,11 +14404,11 @@ fn prepare_contract_resource_transfer_unexplained(
         let Some(actual) = callee_state
             .resource_bindings
             .as_ref()
-            .and_then(|bindings| bindings.mutex_authority(formal))
+            .and_then(|bindings| bindings.authority(formal))
         else {
             continue;
         };
-        let Some(source) = caller_state.resolve_named_mutex_authority(actual) else {
+        let Some(source) = caller_state.resolve_named_authority(actual) else {
             return Ok(Err(RuntimeError::MissingResource {
                 resource: Box::new(checked.fact.clone()),
             }));
@@ -25264,7 +25271,7 @@ fn function_outcome_from_body_with_resource_transfer(
     return_state.mutex_ledger = state.mutex_ledger.clone();
     return_state.mutex_input_reservations = state.mutex_input_reservations.clone();
     return_state.opaque_mutex_acquisitions = state.opaque_mutex_acquisitions.clone();
-    return_state.named_mutex_authorities = state.named_mutex_authorities.clone();
+    return_state.named_authorities = state.named_authorities.clone();
     return_state.population_access = state.population_access.clone();
     return_state.observed_population_families = state.observed_population_families;
     return_state.restore_population_creation_after_call(
@@ -26299,7 +26306,7 @@ pub(super) fn function_outcome_from_body(
             caller_state.mutex_ledger = state.mutex_ledger.clone();
             caller_state.mutex_input_reservations = state.mutex_input_reservations.clone();
             caller_state.opaque_mutex_acquisitions = state.opaque_mutex_acquisitions.clone();
-            caller_state.named_mutex_authorities = state.named_mutex_authorities.clone();
+            caller_state.named_authorities = state.named_authorities.clone();
         };
         if returned.is_none() {
             restore_ledgers(&mut caller_state);

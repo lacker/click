@@ -1057,7 +1057,7 @@ fn checks_population_member_exchange(
         || before.preserves_mutex_protocols != after.preserves_mutex_protocols
         || before.mutex_input_reservations != after.mutex_input_reservations
         || before.opaque_mutex_acquisitions != after.opaque_mutex_acquisitions
-        || before.named_mutex_authorities != after.named_mutex_authorities
+        || before.named_authorities != after.named_authorities
         || before.pending_thread_create != after.pending_thread_create
         || before.population_access != after.population_access
         || !before
@@ -1730,7 +1730,7 @@ impl CheckedResourceRewrite {
             || before_state.preserves_mutex_protocols != after_state.preserves_mutex_protocols
             || before_state.mutex_input_reservations != after_state.mutex_input_reservations
             || before_state.opaque_mutex_acquisitions != after_state.opaque_mutex_acquisitions
-            || before_state.named_mutex_authorities != after_state.named_mutex_authorities
+            || before_state.named_authorities != after_state.named_authorities
             || before_state.pending_thread_create != after_state.pending_thread_create
             || before_state.population_effects.creation != after_state.population_effects.creation
             || !before_state

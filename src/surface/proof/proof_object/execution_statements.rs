@@ -224,10 +224,10 @@ impl<'a> Proof<'a> {
             .map_err(|()| {
                 let (expected, actual) = match binding.binder_identity() {
                     crate::kernel::ResourceBinder::Instance(_) => {
-                        ("a resource instance", "a mutex authority")
+                        ("a resource instance", "a memory or mutex authority")
                     }
-                    crate::kernel::ResourceBinder::MutexAuthority(_) => {
-                        ("a mutex authority", "a resource instance")
+                    crate::kernel::ResourceBinder::Authority(_) => {
+                        ("a memory or mutex authority", "a resource instance")
                     }
                 };
                 self.step_error(format!(

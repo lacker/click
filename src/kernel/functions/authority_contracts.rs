@@ -190,7 +190,7 @@ pub(super) fn authority_mutex_member_helper_contract(
         ) && spec.role() == ResourceTransferRole::Borrow
             && !spec.is_view()
             && spec.guard().is_none()
-            && spec.mutex_authority_binding().is_some()
+            && spec.authority_binding().is_some()
     };
     typed(input)
         && typed(output)
@@ -1452,7 +1452,7 @@ pub(super) fn authority_mutex_helper_contract(interface: &FunctionContractInterf
     {
         if spec.term() == helper.access.term()
             && spec.role() == helper.access.role()
-            && spec.mutex_authority_binding() == helper.access.mutex_authority_binding()
+            && spec.authority_binding() == helper.access.authority_binding()
         {
             accesses += 1;
         } else if spec == &helper.guard {

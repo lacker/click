@@ -4572,6 +4572,48 @@ fn program_function_entry_state_with(
     Ok(entry)
 }
 
+/// Name each selected input occurrence in the proof's frame. Ordinary
+/// memory requires no borrow ledger. Its name still resolves to exactly
+/// the range the entry owns, just as a guard resolves to one acquisition.
+fn bind_input_authorities(
+    mut rooted: ExecutionState,
+    function: &ProgramFunction,
+    arguments: &[ProgramExpression],
+    assumptions: &PureFactContext,
+) -> Result<ExecutionState, RuntimeError> {
+    if function
+        .resource_requires()
+        .iter()
+        .any(|spec| spec.authority_binding().is_some())
+    {
+        let entry =
+            program_function_entry_state(&rooted, function, arguments).ok_or_else(|| {
+                BorrowRefusal::MissingBacking.diagnostic(BorrowRefusalOperation::Entry)
+            })?;
+        let mut budget = ExecutionBudget::beside_live_state();
+        for spec in function.resource_requires() {
+            let Some((identity, _)) = spec.authority_binding() else {
+                continue;
+            };
+            let fact = super::functions::evaluate_function_resource_spec_with_entry(
+                &entry,
+                &entry,
+                &spec.without_authority_binding(),
+                assumptions,
+                &mut budget,
+            )
+            .map_err(|limit| {
+                ContractEntryRefusal::from_limit("could not evaluate a named input", limit)
+                    .into_runtime_error()
+            })??;
+            rooted = rooted.bind_named_authority(identity, &fact).map_err(|_| {
+                BorrowRefusal::MissingBacking.diagnostic(BorrowRefusalOperation::Entry)
+            })?;
+        }
+    }
+    Ok(rooted)
+}
+
 /// Install the caller-supplied shared borrows assumed by one modular contract
 /// proof. Only principal resource occurrences selected by checked input-view
 /// clauses may receive authority here. Ordinary and nested calls must use the
@@ -4590,7 +4632,7 @@ pub fn execution_state_with_borrowed_contract_inputs(
         .iter()
         .any(ResourceSpec::is_view);
     if !has_views && !state.preserves_mutex_protocols {
-        return Ok(state);
+        return bind_input_authorities(state, function, arguments, assumptions);
     }
     if state.borrow_ledger().is_some()
         || state.borrow_participant().is_some()
@@ -4691,40 +4733,8 @@ pub fn execution_state_with_borrowed_contract_inputs(
         .map_err(|e| e.diagnostic(BorrowRefusalOperation::Entry))?;
     rooted = crate::kernel::mutexes::bind_assumed_lifetime_inputs(rooted, assumptions)
         .map_err(|e| e.diagnostic(BorrowRefusalOperation::Entry))?;
-    // Bind names only after primitive inputs have generative initialization
-    // and acquisition identities. A name cannot manufacture its authority.
-    if function
-        .resource_requires()
-        .iter()
-        .any(|spec| spec.mutex_authority_binding().is_some())
-    {
-        let entry =
-            program_function_entry_state(&rooted, function, arguments).ok_or_else(|| {
-                BorrowRefusal::MissingBacking.diagnostic(BorrowRefusalOperation::Entry)
-            })?;
-        let mut budget = ExecutionBudget::beside_live_state();
-        for spec in function.resource_requires() {
-            let Some((identity, _)) = spec.mutex_authority_binding() else {
-                continue;
-            };
-            let fact = super::functions::evaluate_function_resource_spec_with_entry(
-                &entry,
-                &entry,
-                &spec.without_mutex_authority_binding(),
-                assumptions,
-                &mut budget,
-            )
-            .map_err(|limit| {
-                ContractEntryRefusal::from_limit("could not evaluate a mutex input", limit)
-                    .into_runtime_error()
-            })??;
-            rooted = rooted
-                .bind_named_mutex_authority(identity, &fact)
-                .map_err(|_| {
-                    BorrowRefusal::MissingBacking.diagnostic(BorrowRefusalOperation::Entry)
-                })?;
-        }
-    }
+    // Bind names after initialization and acquisition have their identities.
+    rooted = bind_input_authorities(rooted, function, arguments, assumptions)?;
     if let Some(contract) =
         crate::kernel::mutexes::helper_contracts::classify(function.contract_interface())
             .map_err(|reason| RuntimeError::InvalidContractResource(reason.into()))?

@@ -1,9 +1,9 @@
-//! Proof names for exact mutex authority occurrences.
+//! Proof names for exact occurrences of memory and synchronization authority.
 //!
 //! A name is an alias, never a second resource. In particular, a copied name
 //! does not keep an authority alive after its owned occurrence is consumed.
 
-use super::MutexAuthorityId;
+use super::AuthorityId;
 use super::{ExecutionState, Resource, ResourceFact, ResourceOccurrenceId};
 use crate::persistent::PersistentMap;
 use std::cmp::Ordering;
@@ -11,25 +11,25 @@ use std::hash::{Hash, Hasher};
 use std::sync::atomic::{AtomicU64, Ordering as AtomicOrdering};
 
 #[derive(Clone, Debug)]
-struct NamedMutexAuthority {
+struct NamedAuthority {
     fact: ResourceFact,
     occurrence: ResourceOccurrenceId,
 }
 
 #[derive(Clone, Debug)]
-pub(in crate::kernel) struct NamedMutexAuthorities {
+pub(in crate::kernel) struct NamedAuthorities {
     /// Includes the exact occurrences; state equality must distinguish a
     /// stale alias from one rebound to a live occurrence.
     identity: u64,
     /// Binder-to-fact identity, unchanged by an exact occurrence transfer.
     logical_bindings_identity: u64,
-    aliases: PersistentMap<MutexAuthorityId, NamedMutexAuthority>,
-    occupied: PersistentMap<ResourceOccurrenceId, MutexAuthorityId>,
+    aliases: PersistentMap<AuthorityId, NamedAuthority>,
+    occupied: PersistentMap<ResourceOccurrenceId, AuthorityId>,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(in crate::kernel) enum NamedMutexAuthorityError {
-    NotMutexAuthority,
+pub(in crate::kernel) enum NamedAuthorityError {
+    NotExclusiveAuthority,
     NotUniquelyOwned,
     AlreadyBound,
     AlreadyNamed,
@@ -42,7 +42,7 @@ fn fresh_identity() -> u64 {
     NEXT.fetch_add(1, AtomicOrdering::Relaxed)
 }
 
-impl NamedMutexAuthorities {
+impl NamedAuthorities {
     pub(in crate::kernel) fn new() -> Self {
         let identity = fresh_identity();
         Self {
@@ -61,14 +61,15 @@ impl NamedMutexAuthorities {
     /// an equal fact cannot revive a stale alias.
     pub(in crate::kernel) fn bind(
         &self,
-        binder: MutexAuthorityId,
+        binder: AuthorityId,
         fact: &ResourceFact,
         state: &ExecutionState,
-    ) -> Result<Self, NamedMutexAuthorityError> {
+    ) -> Result<Self, NamedAuthorityError> {
         if !matches!(
             fact,
             ResourceFact::Own(
-                Resource::MutexLive(_)
+                Resource::Memory(_)
+                    | Resource::MutexLive(_)
                     | Resource::MutexUse(_)
                     | Resource::ConditionalMutexGuard(_)
                     | Resource::MutexGuard(_),
@@ -78,17 +79,17 @@ impl NamedMutexAuthorities {
             .owned_quantity_stored()
             .is_none_or(|quantity| quantity.as_const() != Some(1))
         {
-            return Err(NamedMutexAuthorityError::NotMutexAuthority);
+            return Err(NamedAuthorityError::NotExclusiveAuthority);
         }
         if self.aliases.contains_key(&binder) {
-            return Err(NamedMutexAuthorityError::AlreadyBound);
+            return Err(NamedAuthorityError::AlreadyBound);
         }
         let (occurrence, _) = state
             .resources
             .unique_owned_occurrence_for_fact(fact)
-            .ok_or(NamedMutexAuthorityError::NotUniquelyOwned)?;
+            .ok_or(NamedAuthorityError::NotUniquelyOwned)?;
         if self.occupied.contains_key(&occurrence) {
-            return Err(NamedMutexAuthorityError::AlreadyNamed);
+            return Err(NamedAuthorityError::AlreadyNamed);
         }
         let identity = fresh_identity();
         Ok(Self {
@@ -96,7 +97,7 @@ impl NamedMutexAuthorities {
             logical_bindings_identity: identity,
             aliases: self.aliases.with_inserted(
                 binder,
-                NamedMutexAuthority {
+                NamedAuthority {
                     fact: fact.clone(),
                     occurrence,
                 },
@@ -109,7 +110,7 @@ impl NamedMutexAuthorities {
     /// never proves ownership or licenses a mutex transition.
     pub(in crate::kernel) fn resolve<'a>(
         &'a self,
-        binder: MutexAuthorityId,
+        binder: AuthorityId,
         state: &ExecutionState,
     ) -> Option<&'a ResourceFact> {
         let alias = self.aliases.get(&binder)?;
@@ -120,7 +121,7 @@ impl NamedMutexAuthorities {
     }
 
     #[cfg(test)]
-    pub(in crate::kernel) fn forget(&self, binder: MutexAuthorityId) -> Self {
+    pub(in crate::kernel) fn forget(&self, binder: AuthorityId) -> Self {
         let Some(previous) = self.aliases.get(&binder) else {
             return self.clone();
         };
@@ -139,34 +140,34 @@ impl NamedMutexAuthorities {
     /// exactly; a guard from a later acquisition cannot inherit this name.
     pub(in crate::kernel) fn rebind_existing_exact(
         &self,
-        binder: MutexAuthorityId,
+        binder: AuthorityId,
         expected: &ResourceFact,
         state: &ExecutionState,
-    ) -> Result<Self, NamedMutexAuthorityError> {
+    ) -> Result<Self, NamedAuthorityError> {
         let previous = self
             .aliases
             .get(&binder)
-            .ok_or(NamedMutexAuthorityError::NotBound)?;
+            .ok_or(NamedAuthorityError::NotBound)?;
         if &previous.fact != expected {
-            return Err(NamedMutexAuthorityError::MismatchedAuthority);
+            return Err(NamedAuthorityError::MismatchedAuthority);
         }
         let (occurrence, _) = state
             .resources
             .unique_owned_occurrence_for_fact(expected)
-            .ok_or(NamedMutexAuthorityError::NotUniquelyOwned)?;
+            .ok_or(NamedAuthorityError::NotUniquelyOwned)?;
         if self
             .occupied
             .get(&occurrence)
             .is_some_and(|owner| *owner != binder)
         {
-            return Err(NamedMutexAuthorityError::AlreadyNamed);
+            return Err(NamedAuthorityError::AlreadyNamed);
         }
         Ok(Self {
             identity: fresh_identity(),
             logical_bindings_identity: self.logical_bindings_identity,
             aliases: self.aliases.with_inserted(
                 binder,
-                NamedMutexAuthority {
+                NamedAuthority {
                     fact: expected.clone(),
                     occurrence,
                 },
@@ -184,7 +185,7 @@ impl NamedMutexAuthorities {
         &self,
         updates: &[super::borrows::mutex_calls::MutexAuthorityUpdate],
         state: &ExecutionState,
-    ) -> Result<Self, NamedMutexAuthorityError> {
+    ) -> Result<Self, NamedAuthorityError> {
         let mut next = self.clone();
         for update in updates {
             let Some(binder) = next.occupied.get(&update.source_occurrence).copied() else {
@@ -206,22 +207,22 @@ impl NamedMutexAuthorities {
     /// the selected source and new uniquely owned occurrence.
     pub(in crate::kernel) fn transport_checked_use(
         &self,
-        binder: MutexAuthorityId,
+        binder: AuthorityId,
         source: &ResourceFact,
         derived: &ResourceFact,
         state: &ExecutionState,
-    ) -> Result<Self, NamedMutexAuthorityError> {
+    ) -> Result<Self, NamedAuthorityError> {
         let previous = self
             .aliases
             .get(&binder)
-            .ok_or(NamedMutexAuthorityError::NotBound)?;
+            .ok_or(NamedAuthorityError::NotBound)?;
         if &previous.fact != source {
-            return Err(NamedMutexAuthorityError::MismatchedAuthority);
+            return Err(NamedAuthorityError::MismatchedAuthority);
         }
         let (source_mutex, source_initialization) = match source.resource() {
             Resource::MutexLive(identity) => (&identity.mutex, identity.epoch),
             Resource::MutexUse(identity) => (&identity.mutex, identity.initialization),
-            _ => return Err(NamedMutexAuthorityError::NotMutexAuthority),
+            _ => return Err(NamedAuthorityError::NotExclusiveAuthority),
         };
         // A use share may also return to the lifecycle authority it was split
         // from, as when a join recovers a parent's retained share.
@@ -230,24 +231,24 @@ impl NamedMutexAuthorities {
             Resource::MutexLive(target) if matches!(source.resource(), Resource::MutexUse(_)) => {
                 (&target.mutex, target.epoch)
             }
-            _ => return Err(NamedMutexAuthorityError::NotMutexAuthority),
+            _ => return Err(NamedAuthorityError::NotExclusiveAuthority),
         };
         if source_mutex != target_mutex
             || source_initialization.is_none()
             || source_initialization != target_initialization
         {
-            return Err(NamedMutexAuthorityError::MismatchedAuthority);
+            return Err(NamedAuthorityError::MismatchedAuthority);
         }
         let (occurrence, _) = state
             .resources
             .unique_owned_occurrence_for_fact(derived)
-            .ok_or(NamedMutexAuthorityError::NotUniquelyOwned)?;
+            .ok_or(NamedAuthorityError::NotUniquelyOwned)?;
         if self
             .occupied
             .get(&occurrence)
             .is_some_and(|owner| *owner != binder)
         {
-            return Err(NamedMutexAuthorityError::AlreadyNamed);
+            return Err(NamedAuthorityError::AlreadyNamed);
         }
         let identity = fresh_identity();
         Ok(Self {
@@ -255,7 +256,7 @@ impl NamedMutexAuthorities {
             logical_bindings_identity: identity,
             aliases: self.aliases.with_inserted(
                 binder,
-                NamedMutexAuthority {
+                NamedAuthority {
                     fact: derived.clone(),
                     occurrence,
                 },
@@ -268,23 +269,23 @@ impl NamedMutexAuthorities {
     }
 }
 
-impl PartialEq for NamedMutexAuthorities {
+impl PartialEq for NamedAuthorities {
     fn eq(&self, other: &Self) -> bool {
         self.identity == other.identity
     }
 }
-impl Eq for NamedMutexAuthorities {}
-impl PartialOrd for NamedMutexAuthorities {
+impl Eq for NamedAuthorities {}
+impl PartialOrd for NamedAuthorities {
     fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
         Some(self.cmp(other))
     }
 }
-impl Ord for NamedMutexAuthorities {
+impl Ord for NamedAuthorities {
     fn cmp(&self, other: &Self) -> Ordering {
         self.identity.cmp(&other.identity)
     }
 }
-impl Hash for NamedMutexAuthorities {
+impl Hash for NamedAuthorities {
     fn hash<H: Hasher>(&self, state: &mut H) {
         self.identity.hash(state);
     }
@@ -295,8 +296,8 @@ mod tests {
     use super::*;
     use crate::kernel::Variable;
 
-    fn name(number: u64) -> MutexAuthorityId {
-        MutexAuthorityId::from_variable(Variable(number))
+    fn name(number: u64) -> AuthorityId {
+        AuthorityId::from_variable(Variable(number))
     }
     use crate::kernel::{Address, MutexIdentity, MutexUseIdentity, ResourceContext};
 
@@ -323,23 +324,23 @@ mod tests {
         let derived = use_authority(1, Variable(400));
         let mut state = ExecutionState::new();
         state.resources = ResourceContext::new().unchecked_with_fact(source.clone());
-        let named = NamedMutexAuthorities::new()
+        let named = NamedAuthorities::new()
             .bind(name(1), &source, &state)
             .unwrap();
         state.resources = ResourceContext::new().unchecked_with_fact(derived.clone());
         assert_eq!(
             named.transport_checked_use(name(1), &other, &derived, &state),
-            Err(NamedMutexAuthorityError::MismatchedAuthority)
+            Err(NamedAuthorityError::MismatchedAuthority)
         );
         assert_eq!(
             named
                 .transport_checked_use(name(1), &source, &use_authority(2, Variable(400)), &state,),
-            Err(NamedMutexAuthorityError::MismatchedAuthority)
+            Err(NamedAuthorityError::MismatchedAuthority)
         );
         assert_eq!(
             named
                 .transport_checked_use(name(1), &source, &use_authority(1, Variable(401)), &state,),
-            Err(NamedMutexAuthorityError::MismatchedAuthority)
+            Err(NamedAuthorityError::MismatchedAuthority)
         );
         let moved = named
             .transport_checked_use(name(1), &source, &derived, &state)
@@ -351,7 +352,7 @@ mod tests {
         assert_eq!(moved.resolve(name(1), &state), None);
         assert_eq!(
             named.transport_checked_use(name(1), &source, &derived, &state),
-            Err(NamedMutexAuthorityError::NotUniquelyOwned)
+            Err(NamedAuthorityError::NotUniquelyOwned)
         );
     }
 
@@ -359,10 +360,10 @@ mod tests {
     fn aliases_require_exact_unique_live_mutex_authority() {
         let fact = authority(1);
         let mut state = ExecutionState::new();
-        let empty = NamedMutexAuthorities::new();
+        let empty = NamedAuthorities::new();
         assert_eq!(
             empty.bind(name(1), &fact, &state),
-            Err(NamedMutexAuthorityError::NotUniquelyOwned)
+            Err(NamedAuthorityError::NotUniquelyOwned)
         );
         state.resources = ResourceContext::new().unchecked_with_fact(fact.clone());
         let named = empty.bind(name(1), &fact, &state).unwrap();
@@ -370,15 +371,15 @@ mod tests {
         assert_eq!(named.resolve(name(2), &state), None);
         assert_eq!(
             named.bind(name(2), &fact, &state),
-            Err(NamedMutexAuthorityError::AlreadyNamed)
+            Err(NamedAuthorityError::AlreadyNamed)
         );
         assert_eq!(
             named.bind(name(1), &fact, &state),
-            Err(NamedMutexAuthorityError::AlreadyBound)
+            Err(NamedAuthorityError::AlreadyBound)
         );
         assert_eq!(
             named.bind(name(2), &authority(2), &state),
-            Err(NamedMutexAuthorityError::NotUniquelyOwned)
+            Err(NamedAuthorityError::NotUniquelyOwned)
         );
         let token = ResourceFact::own(Resource::Token {
             name: "other".into(),
@@ -386,7 +387,7 @@ mod tests {
         });
         assert_eq!(
             named.bind(name(2), &token, &state),
-            Err(NamedMutexAuthorityError::NotMutexAuthority)
+            Err(NamedAuthorityError::NotExclusiveAuthority)
         );
         state.resources = ResourceContext::new().unchecked_with_fact(fact.clone());
         assert_eq!(named.resolve(name(1), &state), None);
@@ -399,9 +400,9 @@ mod tests {
         state.resources = ResourceContext::new().unchecked_with_fact(other_guard.clone());
         assert_eq!(
             rebound.rebind_existing_exact(name(1), &other_guard, &state),
-            Err(NamedMutexAuthorityError::MismatchedAuthority)
+            Err(NamedAuthorityError::MismatchedAuthority)
         );
-        let different = NamedMutexAuthorities::new()
+        let different = NamedAuthorities::new()
             .bind(name(1), &other_guard, &state)
             .unwrap();
         assert!(!rebound.same_logical_bindings(&different));

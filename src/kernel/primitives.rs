@@ -12027,9 +12027,9 @@ pub struct ExecutionState {
     pub(super) mutex_input_reservations: Option<super::mutexes::MutexInputReservations>,
     /// Exact local receipts for opaque acquisitions; no payload authority.
     pub(super) opaque_mutex_acquisitions: Option<super::mutexes::OpaqueMutexAcquisitions>,
-    /// Proof names for exact owned mutex authority occurrences. Names never
+    /// Proof names for exact owned authority occurrences. Names never
     /// contribute ownership and are checked against resources on resolution.
-    pub(super) named_mutex_authorities: Option<Arc<super::named_authority::NamedMutexAuthorities>>,
+    pub(super) named_authorities: Option<Arc<super::named_authority::NamedAuthorities>>,
     /// One unresolved modeled pthread creation. The visible state carries
     /// only authority safe in either outcome; this record selects the exact
     /// checked delta when a C condition establishes the returned status.
@@ -12144,7 +12144,7 @@ impl ExecutionState {
             preserves_mutex_protocols,
             mutex_input_reservations,
             opaque_mutex_acquisitions,
-            named_mutex_authorities,
+            named_authorities,
             pending_thread_create,
             population_access,
             observed_population_families,
@@ -12178,7 +12178,7 @@ impl ExecutionState {
                 preserves_mutex_protocols,
                 mutex_input_reservations,
                 opaque_mutex_acquisitions,
-                named_mutex_authorities,
+                named_authorities,
                 pending_thread_create,
                 population_access,
                 observed_population_families,
@@ -14180,21 +14180,20 @@ impl InstanceRef {
     }
 }
 
-/// The proof name of one exact mutex authority occurrence (a live, use or
-/// guard authority bound by a named resource clause). It is an alias in a
-/// state's named-authority table, never a resource instance or a value.
+/// An alias for one exact owned memory or mutex occurrence. Naming it
+/// creates no resource and grants no authority.
 #[derive(Clone, Copy, Eq, PartialEq, Hash, Ord, PartialOrd)]
-pub struct MutexAuthorityId(Variable);
+pub struct AuthorityId(Variable);
 
 /// Prints as the number it is carried as, like [`InstanceId`].
-impl std::fmt::Debug for MutexAuthorityId {
+impl std::fmt::Debug for AuthorityId {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         self.0.fmt(formatter)
     }
 }
 
-impl MutexAuthorityId {
-    /// A mutex authority name from the binder number it is carried as.
+impl AuthorityId {
+    /// An authority name from the binder number it is carried as.
     pub const fn from_variable(variable: Variable) -> Self {
         Self(variable)
     }
@@ -14206,12 +14205,12 @@ impl MutexAuthorityId {
 }
 
 /// A callee's resource binder: an exclusive instance binder or a named
-/// mutex authority binder. Which one a binder is comes from the clause that
+/// authority binder. Which one a binder is comes from the clause that
 /// declares it ([`ResourceSpec::binding_identity`]).
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash, Ord, PartialOrd)]
 pub enum ResourceBinder {
     Instance(InstanceId),
-    MutexAuthority(MutexAuthorityId),
+    Authority(AuthorityId),
 }
 
 /// Number a declaration unit's resource binders in source order. Runtime
@@ -14244,8 +14243,8 @@ impl ResourceBinderIds {
         InstanceId::from_variable(self.allocate())
     }
 
-    pub fn authority(&mut self) -> MutexAuthorityId {
-        MutexAuthorityId::from_variable(self.allocate())
+    pub fn authority(&mut self) -> AuthorityId {
+        AuthorityId::from_variable(self.allocate())
     }
 }
 
@@ -14254,15 +14253,15 @@ impl ResourceBinder {
     pub const fn instance(self) -> Option<InstanceId> {
         match self {
             ResourceBinder::Instance(identity) => Some(identity),
-            ResourceBinder::MutexAuthority(_) => None,
+            ResourceBinder::Authority(_) => None,
         }
     }
 
-    /// The mutex authority this binder names, if it is an authority binder.
-    pub const fn mutex_authority(self) -> Option<MutexAuthorityId> {
+    /// The authority this binder names, if it is an authority binder.
+    pub const fn authority(self) -> Option<AuthorityId> {
         match self {
             ResourceBinder::Instance(_) => None,
-            ResourceBinder::MutexAuthority(identity) => Some(identity),
+            ResourceBinder::Authority(identity) => Some(identity),
         }
     }
 
@@ -14271,7 +14270,7 @@ impl ResourceBinder {
     pub const fn variable(self) -> Variable {
         match self {
             ResourceBinder::Instance(identity) => identity.variable(),
-            ResourceBinder::MutexAuthority(identity) => identity.variable(),
+            ResourceBinder::Authority(identity) => identity.variable(),
         }
     }
 }
@@ -14301,7 +14300,7 @@ pub struct DependentTransfer {
 #[derive(Clone, Debug, Default, Eq, PartialEq, Hash, Ord, PartialOrd)]
 pub struct ResourceBindings {
     instances: BTreeMap<InstanceId, InstanceId>,
-    mutex_authorities: BTreeMap<MutexAuthorityId, MutexAuthorityId>,
+    authorities: BTreeMap<AuthorityId, AuthorityId>,
     /// The instance [`InstanceRef::Body`] names while its body is opened.
     body: Option<InstanceId>,
 }
@@ -14326,18 +14325,18 @@ impl ResourceBindings {
         self.body
     }
 
-    /// The caller authority a mutex authority binder names.
-    pub fn mutex_authority(&self, binder: MutexAuthorityId) -> Option<MutexAuthorityId> {
-        self.mutex_authorities.get(&binder).copied()
+    /// The caller authority a authority binder names.
+    pub fn authority(&self, binder: AuthorityId) -> Option<AuthorityId> {
+        self.authorities.get(&binder).copied()
     }
 
     /// The caller resource a binder names, of the binder's sort.
     pub fn get(&self, binder: ResourceBinder) -> Option<ResourceBinder> {
         match binder {
             ResourceBinder::Instance(binder) => self.instance(binder).map(ResourceBinder::Instance),
-            ResourceBinder::MutexAuthority(binder) => self
-                .mutex_authority(binder)
-                .map(ResourceBinder::MutexAuthority),
+            ResourceBinder::Authority(binder) => {
+                self.authority(binder).map(ResourceBinder::Authority)
+            }
         }
     }
 
@@ -14354,13 +14353,13 @@ impl ResourceBindings {
         self.instances.insert(binder, actual)
     }
 
-    /// Binds a mutex authority binder; returns the authority it already named.
-    pub fn insert_mutex_authority(
+    /// Binds a authority binder; returns the authority it already named.
+    pub fn insert_authority(
         &mut self,
-        binder: MutexAuthorityId,
-        actual: MutexAuthorityId,
-    ) -> Option<MutexAuthorityId> {
-        self.mutex_authorities.insert(binder, actual)
+        binder: AuthorityId,
+        actual: AuthorityId,
+    ) -> Option<AuthorityId> {
+        self.authorities.insert(binder, actual)
     }
 
     /// Binds `binder` to `actual`, a caller resource of the same sort.
@@ -14375,8 +14374,8 @@ impl ResourceBindings {
             (ResourceBinder::Instance(binder), ResourceBinder::Instance(actual)) => {
                 Ok(self.insert_instance(binder, actual).is_some())
             }
-            (ResourceBinder::MutexAuthority(binder), ResourceBinder::MutexAuthority(actual)) => {
-                Ok(self.insert_mutex_authority(binder, actual).is_some())
+            (ResourceBinder::Authority(binder), ResourceBinder::Authority(actual)) => {
+                Ok(self.insert_authority(binder, actual).is_some())
             }
             _ => Err(()),
         }
@@ -14392,10 +14391,10 @@ impl ResourceBindings {
                     ResourceBinder::Instance(*actual),
                 )
             })
-            .chain(self.mutex_authorities.iter().map(|(binder, actual)| {
+            .chain(self.authorities.iter().map(|(binder, actual)| {
                 (
-                    ResourceBinder::MutexAuthority(*binder),
-                    ResourceBinder::MutexAuthority(*actual),
+                    ResourceBinder::Authority(*binder),
+                    ResourceBinder::Authority(*actual),
                 )
             }))
     }
@@ -14404,7 +14403,7 @@ impl ResourceBindings {
     /// same binder.
     pub fn extend(&mut self, other: &Self) {
         self.instances.extend(&other.instances);
-        self.mutex_authorities.extend(&other.mutex_authorities);
+        self.authorities.extend(&other.authorities);
     }
 
     /// The caller instances bound, in binder order.
@@ -14415,11 +14414,11 @@ impl ResourceBindings {
     }
 
     pub fn len(&self) -> usize {
-        self.instances.len() + self.mutex_authorities.len() + usize::from(self.body.is_some())
+        self.instances.len() + self.authorities.len() + usize::from(self.body.is_some())
     }
 
     pub fn is_empty(&self) -> bool {
-        self.instances.is_empty() && self.mutex_authorities.is_empty() && self.body.is_none()
+        self.instances.is_empty() && self.authorities.is_empty() && self.body.is_none()
     }
 }
 
@@ -15113,9 +15112,9 @@ pub struct ResourceSpec {
     /// Naming a binder here grants no ownership of its occurrence.
     resource_arguments: Arc<[InstanceId]>,
     term: ResourceTerm,
-    /// A proof binder for one raw mutex authority. This does not change the
+    /// A proof binder for one raw memory or mutex authority. This does not change the
     /// resource family or turn the authority into a composite instance.
-    mutex_authority_binding: Option<Arc<(MutexAuthorityId, String)>>,
+    authority_binding: Option<Arc<(AuthorityId, String)>>,
     access: ResourceAccessMode,
     quantity: ResourceQuantity,
     quantity_state_source: ResourceStateSource,
@@ -15271,7 +15270,7 @@ impl ResourceSpec {
         let spec = Self {
             term,
             cell_layout: None,
-            mutex_authority_binding: None,
+            authority_binding: None,
             resource_arguments: Arc::from([]),
             access,
             quantity,
@@ -15531,51 +15530,52 @@ impl ResourceSpec {
         captured
     }
 
-    pub fn with_mutex_authority_binding(
+    pub fn with_authority_binding(
         mut self,
-        identity: MutexAuthorityId,
+        identity: AuthorityId,
         binder: String,
     ) -> Result<Self, ResourceSpecError> {
         if !matches!(
             self.term,
-            ResourceTerm::MutexGuard { .. }
+            ResourceTerm::Memory(_)
+                | ResourceTerm::MutexGuard { .. }
                 | ResourceTerm::MutexLive { .. }
                 | ResourceTerm::MutexUse { .. }
         ) || self.access != ResourceAccessMode::Own
             || self.quantity != ResourceQuantity::One
-            || self.mutex_authority_binding.is_some()
+            || self.authority_binding.is_some()
         {
             return Err(ResourceSpecError::InvalidNestedTerm(
-                "named mutex authority requires one owned, unbound mutex resource".into(),
+                "a name requires one owned, unbound memory or mutex resource".into(),
             ));
         }
-        self.mutex_authority_binding = Some(Arc::new((identity, binder)));
+        self.authority_binding = Some(Arc::new((identity, binder)));
         Ok(self)
     }
 
-    pub fn mutex_authority_binding(&self) -> Option<(MutexAuthorityId, &str)> {
-        self.mutex_authority_binding
+    pub fn authority_binding(&self) -> Option<(AuthorityId, &str)> {
+        self.authority_binding
             .as_ref()
             .map(|entry| (entry.0, entry.1.as_str()))
     }
 
-    pub fn without_mutex_authority_binding(&self) -> Self {
+    pub fn without_authority_binding(&self) -> Self {
         let mut unnamed = self.clone();
-        unnamed.mutex_authority_binding = None;
+        unnamed.authority_binding = None;
         unnamed
     }
 
     pub fn binding_name(&self) -> Option<&str> {
         self.instance_binder()
-            .or_else(|| self.mutex_authority_binding().map(|(_, name)| name))
+            .or_else(|| self.authority_binding().map(|(_, name)| name))
     }
 
     pub fn binding_identity(&self) -> Option<ResourceBinder> {
         self.instance_identity()
             .map(ResourceBinder::Instance)
             .or_else(|| {
-                self.mutex_authority_binding()
-                    .map(|(identity, _)| ResourceBinder::MutexAuthority(identity))
+                self.authority_binding()
+                    .map(|(identity, _)| ResourceBinder::Authority(identity))
             })
     }
 
@@ -15942,7 +15942,7 @@ impl PartialEq for ResourceSpec {
         self.term == other.term
             && self.cell_layout == other.cell_layout
             && self.resource_arguments == other.resource_arguments
-            && self.mutex_authority_binding == other.mutex_authority_binding
+            && self.authority_binding == other.authority_binding
             && self.access == other.access
             && self.quantity == other.quantity
             && self.quantity_state_source == other.quantity_state_source
@@ -15962,7 +15962,7 @@ impl Hash for ResourceSpec {
         self.term.hash(state);
         self.cell_layout.hash(state);
         self.resource_arguments.hash(state);
-        self.mutex_authority_binding.hash(state);
+        self.authority_binding.hash(state);
         self.access.hash(state);
         self.quantity.hash(state);
         self.quantity_state_source.hash(state);
@@ -15981,7 +15981,7 @@ impl Ord for ResourceSpec {
             &self.term,
             &self.cell_layout,
             &self.resource_arguments,
-            &self.mutex_authority_binding,
+            &self.authority_binding,
             self.access,
             &self.quantity,
             self.quantity_state_source,
@@ -15995,7 +15995,7 @@ impl Ord for ResourceSpec {
                 &other.term,
                 &other.cell_layout,
                 &other.resource_arguments,
-                &other.mutex_authority_binding,
+                &other.authority_binding,
                 other.access,
                 &other.quantity,
                 other.quantity_state_source,
@@ -16015,7 +16015,7 @@ impl PartialOrd for ResourceSpec {
 }
 
 #[cfg(test)]
-mod named_mutex_authority_spec_tests {
+mod named_authority_spec_tests {
     use super::*;
 
     fn authority(term: ResourceTerm) -> ResourceSpec {
@@ -16030,7 +16030,7 @@ mod named_mutex_authority_spec_tests {
     }
 
     #[test]
-    fn raw_mutex_authority_bindings_are_typed_and_retained() {
+    fn raw_authority_bindings_are_typed_and_retained() {
         let mutex = Box::new(ProgramExpression::value(ProgramValue::pointer(
             Address::symbolic(Variable(700)),
         )));
@@ -16052,23 +16052,20 @@ mod named_mutex_authority_spec_tests {
             let unnamed = authority(term);
             let named = unnamed
                 .clone()
-                .with_mutex_authority_binding(
-                    MutexAuthorityId::from_variable(Variable(9)),
-                    "guard".into(),
-                )
+                .with_authority_binding(AuthorityId::from_variable(Variable(9)), "guard".into())
                 .unwrap();
             assert_eq!(named.term(), unnamed.term());
             assert_eq!(named.family(), unnamed.family());
             assert_eq!(
                 named.binding_identity(),
-                Some(ResourceBinder::MutexAuthority(
-                    MutexAuthorityId::from_variable(Variable(9))
-                ))
+                Some(ResourceBinder::Authority(AuthorityId::from_variable(
+                    Variable(9)
+                )))
             );
             assert_eq!(named.instance_identity(), None);
             assert_eq!(
-                named.mutex_authority_binding(),
-                Some((MutexAuthorityId::from_variable(Variable(9)), "guard"))
+                named.authority_binding(),
+                Some((AuthorityId::from_variable(Variable(9)), "guard"))
             );
             assert_ne!(named, unnamed);
             assert_ne!(named.cmp(&unnamed), std::cmp::Ordering::Equal);
@@ -16077,13 +16074,13 @@ mod named_mutex_authority_spec_tests {
                     .clone()
                     .with_role(ResourceTransferRole::Consume)
                     .with_state_source(ResourceStateSource::Entry)
-                    .mutex_authority_binding(),
-                Some((MutexAuthorityId::from_variable(Variable(9)), "guard"))
+                    .authority_binding(),
+                Some((AuthorityId::from_variable(Variable(9)), "guard"))
             );
             assert!(
                 named
-                    .with_mutex_authority_binding(
-                        MutexAuthorityId::from_variable(Variable(10)),
+                    .with_authority_binding(
+                        AuthorityId::from_variable(Variable(10)),
                         "another".into()
                     )
                     .is_err()
@@ -16092,24 +16089,18 @@ mod named_mutex_authority_spec_tests {
     }
 
     #[test]
-    fn non_mutex_and_non_exclusive_specs_cannot_be_named_authority() {
+    fn tokens_and_non_exclusive_specs_cannot_be_named_authority() {
         let token = ResourceSpec::token(ResourceAccessMode::Own, "token".into(), vec![], vec![]);
         assert!(
             token
-                .with_mutex_authority_binding(
-                    MutexAuthorityId::from_variable(Variable(1)),
-                    "token".into()
-                )
+                .with_authority_binding(AuthorityId::from_variable(Variable(1)), "token".into())
                 .is_err()
         );
         let composite =
             ResourceSpec::composite(ResourceAccessMode::Own, "state".into(), vec![], vec![]);
         assert!(
             composite
-                .with_mutex_authority_binding(
-                    MutexAuthorityId::from_variable(Variable(1)),
-                    "state".into()
-                )
+                .with_authority_binding(AuthorityId::from_variable(Variable(1)), "state".into())
                 .is_err()
         );
         let mutex = Box::new(ProgramExpression::value(ProgramValue::pointer(

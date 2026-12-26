@@ -1446,7 +1446,7 @@ fn walk_execution_state<S: VariableSubstitution + ?Sized>(
         mutex_ledger: state.mutex_ledger.clone(),
         mutex_input_reservations: state.mutex_input_reservations.clone(),
         opaque_mutex_acquisitions: state.opaque_mutex_acquisitions.clone(),
-        named_mutex_authorities: state.named_mutex_authorities.clone(),
+        named_authorities: state.named_authorities.clone(),
         preserves_mutex_protocols: state.preserves_mutex_protocols,
         population_access: state.population_access.clone(),
         pending_thread_create: state.pending_thread_create.as_ref().map(|pending| {
@@ -2233,9 +2233,9 @@ fn walk_resource_spec<S: VariableSubstitution + ?Sized>(
         ))
     });
     substituted.cell_layout = resource.cell_layout.clone();
-    match resource.mutex_authority_binding() {
+    match resource.authority_binding() {
         Some((identity, binder)) => substituted
-            .with_mutex_authority_binding(identity, binder.to_string())
+            .with_authority_binding(identity, binder.to_string())
             .expect("pointer substitution preserves mutex authority binding"),
         None => substituted,
     }

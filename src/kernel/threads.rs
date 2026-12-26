@@ -156,7 +156,7 @@ struct PendingCreateAuthority {
     mutex_ledger: Option<super::mutexes::MutexLedger>,
     mutex_input_reservations: Option<super::mutexes::MutexInputReservations>,
     opaque_mutex_acquisitions: Option<super::mutexes::OpaqueMutexAcquisitions>,
-    named_mutex_authorities: Option<Arc<super::named_authority::NamedMutexAuthorities>>,
+    named_authorities: Option<Arc<super::named_authority::NamedAuthorities>>,
     creation: Option<super::population_authority::storage_creation::CreationEvents>,
 }
 
@@ -169,7 +169,7 @@ impl PendingCreateAuthority {
             mutex_ledger: state.mutex_ledger.clone(),
             mutex_input_reservations: state.mutex_input_reservations.clone(),
             opaque_mutex_acquisitions: state.opaque_mutex_acquisitions.clone(),
-            named_mutex_authorities: state.named_mutex_authorities.clone(),
+            named_authorities: state.named_authorities.clone(),
             creation: state.population_effects.creation.clone(),
         }
     }
@@ -181,7 +181,7 @@ impl PendingCreateAuthority {
         state.mutex_ledger = self.mutex_ledger.clone();
         state.mutex_input_reservations = self.mutex_input_reservations.clone();
         state.opaque_mutex_acquisitions = self.opaque_mutex_acquisitions.clone();
-        state.named_mutex_authorities = self.named_mutex_authorities.clone();
+        state.named_authorities = self.named_authorities.clone();
         Arc::make_mut(&mut state.population_effects).creation = self.creation.clone();
     }
 }
@@ -266,7 +266,7 @@ impl PendingThreadCreate {
                     mutex_ledger: storage.success.mutex_ledger.clone(),
                     mutex_input_reservations: storage.success.mutex_input_reservations.clone(),
                     opaque_mutex_acquisitions: storage.success.opaque_mutex_acquisitions.clone(),
-                    named_mutex_authorities: storage.success.named_mutex_authorities.clone(),
+                    named_authorities: storage.success.named_authorities.clone(),
                     creation: storage.success.creation.clone(),
                 },
                 failure: PendingCreateAuthority {
@@ -276,7 +276,7 @@ impl PendingThreadCreate {
                     mutex_ledger: storage.failure.mutex_ledger.clone(),
                     mutex_input_reservations: storage.failure.mutex_input_reservations.clone(),
                     opaque_mutex_acquisitions: storage.failure.opaque_mutex_acquisitions.clone(),
-                    named_mutex_authorities: storage.failure.named_mutex_authorities.clone(),
+                    named_authorities: storage.failure.named_authorities.clone(),
                     creation: storage.failure.creation.clone(),
                 },
                 deltas: storage.deltas.with_inserted(storage.next_delta, delta),
@@ -302,7 +302,7 @@ impl PendingThreadCreate {
             mutex_ledger: authority.mutex_ledger.clone(),
             mutex_input_reservations: authority.mutex_input_reservations.clone(),
             opaque_mutex_acquisitions: authority.opaque_mutex_acquisitions.clone(),
-            named_mutex_authorities: authority.named_mutex_authorities.clone(),
+            named_authorities: authority.named_authorities.clone(),
             creation: authority.creation.clone(),
         };
         let mut deltas = PersistentMap::default();
@@ -1039,7 +1039,7 @@ pub(super) struct PreparedThreadCreate<'a> {
     parent: &'a ThreadContext,
     completion: WorkerCompletion,
     obligations: Vec<super::ProofObligation>,
-    retained_names: Option<Arc<super::named_authority::NamedMutexAuthorities>>,
+    retained_names: Option<Arc<super::named_authority::NamedAuthorities>>,
 }
 
 impl PreparedThreadCreate<'_> {
@@ -1102,7 +1102,7 @@ impl PreparedThreadCreate<'_> {
         }
         next.parent.mutex_ledger = self.completion.mutex_ledger.clone();
         next.parent.carry_mint_log(&self.completion.mint_log);
-        next.parent.named_mutex_authorities = self.retained_names;
+        next.parent.named_authorities = self.retained_names;
         let before_borrows = self.parent.parent.borrow_ledger().expect("parent ledger");
         let after_borrows = next.parent.borrow_ledger().expect("spawn ledger").clone();
         let participant = next
@@ -1248,7 +1248,7 @@ impl ThreadContext {
                 "invalid worker entry evidence".into(),
             )));
         }
-        let retained_names = if let Some(named) = &self.parent.named_mutex_authorities {
+        let retained_names = if let Some(named) = &self.parent.named_authorities {
             let target = self
                 .parent
                 .clone()
@@ -1451,8 +1451,8 @@ impl ThreadContext {
             .with_resource_context(recovery.resources)
             .with_borrow_ledger(Some(recovery.ledger))
             .with_borrow_bindings(recovery.view_bindings);
-        if let Some(named) = &next.parent.named_mutex_authorities {
-            next.parent.named_mutex_authorities = Some(Arc::new(
+        if let Some(named) = &next.parent.named_authorities {
+            next.parent.named_authorities = Some(Arc::new(
                 named
                     .apply_checked_mutex_updates(&recovery.mutex_authority_updates, &next.parent)
                     .map_err(|_| "returned mutex authority cannot transport its proof name")?,

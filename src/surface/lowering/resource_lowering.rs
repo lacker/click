@@ -2159,8 +2159,8 @@ impl ClauseLowering<'_> {
                     crate::kernel::ResourceBinder::Instance(identity) => state
                         .owned_resource_instance(identity)
                         .map(|instance| ResourceFact::own(Resource::Instance(instance.clone()))),
-                    crate::kernel::ResourceBinder::MutexAuthority(identity) => {
-                        state.resolve_named_mutex_authority(identity).cloned()
+                    crate::kernel::ResourceBinder::Authority(identity) => {
+                        state.resolve_named_authority(identity).cloned()
                     }
                 };
                 held.ok_or_else(|| {
@@ -2180,7 +2180,10 @@ impl ClauseLowering<'_> {
                 let lowered = self.single(resource)?;
                 if matches!(
                     lowered.resource(),
-                    Resource::MutexGuard(_) | Resource::MutexLive(_) | Resource::MutexUse(_)
+                    Resource::Memory(_)
+                        | Resource::MutexGuard(_)
+                        | Resource::MutexLive(_)
+                        | Resource::MutexUse(_)
                 ) {
                     // This lowering constructs the independent precondition. The
                     // kernel subsequently binds its name to the rooted occurrence.

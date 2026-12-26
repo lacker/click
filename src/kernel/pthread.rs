@@ -146,8 +146,8 @@ fn mutex_paths(
         let (id, _) = interface
             .named_transfers()
             .find(|spec| spec.family() == family)?
-            .mutex_authority_binding()?;
-        bindings.mutex_authority(id)
+            .authority_binding()?;
+        bindings.authority(id)
     };
     let selected_state = || {
         let bindings = selected?;
@@ -220,7 +220,12 @@ fn mutex_paths(
                 };
                 let context = context.and_then(|context| {
                     context
-                        .consume_initialized_storage(mutex.address(), MUTEX_STORAGE_BYTES, &current)
+                        .consume_initialized_storage(
+                            mutex.address(),
+                            MUTEX_STORAGE_BYTES,
+                            selected_authority(ResourceFamily::Memory),
+                            &current,
+                        )
                         .map_err(|message| RuntimeError::FunctionContract(message.to_string()))
                 });
                 context.and_then(|context| {
@@ -230,7 +235,7 @@ fn mutex_paths(
                     };
                     let live = super::mutexes::live_resource(&next, mutex.address(), false)
                         .expect("successful initialization establishes lifetime authority");
-                    next.bind_named_mutex_authority(output, &live)
+                    next.bind_named_authority(output, &live)
                         .map(|next| (next, evidence))
                         .map_err(|_| {
                             RuntimeError::FunctionContract(
@@ -242,7 +247,7 @@ fn mutex_paths(
                 if selected_authority(ResourceFamily::MutexLive).is_some_and(|identity| {
                     !matches!(
                         (
-                            state.resolve_named_mutex_authority(identity),
+                            state.resolve_named_authority(identity),
                             super::mutexes::live_resource(state, mutex.address(), false)
                         ),
                         (Some(actual), Some(expected)) if actual == &expected
@@ -253,7 +258,12 @@ fn mutex_paths(
                     })
                 } else {
                     super::mutexes::MutexContext::new(state.clone())
-                        .destroy_selected(mutex.address(), selected_state(), &current)
+                        .destroy_selected(
+                            mutex.address(),
+                            selected_state(),
+                            selected_authority(ResourceFamily::Memory),
+                            &current,
+                        )
                         .map(super::mutexes::MutexContext::into_runtime_transition)
                         .map_err(|error| error.into_runtime_error(mutex.address()))
                 }
@@ -354,8 +364,8 @@ fn mutex_exchange(
     state: &ExecutionState,
     mutex: &Address,
     acquiring: bool,
-    access: Option<super::MutexAuthorityId>,
-    guard: Option<super::MutexAuthorityId>,
+    access: Option<super::AuthorityId>,
+    guard: Option<super::AuthorityId>,
     payload: Option<super::InstanceId>,
     assumptions: &PureFactContext,
     environment: &ExecutionEnvironment,
@@ -372,9 +382,7 @@ fn mutex_exchange(
     };
     let source = access
         .map(|id| {
-            let fact = state
-                .resolve_named_mutex_authority(id)
-                .ok_or_else(missing)?;
+            let fact = state.resolve_named_authority(id).ok_or_else(missing)?;
             match fact.resource() {
                 Resource::MutexUse(usage) if usage.mutex == *mutex => Ok(fact),
                 Resource::MutexLive(_)
@@ -390,7 +398,7 @@ fn mutex_exchange(
         .transpose()?;
     if !acquiring
         && let Some(id) = guard
-        && !matches!((state.resolve_named_mutex_authority(id),
+        && !matches!((state.resolve_named_authority(id),
             super::mutexes::guard_resource(state, mutex, false)),
             (Some(actual), Some(expected)) if actual == &expected)
     {
@@ -453,13 +461,11 @@ fn mutex_exchange(
     if acquiring && let Some(output) = guard {
         let fact = super::mutexes::guard_resource(&next, mutex, false)
             .expect("checked acquisition establishes its guard");
-        let next = next
-            .bind_named_mutex_authority(output, &fact)
-            .map_err(|_| {
-                RuntimeError::FunctionContract(
-                    "mutex guard output could not bind its owned authority".into(),
-                )
-            })?;
+        let next = next.bind_named_authority(output, &fact).map_err(|_| {
+            RuntimeError::FunctionContract(
+                "mutex guard output could not bind its owned authority".into(),
+            )
+        })?;
         return Ok((next, evidence));
     }
     Ok((next, evidence))
@@ -741,8 +747,7 @@ fn create_paths(
                                         success.mutex_input_reservations.clone();
                                     neutral.opaque_mutex_acquisitions =
                                         success.opaque_mutex_acquisitions.clone();
-                                    neutral.named_mutex_authorities =
-                                        success.named_mutex_authorities.clone();
+                                    neutral.named_authorities = success.named_authorities.clone();
                                     neutral = modeled_pthread_indeterminate_handle(
                                         neutral,
                                         output_slot,

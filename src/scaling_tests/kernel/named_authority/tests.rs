@@ -23,7 +23,7 @@ fn alias_lookup_does_not_scan_unrelated_resources() {
         let ((result, deterministic), persistent) =
             crate::persistent::measure_persistent_work(|| {
                 crate::instrumentation::measure_deterministic_work(|| {
-                    let aliases = NamedMutexAuthorities::new()
+                    let aliases = NamedAuthorities::new()
                         .bind(name(1), &fact, &state)
                         .unwrap();
                     aliases.resolve(name(1), &state).cloned()

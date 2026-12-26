@@ -1084,21 +1084,37 @@ impl MutexContext {
         mut self,
         mutex: &Address,
         bytes: u32,
+        selected: Option<super::AuthorityId>,
         assumptions: &PureFactContext,
     ) -> Result<Self, &'static str> {
         if storage_is_automatic(&self.state, mutex, bytes, assumptions) {
-            return Ok(self);
+            return if selected.is_none() {
+                Ok(self)
+            } else {
+                Err("automatic mutex storage is already supplied by its local object")
+            };
         }
         let ledger = self.state.mutex_ledger.as_ref().expect("mutex ledger");
         if ledger.get(mutex).is_none() {
             return Err("initialized mutex storage is missing from its ledger");
         }
+        let selected = selected
+            .map(|name| {
+                self.state
+                    .resolve_named_authority(name)
+                    .ok_or("mutex initialization requires the selected owned storage")
+            })
+            .transpose()?;
         self.state.resources = self
             .state
             .resources
             .clone()
-            .without_owned_storage_access(mutex, bytes, assumptions)
-            .ok_or("mutex initialization requires owned storage")?;
+            .without_selected_storage(mutex, bytes, selected, assumptions)
+            .ok_or(if selected.is_some() {
+                "selected storage does not own the mutex object"
+            } else {
+                "mutex initialization requires owned storage"
+            })?;
         self.state.mutex_ledger = Some(ledger.with_storage_consumed(mutex));
         Ok(self)
     }
@@ -1810,20 +1826,21 @@ impl MutexContext {
         mutex: &Address,
         assumptions: &PureFactContext,
     ) -> Result<Self, MutexTransitionError> {
-        self.destroy_selected(mutex, None, assumptions)
+        self.destroy_selected(mutex, None, None, assumptions)
     }
 
     pub(super) fn destroy_selected(
         &self,
         mutex: &Address,
         output: Option<InstanceId>,
+        storage: Option<super::AuthorityId>,
         assumptions: &PureFactContext,
     ) -> Result<Self, MutexTransitionError> {
         if let Some(opened) = self.open_direct_loop_guard(mutex, assumptions)? {
-            return opened.destroy_selected(mutex, output, assumptions);
+            return opened.destroy_selected(mutex, output, storage, assumptions);
         }
         if let Some(concrete) = self.materialize_loop_mutex(mutex, assumptions)? {
-            return concrete.destroy_selected(mutex, output, assumptions);
+            return concrete.destroy_selected(mutex, output, storage, assumptions);
         }
         if self.state.preserves_mutex_protocols {
             return Err(MutexTransitionError::Refusal(
@@ -1857,6 +1874,7 @@ impl MutexContext {
         } else {
             resources
         };
+        let mut returned_storage = None;
         let resources = if ledger.storage_consumed(mutex) {
             // The ledger identifies the storage that initialization consumed.
             // Check its separation from the current frame, which may have
@@ -1866,21 +1884,27 @@ impl MutexContext {
                 .expect("initialized mutex")
                 .initialization()
                 .1;
+            let fact = ResourceFact::own_memory(storage_range(mutex, bytes));
+            returned_storage = storage.map(|id| (id, fact.clone()));
             resources
-                .try_compose_with_facts_delaying_normalization(
-                    [ResourceFact::own_memory(storage_range(mutex, bytes))],
-                    assumptions,
-                )
+                .try_compose_with_facts_delaying_normalization([fact], assumptions)
                 .map_err(|error| {
                     MutexTransitionError::OwnedRefusal(format!(
                         "destroyed mutex storage conflicts with current ownership: {error}"
                     ))
                 })?
+        } else if storage.is_some() {
+            return Err("automatic mutex storage returns to its local object".into());
         } else {
             resources
         };
         let mut state = self.state.clone();
         state.resources = resources;
+        if let Some((name, fact)) = returned_storage {
+            state = state
+                .bind_named_authority(name, &fact)
+                .map_err(|_| "returned storage requires a fresh name for its owned range")?;
+        }
         let next = ledger.without(mutex);
         state.mutex_ledger = next.has_any_mutex().then_some(next);
         Ok(Self {
